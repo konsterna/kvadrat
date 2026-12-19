@@ -14,15 +14,22 @@ browser: an arrangement timeline, reusable clips, a loop-machine
 performance view, and a rhythm-machine drum track, designed so that AI
 agents can compose through a validated JSON format.
 
-Current status: **M1 in progress, the domain model being built**, on
+Current status: **M1 implemented, done when CI is green on it**, on
 the M0 foundation of monorepo, tooling, CI, rules, and a minimal
-static landing page. The JSON import parser exists in
+static landing page. The domain model, the JSON import parser in
 `packages/project-format` (syntax, structural, and semantic layers,
 notation, and expansion to placements, with the factory preset catalog
-injected until M2), and so does the binary project format
+injected until M2), the binary project format
 ([docs/binary-format.md](docs/binary-format.md): chunked, CRC-checked,
-exact, with a version 1 golden file; no shell saves or opens one yet).
-No editing UI, sound engine, CLI, or JSON export exists yet. Never describe planned work as existing,
+exact, with a version 1 golden file), JSON export (exact placement
+equivalence, ADR 0014: folding, refusal listing every unrepresentable
+item, and explicit lossy export reporting every change), and the CLI
+([docs/cli.md](docs/cli.md): `validate`, `json-to-binary`,
+`binary-to-json [--lossy]`, documented exit codes, an honestly empty
+factory catalog until M2, so a JSON song defines its presets as custom
+presets) all exist and are tested. M1 has no browser surface beyond the
+landing page, so its acceptance is the suite and CI, not a browser
+check. No editing UI or sound engine exists yet. Never describe planned work as existing,
 in code, docs, comments, commits, or pull requests. Check
 [docs/MILESTONES.md](docs/MILESTONES.md) for what milestone is current
 and [docs/specification.md](docs/specification.md) for planned scope
@@ -315,6 +322,12 @@ types prove only what they encode.
   plain statement of why there are none. Shipping the behavior without
   the proposition is incomplete in the same way as shipping it with a
   document made false.
+- Fuzz, property, and stateful tests carry an explicit 30-second
+  timeout each, and no other test does: headroom for a small parallel
+  runner, never a reason to raise a run count, and a unit test that
+  needs it is a defect to state rather than a timeout to add. (Two
+  exhaustive binary examples, maximum counts and single-byte
+  corruption, already carried 30 seconds before this rule and keep it.)
 - Every property states a seed and a bounded run count, so CI is
   reproducible and a failure replays exactly. A generator is part of
   the proposition: say what it can and cannot produce, and judge a
@@ -330,9 +343,7 @@ types prove only what they encode.
   it.
 - The obligations already owed by later slices are listed in
   `docs/verification.md` and land with the behavior, not after it:
-  JSON round-trip
-  for representable projects plus refusal and lossy reporting (binary
-  round-trip identity and byte fuzzing landed as B1 to B7), DSP bounds and determinism and WAV consistency at M2, undo/redo and
+  DSP bounds and determinism and WAV consistency at M2, undo/redo and
   geometry properties at M3, and the M4 loop scheduler, where TLA+ is
   considered against a stateful fast-check model and decided with an
   ADR either way. Mutation testing and long fuzz campaigns are

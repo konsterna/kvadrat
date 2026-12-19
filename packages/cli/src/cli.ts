@@ -1,114 +1,493 @@
-/**
- * The Kvadrat command line interface, as a pure function over injected
- * output sinks.
- *
- * M0 ships the skeleton only: usage, version, and honest refusal. The
- * format commands (`validate`, `json-to-binary`, `binary-to-json`) arrive
- * with the project formats in M1, and until then they say so plainly
- * instead of pretending to work.
- */
+import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
+import { encodeBinaryProject } from '@kvadrat/project-format/binary-encode';
+import { renderBinaryEncodeError, renderBinaryError } from '@kvadrat/project-format/binary-errors';
+import { BINARY_MAGIC } from '@kvadrat/project-format/binary-format';
+import type { FactoryPresetCatalog } from '@kvadrat/project-format/factory-catalog';
+import { createFactoryPresetCatalog } from '@kvadrat/project-format/factory-catalog';
+import { exportJsonSong, exportJsonSongLossy } from '@kvadrat/project-format/json-export';
+import type { JsonExportChange } from '@kvadrat/project-format/json-export-errors';
+import {
+  renderJsonExportChanges,
+  renderJsonExportErrors,
+} from '@kvadrat/project-format/json-export-errors';
+import { parseJsonSongBytes } from '@kvadrat/project-format/json-song';
+import { renderSongErrors } from '@kvadrat/project-format/song-errors';
+import * as E from 'fp-ts/lib/Either.js';
+import type { Either } from 'fp-ts/lib/Either.js';
 
 /**
- * The CLI version, kept in step with the workspace version.
+ * The Kvadrat command line interface: a thin shell over the pure formats,
+ * stated as data before anything is done.
+ *
+ * Arguments parse to a {@link CliRequest} or a {@link UsageError}; a file
+ * command and the bytes it read plan to a {@link CliPlan}, which is either
+ * a finished invocation or one whole file to write. Nothing here touches a
+ * file system, a process, or a clock: reading, writing, path identity,
+ * output, and the factory preset catalog are injected ports, and
+ * `main.ts` wires the real ones. Domain and format rules live in the pure
+ * packages and are never restated here; this module owns argument shape,
+ * which parser judges which command, exit codes, and the sentences around
+ * the formats' own error renderers.
+ *
+ * The semantics a caller may rely on, also stated in `docs/cli.md`:
+ *
+ * - Files are the output. There is no stdin, no stdout data mode, no
+ *   inferred file name, and no format guessed from an extension:
+ *   `json-to-binary` judges JSON and `binary-to-json` judges binary,
+ *   whatever the paths are called. `validate` alone judges by content,
+ *   by the binary magic, because a JSON document cannot begin with it.
+ * - A conversion computes its whole output before writing, so a refusal
+ *   writes no file and leaves an earlier output untouched. Writing is
+ *   the port's contract to make atomic. An output may overwrite an
+ *   earlier file, never the input.
+ * - Loss is explicit. `binary-to-json` refuses what JSON cannot say and
+ *   lists every item; `--lossy` writes the lossy song and reports every
+ *   change on stderr, where it cannot be mistaken for the file.
+ * - Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O.
  */
+
+/** The CLI version, kept in step with the workspace version. */
 export const CLI_VERSION = '0.0.0';
 
 /**
- * Usage text shown for `--help` and for a bare invocation.
+ * The factory preset catalog this CLI ships: empty, honestly.
+ *
+ * The 64 factory presets and their names are an M2 sound-engine decision
+ * (`docs/json-format.md` section 7), and inventing placeholder
+ * definitions here would write fake instruments into real project files.
+ * Until M2 supplies the set, a JSON song must define every preset it
+ * names as a custom preset in `presets`; a song naming a factory preset,
+ * the repository examples included, is refused as an unknown preset by
+ * name. Binary projects are unaffected on the way out: export states
+ * every occupied preset as a custom definition, so nothing is lost for
+ * want of a catalog, within the schema's custom preset limit.
  */
+export const SHIPPED_FACTORY_CATALOG: FactoryPresetCatalog = (() => {
+  const catalog = createFactoryPresetCatalog([]);
+  if (E.isLeft(catalog)) {
+    throw new Error('The empty catalog broke the catalog rules');
+  }
+  return catalog.right;
+})();
+
+/** Usage text shown for `--help`, a bare invocation, and every usage error. */
 export const USAGE = `kvadrat - project file tools for the Kvadrat chiptune DAW
 
 Usage:
-  kvadrat --help                 Show this usage
-  kvadrat --version              Show the version
-  kvadrat validate <file>        Validate a JSON project (planned, M1)
-  kvadrat json-to-binary <file>  Convert JSON to .kvadrat (planned, M1)
-  kvadrat binary-to-json <file>  Convert .kvadrat to JSON (planned, M1)
+  kvadrat --help
+  kvadrat --version
+  kvadrat validate <input>
+  kvadrat json-to-binary <input.json> <output.kvadrat>
+  kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>
+
+validate judges a JSON song, or a .kvadrat project by its magic bytes.
+The conversions judge the format their name states, never the extension,
+compute the whole output before writing, and write no file on refusal.
+An output may overwrite an earlier file, never the input. Files are the
+output: there is no stdin or stdout data mode, and "--" ends options.
+
+binary-to-json refuses what JSON cannot say and lists every item.
+--lossy is the explicit request to lose it instead; every change is
+reported on stderr. Until the M2 factory presets exist, a JSON song
+must define the presets it names as custom presets in "presets".
+
+Exit codes:
+  0  success
+  1  a file was judged and refused (invalid, corrupt, or unrepresentable)
+  2  usage error, or a file could not be read or written
 `;
 
-/**
- * The format commands planned for M1, named here so usage, dispatch, and
- * tests cannot drift apart.
- */
-export const PLANNED_COMMANDS = ['validate', 'json-to-binary', 'binary-to-json'] as const;
+/** The file commands, named once so usage, dispatch, and tests cannot drift. */
+export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json'] as const;
+
+/** A file command name. */
+export type CommandName = (typeof COMMANDS)[number];
 
 /**
- * A planned format command name.
+ * How a binary project crosses to JSON: exactly or not at all, or with
+ * loss the caller asked for by name and is reported whole.
  */
-export type PlannedCommand = (typeof PLANNED_COMMANDS)[number];
+export type ExportMode = 'exact' | 'lossy';
 
-/**
- * What an invocation asks for, parsed from raw arguments.
- */
+/** What an invocation asks for, parsed from raw arguments. */
 export type CliRequest =
   | { readonly kind: 'help' }
   | { readonly kind: 'version' }
-  | { readonly kind: 'planned'; readonly command: PlannedCommand }
-  | { readonly kind: 'unknown'; readonly command: string };
+  | { readonly kind: 'validate'; readonly input: string }
+  | { readonly kind: 'json-to-binary'; readonly input: string; readonly output: string }
+  | {
+      readonly kind: 'binary-to-json';
+      readonly input: string;
+      readonly output: string;
+      readonly mode: ExportMode;
+    };
+
+/** A request that reads a file: every command but help and version. */
+export type FileRequest = Exclude<CliRequest, { readonly kind: 'help' | 'version' }>;
 
 /**
- * The output port of the CLI. The process entry point wires these to
- * stdout and stderr; tests wire them to memory.
+ * Every way arguments can fail to be a request, as data a shell renders
+ * and a test states exactly.
  */
+export type UsageError =
+  | { readonly kind: 'unknown-command'; readonly command: string }
+  | { readonly kind: 'flag-takes-nothing'; readonly flag: '--help' | '--version' }
+  | {
+      readonly kind: 'wrong-arguments';
+      readonly command: CommandName;
+      readonly expected: string;
+      readonly found: readonly string[];
+    }
+  | { readonly kind: 'unknown-option'; readonly command: CommandName; readonly option: string }
+  | { readonly kind: 'duplicate-option'; readonly command: CommandName; readonly option: string };
+
+/**
+ * A file operation that failed in the shell, converted to data at the
+ * boundary: which operation, which path, and the system's own reason.
+ */
+export type IoError = {
+  readonly kind: 'io-error';
+  readonly operation: 'read' | 'write';
+  readonly path: string;
+  readonly reason: string;
+};
+
+/**
+ * The file port. `write` states one whole file atomically: on failure no
+ * partial file stands where the output was, and an earlier file there is
+ * untouched. `sameFile` judges identity as the platform knows it
+ * (resolved paths and inodes in the process shell), because two spellings
+ * of one path are one file and the core must not guess at that.
+ */
+export type CliFiles = {
+  readonly read: (path: string) => Either<IoError, Uint8Array>;
+  readonly write: (path: string, bytes: Uint8Array) => Either<IoError, 'written'>;
+  readonly sameFile: (first: string, second: string) => 'same-file' | 'different-files';
+};
+
+/** The output port: stdout and stderr sinks, wired to memory in tests. */
 export type CliOutput = {
   readonly writeOut: (text: string) => unknown;
   readonly writeErr: (text: string) => unknown;
 };
 
-/**
- * Type predicate for planned command names.
- *
- * @param value - The first argument, if any.
- * @returns Whether the value names a planned format command.
- */
-const isPlannedCommand = (value: string): value is PlannedCommand =>
-  PLANNED_COMMANDS.some((command) => command === value);
+/** Everything an invocation needs from outside: catalog, files, output. */
+export type CliEnvironment = {
+  readonly catalog: FactoryPresetCatalog;
+  readonly files: CliFiles;
+  readonly output: CliOutput;
+};
+
+/** The documented exit codes: success, a judged refusal, usage or I/O. */
+export type ExitCode = 0 | 1 | 2;
 
 /**
- * Parses raw arguments into a {@link CliRequest}.
- *
- * @param args - The arguments after the program name.
- * @returns The request; a bare invocation asks for help.
+ * What a judged command will do, before it does it. A write carries the
+ * whole file, so no plan can write part of one, and the words to print
+ * once the write has succeeded: a lossy report is never printed for a
+ * file that does not stand.
  */
-export const parseCliRequest = (args: readonly string[]): CliRequest => {
-  const first = args[0];
-  if (first === undefined || first === '--help' || first === '-h') {
-    return { kind: 'help' };
+export type CliPlan =
+  | {
+      readonly kind: 'finish';
+      readonly code: ExitCode;
+      readonly stdout: string;
+      readonly stderr: string;
+    }
+  | {
+      readonly kind: 'write';
+      readonly path: string;
+      readonly bytes: Uint8Array;
+      readonly stdout: string;
+      readonly stderr: string;
+    };
+
+/** Type predicate for command names. */
+const isCommand = (value: string): value is CommandName =>
+  COMMANDS.some((command) => command === value);
+
+/** The argument shape each command takes, in the usage's own words. */
+const EXPECTED: Readonly<Record<CommandName, string>> = {
+  validate: 'exactly one input file: kvadrat validate <input>',
+  'json-to-binary':
+    'exactly an input and an output file: kvadrat json-to-binary <input.json> <output.kvadrat>',
+  'binary-to-json':
+    'exactly an input and an output file: kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>',
+};
+
+/** Arguments after a command, split at `--`: options before it, paths after. */
+type Split = { readonly before: readonly string[]; readonly after: readonly string[] };
+
+/** Splits arguments at the first `--`, which is itself dropped. */
+const splitAtSeparator = (args: readonly string[]): Split => {
+  const at = args.indexOf('--');
+  return at < 0 ? { before: args, after: [] } : { before: args.slice(0, at), after: args.slice(at + 1) };
+};
+
+/** Whether a token states an option: a dash and something after it. */
+const isOption = (token: string): boolean => token.startsWith('-') && token.length > 1;
+
+/**
+ * One file command's arguments as a request: `--lossy` where the command
+ * states it, anywhere among the options and at most once, and exactly
+ * the paths the command takes.
+ */
+const parseCommand = (command: CommandName, rest: readonly string[]): Either<UsageError, CliRequest> => {
+  if (rest.length === 1 && (rest[0] === '--help' || rest[0] === '-h')) {
+    return E.right({ kind: 'help' });
   }
-  if (first === '--version' || first === '-v') {
-    return { kind: 'version' };
+  const { before, after } = splitAtSeparator(rest);
+  const options = before.filter(isOption);
+  const unknown = options.find((option) => !(command === 'binary-to-json' && option === '--lossy'));
+  if (unknown !== undefined) {
+    return E.left({ kind: 'unknown-option', command, option: unknown });
   }
-  return isPlannedCommand(first)
-    ? { kind: 'planned', command: first }
-    : { kind: 'unknown', command: first };
+  if (options.length > 1) {
+    return E.left({ kind: 'duplicate-option', command, option: '--lossy' });
+  }
+  const paths = [...before.filter((token) => !isOption(token)), ...after];
+  const wanted = command === 'validate' ? 1 : 2;
+  const input = paths[0];
+  const output = paths[1];
+  if (paths.length !== wanted || input === undefined || (wanted === 2 && output === undefined)) {
+    return E.left({ kind: 'wrong-arguments', command, expected: EXPECTED[command], found: paths });
+  }
+  switch (command) {
+    case 'validate':
+      return E.right({ kind: 'validate', input });
+    case 'json-to-binary':
+      return output === undefined
+        ? E.left({ kind: 'wrong-arguments', command, expected: EXPECTED[command], found: paths })
+        : E.right({ kind: 'json-to-binary', input, output });
+    case 'binary-to-json':
+      return output === undefined
+        ? E.left({ kind: 'wrong-arguments', command, expected: EXPECTED[command], found: paths })
+        : E.right({
+            kind: 'binary-to-json',
+            input,
+            output,
+            mode: options.length === 1 ? 'lossy' : 'exact',
+          });
+  }
 };
 
 /**
- * Runs one CLI invocation against injected output sinks.
- *
- * Exit codes: 0 for help and version, 1 for a planned command that is
- * not implemented yet, 2 for an unknown command.
- *
- * @param args - The arguments after the program name.
- * @param output - The stdout and stderr sinks.
- * @returns The process exit code.
+ * Parses raw arguments into a request or the usage error they are. A bare
+ * invocation asks for help; `--help` and `--version` stand alone.
  */
-export const runCli = (args: readonly string[], output: CliOutput): number => {
-  const request = parseCliRequest(args);
-  switch (request.kind) {
-    case 'help':
-      output.writeOut(USAGE);
-      return 0;
-    case 'version':
-      output.writeOut(`kvadrat ${CLI_VERSION}\n`);
-      return 0;
-    case 'planned':
-      output.writeErr(
-        `kvadrat ${request.command}: not implemented yet (planned for M1, see docs/MILESTONES.md)\n`,
-      );
-      return 1;
-    case 'unknown':
-      output.writeErr(`kvadrat: unknown command "${request.command}"\n\n${USAGE}`);
-      return 2;
+export const parseCliRequest = (args: readonly string[]): Either<UsageError, CliRequest> => {
+  const first = args[0];
+  if (first === undefined) {
+    return E.right({ kind: 'help' });
   }
+  if (first === '--help' || first === '-h') {
+    return args.length === 1
+      ? E.right({ kind: 'help' })
+      : E.left({ kind: 'flag-takes-nothing', flag: '--help' });
+  }
+  if (first === '--version' || first === '-v') {
+    return args.length === 1
+      ? E.right({ kind: 'version' })
+      : E.left({ kind: 'flag-takes-nothing', flag: '--version' });
+  }
+  return isCommand(first)
+    ? parseCommand(first, args.slice(1))
+    : E.left({ kind: 'unknown-command', command: first });
+};
+
+/** One usage error as the sentence before the usage text. */
+export const renderUsageError = (error: UsageError): string => {
+  switch (error.kind) {
+    case 'unknown-command':
+      return `unknown command "${error.command}"`;
+    case 'flag-takes-nothing':
+      return `${error.flag} takes no other arguments`;
+    case 'wrong-arguments':
+      return `${error.command} takes ${error.expected}; got ${error.found.length === 0 ? 'no files' : error.found.map((path) => `"${path}"`).join(', ')}`;
+    case 'unknown-option':
+      return `unknown option "${error.option}" for ${error.command}`;
+    case 'duplicate-option':
+      return `"${error.option}" is stated twice for ${error.command}`;
+  }
+};
+
+/** A finished invocation: a code and what each stream carries. */
+const finish = (code: ExitCode, stdout: string, stderr: string): CliPlan => ({
+  kind: 'finish',
+  code,
+  stdout,
+  stderr,
+});
+
+/** A judged refusal: exit 1, nothing on stdout, the reasons on stderr. */
+const refused = (stderr: string): CliPlan => finish(1, '', stderr);
+
+/** Whether bytes begin with the binary magic, which no JSON document can. */
+const isBinary = (bytes: Uint8Array): boolean =>
+  BINARY_MAGIC.every((byte, index) => bytes[index] === byte);
+
+/** An invalid JSON song: the file, then every error in the format's words. */
+const invalidSong = (input: string, errors: string, consequence: string): CliPlan =>
+  refused(`${input}: invalid${consequence}\n${errors}\n`);
+
+/** `validate`: binary by magic, JSON otherwise, and the verdict alone. */
+const planValidate = (catalog: FactoryPresetCatalog, input: string, bytes: Uint8Array): CliPlan => {
+  if (isBinary(bytes)) {
+    const project = decodeBinaryProject(bytes);
+    return E.isLeft(project)
+      ? refused(`${input}: ${renderBinaryError(project.left)}\n`)
+      : finish(0, `${input}: valid\n`, '');
+  }
+  const project = parseJsonSongBytes(catalog, bytes);
+  return E.isLeft(project)
+    ? invalidSong(input, renderSongErrors(project.left), '')
+    : finish(0, `${input}: valid\n`, '');
+};
+
+/** `json-to-binary`: the song parsed whole, then the project encoded whole. */
+const planJsonToBinary = (
+  catalog: FactoryPresetCatalog,
+  request: Extract<FileRequest, { readonly kind: 'json-to-binary' }>,
+  bytes: Uint8Array,
+): CliPlan => {
+  const project = parseJsonSongBytes(catalog, bytes);
+  if (E.isLeft(project)) {
+    return invalidSong(request.input, renderSongErrors(project.left), '; no file was written');
+  }
+  const encoded = encodeBinaryProject(project.right);
+  return E.isLeft(encoded)
+    ? refused(`${request.input}: ${renderBinaryEncodeError(encoded.left)} No file was written.\n`)
+    : {
+        kind: 'write',
+        path: request.output,
+        bytes: encoded.right,
+        stdout: `${request.output}: written\n`,
+        stderr: '',
+      };
+};
+
+/** The lossy report: every change, or the plain statement that there were none. */
+const lossyReport = (input: string, changes: readonly JsonExportChange[]): string =>
+  changes.length === 0
+    ? `${input}: lossy export made no changes; the project was exactly representable.\n`
+    : `${input}: lossy export made ${String(changes.length)} ${changes.length === 1 ? 'change' : 'changes'}:\n${renderJsonExportChanges(changes)}\n`;
+
+/**
+ * `binary-to-json`: exact refusal listing every unrepresentable item, or
+ * the explicit lossy song with its whole report. What loss cannot repair
+ * is refused in both modes, and says which mode judged it.
+ */
+const planBinaryToJson = (
+  catalog: FactoryPresetCatalog,
+  request: Extract<FileRequest, { readonly kind: 'binary-to-json' }>,
+  bytes: Uint8Array,
+): CliPlan => {
+  const project = decodeBinaryProject(bytes);
+  if (E.isLeft(project)) {
+    return refused(`${request.input}: ${renderBinaryError(project.left)} No file was written.\n`);
+  }
+  if (request.mode === 'exact') {
+    const exported = exportJsonSong(catalog, project.right);
+    return E.isLeft(exported)
+      ? refused(
+          `${request.input}: not representable in JSON; no file was written. Keep the binary, edit it onto the JSON grid, or re-run with --lossy to lose data explicitly.\n${renderJsonExportErrors(exported.left)}\n`,
+        )
+      : {
+          kind: 'write',
+          path: request.output,
+          bytes: new TextEncoder().encode(exported.right),
+          stdout: `${request.output}: written\n`,
+          stderr: '',
+        };
+  }
+  const exported = exportJsonSongLossy(catalog, project.right);
+  return E.isLeft(exported)
+    ? refused(
+        `${request.input}: cannot be exported even with loss; no file was written.\n${renderJsonExportErrors(exported.left)}\n`,
+      )
+    : {
+        kind: 'write',
+        path: request.output,
+        bytes: new TextEncoder().encode(exported.right.text),
+        stdout: `${request.output}: written\n`,
+        stderr: lossyReport(request.input, exported.right.changes),
+      };
+};
+
+/**
+ * A file command and the bytes it read, as a plan. Pure: the same
+ * catalog, request, and bytes always plan the same invocation, which is
+ * what makes the shell thin enough to trust.
+ */
+export const planFileRequest = (
+  catalog: FactoryPresetCatalog,
+  request: FileRequest,
+  bytes: Uint8Array,
+): CliPlan => {
+  switch (request.kind) {
+    case 'validate':
+      return planValidate(catalog, request.input, bytes);
+    case 'json-to-binary':
+      return planJsonToBinary(catalog, request, bytes);
+    case 'binary-to-json':
+      return planBinaryToJson(catalog, request, bytes);
+  }
+};
+
+/** Prints a plan's words, stdout first, and answers its code. */
+const print = (output: CliOutput, code: ExitCode, stdout: string, stderr: string): ExitCode => {
+  if (stdout !== '') {
+    output.writeOut(stdout);
+  }
+  if (stderr !== '') {
+    output.writeErr(stderr);
+  }
+  return code;
+};
+
+/** An I/O failure as one line: the operation, the path, the system's reason. */
+const ioFailure = (output: CliOutput, error: IoError): ExitCode =>
+  print(output, 2, '', `kvadrat: cannot ${error.operation} "${error.path}": ${error.reason}\n`);
+
+/**
+ * Runs one invocation against injected ports. The order is the safety:
+ * arguments, then input and output identity, then the read, then the
+ * whole plan, then at most one write, so nothing is written for an
+ * invocation that was never going to succeed.
+ */
+export const runCli = (args: readonly string[], environment: CliEnvironment): ExitCode => {
+  const parsed = parseCliRequest(args);
+  if (E.isLeft(parsed)) {
+    return print(environment.output, 2, '', `kvadrat: ${renderUsageError(parsed.left)}\n\n${USAGE}`);
+  }
+  const request = parsed.right;
+  if (request.kind === 'help') {
+    return print(environment.output, 0, USAGE, '');
+  }
+  if (request.kind === 'version') {
+    return print(environment.output, 0, `kvadrat ${CLI_VERSION}\n`, '');
+  }
+  if (
+    request.kind !== 'validate' &&
+    environment.files.sameFile(request.input, request.output) === 'same-file'
+  ) {
+    return print(
+      environment.output,
+      2,
+      '',
+      `kvadrat: "${request.input}" and "${request.output}" are the same file; a conversion never overwrites its input. State another output.\n`,
+    );
+  }
+  const bytes = environment.files.read(request.input);
+  if (E.isLeft(bytes)) {
+    return ioFailure(environment.output, bytes.left);
+  }
+  const plan = planFileRequest(environment.catalog, request, bytes.right);
+  if (plan.kind === 'finish') {
+    return print(environment.output, plan.code, plan.stdout, plan.stderr);
+  }
+  const written = environment.files.write(plan.path, plan.bytes);
+  return E.isLeft(written)
+    ? ioFailure(environment.output, written.left)
+    : print(environment.output, 0, plan.stdout, plan.stderr);
 };

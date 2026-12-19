@@ -69,7 +69,7 @@ describe('WTF-8 strings', () => {
       ),
       { seed: 20261220, numRuns: 300 },
     );
-  });
+  }, 30_000);
 
   it('refuses overlong forms, stray continuations, and values past Unicode', () => {
     const refused: readonly (readonly number[])[] = [
@@ -117,5 +117,5 @@ describe('WTF-8 strings', () => {
       }),
       { seed: 20261220, numRuns: 500 },
     );
-  });
+  }, 30_000);
 });

@@ -10,7 +10,7 @@ describe('clampSample', () => {
         expect(clampSample(value)).toBe(value);
       }),
     );
-  });
+  }, 30_000);
 
   it('clamps samples outside the range to the nearer bound', () => {
     expect(clampSample(2.5)).toBe(1);

@@ -125,7 +125,12 @@ of internal structures.
 - Golden files for every released version, plus a hand-written JSON song
   that validates, converts, and loads back identically.
 - CLI behavior thinly: exit codes, stderr messages, no partial output
-  file left behind on failure.
+  file left behind on failure. The CLI exists
+  ([docs/cli.md](../../../docs/cli.md), propositions C1 to C4): files are
+  the output, refusal writes nothing, the input is never the output,
+  `--lossy` is explicit and reported on stderr, and the shipped factory
+  catalog is empty until M2. A format change that moves a message or a
+  refusal moves the CLI tests and that document in the same pull request.
 - The proposition list, in the same pull request.
   [docs/verification.md](../../../docs/verification.md) names what
   each format slice owes, and it lands with the behavior: notation

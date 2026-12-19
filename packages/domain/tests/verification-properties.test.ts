@@ -278,7 +278,7 @@ describe('P1: a generated project in any meter satisfies every proposition', () 
       }),
       propertyRuns(20261220, 150),
     );
-  });
+  }, 30_000);
 });
 
 /** Meters whose bars are close enough that tick generators stay musical. */
@@ -379,7 +379,7 @@ describe('P2: placements are accepted exactly when the specification allows them
       ),
       propertyRuns(20261221, 300),
     );
-  });
+  }, 30_000);
 });
 
 describe('P3: the chord chain', () => {
@@ -437,7 +437,7 @@ describe('P3: the chord chain', () => {
       ),
       propertyRuns(20261222, 200),
     );
-  });
+  }, 30_000);
 });
 
 describe('P4: clip boundaries', () => {
@@ -473,7 +473,7 @@ describe('P4: clip boundaries', () => {
       ),
       propertyRuns(20261223, 200),
     );
-  });
+  }, 30_000);
 });
 
 describe('P5: scene assignments', () => {
@@ -512,7 +512,7 @@ describe('P5: scene assignments', () => {
       ),
       propertyRuns(20261224, 200),
     );
-  });
+  }, 30_000);
 });
 
 describe('P6: tick and duration arithmetic', () => {
@@ -540,7 +540,7 @@ describe('P6: tick and duration arithmetic', () => {
       ),
       propertyRuns(20261225, 200),
     );
-  });
+  }, 30_000);
 
   it('saturates at the last safe tick instead of losing whole ticks', async () => {
     await fc.assert(
@@ -564,7 +564,7 @@ describe('P6: tick and duration arithmetic', () => {
       ),
       propertyRuns(20261226, 100),
     );
-  });
+  }, 30_000);
 
   it('adds bars additively and is total for any count a caller states', async () => {
     await fc.assert(
@@ -587,7 +587,7 @@ describe('P6: tick and duration arithmetic', () => {
       ),
       propertyRuns(20261227, 200),
     );
-  });
+  }, 30_000);
 });
 
 describe('P7: parsers under arbitrary input', () => {
@@ -624,7 +624,7 @@ describe('P7: parsers under arbitrary input', () => {
       ),
       propertyRuns(20261228, 300),
     );
-  });
+  }, 30_000);
 
   it('accepts an identifier exactly when it matches the stated pattern', async () => {
     await fc.assert(
@@ -633,7 +633,7 @@ describe('P7: parsers under arbitrary input', () => {
       }),
       propertyRuns(20261229, 300),
     );
-  });
+  }, 30_000);
 });
 
 describe('P8: envelope parsing', () => {
@@ -656,5 +656,5 @@ describe('P8: envelope parsing', () => {
       ),
       propertyRuns(20261230, 100),
     );
-  });
+  }, 30_000);
 });

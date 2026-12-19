@@ -100,6 +100,12 @@ this file never describes either as existing.
 - Verification tests run in the ordinary suite, in CI, on every pull
   request. Anything too slow for that (mutation testing, a long fuzz
   campaign) is scheduled and named as such, never quietly dropped.
+- Fuzz, property, and stateful tests carry an explicit 30-second
+  timeout each, and no other test does. Run counts did not change when
+  the timeouts landed: the headroom is for a small parallel runner, not
+  for more runs, and a timeout is not timing evidence for any
+  proposition. Two exhaustive binary examples (B4 maximum counts and B7
+  single-byte corruption) already carried 30 seconds and keep it.
 - No new dependency for verification without the usual justification.
   fast-check covers properties, fuzz-shaped generators, and sequences;
   ajv, development-only, executes the public schema (J8 to J10, with
@@ -216,7 +222,7 @@ the parsers are unaffected by either fix.
 
 The JSON import parser exists: notation, syntax, structural and semantic
 layers, and expansion to placements, and so does the binary encoder and
-decoder. The CLI and JSON export do not. The notation and JSON checks
+decoder and JSON export. The CLI does not. The notation and JSON checks
 below use seed `20261219` and the binary checks `20261220`; the run
 counts are the ones in the tests. None of the fuzz checks asserts a
 per-input time or allocation bound: completing inside the ordinary suite
@@ -272,6 +278,21 @@ conditionals and `allOf` refinements that state them once, which is
 valid draft 2020-12 and the clearer schema. Nothing is coerced,
 defaulted, or removed.
 
+### JSON export
+
+Representability is exact placement equivalence (ADR 0014), and the
+equality below is the one `docs/json-format.md` section 11 states:
+exact but for placement ids, preset slot numbers, the injected factory
+catalog, array order JSON does not state, enharmonic spelling, and chord
+continuation spelling. The test states that canonical form itself,
+resolving chords per beat independently of the exporter.
+
+| Id | Proposition | Method | Where |
+| --- | --- | --- | --- |
+| J11 | A generated representable project exports to text the public schema accepts (ajv, as J8 to J10), imports back to the same song in the stated equality, and exports again to the same text. Songs are stated in JSON terms, because the representable projects are the image of import in that equality, then edited out of it where JSON carries no order: placement ids renamed, tracks, clips, and clip content reversed, a custom preset moved to another slot. The generator is judged in the test: at least six meters with odd meters in number, null, clip, and baseless overrides, truncated repetitions, custom presets, scenes, and per-beat and unstated chords, all above stated floors. Limits: three tracks, one- and two-bar clips from eighths, ties, and eighth triplets, sixteenth drum lanes, at most two overrides per track and section from stated shapes, eight meters rather than 96, and the test catalog rather than the M2 factory set. Thirty-seconds, dotted values, odd trims, and limits are J12 examples, not generated | Property, 120 runs, seed `20261220` | `json-export-properties.test.ts` |
+| J12 | The three valid fixtures round-trip through the schema, the parser, and a second export with the same text; ties, rests, velocity, chords, triplets, bar lines, flat-key spelling, drum accents, ghosts, and thirty-second lanes, canonical chord continuations, empty clips, metadata, custom presets, scenes, mixer, and effects render exactly; a truncated repetition, a resume offset, a `null` gap, a baseless override, and a trimmed placement a base and nulls expand to all fold; and a same-sounding arrangement whose blocks differ is refused, which is ADR 0014 in one test. Every refusal kind is stated exactly: no clips, overlap, differing chord notes, duplicate pitch, nine pitches, an unspellable span, notation past the limit, drum grid, velocity, and duplicate, a section crossing, a non-bar placement, an unfoldable combination, override overflow, an empty slot, a shadowed factory name, custom presets past 192, and a document past 4 MiB, plus several kinds listed together in one refusal. Limits: one stated case per kind, messages asserted by kind and by the musical units in them rather than every sentence exact, and no generated refusal oracle, so a kind the examples do not reach in combination is not searched for | Examples | `json-export.test.ts` |
+| J13 | Lossy export changes nothing in a representable project and reports an empty report; an off-grid note, an overlapping note, an off-grid drum hit between step velocities, and a nudged placement quantize or drop with the exact change kinds, and the re-imported song is asserted against the report, value by value, so the report is what actually changed in that case; an unfoldable pair drops and an empty preset is replaced by name; no clips is still refused. Limits: stated cases, not a generated lossy property over arbitrary projects, a shadowed and an excess preset definition drop reported; the override-cap and notation-prefix lossy paths are exercised only where J12's refusals state their exact twins, not asserted as reports | Examples | `json-export.test.ts` |
+
 ### Binary
 
 The encoder and decoder of `docs/binary-format.md`. Randomized checks
@@ -314,6 +335,33 @@ no older version; a version increase owes one, with this golden file
 still loading.
 
 
+## CLI
+
+The shell of [cli.md](cli.md), judged thinly on purpose: the formats it
+wraps carry B1 to B7 and J1 to J13, so what is owed here is that the
+shell agrees with them, states its codes and messages as data, and
+never leaves a file behind a refusal. The whole CLI runs in process
+against an injected in-memory file system; no test shells out, and no
+property is claimed where examples over a small stated space are the
+honest check.
+
+| Id | Proposition | Method | Where |
+| --- | --- | --- | --- |
+| C1 | The hand-written song (`packages/cli/fixtures/hand-written.json`, custom presets only) validates, converts to binary, validates as binary, converts back to JSON that validates, and converts again to the same project, decoded and compared whole, with the second JSON text identical to the first. This is the M1 acceptance sentence executed at the shell, not only in the pure packages. Limits: one song, 4/4, two sections, a `null` override, drums, and custom presets; the generated space is J11 and B1, and a song naming factory presets is C4, not this | Examples | `packages/cli/tests/cli.test.ts` |
+| C2 | Exit codes and streams are the documented ones in every stated case: 0 with help, version, a valid verdict, and a written line on stdout; 1 for invalid JSON at the syntax and semantic layers, a corrupt binary, the wrong format for a command, an unrepresentable project, and what loss cannot repair, with the formats' renderer lines verbatim on stderr and nothing on stdout; 2 for an unknown command, wrong file counts, an unknown or duplicated option, `--lossy` on a command that does not state it, a flag with other arguments, the input stated as the output, and a file that cannot be read or written. Argument parsing is also stated as data: `--` ends options and `--lossy` stands anywhere. Limits: messages asserted by their stated sentences and the musical content in them, not every usage line exact, and the argument space is enumerated by case rather than generated | Examples | `cli.test.ts` |
+| C3 | No refusal writes a file, and no earlier output is touched by one: an invalid song, the wrong format, an unrepresentable project by default, an empty project even with `--lossy`, and a failed write each leave either no file or the earlier bytes themselves. `--lossy` on a nudged placement writes a song that validates and reports the one quantized placement on stderr, and on a representable project reports no changes. The input is refused as the output under another spelling, before it is read. Limits, stated plainly: the in-memory port judges identity by spelling and its write cannot fail partway, so atomicity (a whole file beside the destination, renamed) and inode identity (symlinks and hard links) live in `main.ts`, outside the suite; they were exercised by hand against a real file system when the CLI landed, and CI smoke-tests the runner and a successful round trip on a real file system, neither of which is a check of the failure cases | Examples | `cli.test.ts`; `packages/cli/src/main.ts` for the contract |
+| C4 | The shipped factory catalog is empty, a repository example naming `square-lead` is refused by name as an unknown preset, and the same song is taken whole when a catalog defining the name is injected, so M2 changes what the shell supplies and no command behavior. Limits: one name and one injected preset; nothing here judges the M2 set, which does not exist | Examples | `cli.test.ts` |
+
+CI runs the repository runner (`bin/kvadrat.mjs`, Node type stripping
+plus one import-specifier rewrite) over the hand-written song on a real
+file system, validate and both conversions, which is a smoke test of the
+runner and the shell and not the refusal and identity cases above.
+Nothing here verifies a published or
+installed CLI, Windows paths or rename behavior, a file system that
+fills or dies mid-write, or permissions and ownership of a replaced
+output, which the atomic rename does not preserve. Those are stated
+limits of an M1 checkout tool, and packaging owes its own propositions.
+
 ## Obligations of the slices that come next
 
 Each of these lands with the behavior it verifies, in the same pull
@@ -324,8 +372,6 @@ with a document made false.
 
 | Slice | Propositions owed |
 | --- | --- |
-| JSON export | Round-trip for representable projects: importing the export gives the same arrangement back, placement identifiers excepted because JSON has none, over generated representable projects and not only examples; an unrepresentable project is refused by default with every reason listed, and lossy export reports every change it made, checked against what actually changed; export is deterministic and diff-stable |
-| CLI | Exit codes and messages as data at the shell, no partial output file left behind on failure, `validate` and the conversions agreeing with the pure parsers they wrap |
 | M2 sound engine | DSP bounds: no `NaN`, no infinity, no sample outside the documented range after the master limiter, for any valid project, at more than one sample rate. Determinism: the same project, sample rate, and seed give the same samples, noise included. Silence in, silence out where that should hold. Timing computed from absolute position does not drift over a long song at awkward tempos, swing included. The WAV samples equal the offline render samples, header and frame count exact. None of this establishes that playback in a browser has no dropouts; that is listened to and measured separately |
 | M3 editing UI | Undo and redo over command sequences: undoing an accepted command returns the snapshot before it, redoing returns the one after, a new command after undo discards the redo branch, stated statefully over the same generator shape as S1. Geometry properties where they fit (pixel to tick to pixel, snapping never moving a tick the domain would refuse), autosave loading what it wrote or refusing it by name, and Playwright smoke tests for the paths that matter |
 | M4 loop machine | The scheduler is the one place a model checker may earn its keep, and the decision is taken then, with an ADR either way. The claims are concurrency claims, which example and property tests sample badly: a launch requested at any moment applies at a bar boundary and never tears a bar, a scene switch is atomic across tracks, an edit during playback takes effect at a defined boundary with sounding notes accounted for, and no interleaving of transport, launch, and edit leaves the engine in a state with no next bar. **TLA+ is considered at M4 for exactly this**, against the cheaper alternative of a stateful model in fast-check with generated interleavings; the question is whether the scheduler's state space is small and subtle enough that exhaustive model checking finds what sampling would miss, and whether anyone will keep the model true afterward. A model nobody maintains verifies a scheduler that no longer exists |

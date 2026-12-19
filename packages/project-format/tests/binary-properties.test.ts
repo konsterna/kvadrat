@@ -455,7 +455,7 @@ describe('round-trip identity', () => {
       }),
       { seed: SEED, numRuns: 150 },
     );
-  });
+  }, 30_000);
 
   it('B2: the same project always serializes to the same bytes', async () => {
     await fc.assert(
@@ -468,7 +468,7 @@ describe('round-trip identity', () => {
       }),
       { seed: SEED, numRuns: 60 },
     );
-  });
+  }, 30_000);
 
   it('judges its own generator, so the properties above are about something', async () => {
     const sampled = await fc.sample(projects, { seed: SEED, numRuns: 60 });
@@ -486,7 +486,7 @@ describe('round-trip identity', () => {
         p.presets.some((s) => s.kind === 'occupied' && O.isSome(s.preset.vibrato)),
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   it('B3: every variant code round-trips, enumerated', () => {
     const base = emptyData();
@@ -637,7 +637,7 @@ describe('hostile bytes', () => {
       }),
       { seed: SEED, numRuns: 300 },
     );
-  });
+  }, 30_000);
 
   it('B5: mutated payloads with rebuilt CRCs never throw, and acceptance is judged', async () => {
     // A flipped byte in a file dies at its CRC, so the field parsers
@@ -671,7 +671,7 @@ describe('hostile bytes', () => {
     // Some mutations are another valid song (a tempo, a title letter),
     // so the accepted checks above really ran.
     expect(accepted.length).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it('B5: an unknown optional chunk of any payload is skipped', async () => {
     const base = rightOf(encodeBinaryProject(richProject()));
@@ -682,7 +682,7 @@ describe('hostile bytes', () => {
       }),
       { seed: SEED, numRuns: 50 },
     );
-  });
+  }, 30_000);
 
   it('B6: truncation at every point of a valid file is a clean error', () => {
     const base = rightOf(encodeBinaryProject(richProject()));

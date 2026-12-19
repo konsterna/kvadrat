@@ -89,7 +89,7 @@ describe('bar and beat ticks', () => {
         },
       ),
     );
-  });
+  }, 30_000);
 
   it('barsToTicks is total: invalid counts clamp to the song start', () => {
     const fourFour = rightOrThrow(parseTimeSignature(4, 4));

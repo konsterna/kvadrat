@@ -41,3 +41,10 @@ jobs:
         run: pnpm build
       - name: Check the static export exists
         run: test -f apps/web/out/index.html && grep -q Kvadrat apps/web/out/index.html
+      - name: Run the CLI on the hand-written song
+        run: |
+          node packages/cli/bin/kvadrat.mjs validate packages/cli/fixtures/hand-written.json
+          node packages/cli/bin/kvadrat.mjs json-to-binary packages/cli/fixtures/hand-written.json "$RUNNER_TEMP/song.kvadrat"
+          node packages/cli/bin/kvadrat.mjs validate "$RUNNER_TEMP/song.kvadrat"
+          node packages/cli/bin/kvadrat.mjs binary-to-json "$RUNNER_TEMP/song.kvadrat" "$RUNNER_TEMP/song.json"
+          node packages/cli/bin/kvadrat.mjs validate "$RUNNER_TEMP/song.json"

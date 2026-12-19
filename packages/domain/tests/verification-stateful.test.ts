@@ -597,5 +597,5 @@ describe('S1 to S3: random command sequences', () => {
     expect(new Set(accepted).size).toBeGreaterThanOrEqual(24);
     // A second alone, a few under a parallel suite on a small runner:
     // the timeout is headroom for the runner, not for more runs.
-  }, 20_000);
+  }, 30_000);
 });

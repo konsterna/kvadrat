@@ -1,0 +1,93 @@
+{
+  "clips": {
+    "bass-a": {
+      "bars": 1,
+      "notes": "C3 8n C3 G2 C3 C3 C3 G2 C3"
+    },
+    "drums-a": {
+      "bars": 1,
+      "steps": {
+        "hat": "x.x.x.x.x.x.x.x>",
+        "kick": "x.....x.x.....x.",
+        "snare": "....x.......x..."
+      }
+    },
+    "melody": {
+      "bars": 1,
+      "notes": "C5 4n E5 G5 E5"
+    }
+  },
+  "format": "kvadrat",
+  "key": "C major",
+  "presets": {
+    "my-bass": {
+      "waveform": "triangle"
+    },
+    "my-lead": {
+      "duty": 25,
+      "volumeEnvelope": {
+        "loopStart": 1,
+        "values": [
+          15,
+          12,
+          8
+        ]
+      },
+      "waveform": "pulse"
+    }
+  },
+  "sections": [
+    {
+      "bars": 2,
+      "chords": [
+        "C",
+        "G"
+      ],
+      "clips": {
+        "lead": "melody"
+      },
+      "name": "intro"
+    },
+    {
+      "bars": 4,
+      "chords": [
+        "C",
+        "F . G .",
+        "C",
+        "G"
+      ],
+      "clips": {
+        "bass": "bass-a",
+        "drums": "drums-a",
+        "lead": "melody"
+      },
+      "name": "main",
+      "overrides": [
+        {
+          "bar": 4,
+          "clip": null,
+          "track": "lead"
+        }
+      ]
+    }
+  ],
+  "tempo": 132,
+  "title": "Hand Written",
+  "tracks": [
+    {
+      "id": "lead",
+      "preset": "my-lead",
+      "role": "lead"
+    },
+    {
+      "id": "bass",
+      "preset": "my-bass",
+      "role": "bass"
+    },
+    {
+      "id": "drums",
+      "role": "drums"
+    }
+  ],
+  "version": 1
+}

@@ -272,7 +272,7 @@ describe('resolveTimeline placements', () => {
         },
       ),
     );
-  });
+  }, 30_000);
 });
 
 describe('resolveChords', () => {

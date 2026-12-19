@@ -30,6 +30,13 @@ export default tseslint.config(
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
   {
+    // Plain JavaScript runners (the CLI bin) stand outside the TypeScript
+    // project, so type-aware rules have no types to judge them by. The
+    // untyped recommended rules still apply; behavior lives in typed code.
+    files: ['**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+  {
     files: ['**/*.ts', '**/*.tsx'],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },

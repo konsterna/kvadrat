@@ -6,21 +6,25 @@ that AI agents can compose for it through a validated JSON format.
 The name comes from the Russian word for a square, after the square wave
 at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
-## Status: pre-release, M1 in progress
+## Status: pre-release, M1 implemented
 
 There is no sequencer yet.
 
 Kvadrat is currently at **M1, the domain model and project formats,
-which is in progress**: the domain model is being built on the M0
+implemented and done when CI is green on it**, on the M0
 repository foundation of a pnpm monorepo, strict TypeScript and test
 tooling, CI, contributor and AI-agent rules, specifications, and
 architecture decision records, plus a minimal static landing page. It
-does not yet make sound or edit songs. The JSON import parser and the
-binary project format exist as tested pure packages — a song in the
-composition format validates and expands into the domain model, and a
-project encodes to `.kvadrat` bytes and back exactly — but there is no
-editing UI, CLI, or JSON export yet, so nothing a user can run reads
-or writes a song.
+does not yet make sound or edit songs. The domain model, the JSON import
+parser, JSON export, and the binary project format exist as tested pure
+packages — a song in the composition format validates and expands into
+the domain model, a project encodes to `.kvadrat` bytes and back
+exactly, and JSON export folds a representable project back to the
+composition format or refuses it by name — and the CLI runs all of it
+headlessly (`pnpm kvadrat --help`, [docs/cli.md](docs/cli.md)). Until the
+M2 factory presets exist, a JSON song must define the presets it names
+as custom presets. There is no editing UI yet, so a song the CLI
+converts cannot be heard in Kvadrat.
 
 Everything described below under "What it will be" is planned work, not
 an existing feature. This README will be updated as each milestone is
@@ -77,7 +81,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
-| M1 | Domain model, binary and JSON formats, validator CLI | In progress |
+| M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | Planned |
 | M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | Planned |
 | M4 | Loop machine: quantized clip and scene launching | Planned |
@@ -101,6 +105,7 @@ docs/
   specification.md     Planned product specification
   MILESTONES.md        Milestones and acceptance criteria
   verification.md      Propositions, checks, and their honest limits
+  cli.md               The validator and converter CLI
   adr/                 Architecture decision records
 .agents/skills/        Task skills for AI agents and contributors
 AGENTS.md              Canonical contributor and AI-agent rules
@@ -121,6 +126,7 @@ bypass the supply-chain settings in `.npmrc` (exact versions and a
 ```sh
 pnpm install   # install exact, lockfile-pinned dependencies
 pnpm dev       # run the web app locally
+pnpm kvadrat   # validate and convert project files (docs/cli.md)
 pnpm verify    # typecheck, lint, tests, coverage, guards, and build
 pnpm build     # produce the static build
 ```
