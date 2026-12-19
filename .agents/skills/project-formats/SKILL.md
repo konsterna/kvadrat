@@ -40,9 +40,19 @@ of internal structures.
 
 ## Binary format
 
-- Magic number, format version, little-endian chunks, CRC, unknown
-  chunks skipped by length. Chunk order rules, if any, are documented
-  and tested.
+- The format exists and is specified in
+  [docs/binary-format.md](../../../docs/binary-format.md), with the
+  decisions in ADR 0013: magic, a format version and a required reader
+  version, little-endian chunks in any order before TAIL, CRC-32 over
+  the header and every chunk, WTF-8 strings, and a criticality flag.
+  An unknown optional chunk is skipped by length and an unknown
+  critical one refused by name. Optional means ignoring and dropping
+  it leaves the same song; data that changes the song is critical and
+  raises the required version, a known chunk's fields change only with
+  a new payload version, and a raised limit raises the required
+  version of any file that needs it. Section 8 of the specification is
+  the rule set, with v2 samples as the worked example; follow it
+  rather than inventing a compatibility story per change.
 - Every length and offset from the file is untrusted. Check it against
   the remaining bytes before reading. Truncation at any point is a clean
   error, never an exception or a partial project.
@@ -51,7 +61,9 @@ of internal structures.
   No timestamps, map iteration order, or random IDs in the output unless
   the specification says so.
 - Keep golden files for each released format version. Loading them is a
-  test that never gets deleted.
+  test that never gets deleted. Binary fixtures are stored as base64
+  text (`.b64`, wrapped at 64 columns), never as raw binary files;
+  tests decode the text before use.
 
 ## JSON composition language
 
@@ -122,9 +134,12 @@ of internal structures.
   landing inside the domain propositions and schema/parser agreement
   executed against the schema itself, JSON round-trip for
   representable projects with refusal and lossy reporting checked against what actually changed,
-  and binary round-trip identity with byte fuzzing (arbitrary bytes,
-  truncation at every point, single-byte corruption never loading as a
-  different song silently, unknown chunks, limits before allocation).
+  and binary round-trip identity with byte fuzzing, landed as B1 to B7
+  (generated projects, exhaustive codes, maximum counts, arbitrary
+  and CRC-rebuilt mutated bytes, truncation at every point,
+  single-byte corruption at every byte, unknown chunks, limits before
+  allocation, and the version 1 golden file). A format change extends
+  those propositions and keeps every golden file loading.
   Fuzzing establishes that a parser does not throw or hang, not that
   it accepts exactly the right documents; the acceptance oracles and
   generated-valid-input properties speak to that, so a slice needs

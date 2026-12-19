@@ -2,8 +2,9 @@
 
 Status: planned product, adopted 2026-12-19. **M1 is in progress and
 the domain model is being built, on the M0 repository foundation and a
-minimal static landing page. No editing UI, sound engine, or JSON
-import or export exists yet.** This specification describes what
+minimal static landing page. The JSON import parser and the binary
+project format exist as tested pure packages; no editing UI, sound
+engine, CLI, or JSON export exists yet.** This specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
 Where a detail is not yet
 decided, this document says so rather than inventing it.
@@ -220,8 +221,14 @@ by length, strict parser returning errors as data, explicit limits,
 deterministic writing, golden files per released version, and tested
 migrations. The binary is canonical and exact, so it stores placements
 as they are, tick starts, offsets, and lengths included. See
-[ADR 0003](adr/0003-custom-chunked-binary-format.md). The byte-level
-specification is written in M1 and published with v1.0.0.
+[ADR 0003](adr/0003-custom-chunked-binary-format.md) and
+[ADR 0013](adr/0013-binary-layout-versioning-and-strings.md). The
+byte-level specification is [binary-format.md](binary-format.md),
+implemented in M1 as a pure encoder and decoder and published with
+v1.0.0; a header states a format version and a required reader
+version, and a chunk states whether the song can be read without it,
+so an old reader skips what is safely ignorable and refuses what is
+not, by name.
 
 ### JSON
 
@@ -243,8 +250,8 @@ and export folds placements back only when they are representable
 that way. JSON is composition-level; the binary project is canonical
 and exact, export refuses unrepresentable data by default rather
 than losing it silently, and loss happens only on explicit request.
-The parser, import, export, and CLI are still M1 work and do not
-exist yet.
+The parser and import exist; export and the CLI are still M1 work and
+do not exist yet.
 
 ### CLI
 

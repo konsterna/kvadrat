@@ -15,11 +15,12 @@ which is in progress**: the domain model is being built on the M0
 repository foundation of a pnpm monorepo, strict TypeScript and test
 tooling, CI, contributor and AI-agent rules, specifications, and
 architecture decision records, plus a minimal static landing page. It
-does not yet make sound or edit songs. The JSON import parser exists
-as a tested pure package — a song in the composition format validates
-and expands into the domain model — but there is no editing UI, CLI,
-JSON export, or binary project file yet, so nothing a user can run
-reads or writes a song.
+does not yet make sound or edit songs. The JSON import parser and the
+binary project format exist as tested pure packages — a song in the
+composition format validates and expands into the domain model, and a
+project encodes to `.kvadrat` bytes and back exactly — but there is no
+editing UI, CLI, or JSON export yet, so nothing a user can run reads
+or writes a song.
 
 Everything described below under "What it will be" is planned work, not
 an existing feature. This README will be updated as each milestone is

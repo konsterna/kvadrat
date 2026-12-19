@@ -5,7 +5,7 @@ exists in `packages/project-format`: the syntax, structural, and semantic
 layers of sections 8 and 9, the notation of sections 2, 4, 5, and 6, the
 error model of section 10, and the import expansion of section 11, tested
 against the shared fixtures and fuzzed ([ADR 0012](adr/0012-hand-written-json-parser.md)).
-**The CLI, JSON export, and the binary format do not exist yet**, and the
+**The CLI and JSON export do not exist yet**; the binary format does ([binary-format.md](binary-format.md)), and the
 64 factory presets are M2, so import takes the factory catalog as an
 injected argument rather than knowing their names. This document and the
 [JSON Schema](../packages/project-format/schema/kvadrat-song.schema.json)
@@ -549,7 +549,10 @@ reader reads old versions through a tested migration. An old reader
 meeting a newer version fails with a "made by a newer version" error
 naming both versions. Existing fields and notation are never
 reinterpreted. Golden fixtures for every released version are kept and
-never deleted.
+never deleted. The binary header states a required reader version
+besides the shared format version, because chunks can be skipped and
+JSON fields cannot ([binary-format.md](binary-format.md) section 8);
+JSON has no such field and no skipping to offer.
 
 ## 13. Deliberately not in version 1
 

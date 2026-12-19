@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is in progress and the domain model is being built; the JSON import parser exists as a tested pure package, and no editing UI, sound engine, CLI, JSON export, or binary format exists yet. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is in progress and the domain model is being built; the JSON import parser and the binary project format exist as tested pure packages, and no editing UI, sound engine, CLI, or JSON export exists yet. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser, not when its code merely exists.
 
 ## Product in one line
 
@@ -24,7 +24,7 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 - Domain: song, tempo, time signature, key, swing, sections, chord progression, 8 tracks with roles, reusable clips, arrangement placements, loop scenes, 256 preset slots, mixer settings.
 - Free clip placement is the canonical arrangement ([ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md)): a placement has a unique id, track, clip, absolute tick start, offset into the clip, and played length, with no looping inside a placement, no overlap on a track, and every placement inside the song. Sections are markers (name, bars, chord lane per beat) tiling the song; inserting or removing one does not shift placements in v1. Scenes assign a clip per track.
 - Time is normalized to ticks (PPQ 480) internally and expressed in bars and beats in JSON. The domain allows any tick; snapping is a UI concern.
-- Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data. The binary is canonical and stores placements exactly.
+- Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data. The binary is canonical and stores placements exactly. Specified in [binary-format.md](binary-format.md) and implemented as a pure encoder and decoder with a version 1 golden file; no shell saves or opens one yet, and the format is not frozen by a release until v1.0.0.
 - JSON as the AI composition language: public JSON Schema, import, export, and validation with actionable error messages. JSON keeps section base clips and per-bar overrides as an authoring shorthand; import expands them into placements exactly, and export folds placements back only when representable, refusing by default otherwise and losing data only on explicit request.
 - CLI: `validate`, `json-to-binary`, `binary-to-json`.
 - Acceptance: binary and JSON round-trip property tests pass; a hand-written JSON song validates, converts, and loads back identically.
@@ -79,7 +79,7 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 
 - User-imported drum samples, embedded in the binary project file so a project stays portable.
 - Kit editor: assign samples to drum sounds, trim, gain, and pan.
-- The JSON format gains sample references without breaking v1 projects; the binary format version is raised with a tested migration from v1.
+- The JSON format gains sample references without breaking v1 projects; the binary format version is raised with a tested migration from v1. Samples go in new chunks under the compatibility rules of [binary-format.md](binary-format.md) section 8: a project whose kit references them states them critical and requires a v2 reader, so a v1 reader refuses it by name rather than playing a different song, and only sample data a project genuinely does not need may be optional.
 
 ## Later, uncommitted
 
