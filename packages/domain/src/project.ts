@@ -36,6 +36,7 @@ import type {
   Velocity,
 } from './primitives.js';
 import {
+  codePointLength,
   parseBarCount,
   parseIdentifier,
   parsePresetSlot,
@@ -262,14 +263,17 @@ const firstError = (checks: readonly Option<DomainError>[]): Option<DomainError>
 
 /**
  * A text field that must say something, within its length. Length is
- * counted in UTF-16 code units, as the JSON schema counts it.
+ * counted in Unicode code points ({@link codePointLength}), as JSON
+ * Schema counts it, so the domain and the schema refuse the same title.
  */
-const requiredTextError = (field: string, value: string, max: number): Option<DomainError> =>
-  value.length === 0
+const requiredTextError = (field: string, value: string, max: number): Option<DomainError> => {
+  const length = codePointLength(value);
+  return length === 0
     ? O.some({ kind: 'empty', field })
-    : value.length > max
-      ? O.some({ kind: 'too-long', field, length: value.length, max })
+    : length > max
+      ? O.some({ kind: 'too-long', field, length, max })
       : O.none;
+};
 
 /**
  * An optional text field: absent is fine, present must say something.
@@ -608,11 +612,12 @@ const projectErrorUnderLegalMeter = (data: ProjectData): Option<DomainError> =>
     optionalTextError('author', data.author, 120),
     pipe(
       data.comment,
-      O.chain((comment) =>
-        comment.length > 2000
-          ? O.some({ kind: 'too-long', field: 'comment', length: comment.length, max: 2000 })
-          : O.none,
-      ),
+      O.chain((comment) => {
+        const length = codePointLength(comment);
+        return length > 2000
+          ? O.some({ kind: 'too-long', field: 'comment', length, max: 2000 })
+          : O.none;
+      }),
     ),
     tracksError(data),
     data.presets.length === PRESET_SLOT_COUNT

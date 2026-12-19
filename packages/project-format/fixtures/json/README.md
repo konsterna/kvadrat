@@ -29,7 +29,11 @@ that stops agreeing with any of them is a bug in one of them.
   drum track. The M1 import parser executes all of these: the valid
   fixtures parse to projects with musical assertions, and each invalid
   fixture fails with its exact expected message, in
-  `tests/json-song-fixtures.test.ts`.
+  `tests/json-song-fixtures.test.ts`. The schema itself executes them
+  too, in `tests/json-schema.test.ts`: valid accepted by both,
+  invalid-schema refused by the schema and by the parser at some layer
+  (the unsupported version is the parser's semantic gate), and
+  invalid-semantic accepted by the schema and refused semantically.
 
 Each invalid fixture breaks exactly one rule, so a test failure names
 the rule that moved.

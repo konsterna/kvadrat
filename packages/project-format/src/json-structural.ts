@@ -27,6 +27,7 @@ import type {
   Tempo,
 } from '@kvadrat/domain/primitives';
 import {
+  codePointLength,
   isBarCount,
   isBarNumber,
   isIdentifier,
@@ -283,8 +284,10 @@ const arrayOf = <Value>(
 };
 
 /**
- * A string within a length, counted in UTF-16 code units as the schema
- * counts it.
+ * A string within a length, counted in Unicode code points, as JSON
+ * Schema `minLength` and `maxLength` count it and as the domain counts
+ * its own text limits. JavaScript's `.length` would count an
+ * astral-plane character twice and refuse a title the schema accepts.
  */
 const boundedString =
   (min: number, max: number) =>
@@ -294,9 +297,10 @@ const boundedString =
         structuralError(path, { kind: 'wrong-type', expected: 'a string', found: jsonTypeName(value) }),
       );
     }
-    return value.length >= min && value.length <= max
+    const length = codePointLength(value);
+    return length >= min && length <= max
       ? E.right(value)
-      : fail(structuralError(path, { kind: 'string-length', length: value.length, min, max }));
+      : fail(structuralError(path, { kind: 'string-length', length, min, max }));
   };
 
 /**
@@ -913,8 +917,8 @@ const effects = (path: ErrorPath, value: unknown): R<Effects> => {
 };
 
 const ROOT_FIELDS: readonly string[] = [
-  'format', 'version', 'title', 'author', 'comment', 'tempo', 'timeSignature', 'key', 'swing',
-  'drumKit', 'tracks', 'presets', 'clips', 'sections', 'scenes', 'effects',
+  '$schema', 'format', 'version', 'title', 'author', 'comment', 'tempo', 'timeSignature', 'key',
+  'swing', 'drumKit', 'tracks', 'presets', 'clips', 'sections', 'scenes', 'effects',
 ];
 
 /**
@@ -966,6 +970,10 @@ export const parseSongDocument = (
       throw new Error('A refused format gate built a document');
     });
   }
+  // An editor hint pointing at the schema: judged as the schema states
+  // it, then ignored, because which schema an editor fetched is not
+  // part of the song.
+  const editorHint = optional('', record, '$schema', boundedString(0, 512));
   const title = required('', record, 'title', boundedString(1, 120));
   const author = optional('', record, 'author', boundedString(1, 120));
   const comment = optional('', record, 'comment', boundedString(0, 2000));
@@ -1005,8 +1013,8 @@ export const parseSongDocument = (
     [
       ...unknownFields('', record, ROOT_FIELDS),
       ...errorsOf(
-        title, author, comment, tempo, timeSignature, key, swing, drumKit, tracks, presets,
-        clips, sections, scenes, statedEffects,
+        editorHint, title, author, comment, tempo, timeSignature, key, swing, drumKit, tracks,
+        presets, clips, sections, scenes, statedEffects,
       ),
     ],
     () => ({

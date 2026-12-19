@@ -101,8 +101,9 @@ this file never describes either as existing.
   request. Anything too slow for that (mutation testing, a long fuzz
   campaign) is scheduled and named as such, never quietly dropped.
 - No new dependency for verification without the usual justification.
-  fast-check is already here and covers properties, fuzz-shaped
-  generators, and sequences.
+  fast-check covers properties, fuzz-shaped generators, and sequences;
+  ajv, development-only, executes the public schema (J8 to J10, with
+  its justification there).
 
 ## Types
 
@@ -246,9 +247,29 @@ across events, and the boundary cases the generators above do not reach.
 | J2 | Anything J1 or J4 accepts revalidates whole through `createProject` and, independently of the parser, has eight tracks and 256 preset slots, unique placement ids, every placement positive, inside its clip and the song, and non-overlapping on its track, and a timeline whose event starts are sorted and inside the song. Limit: `createProject` is the domain judging itself, and the independent checks are placement and timeline checks, not the whole of P1: chord states, section tiling, and exactly which events sound are not re-derived for imported songs | Property, inside J1 and J4 | `json-fuzz.test.ts`, `judged` |
 | J3 | The hand-written syntax scanner agrees with the engine: a generated JSON object, stringified, parses to exactly what `JSON.parse` reads. Limits, stated plainly: one direction only (valid documents the generator can stringify; no claim that the scanner refuses everything `JSON.parse` refuses), at most eight keys of at most twelve characters, values to depth four, and no duplicate keys, byte order marks, or hand-spelled escapes or numbers, which are example-tested instead | Property, 200 runs | `json-fuzz.test.ts`; `json-syntax.test.ts` for the examples |
 | J4 | Generated arrangement expansion matches an oracle written bar by bar from the specification, in a different shape from the span arithmetic: every bar sounds the base clip at the clip position repetition alone would have reached (the resume rule), the one-bar fill, or nothing for a `null` override, with truncation where the clip does not divide the section. Limits: one section, one track with a base clip, at most one override of one bar, sections of 1 to 16 bars, clips of 1 to 5, and 4/4 only. Multi-section, multi-track, multi-override, and odd-meter expansion are example and fixture tests (7/8 included), not generated | Property, 200 runs | `json-fuzz.test.ts`, "generated valid arrangements"; `json-song.test.ts`, `json-song-fixtures.test.ts` |
-| J5 | The shared fixtures run against the parser: three valid songs parse to projects with musical assertions, and nine invalid-schema and seven invalid-semantic fixtures, each breaking one rule, fail with their exact expected message. **No schema validator is executed in CI**, so schema/parser agreement rests on these shared fixtures and review alone: a constraint with no fixture can drift between the schema and the structural parser without any check failing. Executing a validator is a maintainer decision still pending, because it means a new dependency ([ADR 0012](adr/0012-hand-written-json-parser.md)); until it is taken, this file does not claim the schema itself verified | Examples | `json-song-fixtures.test.ts`, `packages/project-format/fixtures/json/` |
+| J5 | The shared fixtures run against the parser: three valid songs parse to projects with musical assertions, and nine invalid-schema and seven invalid-semantic fixtures, each breaking one rule, fail with their exact expected message. The same fixtures now run against the schema itself (J8), so this row is the messages, not the agreement | Examples | `json-song-fixtures.test.ts`, `packages/project-format/fixtures/json/` |
 | J6 | Determinism, one case: a stated song and the same song with its top-level keys reversed import to the same project, clips sorted by name and placement ids `p-1`, `p-2` in expansion order; text and value entry points agree on one stated song. Not a property over generated songs, and nested key order is not permuted | Example | `json-song.test.ts` |
 | J7 | Limits are judged before large data is built, as unit tests of the refusal: a file over 4 MiB refused before decoding, nesting deeper than 64 levels, and counts over the track, clip, notation-length, and override limits. Nothing is timed and no allocation is measured, so "fails fast" is the design and the error, not a measured bound; a value handed to the value entry point was already allocated by its caller | Examples | `json-syntax.test.ts`, `json-song.test.ts` |
+
+| J8 | The schema itself is a valid draft 2020-12 schema, judged against the metaschema, and all 19 shared fixtures run through both judges, directory-driven with the counts asserted so a fixture cannot vanish quietly: valid fixtures are accepted by both, invalid-schema fixtures are refused by the schema and by the parser at some layer, and invalid-semantic fixtures are accepted by the schema and refused semantically. Layer placement is stated, not smoothed over: `unsupported-version` is the one invalid-schema fixture the parser refuses semantically, because the schema can only state a constant where the parser names both versions | Examples, executed schema | `json-schema.test.ts` |
+| J9 | Single-rule boundary probes agree, layer included: an editor `$schema` hint accepted, ignored (the same project, not merely an accepted one), and judged at 512 code points; title, section name, and comment at and past their limits in astral-plane characters; tempo and swing ends; meter patterns; unknown fields at the root, on a track, and on a clip; and the two named layer differences, a newer version and a 33-slot chord bar (past the schema pattern, a semantic count to the parser), refused by both. The domain counts a title in code points at the same boundary. These probes are the regression tests for the drift J8 to J10 found on their first run: the parser refused `$schema` as an unknown field, and parser and domain both counted string lengths in UTF-16 code units where JSON Schema counts code points, under a comment claiming the schema did the same | Examples | `json-schema.test.ts`, "single-rule probes" |
+| J10 | Over mutated valid songs, (a) everything the schema accepts, the parser either accepts or refuses with no structural error, and (b) everything the parser accepts, the schema accepts. A structural refusal is a refusal carrying at least one structural error. The converse of (a) is deliberately not claimed: the version gate and the chord-slot count are semantic in the parser and structural in the schema, so "schema refuses implies the parser refuses structurally" is false by design, while acceptance agrees. The generator is judged in the test: both judges accept and refuse, and the parser refuses at both layers, above stated floors. Limits: one mutation per document from stated pools around a minimal song, so combinations, large counts beyond a 33rd scene, deep nesting, and the syntax layer (documents are already values) are not generated here; J1 fuzzes those against the parser alone. ajv and the JavaScript regular-expression engine both judges share are trusted, not verified, and the factory catalog is the test catalog | Property, 300 runs, seed `20261219` | `json-schema.test.ts`, "mutated songs" |
+
+The schema is executed by ajv, adopted 2026-12-20 as a root
+development dependency only; no production code imports it, and the
+parser's errors stay hand-written (ADR 0012). Justification, as
+[AGENTS.md](../AGENTS.md) requires: ajv 8.20.0 is a draft 2020-12 JSON
+Schema validator, which neither the standard library nor fast-check
+provides, and hand-writing a second validator to check the first
+statement of the contract would share its author's misreading. It is
+MIT licensed, the long-established validator in this ecosystem, about
+1.0 MB unpacked with four dependencies, pinned exactly like everything
+else, and it reaches no static page. It runs strict, with two of ajv's
+schema-style checks off for reasons stated in the test: `strictRequired`
+and `strictTypes` demand properties and types repeated inside
+conditionals and `allOf` refinements that state them once, which is
+valid draft 2020-12 and the clearer schema. Nothing is coerced,
+defaulted, or removed.
 
 ## Obligations of the slices that come next
 
@@ -260,7 +281,6 @@ with a document made false.
 
 | Slice | Propositions owed |
 | --- | --- |
-| Schema validator in CI | Pending a maintainer decision (J5): if one is adopted, the shared fixtures run against the schema itself as well as the parser, and a document one accepts structurally and the other refuses is a bug with a fixture. If it is declined, the decision and the residual drift risk are recorded, and J5 stays as stated |
 | JSON export | Round-trip for representable projects: importing the export gives the same arrangement back, placement identifiers excepted because JSON has none, over generated representable projects and not only examples; an unrepresentable project is refused by default with every reason listed, and lossy export reports every change it made, checked against what actually changed; export is deterministic and diff-stable |
 | Binary | Round-trip identity: a project to bytes to a project is the same project, over generated projects including the awkward ones (empty, maximum counts, odd meters, any-tick placements, empty and occupied preset slots); the same project always serializes to the same bytes. Byte fuzzing: arbitrary bytes never throw or hang, truncation at every point of a valid file is a clean error, single-byte corruption is caught by CRC or refused as data and never loads as a different song silently, unknown chunks are skipped by length, and limits are enforced before allocation so a hostile length fails fast. Golden files for every released version |
 | CLI | Exit codes and messages as data at the shell, no partial output file left behind on failure, `validate` and the conversions agreeing with the pure parsers they wrap |

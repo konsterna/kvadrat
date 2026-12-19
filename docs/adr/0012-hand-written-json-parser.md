@@ -60,9 +60,17 @@ layer, rendered to the section 10 standard and tested exactly. The schema
 stays the public structural contract for editors and agents; shared valid
 and invalid fixtures, each breaking one rule, state what schema, parser,
 and specification must agree on, and a change to one moves all three in
-the same pull request. The fixtures are executed against the parser; no
-schema validator runs in CI yet, and adopting one is a pending maintainer
-decision (docs/verification.md, J5).
+the same pull request. The drift insurance is executed, not promised:
+ajv runs the schema in CI as a development dependency only, against
+every fixture, single-rule boundary probes, and a mutated-song
+property (docs/verification.md, J8 to J10). Its first run found real
+drift, which is the argument for it in one sentence: the parser refused
+the schema's optional `$schema` editor hint as an unknown field, and
+the parser and the domain both counted string lengths in UTF-16 code
+units where JSON Schema counts Unicode code points, under a comment
+claiming the schema counted as they did. Both are fixed, with the
+probes kept as regression tests, and text limits are code points
+everywhere now.
 
 Two boundaries are decided with it. The factory preset catalog is
 injected, in slot order, because the 64 factory presets are M2 and the
@@ -78,15 +86,23 @@ imports to the same project.
   message is a translated schema keyword.
 - No dependency enters the pure packages for this, so no validator's
   size, code generation, or `eval`-shaped compilation reaches a static
-  page, and the supply-chain surface does not grow.
-- The schema and the structural parser can drift, and only the fixtures
-  and review catch it. A constraint added to one without the other is a
-  bug the fixture for that rule exists to expose; rules with no fixture
-  are the residual risk, stated plainly.
+  page. ajv is a development dependency of the tests alone (MIT, about
+  1.0 MB unpacked, four dependencies, pinned exactly), so the
+  supply-chain surface grows by one test-only validator, stated rather
+  than hidden.
+- The schema and the structural parser can drift, and the executed
+  schema catches what its fixtures, probes, and mutation pools reach,
+  which on the first run was already two real disagreements. A
+  constraint added to one without the other is a bug; a constraint no
+  fixture, probe, or mutation states is the residual risk, and J10
+  states what its generator cannot produce.
 - The version rule is judged before the shape, so a newer file is refused
   naming both versions instead of field by field. The schema can only
   state a constant there; acceptance agrees, the layer and the message
-  are the parser's.
+  are the parser's. A chord bar past 32 slots is the same shape: past
+  the schema pattern, a semantic count against the meter to the parser.
+  The agreement property is worded around both, never as
+  layer-for-layer identity.
 - Hand-written grammar code is fuzzed against the engine: generated JSON
   objects must parse to what `JSON.parse` reads, and arbitrary strings,
   bytes, values, and mutated fixtures must return `Either`, never throw.

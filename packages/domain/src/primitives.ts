@@ -101,6 +101,18 @@ export type Pitch = Branded<number, 'Pitch'>;
 export type Identifier = Branded<string, 'Identifier'>;
 
 /**
+ * The length of a text in Unicode code points, which is how every text
+ * limit in this project is counted: a title of 120 characters is 120
+ * characters whatever script or symbol they are. JavaScript's `.length`
+ * counts UTF-16 code units instead, so an astral-plane character counts
+ * twice there and once here; JSON Schema `maxLength` counts code points,
+ * and the domain, the parser, and the schema must refuse the same title.
+ * Code points are not grapheme clusters: a letter and its combining mark
+ * are two, as the schema counts them.
+ */
+export const codePointLength = (text: string): number => Array.from(text).length;
+
+/**
  * Whether a number is a safe integer inside an inclusive range. Safe,
  * not merely integral, so tick arithmetic can never lose whole ticks.
  */

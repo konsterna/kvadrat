@@ -65,6 +65,17 @@ default. Unknown fields are errors everywhere.
 | `scenes` | up to 32 Loop mode scenes | absent |
 | `effects` | send delay and reverb settings | section 7 |
 
+An optional `$schema` string, at most 512 characters, may point an
+editor at the schema. The parser judges its type and length and then
+ignores it: which schema an editor fetched is not part of the song.
+
+Every string length in this format counts Unicode code points, as JSON
+Schema `minLength` and `maxLength` do: a 120-character title is 120
+characters whatever script or symbol they are, and an astral-plane
+character is one, not the two UTF-16 code units JavaScript's `.length`
+reports. Code points are not grapheme clusters, so a letter and its
+combining mark are two. The domain counts its text limits the same way.
+
 Identifiers (track ids, clip names, preset names) match
 `[a-z][a-z0-9-]{0,31}`: lowercase, hyphenated, at most 32 characters.
 
@@ -351,11 +362,14 @@ Validation has three layers, and error messages say which layer failed.
    bar adds up to.
 
 A schema that accepts what the parser rejects structurally, or the
-reverse, is a bug. The shared valid and invalid fixtures are executed
-against the parser; no schema validator runs in CI yet, so agreement
-for a constraint with no fixture rests on review, and adopting a
-validator is a pending maintainer decision. See
-[verification.md](verification.md), J5.
+reverse, is a bug. The schema is executed in CI (ajv, development-only)
+against every shared fixture, single-rule boundary probes, and mutated
+songs: everything the schema accepts, the parser accepts or refuses
+for a whole-song reason, and everything the parser accepts, the schema
+accepts. Two layer placements differ by design and acceptance still
+agrees: the version constant against the parser's semantic gate, and a
+chord bar past the pattern's 32 slots against its semantic slot count.
+See [verification.md](verification.md), J8 to J10.
 
 ## 9. Semantic rules
 

@@ -324,8 +324,6 @@ types prove only what they encode.
   it.
 - The obligations already owed by later slices are listed in
   `docs/verification.md` and land with the behavior, not after it:
-  a schema validator executed in CI if the maintainer adopts one
-  (schema/parser agreement rests on shared fixtures until then),
   JSON round-trip
   for representable projects plus refusal and lossy reporting, binary
   round-trip identity with byte fuzzing (arbitrary bytes, truncation
