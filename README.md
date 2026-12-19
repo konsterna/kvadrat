@@ -1,0 +1,131 @@
+# Kvadrat
+
+An 8-track hybrid DAW for 8-bit chiptune pop in the browser, designed so
+that AI agents can compose for it through a validated JSON format.
+
+The name comes from the Russian word for a square, after the square wave
+at the core of the sound. The Latin spelling, Kvadrat, is canonical.
+
+## Status: pre-release, M0 foundation only
+
+There is no sequencer yet.
+
+Kvadrat is currently at **M0, the repository foundation**: a pnpm
+monorepo, strict TypeScript and test tooling, CI, contributor and
+AI-agent rules, specifications, and architecture decision records, plus a
+minimal static landing page. It does not yet make sound, edit songs, or
+read or write project files.
+
+Everything described below under "What it will be" is planned work, not
+an existing feature. This README will be updated as each milestone is
+actually verified in CI and in a real browser. Please do not rely on
+Kvadrat for music production yet, and please do not file bug reports
+against planned features.
+
+## What it will be
+
+The planned v1.0.0 is a usable static web page combining:
+
+- **Arrange mode** — an 8-track arrangement timeline with section and
+  chord lanes and reusable clips placed along the song.
+- **Edit mode** — a piano roll for chip tracks and a step sequencer for
+  the drum track, plus a preset browser and envelope editor.
+- **Loop mode** — a loop-machine performance view that launches the same
+  clips and scenes, quantized to the bar. There is one project model,
+  not a separate loop project.
+- **A rhythm-machine drum track** — drums occupy one of the eight
+  tracks. Two built-in kits are planned, sampled acoustic and
+  synthesized electronic, with identical sound layouts so switching kits
+  never changes the pattern.
+- **Chip sound** — pulse waves with selectable duty, stepped triangle,
+  LFSR noise, and 4-bit volume quantization, with 256 instrument preset
+  slots of which 64 are built-in factory presets.
+- **Mixer and effects** — volume, pan, mute, and solo per track; send
+  delay and reverb; a master limiter.
+- **Three formats** — a custom chunked binary project file
+  (`.kvadrat`), a JSON format with a public JSON Schema, import, export,
+  and validation, and WAV export rendered from the same DSP as playback.
+- **AI composition as a first-class path** — JSON is not only an export.
+  An AI agent (or a person) should be able to write a song as JSON,
+  validate it with actionable error messages, fix it, and import it.
+
+No vocal or audio-recording track is planned. User-imported samples are
+planned for v2.0.0, not v1.
+
+The full planned scope, including what is explicitly out of v1.0.0, is in
+[docs/specification.md](docs/specification.md) and
+[docs/MILESTONES.md](docs/MILESTONES.md).
+
+## Milestones
+
+No dates are committed. A milestone is done when its acceptance criteria
+pass in CI and in the real browser, not when its code merely exists.
+
+| Milestone | Scope | Status |
+| --- | --- | --- |
+| M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
+| M1 | Domain model, binary and JSON formats, validator CLI | Planned |
+| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | Planned |
+| M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | Planned |
+| M4 | Loop machine: quantized clip and scene launching | Planned |
+| M5 | v1.0.0 release: demo song, guides, static deployment, audit | Planned |
+| v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |
+| v2.0.0 | User-imported samples embedded in the project file | Planned |
+
+See [docs/MILESTONES.md](docs/MILESTONES.md) for acceptance criteria.
+
+## Repository layout
+
+```text
+apps/
+  web/                 Next.js static-export web app (imperative shell)
+packages/
+  domain/              Pure domain model and commands
+  audio-core/          Pure DSP and rendering
+  project-format/      Binary and JSON formats, schema, validation
+  cli/                 Command-line shell over the pure packages
+docs/
+  specification.md     Planned product specification
+  MILESTONES.md        Milestones and acceptance criteria
+  adr/                 Architecture decision records
+.agents/skills/        Task skills for AI agents and contributors
+AGENTS.md              Canonical contributor and AI-agent rules
+```
+
+The pure packages (`domain`, `audio-core`, `project-format`) must not
+depend on React, Next.js, the DOM, or Node I/O. The web app and the CLI
+are thin imperative shells around them. See
+[AGENTS.md](AGENTS.md) and the [ADRs](docs/adr/README.md) for the
+boundaries and the reasoning.
+
+## Development
+
+Use pnpm only. Do not use npm, yarn, bun, or `pnpm dlx`, and do not
+bypass the supply-chain settings in `.npmrc` (exact versions and a
+7-day minimum release age among them).
+
+```sh
+pnpm install   # install exact, lockfile-pinned dependencies
+pnpm dev       # run the web app locally
+pnpm verify    # typecheck, lint, tests, coverage, guards, and build
+pnpm build     # produce the static build
+```
+
+`pnpm verify` must pass before a change is called done. At M0 the web
+app is only a minimal landing page, so `pnpm dev` and `pnpm build`
+demonstrate the foundation, not a sequencer.
+
+## Contributing
+
+Start with [AGENTS.md](AGENTS.md), which is canonical for humans and AI
+agents alike, then [CONTRIBUTING.md](CONTRIBUTING.md). Task-specific
+guidance lives in [.agents/skills/](.agents/skills/domain-feature-tdd/SKILL.md).
+The repository is English-only, uses strict TDD, and keeps one pull
+request to one verifiable change. Please discuss work that runs ahead of
+the current milestone before implementing it.
+
+## License
+
+Code is licensed under the [MIT License](LICENSE). Bundled assets are
+CC0 in principle; where an asset is bundled, its provenance and license
+are recorded individually alongside it.

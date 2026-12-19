@@ -1,0 +1,35 @@
+{
+  "name": "kvadrat",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kvadrat - an 8-track chiptune DAW in the browser.",
+  "license": "MIT",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": "^24.0.0 || >=26.0.0",
+    "pnpm": ">=12.0.0"
+  },
+  "scripts": {
+    "preinstall": "node -e \"if(!/pnpm/.test(process.env.npm_config_user_agent||'')){console.error('Use pnpm only');process.exit(1)}\"",
+    "dev": "pnpm --filter @kvadrat/web dev",
+    "build": "pnpm --filter @kvadrat/web build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "guard:english": "node scripts/check-english.mjs",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test:coverage && pnpm guard:english && pnpm build"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-functional": "10.0.1",
+    "fast-check": "5.0.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

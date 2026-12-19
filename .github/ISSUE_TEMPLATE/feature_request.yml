@@ -1,0 +1,72 @@
+name: Feature request
+description: Propose a change to the planned product or its design
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read docs/MILESTONES.md, docs/specification.md, and the
+        ADRs in docs/adr/ first. Some things are out of scope by decision,
+        not by omission: vocal and audio-recording tracks, plug-ins,
+        cloud storage, accounts, collaboration, a state-management
+        library, and a server. A proposal to change a decision should
+        argue with the ADR, with evidence.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What can you not do, or what is awkward, and for whom - a person editing, or an AI agent composing JSON?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should exist instead. For JSON or format changes, show an example.
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Which milestone does this belong to
+      description: Work ahead of the current milestone is discussed before it is implemented.
+      options:
+        - M0 - repository foundation
+        - M1 - domain model and project formats
+        - M2 - sound engine
+        - M3 - editing UI
+        - M4 - loop machine
+        - M5 - v1.0.0 release
+        - v1.1 candidate
+        - v2.0.0 - imported samples
+        - Later or uncommitted
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance check
+      description: How we would know it is done, in CI and in a real browser.
+    validations:
+      required: true
+  - type: textarea
+    id: consequences
+    attributes:
+      label: Consequences and costs
+      description: |
+        Format compatibility, new dependencies, model complexity, what
+        becomes harder, and what you would drop to pay for it.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Including doing nothing, and why they fall short.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked the milestones, specification, and ADRs for an existing decision on this
+          required: true

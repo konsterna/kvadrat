@@ -1,0 +1,11 @@
+---
+description: Kvadrat canonical rules live in AGENTS.md
+globs:
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md` at the repository root. It is the canonical
+and only set of contributor and AI-agent rules for this repository; this
+file adds no rules of its own.
+
+Task skills are in `.agents/skills/`, indexed from `AGENTS.md`.

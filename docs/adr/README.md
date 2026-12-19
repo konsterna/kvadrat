@@ -1,0 +1,30 @@
+# Architecture decision records
+
+Decisions that are hard to reverse, surprising, or likely to be
+re-litigated are recorded here, one per file, in the format Status,
+Context, Decision, Consequences. An ADR is not edited to change a
+decision: a new ADR supersedes it, and the old one's status is updated
+to say so.
+
+| ADR | Title | Status | Date |
+| --- | --- | --- | --- |
+| [0001](0001-hybrid-daw-model.md) | Hybrid DAW model: arrangement, clips, loop, and rhythm machine | Accepted | 2026-12-19 |
+| [0002](0002-json-as-ai-composition-language.md) | JSON as the AI composition language | Accepted | 2026-12-19 |
+| [0003](0003-custom-chunked-binary-format.md) | Custom chunked binary project format | Accepted | 2026-12-19 |
+| [0004](0004-pnpm-monorepo-pure-packages.md) | pnpm monorepo with pure packages | Accepted | 2026-12-19 |
+| [0005](0005-fp-ts-practical-subset.md) | fp-ts in a practical subset | Accepted | 2026-12-19 |
+| [0006](0006-no-state-management-library.md) | No state-management library: immutable project and command ADT | Accepted | 2026-12-19 |
+| [0007](0007-static-first-electron-later-via-ports.md) | Static first, Electron later via ports | Accepted | 2026-12-19 |
+| [0008](0008-english-only-repository.md) | English-only repository | Accepted | 2026-12-19 |
+| [0009](0009-two-drum-kits-identical-layout.md) | Two drum kits, sampled and synthesized, with identical layout | Accepted | 2026-12-19 |
+
+## Writing a new ADR
+
+1. Take the next number. Name the file `NNNN-short-title.md`.
+2. Context states the forces, not the conclusion. Decision states what
+   will be done, in the present tense. Consequences include the costs
+   and what becomes harder, not only the benefits.
+3. Add the row to this index in the same pull request.
+4. If the decision changes behavior, the specification, skills, and
+   README are updated in that pull request too. See
+   [AGENTS.md](../../AGENTS.md).

@@ -1,0 +1,37 @@
+:root {
+  --panel: #16161a;
+  --panel-raised: #1f1f25;
+  --ink: #101013;
+  --cream: #f0e6d2;
+  --cream-dim: #b9b0a0;
+  --red: #d33a2c;
+  --line: #34343d;
+  --font: "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--panel);
+  color: var(--cream);
+  font-family: var(--font);
+  line-height: 1.55;
+}
+
+a {
+  color: var(--cream);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}

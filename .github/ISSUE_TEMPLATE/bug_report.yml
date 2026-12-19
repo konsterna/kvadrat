@@ -1,0 +1,77 @@
+name: Bug report
+description: Something that exists does not work as specified
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Kvadrat is pre-release. Please check the README status and
+        docs/MILESTONES.md first: planned features that do not exist yet
+        are not bugs. The smallest project file or JSON that reproduces
+        the problem is worth more than a long description. Do not attach
+        private data, and do not attach a working exploit file for a
+        security problem.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: Steps, or the smallest JSON that shows it. Paste JSON in a code block.
+      placeholder: |
+        1. Open ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Release version, commit SHA, or the deployed page and the date you used it.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and version, operating system, or Node and pnpm versions for CLI bugs.
+      placeholder: "Browser 0.0 on OS, or Node 0.0.0 / pnpm 0.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Domain model or commands
+        - Binary format
+        - JSON format, schema, or validation
+        - CLI
+        - Sound engine or WAV export
+        - Web UI
+        - Documentation
+        - Build, CI, or tooling
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: errors
+    attributes:
+      label: Error messages
+      description: Exact messages, console output, or CLI stderr. Please do not paraphrase.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked that this feature is meant to exist in the current milestone
+          required: true
+        - label: I removed private data from any file or JSON I attached
+          required: true

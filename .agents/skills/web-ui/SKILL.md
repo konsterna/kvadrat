@@ -1,0 +1,112 @@
+---
+name: web-ui
+description: Build Kvadrat web UI - Next.js static export constraints, CSS Modules and design tokens, Canvas piano roll versus DOM arrangement and loop grid, keyboard operation, and accessibility. Use before touching apps/web.
+---
+
+# Web UI
+
+Read [AGENTS.md](../../../AGENTS.md) first; it is canonical.
+
+The web app is an imperative shell. It renders an immutable project,
+turns gestures into domain commands, and performs effects through ports.
+If a component is deciding what is musically or structurally valid, the
+rule is in the wrong place.
+
+## Static Next.js constraints
+
+- `output: 'export'`: no API routes, Server Actions, middleware,
+  runtime `headers()` or `cookies()`, or ISR. Dynamic params come from
+  `generateStaticParams`. The build must work on plain static hosting,
+  including a fork on a different host and path, with no special
+  headers and no `SharedArrayBuffer`.
+- Server Components by default; `'use client'` at the leaves that need
+  the browser. Client components get resolved, serialisable props and
+  never import server-only modules. No data fetching in client
+  components for static content.
+- Nothing secret or per-visitor in client code. There are no accounts
+  and no cloud storage; projects live in files and browser storage.
+- Browser-only APIs (Web Audio, storage, file pickers) are reached
+  through ports and adapters, guarded so static rendering never touches
+  them. Audio starts only after a user gesture, and the UI says so
+  plainly instead of failing silently.
+- Autosave is a shell concern with a versioned stored format. A corrupt
+  or old autosave must never prevent the app from opening; offer the
+  recovery choice and keep the user's file untouched.
+
+## State
+
+- No state-management library. The project is immutable; edits are
+  domain commands through `applyCommand`; undo/redo is snapshot history.
+- View state (selection, zoom, scroll, open panel, mode) is separate
+  from the project and never saved into the project file unless the
+  specification says so.
+- The audio engine lives outside React. The playhead and meters are read
+  by drawing code per frame, never stored in React state. React
+  re-renders on edits and coarse transport changes, not on frames.
+- Failed commands surface the domain error as a readable message. Do
+  not pre-disable every control to hide errors, and do not swallow them.
+
+## Canvas versus DOM
+
+- Piano roll on Canvas: many notes, fine geometry, per-frame playhead.
+- Arrangement timeline and loop grid in the DOM: fewer, larger targets
+  that benefit from real elements, focus, and labels.
+- Canvas code is split into pure geometry (ticks and pitches to pixels,
+  hit testing, snapping, drag interpretation) and a thin drawing shell.
+  Geometry is unit-tested without a browser; drawing is not where rules
+  hide.
+- Handle device pixel ratio, resize, zoom, and scroll explicitly.
+  Snapping and quantizing follow the domain's tick grid, and the same
+  gesture must produce the same command at any zoom.
+- Pointer events: capture the pointer during drags, support cancel
+  (Escape) without committing, and commit one command per gesture so
+  undo matches what the user did.
+
+## Styling
+
+- CSS Modules with design tokens. No component library, no utility CSS
+  framework, no inline style objects for theme values.
+- Visual direction: dark hardware panel with constructivist red, cream,
+  and black. Readability first. Track colors are chosen for
+  color-vision diversity, and color is never the only carrier of
+  meaning: labels, shapes, or positions say it too.
+- The UI expresses state; explanatory text is minimal. Do not narrate
+  what the screen already shows. Content, values, and error messages
+  stay.
+- Dense is fine, cramped is not: hit targets, focus rings, and contrast
+  survive the hardware-panel look. Respect reduced-motion preferences.
+
+## Accessibility and keyboard
+
+- Real `button`, `a`, and `input` elements with visible text or an
+  `aria-label`; an associated `label` for every control; one `h1` per
+  page; no skipped heading levels; tab-like UI uses the tab roles and
+  `aria-selected`.
+- Keyboard operation at the important points: transport, mode switching,
+  track and clip selection, launching, mute and solo, undo and redo,
+  save and export. Computer-keyboard audition and step input must not
+  trap focus or break ordinary shortcuts, and the way out is obvious.
+- Canvas surfaces get a label, a text summary of what they show, and a
+  non-Canvas route to the same actions where feasible. Where it is not
+  yet feasible, say so in the pull request and the docs rather than
+  implying full accessibility.
+- Focus is visible and predictable after dialogs, mode switches, and
+  file operations.
+
+## Tests and verification
+
+- Pure geometry, gesture interpretation, and view-model functions:
+  Vitest, with properties where they fit (pixel to tick to pixel,
+  snapping idempotence).
+- Playwright smoke tests for the paths that matter: open, edit, undo,
+  save and reload, import JSON, export. Smoke tests assert outcomes,
+  not screenshots alone.
+- Verify in a real browser at a realistic window size, and state which
+  browser. A passing build is not a working page. Check the static
+  export as served files, not only the dev server.
+
+## Done means
+
+`pnpm verify` passes, the static build works as plain files, keyboard
+and focus were exercised, and the pull request states what was checked
+in which browser and what remains unchecked.

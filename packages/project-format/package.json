@@ -1,0 +1,14 @@
+{
+  "name": "@kvadrat/project-format",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Binary and JSON project formats for Kvadrat, as pure parsers and encoders.",
+  "license": "MIT",
+  "exports": {
+    "./format-version": "./src/format-version.ts"
+  },
+  "dependencies": {
+    "fp-ts": "2.16.11"
+  }
+}

@@ -1,0 +1,2 @@
+# Paths exempt from the English-only guard, one per line.
+# Expected to stay empty. Adding a path needs a reason in the pull request.

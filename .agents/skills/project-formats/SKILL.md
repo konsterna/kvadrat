@@ -1,0 +1,101 @@
+---
+name: project-formats
+description: Work on Kvadrat project formats - the chunked binary file, the JSON AI composition language and its JSON Schema, parsers, validation errors, versioning, and migrations. Use before touching packages/project-format or the CLI format commands.
+---
+
+# Project formats
+
+Read [AGENTS.md](../../../AGENTS.md) first; it is canonical. Background:
+[ADR 0002](../../../docs/adr/0002-json-as-ai-composition-language.md) and
+[ADR 0003](../../../docs/adr/0003-custom-chunked-binary-format.md).
+
+Formats are public interfaces with a long memory. A project file written
+today must load in later versions or be rejected explicitly with a
+reason. Never break one silently, and never let a format become a dump
+of internal structures.
+
+## Shared rules
+
+- `packages/project-format` is pure: bytes or text in, `Either` out. No
+  file system, no DOM, no clock. The web app and CLI own I/O.
+- Parse, don't validate: a successful parse returns strict domain types.
+  Nothing downstream re-checks ranges or references.
+- Strict parsers. Unknown fields, out-of-range values, dangling
+  references, duplicate IDs, and wrong types are errors as data, not
+  coercions, defaults, or silent repairs. Leniency is a decision that
+  needs a written reason.
+- Errors are actionable: where (path, chunk, offset), what was found,
+  what was expected, and where possible how to fix it. An AI agent
+  composing JSON must be able to correct its own file from the message
+  alone. Error variants and messages are tested exactly.
+- Collect independent errors where that helps the author, rather than
+  stopping at the first, but never continue past a structural failure
+  that makes later errors meaningless.
+- Limits are explicit and enforced before allocation: file size, chunk
+  count and length, note and clip counts, string lengths, nesting. A
+  hostile or truncated file must fail fast, not hang or exhaust memory.
+
+## Binary format
+
+- Magic number, format version, little-endian chunks, CRC, unknown
+  chunks skipped by length. Chunk order rules, if any, are documented
+  and tested.
+- Every length and offset from the file is untrusted. Check it against
+  the remaining bytes before reading. Truncation at any point is a clean
+  error, never an exception or a partial project.
+- CRC mismatch is its own error variant, distinct from a parse error.
+- Deterministic writing: the same project serializes to the same bytes.
+  No timestamps, map iteration order, or random IDs in the output unless
+  the specification says so.
+- Keep golden files for each released format version. Loading them is a
+  test that never gets deleted.
+
+## JSON composition language
+
+- Designed for authors, human and AI: bars and beats rather than raw
+  ticks, named tracks and presets, readable note and drum notation as
+  specified, sensible required versus optional fields. Internal
+  convenience is not a design argument.
+- The public JSON Schema, the parser, and the specification move
+  together in one pull request. A schema that accepts what the parser
+  rejects, or the reverse, is a bug; test them against shared fixtures,
+  valid and invalid.
+- Schema carries descriptions and examples, because agents read it as
+  documentation. Examples in docs and schema are real fixtures that CI
+  validates, never hand-waved snippets.
+- Export is stable and diff-friendly: deterministic key and array order,
+  consistent formatting, no incidental churn.
+- JSON and binary must carry the same song. If something cannot be
+  represented in JSON, that is a specification decision to record, not
+  a silent loss on export.
+
+## Versioning and migrations
+
+1. Decide first: additive and compatible, or a version increase? Write
+   the decision down; an ADR if it is hard to reverse.
+2. New readers read old versions through a tested migration into the
+   current domain model. Old readers meeting a newer version fail with a
+   clear "made by a newer version" error, not garbage.
+3. Migrations are pure functions with their own tests and golden files,
+   including the awkward cases: empty project, maximum sizes, features
+   the old version allowed and the new one constrains.
+4. Never reinterpret existing bytes or fields with a new meaning.
+
+## Tests required
+
+- Round-trip properties with fast-check: project to binary to project,
+  project to JSON to project, and JSON to binary to JSON stability.
+- Malformed-input properties: arbitrary bytes and arbitrary JSON never
+  throw, never hang, and return `Either`.
+- Truncation and single-byte corruption of a valid file.
+- Golden files for every released version, plus a hand-written JSON song
+  that validates, converts, and loads back identically.
+- CLI behavior thinly: exit codes, stderr messages, no partial output
+  file left behind on failure.
+
+## Done means
+
+`pnpm verify` passes, schema, specification, fixtures, and examples
+agree, the version decision is recorded, and the pull request states
+compatibility in both directions: old files in new code, new files in
+old code.

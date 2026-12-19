@@ -1,0 +1,109 @@
+---
+name: audio-core
+description: Work on Kvadrat sound - pure chip DSP, presets, drum kits, mixer and effects, the AudioWorklet shell, scheduling, and offline WAV export. Use before touching packages/audio-core or web audio code.
+---
+
+# Audio core
+
+Read [AGENTS.md](../../../AGENTS.md) first; it is canonical.
+
+The central rule: **one DSP, two drivers.** Playback and WAV export run
+the same pure rendering code, so the file matches what playback sounds
+like. A second implementation for export, or export-only fixes, are not
+acceptable.
+
+## Layers
+
+- `packages/audio-core` is pure: oscillators, envelopes, arpeggio,
+  vibrato, drum synthesis, mixing math, delay, reverb, limiter, and
+  rendering a project or a block to samples. No Web Audio, no DOM, no
+  React, no clock, no file I/O. Sample rate, block size, and any seed
+  are arguments.
+- The AudioWorklet is a thin shell in `apps/web`: it receives an
+  immutable render plan or project snapshot and transport messages, calls
+  the pure core, and writes the output buffers the browser gives it. No
+  domain rules and no DSP decisions in the worklet.
+- The engine lives outside React. React sends commands and reads coarse
+  state (playing or stopped, current section). The playhead and other
+  per-frame values are read directly by drawing code, never stored in
+  React state.
+- No `SharedArrayBuffer`. Communication is messages and transferable
+  buffers, so plain static hosting works.
+
+## DSP conventions
+
+- Units in every documentation comment: samples, seconds, hertz, ticks,
+  linear gain or decibels. Branded types where confusing two numbers is
+  plausible.
+- Deterministic: same project, sample rate, and seed give the same
+  samples. Noise comes from a seeded LFSR state carried in the render
+  state, never from ambient randomness.
+- Bounded: no NaN, no infinity, no sample outside the documented range
+  after the master limiter, for any valid project. That is a property
+  test, not a hope.
+- Sample-rate independence: envelopes, filters, delay times, and LFSR
+  rates are derived from the sample rate, not tuned for one rate and
+  hoped for at another. Test at more than one rate.
+- Chip character is specified, not accidental: pulse duty 12.5, 25, 50,
+  and 75 percent, stepped triangle, LFSR noise, 4-bit volume
+  quantization. Aliasing and stepping that are part of the sound are
+  documented as such; clicks at note boundaries, DC offset, and zipper
+  noise are defects unless the specification says otherwise.
+- State is explicit and immutable at the public surface: a render step
+  takes state and returns samples plus next state. If profiling shows a
+  genuinely hot inner loop needs mutation, that is a discussion and an
+  ADR first, confined to a small tested module with a pure surface. Do
+  not optimize on suspicion; measure first and record the numbers.
+- No allocation storms in the audio thread: preallocate in the shell,
+  avoid per-sample objects and closures, and keep garbage collection out
+  of the render quantum as far as the design allows.
+
+## Transport and timing
+
+- Musical time is ticks (PPQ 480); audio time is samples. Conversion
+  happens in one place, is tested at awkward tempos, and does not drift
+  over a long song: compute from absolute position rather than
+  accumulating rounded increments.
+- Clip and scene launching is quantized to the bar. A launch requested
+  late applies at the next boundary; it never tears a bar or glitches.
+- Edits during playback apply as a new immutable snapshot at a defined
+  boundary. Define and test what happens to sounding notes.
+- Swing is a timing rule in the core, shared by playback, export, and
+  any display that shows effective positions.
+
+## Drums and samples
+
+- Two built-in kits, sampled acoustic and synthesized electronic, with
+  identical sound layouts: switching kits never changes the pattern.
+  See [ADR 0009](../../../docs/adr/0009-two-drum-kits-identical-layout.md).
+- Every bundled sample has recorded provenance and license before it is
+  committed. No sample of unknown origin, however good it sounds.
+- Decoding audio files is shell work; the core receives sample data.
+
+## WAV export
+
+- Offline render through the same core, then a pure WAV encoder.
+  Document sample rate, bit depth, channel count, tail handling for
+  delay and reverb, and whether the limiter is applied. Test the header
+  and the exact frame count.
+- Consistency test: the WAV samples equal the offline render samples for
+  the same project and settings.
+
+## Tests and verification
+
+- Unit tests for oscillators, envelopes, and effects against known
+  values; properties for bounds, determinism, and silence in, silence
+  out where that should hold.
+- Golden renders only for short, stable cases, with a written reason
+  when a golden file changes. A changed golden file is a sound change
+  and is reviewed as one.
+- Browser verification is separate from tests: play the demo or test
+  song in a real browser, state the browser, and report dropouts,
+  latency, and CPU honestly. "Tests pass" does not establish that
+  playback is clean.
+
+## Done means
+
+`pnpm verify` passes, playback and export still share one DSP, timing
+and bounds properties hold, and the pull request states what was
+listened to or measured, in which browser, and what was not checked.
