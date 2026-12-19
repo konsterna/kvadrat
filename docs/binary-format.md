@@ -302,7 +302,7 @@ slots, no sections, a chord bar of three slots in 4/4). Those are the
 domain's refusals, by name, in step 5 of section 4. Nothing here is a
 measured time or allocation bound: the design judges numbers before
 using them, and the tests judge the refusals; see
-[verification.md](verification.md) for what that does and does not
+[verification/binary.md](verification/binary.md) for what that does and does not
 establish.
 
 ## 8. Versioning and compatibility

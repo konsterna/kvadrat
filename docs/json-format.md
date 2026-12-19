@@ -391,7 +391,7 @@ for a whole-song reason, and everything the parser accepts, the schema
 accepts. Two layer placements differ by design and acceptance still
 agrees: the version constant against the parser's semantic gate, and a
 chord bar past the pattern's 32 slots against its semantic slot count.
-See [verification.md](verification.md), J8 to J10.
+See [verification/json.md](verification/json.md), J8 to J10.
 
 ## 9. Semantic rules
 
