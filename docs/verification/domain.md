@@ -1,0 +1,306 @@
+# Verification — domain
+
+Types, the finite domain, project properties, stateful command
+sequences, and regressions. Overview and methods:
+[verification README](README.md).
+
+## Types
+
+### T1
+
+Ticks, durations, tempo, swing, velocity, percent, pan, bar counts and
+numbers, preset slots, pitches, identifiers, and track indexes are brands,
+constructed only through parsers or predicates; a zero duration and a
+negative tick are unrepresentable
+
+**Method:** Types
+
+**Where:** `packages/domain/src/primitives.ts`, `track-index.ts`
+
+### T2
+
+Mutually exclusive states are unions: a clip is notes or drums, the drum
+track has no preset or chip role to get wrong, a duty envelope exists only
+on a pulse voice, a chord slot is a chord, a continuation, or no chord, a
+preset slot is empty or occupied, absence is `Option`, expected failure is
+an error union in `Either`
+
+**Method:** Types
+
+**Where:** `project.ts`, `preset.ts`, `music.ts`, `errors.ts`
+
+### T3
+
+Every union is matched exhaustively with no `default` to swallow a new
+variant; adding a command or error variant is a compile error at every
+unhandled site
+
+**Method:** Types, lint
+
+**Where:** `commands.ts`, `timeline.ts`, `eslint.config.mjs`
+
+### T4
+
+A `Project` is branded and constructible only through `createProject` or
+`createEmptyProject`, so code holding one never re-checks its invariants
+
+**Method:** Types
+
+**Where:** `project.ts`
+
+### T5
+
+The verification tests themselves cannot fall behind the model: a new chord
+quality or command kind breaks compilation in the exhaustive and stateful
+tests until they cover it
+
+**Method:** Types
+
+**Where:** `verification-exhaustive.test.ts`,
+`verification-stateful.test.ts`
+
+
+Known limit, stated rather than hidden: a meter's numerator and the
+numbers inside envelopes, arpeggios, and vibrato are not brands, so
+their bounds are enforced by their parsers and again at the project
+boundary (R1, R2), not by the compiler. String lengths, counts, and
+every cross-reference are runtime invariants of `createProject` for
+the same reason: they are facts about a whole project, not a value.
+
+## Exhaustive: the finite domain
+
+All in `packages/domain/tests/verification-exhaustive.test.ts`. The
+duration spellings and drum step counts are the JSON format's
+vocabulary; their grammar is verified in `packages/project-format`,
+and what is checked here is what the domain owns, that PPQ 480 and the
+bar formula make every one of them whole ticks.
+
+### E1
+
+A numerator and denominator parse exactly when the meter is legal (1 to 32
+over 2, 4, or 8); all 96 meters have whole beat and bar ticks, bars add up
+to 512 with no tick lost, every bar divides into whole sixteenth and
+thirty-second drum steps within the schema's 512-step cap, and a chord bar
+is accepted at one slot or one per beat and at no other count from 0 to 34,
+in every meter
+
+**Method:** Exhaustive
+
+### E2
+
+All 16 durations (plain, dotted, triplet) are whole positive ticks derived
+from PPQ with no rounding, and every delay division is one of them
+
+**Method:** Exhaustive
+
+### E3
+
+Every chord quality on every root, with and without a slash bass, and every
+key (12 roots, both modes), is accepted
+
+**Method:** Exhaustive
+
+### E4
+
+The pitch class of every pitch from C0 to B8, octaves agreeing
+
+**Method:** Exhaustive
+
+### E5
+
+Swing 0 to 100 delays the odd sixteenth monotonically from straight to the
+last triplet position and never reorders an eighth; four duty cycles and
+nothing between them; all 12 drum sounds in one clip
+
+**Method:** Exhaustive
+
+### E6
+
+Every integer primitive accepts exactly its range, judged at every integer
+around every bound, never rounds a fraction, and refuses `NaN`, infinities,
+and integers past the safe range; ticks and durations are bounded by the
+safe integers; eight track indexes
+
+**Method:** Exhaustive
+
+### E7
+
+Envelope lengths 0 to 129: 1 to 128 frames accepted, a loop start inside
+accepted and at, past, below, or between frames refused
+
+**Method:** Exhaustive
+
+### E8
+
+The longest song, 512 bars, in the longest and shortest meters, and 513
+refused by name
+
+**Method:** Exhaustive at the limit
+
+## Properties: projects, acceptance, arithmetic
+
+In `packages/domain/tests/verification-properties.test.ts`, with the
+propositions themselves stated once in `verification-support.ts` so
+the property, exhaustive, and stateful tests judge a project by the
+same sentences.
+
+### P1
+
+A generated project in any of the 96 meters (sections stated and unstated,
+chord chains across boundaries, note and drum clips with arbitrary content,
+trimmed placements, a scene) has a timeline sorted by start, track, then
+clip; every note ends by the song end and inside a placement of its own clip
+on its own track; every hit starts inside one; exactly the events the
+placement windows state sound; placements are unique, inside their clip and
+the song, and pairwise non-overlapping per track; sections tile the song
+with no gap; one chord state per beat, on the beat, unstated exactly where
+no chords are stated; the project revalidates; resolution is deterministic.
+Limit: this generator places blocks in bar cells, so a block never crosses a
+bar here; P2 and S1 generate those
+
+**Method:** Property, 150 runs
+
+### P2
+
+Placements are accepted **exactly when** the specification allows them:
+unique ids, references resolving to the right clip kind, window inside the
+clip, span inside the song, no overlap on a track, judged against an oracle
+over duplicates, missing and wrong-kind clips, arbitrary ticks, offsets, and
+lengths in musical meters. The same data earns the same answer, error
+included
+
+**Method:** Property, 300 runs
+
+### P3
+
+A chord continuation is accepted exactly when a state is carried into it,
+over generated section chains in any meter, with `chord-chain-broken` as the
+only refusal
+
+**Method:** Property, 200 runs
+
+### P4
+
+A note is accepted exactly when it ends by its clip end, a drum hit exactly
+when it starts inside, with the exact error variant
+
+**Method:** Property, 200 runs
+
+### P5
+
+A scene is accepted exactly when it holds at most one clip per track, of the
+right kind, that exists
+
+**Method:** Property, 200 runs
+
+### P6
+
+Duration addition is exact, order-independent, and monotonic; it saturates
+at the last safe tick rather than losing whole ticks; bars add additively in
+every meter, and `barsToTicks` is total for any stated count, `NaN` and
+infinities included, always a whole number of bars or the saturation bound
+
+**Method:** Property, 500 runs
+
+### P7
+
+Primitive and meter parsers return data for any number at all, and a value
+only inside the bound; an identifier is accepted exactly when it matches the
+stated pattern, over arbitrary strings
+
+**Method:** Fuzz-shaped property, 600 runs
+
+### P8
+
+An envelope of in-range frames parses, is copied so caller mutation cannot
+reach into the domain, and one frame outside the bound refuses it
+
+**Method:** Property, 100 runs
+
+
+Properties that predate this file, kept beside the code they specify
+and extended rather than duplicated above: two placements on one track
+accepted exactly when they do not overlap (`project.test.ts`), trimmed
+chip placements in 4/4 resolving inside their spans
+(`timeline.test.ts`), bar and beat formulas over sampled meters
+(`music.test.ts`, enumerated in E1), tick addition and sampled preset
+slots and tempos (`primitives.test.ts`), sampled command non-mutation
+(`commands.test.ts`, sequenced in S2), and track indexes
+(`track-index.test.ts`). Example tests in the same files carry the
+boundary ticks of the timeline rule (a note at the offset, at the end,
+one tick before it), every error variant, and the count limits,
+including 4096 placements.
+
+## Stateful: command sequences
+
+In `packages/domain/tests/verification-stateful.test.ts`. A generated
+specification is an action and three numbers, resolved against the
+project it meets: an existing clip or placement by position, a fresh
+identifier from the step, a start on the current meter's grid with a
+jitter, a window inside its clip, weighted toward arrangement edits,
+with a stated minority wrong on purpose (unknown identifier, empty
+title, a continuation with nothing before it, a meter that shrinks the
+song under its placements). Overlap, shrinkage, and removal of
+material in use arise from the sequence rather than being scripted.
+
+### S1
+
+Every accepted state of a random sequence of 8 to 32 commands revalidates
+whole through `createProject` and satisfies the placement, timeline, and
+section propositions of P1, stated independently
+
+**Method:** Stateful, 80 sequences
+
+### S2
+
+No command, accepted or refused, mutates the project it was given, byte for
+byte
+
+**Method:** Stateful
+
+### S3
+
+A refused command is data and changes nothing: the sequence continues from
+the same project, never a repaired one
+
+**Method:** Stateful
+
+
+The generator is judged in the same test: at the stated seed every one
+of the 28 command kinds is attempted, refusals are more than a tenth
+of commands, acceptance is the common case, and at least 24 kinds are
+accepted somewhere. The floors sit well under what the seed produces;
+they exist to catch a generator gone degenerate, not to pin a count.
+There is no history API yet, so undo and redo have no proposition
+here; they acquire one in the slice that builds them, below.
+
+## Regressions the propositions found
+
+In `packages/domain/tests/verification-regressions.test.ts`, kept with
+their counterexamples.
+
+### R1
+
+**Counterexample:** Project data stating a meter no parser accepts. A
+numerator of 33 or 3.5 was accepted when nothing needed a bar length, and a
+numerator of 0 with a clip present **threw** out of `createProject`, an
+`Either` API, because the bar formula produced a duration of zero and the
+invariant list is evaluated whole
+
+**Fix:** The meter is judged first and short-circuits the rest, returning
+`invalid-time-signature` as data
+
+### R2
+
+**Counterexample:** An occupied preset slot whose envelope frames, loop
+start, arpeggio, or vibrato no parser would accept (a volume frame of 16, a
+loop at the end, an empty duty envelope, a 40 hertz vibrato) was accepted
+into a `Project`
+
+**Fix:** An occupied slot is judged through the same parsers a format layer
+uses, with the parser's own error
+
+
+Both were the same gap, a bound in a parser but not in a type, which
+is why the limit is stated under Types above. Values that came through
+the parsers are unaffected by either fix.

@@ -139,4 +139,4 @@ and owns only what a real file system can state: the atomic write and
 inode identity. Format and domain rules are never restated in the CLI;
 its messages around a refusal are its own, and the reasons are the
 formats' renderers verbatim. Propositions and their limits:
-[verification.md](verification.md), C1 to C4.
+[verification/cli.md](verification/cli.md), C1 to C4.

@@ -111,7 +111,7 @@ acceptable.
   latency, and CPU honestly. "Tests pass" does not establish that
   playback is clean.
 - The proposition list, in the same pull request.
-  [docs/verification.md](../../../docs/verification.md) names what M2
+  [docs/verification/](../../../docs/verification/README.md) names what M2
   owes: bounds (no NaN, no infinity, nothing outside the documented
   range after the limiter, for any valid project, at more than one
   sample rate), determinism including noise, silence in and out,

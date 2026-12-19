@@ -115,7 +115,7 @@ packages/
 docs/
   specification.md     Planned product specification
   MILESTONES.md        Milestones and acceptance criteria
-  verification.md      Propositions, checks, and their honest limits
+  verification/        Propositions by category, checks, and their honest limits
   cli.md               The validator and converter CLI
   factory-presets.md   The 64 factory presets, a draft for audition
   adr/                 Architecture decision records

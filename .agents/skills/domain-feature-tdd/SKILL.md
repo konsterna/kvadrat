@@ -70,7 +70,7 @@ only adds the order of work for domain changes.
    applying a command then undoing returns the original project, a
    valid project stays valid after any generated command sequence,
    conversions round-trip. Read
-   [docs/verification.md](../../../docs/verification.md) first: the
+   [docs/verification/](../../../docs/verification/README.md) first: the
    propositions already stated, the checkers in
    `packages/domain/tests/verification-support.ts` to reuse rather
    than near-copy, and the conventions (a stated seed and bounded run
@@ -102,7 +102,7 @@ only adds the order of work for domain changes.
 - Docs: update the specification, and add an ADR if the decision is hard
   to reverse or likely to be re-litigated.
 - Verification: extend the proposition list in
-  [docs/verification.md](../../../docs/verification.md) in this same
+  [docs/verification/](../../../docs/verification/README.md) in this same
   pull request, with the new propositions, their method (types,
   exhaustive, property, fuzz, stateful), where the test lives, and
   their honest limits. A counterexample becomes a regression test

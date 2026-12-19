@@ -316,7 +316,7 @@ guard. See [ADR 0008](docs/adr/0008-english-only-repository.md).
 
 ### The proposition list
 
-[docs/verification.md](docs/verification.md) is what this project
+[docs/verification/](docs/verification/README.md) is what this project
 claims is true, how each claim is checked, and what none of it
 establishes. The stance is lightweight and deliberate: types first,
 exhaustive enumeration where the domain is finite and small, property
@@ -326,7 +326,8 @@ search for counterexamples and are never described as proofs, and
 types prove only what they encode.
 
 - A change that adds behavior, a format, or an invariant extends the
-  proposition list in the same pull request: the new propositions,
+  matching category file in `docs/verification/` in the same pull
+  request: the new propositions,
   their method, where the test lives, and their honest limits, or a
   plain statement of why there are none. Shipping the behavior without
   the proposition is incomplete in the same way as shipping it with a
@@ -351,7 +352,7 @@ types prove only what they encode.
   domain judges itself, say so and state the independent check beside
   it.
 - The obligations already owed by later slices are listed in
-  `docs/verification.md` and land with the behavior, not after it:
+  `docs/verification/obligations.md` and land with the behavior, not after it:
   DSP bounds and determinism and WAV consistency at M2, undo/redo and
   geometry properties at M3, and the M4 loop scheduler, where TLA+ is
   considered against a stateful fast-check model and decided with an
@@ -444,6 +445,6 @@ Read the matching skill before starting that kind of work:
 5. Are documentation comments present where required, and is all text
    English?
 6. Do the specification, milestones, ADRs, skills, and README still tell
-   the truth after this change, and does `docs/verification.md` carry
+   the truth after this change, and do the `docs/verification/` files carry
    the propositions this change owes, with their method and limits?
 7. Did `pnpm verify` pass, and is anything unverified stated plainly?

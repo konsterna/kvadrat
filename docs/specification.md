@@ -308,7 +308,7 @@ with the limiter applied and a stated tail - two seconds by default,
 for delays, reverb, and the last cymbal, or none for the song exactly -
 and encodes 16-bit PCM with the canonical header. Exact frame counts
 and sample consistency with the offline render are tested
-([verification.md](verification.md), A7).
+([verification/audio.md](verification/audio.md), A7).
 
 ## 9. The AI composition loop
 

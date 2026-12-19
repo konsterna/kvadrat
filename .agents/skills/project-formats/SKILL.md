@@ -133,7 +133,7 @@ of internal structures.
   change that moves a message or a
   refusal moves the CLI tests and that document in the same pull request.
 - The proposition list, in the same pull request.
-  [docs/verification.md](../../../docs/verification.md) names what
+  [docs/verification/](../../../docs/verification/README.md) names what
   each format slice owes, and it lands with the behavior: notation
   fuzzing over arbitrary and notation-shaped strings (F1 to F3, whose
   status whoever integrates that slice updates), import expansion
