@@ -70,6 +70,15 @@ acceptable.
   boundary. Define and test what happens to sounding notes.
 - Swing is a timing rule in the core, shared by playback, export, and
   any display that shows effective positions.
+- Placement boundaries are already decided in the domain
+  ([ADR 0011](../../../docs/adr/0011-free-clip-placement-canonical-arrangement.md))
+  and the renderer must not re-decide them: a note or drum hit sounds
+  if and only if its clip-relative start is in the placement's
+  half-open window `[offset, offset + length)`, a sounding note is
+  truncated at the placement end, a drum hit in the window rings out
+  past it, and a note starting before `offset` is silent. Effect
+  tails are a separate question from note truncation; do not conflate
+  them.
 
 ## Drums and samples
 

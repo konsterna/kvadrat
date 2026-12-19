@@ -20,7 +20,7 @@ rule is in the wrong place.
   including a fork on a different host and path, with no special
   headers and no `SharedArrayBuffer`.
 - Server Components by default; `'use client'` at the leaves that need
-  the browser. Client components get resolved, serialisable props and
+  the browser. Client components get resolved, serializable props and
   never import server-only modules. No data fetching in client
   components for static content.
 - Nothing secret or per-visitor in client code. There are no accounts
@@ -51,13 +51,26 @@ rule is in the wrong place.
 - Piano roll on Canvas: many notes, fine geometry, per-frame playhead.
 - Arrangement timeline and loop grid in the DOM: fewer, larger targets
   that benefit from real elements, focus, and labels.
+- Arrange mode edits placements directly, per
+  [ADR 0011](../../../docs/adr/0011-free-clip-placement-canonical-arrangement.md):
+  place, move, trim either end, duplicate to repeat. A placement may
+  start and end at any tick and may cross a section boundary; snapping
+  to bars and beats is this layer's behavior, never a domain
+  restriction to lean on. There is no base-clip or override editing,
+  because those exist only in JSON, and an imported song therefore
+  shows one block per repetition. Overlap and song-boundary rejections
+  come back as domain errors and are shown, not pre-empted by a second
+  copy of the rules in a component. Inserting or removing a section
+  does not shift placements in v1, so the UI must not imply ripple
+  editing it cannot do.
 - Canvas code is split into pure geometry (ticks and pitches to pixels,
   hit testing, snapping, drag interpretation) and a thin drawing shell.
   Geometry is unit-tested without a browser; drawing is not where rules
   hide.
 - Handle device pixel ratio, resize, zoom, and scroll explicitly.
-  Snapping and quantizing follow the domain's tick grid, and the same
-  gesture must produce the same command at any zoom.
+  Snapping and quantizing are view behavior over the domain's ticks,
+  which allow any tick, and the same gesture must produce the same
+  command at any zoom.
 - Pointer events: capture the pointer during drags, support cancel
   (Escape) without committing, and commit one command per gesture so
   undo matches what the user did.

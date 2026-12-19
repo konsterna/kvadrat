@@ -6,8 +6,15 @@
   "description": "Pure domain model for Kvadrat: no React, no DOM, no I/O.",
   "license": "MIT",
   "exports": {
-    "./track-index": "./src/track-index.ts",
-    "./assert-never": "./src/assert-never.ts"
+    "./assert-never": "./src/assert-never.ts",
+    "./commands": "./src/commands.ts",
+    "./errors": "./src/errors.ts",
+    "./music": "./src/music.ts",
+    "./preset": "./src/preset.ts",
+    "./primitives": "./src/primitives.ts",
+    "./project": "./src/project.ts",
+    "./timeline": "./src/timeline.ts",
+    "./track-index": "./src/track-index.ts"
   },
   "dependencies": {
     "fp-ts": "2.16.11"

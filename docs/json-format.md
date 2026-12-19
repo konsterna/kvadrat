@@ -5,7 +5,10 @@ export code do not exist yet.** This document and the
 [JSON Schema](../packages/project-format/schema/kvadrat-song.schema.json)
 define what they must accept and reject. Validated examples live in
 [packages/project-format/fixtures/json](../packages/project-format/fixtures/json/).
-Decision record: [ADR 0010](adr/0010-json-composition-notation.md).
+Decision records: [ADR 0010](adr/0010-json-composition-notation.md)
+for the notation, and
+[ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md) for
+how this format's arrangement relates to the domain model.
 
 ## 1. What this format is, and is not
 
@@ -15,13 +18,21 @@ messages. Structure is JSON; notes and drums are compact strings,
 because one object per note makes a song thousands of lines and costs an
 agent accuracy as well as tokens.
 
-JSON is **not** the exact representation of a project. The binary
-`.kvadrat` project is canonical and exact, and MIDI and data export
-(v1.1 candidate) are where tick-exact performance data belongs. JSON
-therefore has no raw ticks, no tick-level fallback objects for
-micro-edited notes, and no bar-by-bar timeline dump. Section 10 defines
-exactly what export does when a project contains something JSON cannot
-say. Nothing is ever lost silently.
+JSON is **not** the exact representation of a project, and it is not
+the internal model. The domain's canonical arrangement is free clip
+placement: a placement puts one clip on one track at an absolute
+tick, trimmed at either end, and sections are only markers with a
+chord lane ([ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md)).
+Section base clips and per-bar overrides, section 6 below, are this
+format's authoring shorthand for that arrangement, and they exist
+nowhere else. The binary `.kvadrat` project is canonical and exact,
+and MIDI and data export (v1.1 candidate) are where tick-exact
+performance data belongs. JSON therefore has no raw ticks, no
+placements, no tick-level fallback objects for micro-edited notes,
+and no bar-by-bar timeline dump. Section 11 defines exactly how
+import expands the shorthand into placements and what export does
+when a project contains something JSON cannot say. Nothing is ever
+lost silently.
 
 Musical lint, such as warning that a melody leaves the chord, is
 deliberately not part of version 1 validation.
@@ -205,6 +216,15 @@ A section has `name`, `bars` (1-64), optional `chords`, optional base
 `clips`, and optional `overrides`. Sections play in array order with no
 gaps. There is no bar-level timeline in JSON.
 
+Base clips and overrides are how an author states an arrangement
+without enumerating bars; they are not what a project stores. In the
+domain a section is a marker (name, bars, chord lane) and the
+arrangement is free clip placements at absolute ticks. Import
+expands everything this section defines into placements exactly, as
+section 11 states, so the rules below are also the definition of
+that expansion: what repeats, what is cut off, what resumes where,
+and what is silent.
+
 - `chords`, when present, has exactly one string per bar, and a chord
   can change on any beat. Each string is space-separated slots:
 
@@ -265,7 +285,8 @@ gaps. There is no bar-level timeline in JSON.
   An override may target a track with no base clip.
 
 Scenes are `{"name": "chorus", "clips": {...}}` over the same clips and
-tracks. Scenes never affect the arrangement.
+tracks, at most one clip per track. Scenes are the same in JSON and
+in the domain, and they never affect the arrangement.
 
 ## 7. Presets and effects
 
@@ -396,20 +417,80 @@ sections[0] ("intro").chords[0]: "." continues the previous chord, but
 Raw ticks may appear in parentheses as a secondary detail, never as the
 only explanation. Error variants and messages are tested exactly.
 
-## 11. Export and unrepresentable data
+## 11. Import expansion, export, and unrepresentable data
+
+The arrangement crosses this format's boundary by translation, in
+both directions. In the domain it is placements: each one names a
+track and a clip, starts at an absolute tick in the song, begins
+`offset` ticks into the clip, and plays `length` ticks, with
+`offset + length` at most the clip length. There is no looping
+inside a placement, placements on one track never overlap (touching
+is allowed), and every placement fits within the song. See
+[ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md).
+Import and export do not exist yet; this section is what the next M1
+slice must implement.
+
+### Import expands, exactly
+
+Import turns section 6 into placements and loses nothing JSON said.
+For each section and track:
+
+- A base clip becomes one placement per repetition, starting at the
+  section start. Repetition is never one looping placement.
+- A last repetition cut off at the section end becomes a placement
+  whose `length` is the part that fits. A 2-bar bass clip in a 7-bar
+  section is three full placements and one 1-bar placement.
+- An override clip becomes a placement of that clip, in full, at the
+  override's bar. The base clip's placements are split around it:
+  what would have sounded before the override keeps its start and
+  is trimmed through `length`, and what resumes after it starts at
+  the override's end with the `offset` of the position the base clip
+  would have reached without the override. A resumed placement runs
+  only to the end of that repetition; the next repetition is its own
+  placement, as above.
+- A `null` override becomes a gap: no placement for that bar, with
+  the base clip split and resumed around it exactly as for an
+  override clip.
+- A track with no base clip gets placements only from its overrides.
+  A silent track gets none.
+
+Placement ids are assigned on import. They are a project detail,
+like preset slot numbers, and never appear in JSON. Section markers
+and the chord lane carry over as stated, stated chords resolved to
+one slot per beat; scenes carry over unchanged.
+
+The timeline rules that make expansion mean what section 6 says are
+the domain's, in playback and in every export: a note or drum hit
+sounds if and only if its clip-relative start lies in the half-open
+window `[offset, offset + length)`; a sounding note is truncated at
+the placement end; a drum hit inside the window rings out past it; a
+note starting before `offset` is silent, even if it would have
+sustained into the window. So a base clip resumed mid-clip does not
+resurrect a note that began under the fill.
+
+### Export folds, or refuses
 
 The binary project can hold things JSON cannot say: a note nudged off
-the grid in the piano roll, a placement that starts mid-section without
-being an override, a clip edited to a length no notation spells, a
+the grid in the piano roll, a placement starting off a bar line or
+crossing a section boundary, a trim that no base clip and override
+spelling expands to, a clip edited to a length no notation spells, a
 chord change that does not fall on a beat, mixer or preset values
 between JSON's steps.
+
+An arrangement is representable when it can be stated in section 6
+terms, a base clip or none plus non-overlapping overrides per
+section and track, so that importing the exported song gives the
+same arrangement back. Placement ids are not part of that, because
+JSON has none. Export states the project; it does not rewrite it
+into a similar one and call that exact.
 
 The rule is **refuse by default, lose only on request**:
 
 - Default JSON export succeeds only if the project is exactly
-  representable. Otherwise it fails, writes no file, and lists every
-  unrepresentable item in the same message standard as section 10, so
-  the user knows what the binary holds that JSON does not.
+  representable, arrangement included. Otherwise it fails, writes
+  no file, and lists every unrepresentable item in the same message
+  standard as section 10, so the user knows what the binary holds
+  that JSON does not.
 - An explicit lossy export (a named option in the app and CLI, never
   the default and never implied by a file extension) quantizes note
   starts and lengths to the nearest legal notation, folds placements
@@ -418,7 +499,9 @@ The rule is **refuse by default, lose only on request**:
   not a log line that can be missed.
 - Import is the reverse promise: a valid JSON song imports to a project
   that default export writes back as an equivalent song, and
-  JSON to binary to JSON is stable. Property tests own this.
+  JSON to binary to JSON is stable. Expansion followed by folding is
+  where that promise is kept or broken, so property tests own it,
+  truncated repetitions, resume offsets, and `null` gaps included.
 
 Export is deterministic and diff-friendly: fixed field order, clips and
 presets sorted by name, two-space indentation, one clip's notation on

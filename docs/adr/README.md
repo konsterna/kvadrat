@@ -18,6 +18,7 @@ to say so.
 | [0008](0008-english-only-repository.md) | English-only repository | Accepted | 2026-12-19 |
 | [0009](0009-two-drum-kits-identical-layout.md) | Two drum kits, sampled and synthesized, with identical layout | Accepted | 2026-12-19 |
 | [0010](0010-json-composition-notation.md) | JSON notation: structure in JSON, content in strings | Accepted | 2026-12-19 |
+| [0011](0011-free-clip-placement-canonical-arrangement.md) | Free clip placement is the canonical arrangement | Accepted | 2026-12-19 |
 
 ## Writing a new ADR
 

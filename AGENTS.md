@@ -14,10 +14,11 @@ browser: an arrangement timeline, reusable clips, a loop-machine
 performance view, and a rhythm-machine drum track, designed so that AI
 agents can compose through a validated JSON format.
 
-Current status: **M0 foundation only** — monorepo, tooling, CI, rules,
-and a minimal static landing page. No sequencer, sound engine, or
-project format exists yet. Never describe planned work as existing, in
-code, docs, comments, commits, or pull requests. Check
+Current status: **M1 in progress, the domain model being built**, on
+the M0 foundation of monorepo, tooling, CI, rules, and a minimal
+static landing page. No editing UI, sound engine, JSON parser,
+import, or export exists yet. Never describe planned work as existing,
+in code, docs, comments, commits, or pull requests. Check
 [docs/MILESTONES.md](docs/MILESTONES.md) for what milestone is current
 and [docs/specification.md](docs/specification.md) for planned scope
 before starting.
@@ -26,8 +27,18 @@ Key facts:
 
 - 8 tracks total; drums occupy one of the eight. No vocal or
   audio-recording track is planned, at any version.
-- Formats: custom chunked binary (`.kvadrat`), JSON with a public JSON
-  Schema as the AI composition language, and WAV export.
+- Free clip placement is the canonical arrangement: a placement is a
+  unique id, track, clip, absolute tick start, offset into the clip,
+  and played length, with no looping inside a placement and no overlap
+  on a track. Sections are markers (name, bars, chord lane per beat)
+  tiling the song, and inserting or removing one does not shift
+  placements in v1. Section base clips and per-bar overrides exist
+  only in JSON, as an authoring shorthand that import expands into
+  placements and export folds back only when representable. See
+  [ADR 0011](docs/adr/0011-free-clip-placement-canonical-arrangement.md).
+- Formats: custom chunked binary (`.kvadrat`), canonical and exact,
+  JSON with a public JSON Schema as the AI composition language, and
+  WAV export.
 - Static first: Next.js static export, no server. A future desktop
   build must stay possible through ports, but v1 ships no desktop code.
 - MIT code; bundled assets CC0 in principle, provenance recorded per
@@ -141,9 +152,10 @@ tests after each logical step.
   domain absence, never swallow an error silently. Exceptions are for
   unrecoverable programmer bugs only. Wrap throwing external I/O at the
   shell boundary and convert it to data.
-- Exhaustive matching. Every `switch` on a union ends with
-  `default: return assertNever(value)`, so adding a variant is a
-  compile error at every unhandled site.
+- Exhaustive matching. Every `switch` on a union is exhaustive with
+  no `default` (the linter enforces this), or ends with
+  `default: return assertNever(value)` where a default is required, so
+  adding a variant is a compile error at every unhandled site.
 
 ### Control flow and immutability
 
@@ -209,7 +221,7 @@ the behavior.
 
 - Server Components by default; `'use client'` only at leaves that
   genuinely need the browser. Client components receive resolved,
-  serialisable props and never import server-only modules.
+  serializable props and never import server-only modules.
 - Static export constraints: no API routes, Server Actions, middleware,
   runtime `headers()` or `cookies()`, or ISR. Dynamic params come from
   `generateStaticParams`. Nothing secret or per-visitor in client code.
@@ -316,7 +328,7 @@ Read the matching skill before starting that kind of work:
 ## What not to do
 
 - Do not implement ahead of the current milestone without discussion.
-  Later-milestone code, however good, destabilises the model it guesses
+  Later-milestone code, however good, destabilizes the model it guesses
   at. Open an issue with the proposal instead.
 - Do not add a state-management library, a component library, a utility
   CSS framework, an effect system, or a server.
@@ -330,6 +342,14 @@ Read the matching skill before starting that kind of work:
 - Do not store the playhead or other per-frame values in React state.
 - Do not let the JSON format drift from the domain model or become a
   dump of internal structures. It is a public composition language.
+  In particular, do not reintroduce section base clips or overrides
+  into the domain, the binary format, or the UI to make import or
+  export easier, and do not add placements or raw ticks to JSON to
+  make export always succeed. Expansion, folding, and refusing what
+  JSON cannot say are the design. See
+  [ADR 0011](docs/adr/0011-free-clip-placement-canonical-arrangement.md).
+- Do not put snapping in the domain. Placements may start, trim, and
+  end at any tick; bars and beats are a UI behavior over that.
 - Do not break existing project files silently. Format changes need a
   version decision and a tested migration or an explicit, documented
   rejection.

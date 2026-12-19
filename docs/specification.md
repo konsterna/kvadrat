@@ -1,9 +1,11 @@
 # Kvadrat — product specification
 
-Status: planned product, adopted 2026-12-19. **Nothing in this document
-exists yet except the M0 repository foundation and a minimal static
-landing page.** This specification describes what v1.0.0 will do, so that
-milestones, formats, and tests have a target. Where a detail is not yet
+Status: planned product, adopted 2026-12-19. **M1 is in progress and
+the domain model is being built, on the M0 repository foundation and a
+minimal static landing page. No editing UI, sound engine, or JSON
+import or export exists yet.** This specification describes what
+v1.0.0 will do, so that milestones, formats, and tests have a target.
+Where a detail is not yet
 decided, this document says so rather than inventing it.
 
 Milestones and acceptance criteria: [MILESTONES.md](MILESTONES.md).
@@ -79,22 +81,50 @@ specific artist or song.
   mixer and effect settings.
 - Time is normalized to ticks internally at PPQ 480 and expressed in
   bars and beats in JSON and in the UI where musicians expect them.
-- Exactly 8 tracks, each with a role. Exactly one track is the drum
-  track. Chip tracks play notes through a preset; the drum track plays
+- Exactly 8 tracks, each with a role. At most one track is the drum
+  track; a project may have none. Chip tracks play notes through a preset; the drum track plays
   drum sounds through the selected kit.
 - Clips are reusable musical material belonging to a track kind. Editing
   a clip changes every placement and scene that uses it. A variation is
   a new clip, typically by duplication.
-- Placements put clips on the arrangement timeline. Scenes group clips
-  across tracks for Loop mode. Sections name spans of the song, such as
-  an intro or chorus, and the chord lane records the progression as
-  guidance for people and agents; chords do not silently rewrite notes.
+- Free clip placement is the canonical arrangement, per
+  [ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md).
+  A placement has a unique id, a track, a clip, a start at an absolute
+  tick in the song, an `offset` into the clip, and a played `length`.
+  The domain allows any tick; snapping to bars and beats is UI
+  behavior. `offset + length` is at most the clip length, so there is
+  no looping inside a placement, repetition is multiple placements,
+  and both ends trim. Placements on one track never overlap, touching
+  is allowed, and every placement fits within the song, though it may
+  cross a section boundary.
+- Sections are markers, not arrangement: a name, a length in bars, and
+  a chord lane with one slot per beat where chords are stated. They
+  tile the song in order with no gaps, and the song length is the sum
+  of the section bars. A section holds no clip assignments; section
+  base clips and per-bar overrides exist only in JSON, as an authoring
+  shorthand that import expands into placements. The chord lane records
+  the progression as guidance for people and agents; chords do not
+  silently rewrite notes. Inserting or removing a section in v1 does
+  not shift placements, whose starts are absolute, and an edit that
+  would shrink the song past a placement is rejected by revalidation
+  rather than truncating or moving music silently.
+- The timeline derived from placements has fixed boundary rules, the
+  same in playback and in every export: a note or drum hit sounds if
+  and only if its clip-relative start lies in the half-open window
+  `[offset, offset + length)`; a sounding note is truncated at the
+  placement end; a drum hit inside the window rings out past it; a
+  note starting before `offset` is silent, even if it would have
+  sustained into the window.
+- Scenes group clips across tracks for Loop mode, at most one clip per
+  track, and never affect the arrangement.
 - Notes carry position, length, pitch, and velocity. Drum hits carry
   position, sound, and accent. Swing is a project-level timing rule
   applied identically in playback and export.
 - Invariants hold for every project the domain will produce: track count
-  and drum track, references resolve, slots and values in range, no
-  placement outside the song. Illegal projects are unrepresentable or
+  and drum track, references resolve, slots and values in range, unique
+  placement ids, no overlapping placements on a track, no placement
+  outside its clip or the song, sections tiling the song with no gaps.
+  Illegal projects are unrepresentable or
   rejected at the parse and command boundaries, never repaired silently.
 - Exact ranges (tempo, song length, clip and note counts, title length)
   are settled in M1 with the domain types and recorded here and in the
@@ -147,9 +177,14 @@ specific artist or song.
 
 ### Arrange
 
-8-track timeline, section lane, chord lane, clip placement, move,
-duplicate, and loop range. The whole song's structure is visible and
-editable without opening clips.
+8-track timeline, section lane, chord lane, and free clip placement:
+place a clip at any tick, move it, trim either end, duplicate it to
+repeat it, and set a loop range. Gestures snap to bars and beats in
+the UI; the domain itself allows any tick, and there is no base-clip
+or override editing, because those exist only in JSON. Dropping a
+track for a bar or bringing a part in mid-section is one drag, not an
+encoding. The whole song's structure is visible and editable without
+opening clips.
 
 ### Edit
 
@@ -183,7 +218,8 @@ expresses its own state.
 Magic number, version, little-endian chunks, CRC, unknown chunks skipped
 by length, strict parser returning errors as data, explicit limits,
 deterministic writing, golden files per released version, and tested
-migrations. See
+migrations. The binary is canonical and exact, so it stores placements
+as they are, tick starts, offsets, and lengths included. See
 [ADR 0003](adr/0003-custom-chunked-binary-format.md). The byte-level
 specification is written in M1 and published with v1.0.0.
 
@@ -198,11 +234,17 @@ together. See
 design is specified in [json-format.md](json-format.md) with its JSON
 Schema and fixtures, per
 [ADR 0010](adr/0010-json-composition-notation.md): structure in JSON,
-notes and drums as compact strings, section-level arrangement with
-per-bar overrides. JSON is composition-level; the binary project is
-canonical and exact, and export refuses unrepresentable data by default
-rather than losing it silently. The parser and CLI are still M1 work
-and do not exist yet.
+notes and drums as compact strings, and an arrangement stated as
+section base clips with per-bar overrides. That shorthand is JSON
+only. The domain's canonical arrangement is free clip placement
+([ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md)),
+so import expands base clips and overrides into placements exactly,
+and export folds placements back only when they are representable
+that way. JSON is composition-level; the binary project is canonical
+and exact, export refuses unrepresentable data by default rather
+than losing it silently, and loss happens only on explicit request.
+The parser, import, export, and CLI are still M1 work and do not
+exist yet.
 
 ### CLI
 
@@ -228,14 +270,20 @@ The intended loop, and a v1 acceptance path rather than a slogan:
 3. It runs `kvadrat validate` and receives either success or actionable
    errors with paths and expected values.
 4. It fixes the file from those messages alone and repeats.
-5. A person imports the JSON into the page, hears it, edits clips,
-   launches loops, saves a binary project, and exports WAV.
+5. A person imports the JSON into the page, where its section base
+   clips and overrides become ordinary placements, hears it, edits
+   clips and placements freely, launches loops, saves a binary
+   project, and exports WAV.
 6. Exported JSON goes back to an agent for revision, with stable,
-   diff-friendly formatting so changes are reviewable.
+   diff-friendly formatting so changes are reviewable, when the
+   project is still representable in JSON. Free editing can take it
+   past that, and then export refuses by default and says why,
+   instead of handing the agent a similar song.
 
 Consequences for design: error messages are user interface, examples are
-validated fixtures, defaults are documented, and nothing essential may
-be expressible only through the UI. Composition tooling beyond the
+validated fixtures, defaults are documented, and a whole song must be
+composable in JSON alone, even though the timeline can then edit it
+into arrangements JSON cannot state. Composition tooling beyond the
 format itself, such as skills that write validated JSON, is later and
 uncommitted.
 
