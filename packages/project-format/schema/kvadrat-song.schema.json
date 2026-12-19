@@ -1,0 +1,726 @@
+{
+  "$defs": {
+    "chordBar": {
+      "description": "The chords of one bar, as space-separated slots, so a chord can change on any beat. One slot covers the whole bar. Otherwise the slot count must equal the time signature numerator (4 slots in 4/4, 6 eighth-note slots in 6/8, 13 in 13/8, 2 half-note slots in 2/2), which is a semantic rule because it depends on the time signature. A slot is a chord symbol (root, optional quality from the fixed version 1 list, optional slash bass), \".\" meaning the previous chord continues, or \"N.C.\" meaning no chord. Semantic guidance only; chords never generate or rewrite notes.",
+      "examples": [
+        "Am7",
+        "Am . F .",
+        "F . G .",
+        ".",
+        "N.C.",
+        "C/E . Gsus4 G"
+      ],
+      "pattern": "^([A-G](#|b)?(mMaj7|maj9|maj7|m7b5|dim7|dim|aug|sus2|sus4|add9|m9|m7|m6|m|9|7|6|5)?(/[A-G](#|b)?)?|N\\.C\\.|\\.)( +([A-G](#|b)?(mMaj7|maj9|maj7|m7b5|dim7|dim|aug|sus2|sus4|add9|m9|m7|m6|m|9|7|6|5)?(/[A-G](#|b)?)?|N\\.C\\.|\\.)){0,31}$",
+      "type": "string"
+    },
+    "clip": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A note clip. The notation must add up to exactly bars bars (semantic rule).",
+          "properties": {
+            "bars": {
+              "maximum": 32,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "notes": {
+              "$ref": "#/$defs/noteString"
+            }
+          },
+          "required": [
+            "bars",
+            "notes"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A drum clip.",
+          "properties": {
+            "bars": {
+              "maximum": 32,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "steps": {
+              "additionalProperties": false,
+              "description": "The twelve drum sounds, identical in both kits. A sound that is absent is silent.",
+              "minProperties": 1,
+              "properties": {
+                "clap": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "crash": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "hat": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "kick": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "open-hat": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "ride": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "rim": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "shaker": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "snare": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "tom-high": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "tom-low": {
+                  "$ref": "#/$defs/drumLane"
+                },
+                "tom-mid": {
+                  "$ref": "#/$defs/drumLane"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "bars",
+            "steps"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "clipAssignment": {
+      "additionalProperties": {
+        "$ref": "#/$defs/id"
+      },
+      "description": "Track id to clip name. A track that is absent is silent.",
+      "maxProperties": 8,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "type": "object"
+    },
+    "drumLane": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stepString",
+          "description": "One bar of steps, repeated for every bar of the clip."
+        },
+        {
+          "description": "One step string per bar of the clip. The array length must equal the clip's bars (semantic rule).",
+          "items": {
+            "$ref": "#/$defs/stepString"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "type": "array"
+        }
+      ]
+    },
+    "duty": {
+      "description": "Pulse duty cycle in percent.",
+      "enum": [
+        12.5,
+        25,
+        50,
+        75
+      ]
+    },
+    "effects": {
+      "additionalProperties": false,
+      "description": "Send effect settings. The master limiter is always on and has no JSON field in version 1.",
+      "properties": {
+        "delay": {
+          "additionalProperties": false,
+          "properties": {
+            "division": {
+              "default": "8n.",
+              "description": "Delay time as a note value at the song tempo. Default \"8n.\" (dotted eighth).",
+              "enum": [
+                "4n",
+                "8n",
+                "8n.",
+                "16n",
+                "8t"
+              ]
+            },
+            "feedback": {
+              "$ref": "#/$defs/percent",
+              "default": 35
+            },
+            "level": {
+              "$ref": "#/$defs/percent",
+              "default": 50
+            }
+          },
+          "type": "object"
+        },
+        "reverb": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "$ref": "#/$defs/percent",
+              "default": 50
+            },
+            "size": {
+              "$ref": "#/$defs/percent",
+              "default": 50
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "envelope": {
+      "additionalProperties": false,
+      "properties": {
+        "loopStart": {
+          "description": "Index playback returns to after the last value while the note is held. Must be smaller than the number of values (semantic rule). Without it, the last value holds.",
+          "maximum": 127,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "values": {
+          "description": "One value per frame. A frame is 1/60 second, independent of tempo.",
+          "maxItems": 128,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "values"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "description": "Lowercase ASCII identifier: a letter, then letters, digits, or hyphens, at most 32 characters. Examples: \"lead\", \"bass-a\", \"drums-fill-2\".",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "type": "string"
+    },
+    "mixer": {
+      "additionalProperties": false,
+      "properties": {
+        "delaySend": {
+          "$ref": "#/$defs/percent",
+          "default": 0
+        },
+        "pan": {
+          "default": 0,
+          "description": "-100 is hard left, 0 is center, 100 is hard right. Default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "reverbSend": {
+          "$ref": "#/$defs/percent",
+          "default": 0
+        },
+        "state": {
+          "default": "on",
+          "description": "Default \"on\". If any track is \"solo\", only solo tracks sound.",
+          "enum": [
+            "on",
+            "muted",
+            "solo"
+          ]
+        },
+        "volume": {
+          "$ref": "#/$defs/percent",
+          "default": 80,
+          "description": "0 to 100. Default 80."
+        }
+      },
+      "type": "object"
+    },
+    "noteString": {
+      "description": "Note notation. Pitches like F#4, chords with +, rest \".\", tie \"-\", optional bar lines \"|\", optional velocity !1 to !127, durations 1n 2n 4n 8n 16n 32n, dotted forms like 8n., and triplets 2t 4t 8t 16t. An omitted duration inherits the previous one; the first event defaults to 4n. This pattern enforces token syntax only. Bar lengths, tie legality, and total clip length are semantic rules in docs/json-format.md, because they need arithmetic a regular expression cannot honestly do.",
+      "examples": [
+        "A1 8n . A1 8n . C2 8n . E2 8n . | F1 8n . F1 8n . G1 4n -",
+        "C5!100 8n B4 A4 . E5 4n -",
+        "A3+C4+E4 1n"
+      ],
+      "maxLength": 10000,
+      "minLength": 1,
+      "pattern": "^\\s*(\\||([A-G](#|b)?[0-8](\\+[A-G](#|b)?[0-8]){0,7}(!([1-9][0-9]?|1[01][0-9]|12[0-7]))?|\\.|-)(\\s+((1|2|4|8|16|32)n\\.?|(2|4|8|16)t))?)(\\s+(\\||([A-G](#|b)?[0-8](\\+[A-G](#|b)?[0-8]){0,7}(!([1-9][0-9]?|1[01][0-9]|12[0-7]))?|\\.|-)(\\s+((1|2|4|8|16|32)n\\.?|(2|4|8|16)t))?))*\\s*$",
+      "type": "string"
+    },
+    "override": {
+      "additionalProperties": false,
+      "properties": {
+        "bar": {
+          "description": "1-based bar within the section where the replacement starts.",
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "clip": {
+          "description": "The clip that replaces the base clip from bar for the clip's own length, or null for one bar of silence. The replacement must fit inside the section and must not overlap another override on the same track (semantic rules).",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "const": null
+            }
+          ]
+        },
+        "track": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "bar",
+        "track",
+        "clip"
+      ],
+      "type": "object"
+    },
+    "percent": {
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "preset": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "duty"
+                  ]
+                },
+                {
+                  "required": [
+                    "dutyEnvelope"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "waveform": {
+                "const": "pulse"
+              }
+            },
+            "required": [
+              "waveform"
+            ]
+          }
+        }
+      ],
+      "description": "A custom chip preset. Envelope timing and ranges are fixed here; how the DSP interpolates between frames is an M2 sound-engine decision and is not part of the file format.",
+      "properties": {
+        "arpeggio": {
+          "additionalProperties": false,
+          "properties": {
+            "framesPerStep": {
+              "default": 2,
+              "maximum": 30,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "semitones": {
+              "description": "Semitone offsets from the written note, cycled while the note is held. The first offset is normally 0.",
+              "items": {
+                "maximum": 24,
+                "minimum": -24,
+                "type": "integer"
+              },
+              "maxItems": 16,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "semitones"
+          ],
+          "type": "object"
+        },
+        "duty": {
+          "$ref": "#/$defs/duty",
+          "description": "Pulse only. Default 50 on a pulse preset without a duty envelope."
+        },
+        "dutyEnvelope": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/envelope"
+            },
+            {
+              "properties": {
+                "values": {
+                  "items": {
+                    "$ref": "#/$defs/duty"
+                  }
+                }
+              }
+            }
+          ],
+          "description": "Pulse only. Overrides the fixed duty while the note sounds."
+        },
+        "pitchEnvelope": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/envelope"
+            },
+            {
+              "properties": {
+                "values": {
+                  "description": "Pitch offset in cents, one value per frame. 100 cents is one semitone.",
+                  "items": {
+                    "maximum": 2400,
+                    "minimum": -2400,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "vibrato": {
+          "additionalProperties": false,
+          "properties": {
+            "delayFrames": {
+              "default": 12,
+              "maximum": 240,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "depthCents": {
+              "default": 35,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "rateHz": {
+              "default": 5.5,
+              "maximum": 12,
+              "minimum": 0.5,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "volumeEnvelope": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/envelope"
+            },
+            {
+              "properties": {
+                "values": {
+                  "description": "4-bit volume, 0 to 15, one value per 1/60-second frame.",
+                  "items": {
+                    "maximum": 15,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "waveform": {
+          "enum": [
+            "pulse",
+            "triangle",
+            "noise"
+          ]
+        }
+      },
+      "required": [
+        "waveform"
+      ],
+      "type": "object"
+    },
+    "scene": {
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "$ref": "#/$defs/clipAssignment"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "clips"
+      ],
+      "type": "object"
+    },
+    "section": {
+      "additionalProperties": false,
+      "properties": {
+        "bars": {
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "chords": {
+          "description": "One chord-bar string per bar. If present, the length must equal bars, each bar has one slot or one slot per beat, and a leading \".\" needs a previous chord (semantic rules in docs/json-format.md).",
+          "items": {
+            "$ref": "#/$defs/chordBar"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "clips": {
+          "$ref": "#/$defs/clipAssignment",
+          "description": "Base clips for the section. Each clip repeats from the section start and is cut off at the section end if it does not divide the section evenly."
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        "overrides": {
+          "description": "Per-bar replacements, for example a drum fill in the last bar or one bar of silence before a chorus.",
+          "items": {
+            "$ref": "#/$defs/override"
+          },
+          "maxItems": 128,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "bars"
+      ],
+      "type": "object"
+    },
+    "stepString": {
+      "description": "One bar of drum steps: x normal, > accent, o ghost, . rest. Length must equal the sixteenth notes in one bar (numerator * 16 / denominator) or twice that for thirty-second notes: 16 or 32 in 4/4, 12 or 24 in 6/8, 14 or 28 in 7/8, 16 or 32 in 2/2, 2 or 4 in 1/8. Exact length is a semantic rule because it depends on the time signature.",
+      "examples": [
+        "x.....x...x.....",
+        "....x.......x...",
+        "x.x.x.x.x.x.x.x>"
+      ],
+      "pattern": "^[x>o.]{2,512}$",
+      "type": "string"
+    },
+    "timeSignature": {
+      "description": "\"<numerator>/<denominator>\". The denominator is 2, 4, or 8; the numerator is free from 1 to 32, so 7/8, 13/8, 5/4, 2/2, and 1/4 are all legal and there is no fixed list of meters. 32 is a sanity bound, not a musical one: a longer bar is written as several bars. Every legal meter is a whole number of ticks at PPQ 480 (bar ticks = numerator * 1920 / denominator).",
+      "examples": [
+        "4/4",
+        "3/4",
+        "6/8",
+        "7/8",
+        "13/8",
+        "2/2"
+      ],
+      "pattern": "^([1-9]|[12][0-9]|3[0-2])/(2|4|8)$",
+      "type": "string"
+    },
+    "track": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "required": [
+              "preset"
+            ]
+          },
+          "if": {
+            "properties": {
+              "role": {
+                "const": "drums"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "preset"
+              ]
+            }
+          }
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "mixer": {
+          "$ref": "#/$defs/mixer"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        "preset": {
+          "$ref": "#/$defs/id",
+          "description": "Factory preset name or a name defined in the top-level presets object. Required on chip tracks, forbidden on the drum track."
+        },
+        "role": {
+          "description": "Musical role. Only \"drums\" changes behavior: that track plays the drum kit and takes drum clips. The other roles are guidance for people, agents, colors, and defaults.",
+          "enum": [
+            "lead",
+            "harmony",
+            "arp",
+            "bass",
+            "pad",
+            "noise",
+            "drums",
+            "other"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "role"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/konsterna/kvadrat/blob/main/packages/project-format/schema/kvadrat-song.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The AI composition language for Kvadrat. Structure is JSON; notes and drums are compact strings. This schema is the structural validation layer only. Reference resolution, bar-length arithmetic, and the other semantic rules in docs/json-format.md are enforced by the Kvadrat parser, so a document can pass this schema and still be rejected with a specific semantic error. The binary .kvadrat project is the canonical, exact representation; JSON is composition-level.",
+  "properties": {
+    "$schema": {
+      "description": "Optional editor hint pointing at this schema. Ignored by the parser.",
+      "maxLength": 512,
+      "type": "string"
+    },
+    "author": {
+      "maxLength": 120,
+      "minLength": 1,
+      "type": "string"
+    },
+    "clips": {
+      "additionalProperties": {
+        "$ref": "#/$defs/clip"
+      },
+      "description": "Reusable clips by name. A clip is either a note clip or a drum clip, never both.",
+      "maxProperties": 256,
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "type": "object"
+    },
+    "comment": {
+      "maxLength": 2000,
+      "type": "string"
+    },
+    "drumKit": {
+      "default": "acoustic",
+      "description": "Sampled acoustic kit or synthesized electronic kit. Both kits have the same twelve sounds, so switching kits never changes a pattern. Default \"acoustic\".",
+      "enum": [
+        "acoustic",
+        "electronic"
+      ]
+    },
+    "effects": {
+      "$ref": "#/$defs/effects"
+    },
+    "format": {
+      "const": "kvadrat",
+      "description": "Must be exactly \"kvadrat\"."
+    },
+    "key": {
+      "description": "Semantic guidance only. It never transposes or rewrites notes.",
+      "examples": [
+        "A minor",
+        "F# major",
+        "Bb minor"
+      ],
+      "pattern": "^[A-G](#|b)? (major|minor)$",
+      "type": "string"
+    },
+    "presets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/preset"
+      },
+      "description": "Optional custom presets by name. A song never needs this field: factory preset names are enough. A custom name must not shadow a factory preset name (semantic rule).",
+      "maxProperties": 192,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "type": "object"
+    },
+    "scenes": {
+      "description": "Optional Loop mode scenes over the same clips. Scenes do not affect the arrangement.",
+      "items": {
+        "$ref": "#/$defs/scene"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "sections": {
+      "description": "The song in order. Total length is at most 512 bars (semantic rule).",
+      "items": {
+        "$ref": "#/$defs/section"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "type": "array"
+    },
+    "swing": {
+      "default": 0,
+      "description": "0 is straight. 100 moves every odd sixteenth note to the last eighth-note triplet position. See docs/json-format.md for the exact formula. Default 0.",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "tempo": {
+      "description": "Tempo in quarter-note beats per minute. One tempo per song in version 1.",
+      "maximum": 240,
+      "minimum": 40,
+      "type": "integer"
+    },
+    "timeSignature": {
+      "$ref": "#/$defs/timeSignature",
+      "default": "4/4",
+      "description": "One time signature per song in version 1. Default \"4/4\"."
+    },
+    "title": {
+      "maxLength": 120,
+      "minLength": 1,
+      "type": "string"
+    },
+    "tracks": {
+      "description": "One to eight tracks, drums included, in mixer order. At most one track has role \"drums\" (semantic rule). Tracks not listed are empty chip tracks in the project.",
+      "items": {
+        "$ref": "#/$defs/track"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "description": "JSON composition format version. This schema defines version 1 only."
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "title",
+    "tempo",
+    "tracks",
+    "clips",
+    "sections"
+  ],
+  "title": "Kvadrat song, JSON composition format version 1",
+  "type": "object"
+}

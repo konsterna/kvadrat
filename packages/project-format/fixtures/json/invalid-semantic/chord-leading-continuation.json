@@ -1,0 +1,31 @@
+{
+  "clips": {
+    "melody": {
+      "bars": 1,
+      "notes": "C5 4n E5 G5 E5"
+    }
+  },
+  "format": "kvadrat",
+  "sections": [
+    {
+      "bars": 1,
+      "chords": [
+        ". . G ."
+      ],
+      "clips": {
+        "lead": "melody"
+      },
+      "name": "main"
+    }
+  ],
+  "tempo": 120,
+  "title": "First Square",
+  "tracks": [
+    {
+      "id": "lead",
+      "preset": "square-lead",
+      "role": "lead"
+    }
+  ],
+  "version": 1
+}

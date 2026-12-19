@@ -1,0 +1,449 @@
+# Kvadrat JSON composition format, version 1
+
+Status: specified 2026-12-19 for M1. **The parser, CLI, and import and
+export code do not exist yet.** This document and the
+[JSON Schema](../packages/project-format/schema/kvadrat-song.schema.json)
+define what they must accept and reject. Validated examples live in
+[packages/project-format/fixtures/json](../packages/project-format/fixtures/json/).
+Decision record: [ADR 0010](adr/0010-json-composition-notation.md).
+
+## 1. What this format is, and is not
+
+JSON is the composition language: the format a person or an AI agent
+writes a song in, validates headlessly, and corrects from error
+messages. Structure is JSON; notes and drums are compact strings,
+because one object per note makes a song thousands of lines and costs an
+agent accuracy as well as tokens.
+
+JSON is **not** the exact representation of a project. The binary
+`.kvadrat` project is canonical and exact, and MIDI and data export
+(v1.1 candidate) are where tick-exact performance data belongs. JSON
+therefore has no raw ticks, no tick-level fallback objects for
+micro-edited notes, and no bar-by-bar timeline dump. Section 10 defines
+exactly what export does when a project contains something JSON cannot
+say. Nothing is ever lost silently.
+
+Musical lint, such as warning that a melody leaves the chord, is
+deliberately not part of version 1 validation.
+
+## 2. Document shape
+
+Required: `format` (`"kvadrat"`), `version` (`1`), `title`, `tempo`,
+`tracks`, `clips`, `sections`. Everything else has a documented
+default. Unknown fields are errors everywhere.
+
+| Field | Type and range | Default |
+| --- | --- | --- |
+| `title` | string, 1-120 characters | required |
+| `author`, `comment` | string, 120 / 2000 characters | absent |
+| `tempo` | integer BPM, 40-240, one per song | required |
+| `timeSignature` | `"n/d"`, n 1-32, d 2, 4, or 8 | `4/4` |
+| `key` | for example `"A minor"`, `"F# major"` | absent |
+| `swing` | integer 0-100 | `0` |
+| `drumKit` | `acoustic` or `electronic` | `acoustic` |
+| `tracks` | 1-8 tracks, drums included | required |
+| `presets` | custom presets by name | absent |
+| `clips` | 1-256 clips by name | required |
+| `sections` | 1-64 sections, at most 512 bars total | required |
+| `scenes` | up to 32 Loop mode scenes | absent |
+| `effects` | send delay and reverb settings | section 7 |
+
+Identifiers (track ids, clip names, preset names) match
+`[a-z][a-z0-9-]{0,31}`: lowercase, hyphenated, at most 32 characters.
+
+`key` and section `chords` are semantic guidance for people and agents.
+They never transpose, generate, or rewrite notes.
+
+### Time signature
+
+There is no fixed list of meters. `timeSignature` is `"<numerator>/<denominator>"` where the denominator is 2, 4, or 8 and the numerator
+is free from 1 to 32: `4/4`, `7/8`, `13/8`, `5/4`, `2/2`, `1/4`, and
+`32/8` are all legal. The denominator stops at 8 because a beat finer
+than an eighth is a subdivision, not a meter, and notation already
+says it; 32 is a sanity bound, not a musical one, and a longer bar is
+written as several bars. One time signature per song in version 1.
+
+Everything bar-shaped derives from the meter by formula, never from a
+table of known meters. At PPQ 480 (480 ticks per quarter note):
+
+- bar length = `numerator * 1920 / denominator` ticks. Denominators 2,
+  4, and 8 all divide 1920, so every legal bar, beat, and legal note
+  duration is a whole number of ticks, with no rounding anywhere.
+- one beat = the denominator unit = `1920 / denominator` ticks: a half
+  note in `2/2`, a quarter in `5/4`, an eighth in `13/8`.
+- chord slots per bar = the numerator (section 6).
+- drum steps per bar = `numerator * 16 / denominator` sixteenths, or
+  twice that in thirty-seconds (section 5).
+
+`tempo` is quarter-note BPM whatever the meter, so `6/8` at 132 does
+not silently mean 132 dotted quarters.
+
+### Swing
+
+Swing delays every odd sixteenth note (the second sixteenth of each
+eighth). At `swing: 0` it sits straight, halfway through the eighth. At
+`swing: 100` it sits on the last eighth-note triplet position, two
+thirds through the eighth. Values in between interpolate linearly. In
+ticks at PPQ 480, an eighth is 240 ticks and the delay is
+`swing / 100 * 40` ticks. Swing applies identically in playback, WAV
+export, and every other render; it is never baked into note positions.
+
+## 3. Tracks
+
+A track has `id`, `role`, optional `name`, optional `mixer`, and, on
+chip tracks, a required `preset` name. Roles are `lead`, `harmony`,
+`arp`, `bass`, `pad`, `noise`, `drums`, and `other`. Only `drums`
+changes behavior; the rest are guidance for colors, defaults, and
+agents. At most one track is the drum track, and a song may have none.
+A preset on the drum track is an error.
+
+JSON lists only the tracks a song uses. The project always has eight
+tracks; unlisted positions become empty chip tracks on import, and
+export omits tracks that are empty and unreferenced.
+
+Mixer fields: `volume` 0-100 (default 80), `pan` -100 to 100 (default
+0), `state` `on` / `muted` / `solo` (default `on`), `delaySend` and
+`reverbSend` 0-100 (default 0). If any track is `solo`, only solo
+tracks sound.
+
+## 4. Note notation
+
+A note clip is `{"bars": 2, "notes": "..."}`. The notation must add up
+to exactly `bars` bars. There is no implicit padding and no truncation
+inside a clip.
+
+```ebnf
+notes      = item , { whitespace , item } ;
+item       = barline | event , [ whitespace , duration ] ;
+barline    = "|" ;
+event      = chord , [ velocity ] | rest | tie ;
+chord      = pitch , { "+" , pitch } ;        (* at most 8 pitches *)
+pitch      = ("A"|"B"|"C"|"D"|"E"|"F"|"G") , [ "#" | "b" ] , octave ;
+octave     = "0"|"1"|"2"|"3"|"4"|"5"|"6"|"7"|"8" ;
+velocity   = "!" , integer ;                  (* 1 to 127 *)
+rest       = "." ;
+tie        = "-" ;
+duration   = ("1"|"2"|"4"|"8"|"16"|"32") , "n" , [ "." ]
+           | ("2"|"4"|"8"|"16") , "t" ;
+```
+
+Semantics:
+
+- Pitches are scientific pitch notation, `C4` is middle C. `F#4` and
+  `Gb4` are both legal and mean the same pitch; export writes sharps
+  except for `Bb`, `Eb`, and `Ab` in flat keys, and sharps when no key
+  is stated. There are no MIDI numbers in JSON.
+- `C4+E4+G4` is a chord: all pitches start together and share one
+  duration and velocity. Duplicate pitches in one chord are an error.
+  A chip track is not promised unlimited polyphony; the sound engine
+  voice limit is an M2 decision, and validation must not reject a chord
+  the format allows. The format allows at most 8 pitches.
+- Durations: `1n` whole, `2n` half, `4n` quarter, `8n` eighth, `16n`,
+  `32n`; a trailing dot is a dotted note (`8n.`); `2t`, `4t`, `8t`,
+  `16t` are triplets of that value, so three `8t` events fill one
+  quarter. At PPQ 480 every legal duration is a whole number of ticks.
+- An event without a duration inherits the previous event's duration.
+  The first event of a clip defaults to `4n`. Bar lines do not reset
+  inheritance.
+- `.` is a rest. `-` is a tie: it extends the previous pitched event by
+  the tie's own duration, which is inherited like any other duration
+  unless written. A tie with no previous pitched event in the clip, or
+  directly after a rest, is an error. Ties never cross a clip boundary.
+- `|` bar lines are optional. When present, each one must fall exactly
+  on a bar boundary, and a final bar line is allowed. A misplaced bar
+  line is an error naming the bar and the amount, because a bar line is
+  the author stating where a bar ends.
+- `!80` sets velocity, 1-127, for that event only. The default velocity
+  is 100. Velocity does not inherit.
+- `1n` always means a whole note, four quarters, not "one bar". In
+  `3/4`, a full bar is `2n.`; in `6/8` it is also `2n.`.
+
+Example, two bars of `4/4`:
+
+```text
+A1 8n . A1 8n . C2 8n . E2 8n . | F1 8n . F1 8n . G1 4n -
+```
+
+## 5. Drum notation
+
+A drum clip is `{"bars": 1, "steps": {"kick": "x.....x...x....."}}`.
+The twelve sounds, identical in both kits, are `kick`, `snare`, `clap`,
+`rim`, `hat`, `open-hat`, `tom-high`, `tom-mid`, `tom-low`, `crash`,
+`ride`, and `shaker`. An absent sound is silent. Any other sound name
+is an error.
+
+Step characters: `x` normal hit, `>` accent, `o` ghost, `.` rest.
+
+One step string is exactly one bar. Its length must equal the sixteenth
+notes in one bar, `numerator * 16 / denominator`, or twice that for
+thirty-second notes. Examples, not a list of allowed meters:
+
+| Time signature | Sixteenths | Thirty-seconds |
+| --- | --- | --- |
+| `1/8` | 2 | 4 |
+| `1/4` | 4 | 8 |
+| `3/4`, `6/8` | 12 | 24 |
+| `4/4`, `2/2` | 16 | 32 |
+| `7/8` | 14 | 28 |
+| `13/8` | 26 | 52 |
+| `32/8` | 64 | 128 |
+
+The extremes are legal and defined, not promised to be pleasant to
+read: `1/8` is a two-step bar, and a very large numerator makes a very
+long string. The schema caps a step string at 512 characters, the
+thirty-second count of the largest legal bar, `32/2`.
+
+Lanes in one clip may mix the two resolutions. A lane given as one
+string repeats every bar of the clip. A lane given as an array has one
+string per bar, and the array length must equal the clip's `bars`.
+Accent and ghost are velocities, not separate sounds: accent 127,
+normal 100, ghost 55.
+
+## 6. Sections, repetition, and overrides
+
+A section has `name`, `bars` (1-64), optional `chords`, optional base
+`clips`, and optional `overrides`. Sections play in array order with no
+gaps. There is no bar-level timeline in JSON.
+
+- `chords`, when present, has exactly one string per bar, and a chord
+  can change on any beat. Each string is space-separated slots:
+
+  ```ebnf
+  chord-bar = slot , { whitespace , slot } ;
+  slot      = chord-symbol | continuation | no-chord ;
+  chord-symbol = root , [ quality ] , [ "/" , root ] ;
+  root      = ("A"|"B"|"C"|"D"|"E"|"F"|"G") , [ "#" | "b" ] ;
+  quality   = "m" | "maj7" | "m7" | "7" | "m7b5" | "dim" | "dim7"
+            | "aug" | "sus2" | "sus4" | "6" | "m6" | "9" | "m9"
+            | "maj9" | "add9" | "5" | "mMaj7" ;
+  continuation = "." ;
+  no-chord  = "N.C." ;
+  ```
+
+  One slot covers the whole bar: `"Am7"`, `"Bbmaj7"`, `"F#m7b5"`,
+  `"C/E"`. Otherwise the number of slots must equal the number of beats
+  in the bar, where a beat is the denominator unit of the time
+  signature and the count is its numerator. Examples: 4 quarter-note
+  slots in `4/4`, 3 in `3/4`, 5 in `5/4`, 6 eighth-note slots in `6/8`,
+  13 in `13/8`, 2 half-note slots in `2/2`, and 1 in `1/4`, where the
+  one-slot and per-beat spellings are the same string.
+
+  Compound and odd meters deliberately use the denominator unit, not
+  the felt beat, so in `6/8` a change can be placed on any eighth, not
+  only on the two dotted-quarter beats. There is no other slot count:
+  `"Am F"` in `4/4` is an error, not half a bar each, because one
+  spelling per rhythm is what makes the strings unambiguous to read
+  and to diff. Write `"Am . F ."`.
+
+  `.` means the previous chord continues through that slot, so
+  `"Am . F ."` in `4/4` is Am on beats 1-2 and F on beats 3-4. A
+  one-slot `"."` carries the previous chord through the whole bar.
+  `N.C.` means no chord (a drum break, an unaccompanied riff); it is a
+  state like any chord, so `.` after it continues having no chord.
+
+  Continuation runs in song order across bar and section boundaries: a
+  section may open with `"."` or `". . F ."`, carrying the last chord
+  of the previous section. Two limits,
+  both semantic rules: the very first chord slot of the song must be a
+  real chord or `N.C.`, never `.`, because there is nothing to
+  continue; and a section that omits `chords` breaks the chain, so the
+  next section that states chords must again start with a real chord
+  or `N.C.` rather than silently reaching back across unstated bars.
+- `clips` maps track id to clip name. A track that is absent is silent
+  in that section. A base clip repeats from the section start. If the
+  clip length does not divide the section evenly, the last repetition
+  is cut off at the section end. That is defined behavior, not an
+  error, so a 2-bar bass clip in a 7-bar section means what it sounds
+  like.
+- An override is `{"bar": 8, "track": "drums", "clip": "drums-fill"}`.
+  `bar` is 1-based within the section. The named clip replaces whatever
+  the base clip would have played, starting at that bar, for the clip's
+  own length; the base clip then resumes at the position it would have
+  reached without the override, not from its start. `"clip": null`
+  silences exactly one bar. An override must fit entirely inside the
+  section, and overrides on one track in one section must not overlap.
+  An override may target a track with no base clip.
+
+Scenes are `{"name": "chorus", "clips": {...}}` over the same clips and
+tracks. Scenes never affect the arrangement.
+
+## 7. Presets and effects
+
+A song is writable with factory preset names alone. The factory name
+list is fixed in M2 with the 64 factory presets; the names used by the
+examples in this repository (`square-lead`, `pulse-arp`, `soft-pad`,
+`triangle-bass`) must either exist in that list or the examples change
+in the same pull request. Referencing a name that is neither factory
+nor defined in `presets` is a semantic error that lists the closest
+known names.
+
+A custom preset defines `waveform` (`pulse`, `triangle`, `noise`) and,
+optionally:
+
+- `duty`: 12.5, 25, 50, or 75. Pulse only, default 50.
+- `volumeEnvelope`, `pitchEnvelope`, `dutyEnvelope` (pulse only): a
+  `values` array plus optional `loopStart`. One value per frame, a
+  frame being 1/60 second independent of tempo, at most 128 frames.
+  Volume values are 4-bit, 0-15. Pitch values are cents, -2400 to 2400.
+  Duty values are the four duty cycles. Without `loopStart` the last
+  value holds while the note is held; with it, playback returns to that
+  index after the last value.
+- `arpeggio`: `semitones` (2-16 offsets, -24 to 24, cycled while held)
+  and `framesPerStep` (default 2).
+- `vibrato`: `delayFrames` (default 12), `rateHz` (default 5.5),
+  `depthCents` (default 35).
+
+A custom name must not shadow a factory name. Custom presets occupy
+project preset slots beyond the factory set; slot numbers are a project
+detail and never appear in JSON. How the DSP interpolates between
+envelope frames, the voice limit, and noise pitch behavior are M2
+sound-engine decisions, not file format, and must not change what a
+valid version 1 document is.
+
+Effects: `delay` takes `division` (`4n`, `8n`, `8n.`, `16n`, `8t`;
+default `8n.`), `feedback` (default 35), `level` (default 50).
+`reverb` takes `size` and `level` (default 50). The master limiter is
+always on and has no field in version 1.
+
+## 8. Validation layers
+
+Validation has three layers, and error messages say which layer failed.
+
+1. **JSON syntax.** The file must be one JSON object, UTF-8, at most
+   4 MiB. Duplicate object keys are an error, not last-one-wins.
+2. **JSON Schema** (structural). Types, required fields, unknown
+   fields, enums, numeric ranges, identifier and chord patterns, and
+   notation token syntax. The note-string regular expression enforces
+   token syntax only. It cannot do bar arithmetic and does not pretend
+   to: a string can match the pattern and still be a bar too long.
+3. **Semantic rules** (the parser). Enumerated in section 9. This is
+   the layer that knows the time signature, the track list, and what a
+   bar adds up to.
+
+A schema that accepts what the parser rejects structurally, or the
+reverse, is a bug. Shared valid and invalid fixtures test both.
+
+## 9. Semantic rules
+
+The parser rejects, with a specific error for each:
+
+1. `version` other than a readable version, distinguishing too-new
+   from invalid.
+2. Duplicate track ids; more than one drum track.
+3. A preset reference that is neither factory nor custom; a custom
+   preset shadowing a factory name; an envelope `loopStart` at or past
+   the end of its values.
+4. Note notation whose total is not exactly the clip's bars; a bar line
+   off a bar boundary; a tie with no previous pitched event or after a
+   rest; duplicate pitches in one chord; a pitch outside `C0` to `B8`
+   after accidentals are applied.
+5. A drum step string whose length is neither the sixteenth nor the
+   thirty-second count for the time signature; a lane array whose
+   length is not the clip's bars.
+6. A `chords` array whose length is not the section's bars; a chord
+   bar whose slot count is neither 1 nor the time signature numerator;
+   a `.` slot with no previous chord, meaning the first chord slot of
+   the song or the first stated chords after a section that omitted
+   `chords` (section 6).
+7. A clip assignment or override naming an unknown track or clip; a
+   note clip on the drum track; a drum clip on a chip track.
+8. An override starting outside its section, running past the section
+   end, or overlapping another override on the same track.
+9. Total song length over 512 bars; counts over the limits in the
+   schema; a scene naming an unknown track or clip, or the wrong clip
+   kind for a track.
+10. Clips and presets that are defined but never used are **not** an
+    error. They are material an agent may be about to use, and export
+    keeps them.
+
+Independent errors are collected and reported together where that helps
+the author. Validation never continues past a structural failure that
+makes later errors meaningless, and never repairs, pads, truncates, or
+guesses.
+
+## 10. Error messages
+
+Error messages are user interface, and for an agent they are the whole
+correction loop. Every error states:
+
+- the path, in the author's own names: `clips.bass-a`, `sections[2]
+  ("chorus").overrides[0]`, `tracks[3] ("drums")`;
+- what was found and what was expected, in musical units first;
+- the size of the difference where there is one;
+- how to fix it, where one fix is obvious.
+
+Examples of the required standard:
+
+```text
+clips.bass-a: bar 2 is an eighth note too long (9 eighth notes in 4/4).
+  Remove an eighth note, or change "bars" if the clip should be longer.
+clips.drums-a.steps.hat: 15 steps, expected 16 (sixteenths) or 32
+  (thirty-seconds) in 4/4.
+sections[2] ("chorus").clips.lead: unknown clip "lead-chours".
+  Closest known clip: "lead-chorus".
+sections[1] ("verse").overrides[0]: bar 8 plus the 2 bars of
+  "drums-fill" runs past the end of the 8-bar section.
+tracks[4] ("drums"): "melody" is a note clip; the drum track takes
+  drum clips (clips with "steps").
+sections[0] ("intro").chords[1]: "Am F" has 2 slots; a bar in 4/4 has
+  1 slot (whole bar) or 4 slots (one per beat). For Am then F halfway,
+  write "Am . F .".
+sections[0] ("intro").chords[0]: "." continues the previous chord, but
+  this is the first chord of the song. State a chord, or "N.C." for
+  no chord.
+```
+
+Raw ticks may appear in parentheses as a secondary detail, never as the
+only explanation. Error variants and messages are tested exactly.
+
+## 11. Export and unrepresentable data
+
+The binary project can hold things JSON cannot say: a note nudged off
+the grid in the piano roll, a placement that starts mid-section without
+being an override, a clip edited to a length no notation spells, a
+chord change that does not fall on a beat, mixer or preset values
+between JSON's steps.
+
+The rule is **refuse by default, lose only on request**:
+
+- Default JSON export succeeds only if the project is exactly
+  representable. Otherwise it fails, writes no file, and lists every
+  unrepresentable item in the same message standard as section 10, so
+  the user knows what the binary holds that JSON does not.
+- An explicit lossy export (a named option in the app and CLI, never
+  the default and never implied by a file extension) quantizes note
+  starts and lengths to the nearest legal notation, folds placements
+  into sections and overrides where it can, drops what it cannot fold,
+  and reports every change it made. The report is part of the result,
+  not a log line that can be missed.
+- Import is the reverse promise: a valid JSON song imports to a project
+  that default export writes back as an equivalent song, and
+  JSON to binary to JSON is stable. Property tests own this.
+
+Export is deterministic and diff-friendly: fixed field order, clips and
+presets sorted by name, two-space indentation, one clip's notation on
+one line, no timestamps or generated ids. A bar under one chord exports
+as one slot, and as `"."` when that chord already continues from the
+previous bar; any other bar exports with every beat slot spelled out,
+using `.` for beats where the chord does not change.
+
+## 12. Versioning
+
+`version` is an integer and the binary and JSON formats share one
+version number. Additive optional fields with defaults that preserve
+meaning may land without a version increase only if older readers
+rejecting the unknown field is acceptable and recorded; because unknown
+fields are errors, the honest default is a version increase. A new
+reader reads old versions through a tested migration. An old reader
+meeting a newer version fails with a "made by a newer version" error
+naming both versions. Existing fields and notation are never
+reinterpreted. Golden fixtures for every released version are kept and
+never deleted.
+
+## 13. Deliberately not in version 1
+
+Tempo and time-signature changes, automation, per-note pan or preset,
+strum and humanization, lyrics, vocal or audio tracks, user samples
+(v2.0.0, by a recorded migration), plug-in state, and musical lint.
+Absence here is a decision, not an oversight; adding any of it follows
+section 12.

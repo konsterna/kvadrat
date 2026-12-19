@@ -194,8 +194,15 @@ Schema with descriptions and examples, bars and beats, named tracks,
 clips, and presets, strict parsing, actionable errors, deterministic
 diff-friendly export. Schema, parser, specification, and fixtures move
 together. See
-[ADR 0002](adr/0002-json-as-ai-composition-language.md). Field-level
-design is M1 work and is not pre-claimed here.
+[ADR 0002](adr/0002-json-as-ai-composition-language.md). The field-level
+design is specified in [json-format.md](json-format.md) with its JSON
+Schema and fixtures, per
+[ADR 0010](adr/0010-json-composition-notation.md): structure in JSON,
+notes and drums as compact strings, section-level arrangement with
+per-bar overrides. JSON is composition-level; the binary project is
+canonical and exact, and export refuses unrepresentable data by default
+rather than losing it silently. The parser and CLI are still M1 work
+and do not exist yet.
 
 ### CLI
 
