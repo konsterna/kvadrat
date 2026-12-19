@@ -7,9 +7,9 @@ error model of section 10, and the import expansion of section 11, tested
 against the shared fixtures and fuzzed ([ADR 0012](adr/0012-hand-written-json-parser.md)).
 JSON export exists beside it (folding, refusal, and explicit lossy
 export, section 11 and [ADR 0014](adr/0014-json-export-exact-placement-equivalence.md));
-the CLI that runs both headlessly exists beside them ([cli.md](cli.md)), shipping an empty factory catalog until M2. The binary format does ([binary-format.md](binary-format.md)), and the
-64 factory presets are M2, so import takes the factory catalog as an
-injected argument rather than knowing their names. This document and the
+the CLI that runs both headlessly exists beside them ([cli.md](cli.md)), shipping the 64 factory presets as its catalog since the M2 first slice. The binary format does ([binary-format.md](binary-format.md)). Import still takes the factory catalog as an
+injected argument rather than knowing their names; the shell supplies
+the real set. This document and the
 [JSON Schema](../packages/project-format/schema/kvadrat-song.schema.json)
 define what they must accept and reject. Examples and shared fixtures live in
 [packages/project-format/fixtures/json](../packages/project-format/fixtures/json/).
@@ -320,12 +320,18 @@ in the domain, and they never affect the arrangement.
 ## 7. Presets and effects
 
 A song is writable with factory preset names alone. The factory name
-list is fixed in M2 with the 64 factory presets; the names used by the
-examples in this repository (`square-lead`, `pulse-arp`, `soft-pad`,
-`triangle-bass`) must either exist in that list or the examples change
-in the same pull request. Referencing a name that is neither factory
-nor defined in `presets` is a semantic error that lists the closest
-known names.
+list is the 64 factory presets of the M2 first slice
+([factory-presets.md](factory-presets.md): slots 0 to 63, a draft for
+audition whose names and slot order are meant to last and whose numbers
+may move before v1.0.0). The names used by the examples in this
+repository (`square-lead`, `pulse-arp`, `soft-pad`, `triangle-bass`)
+exist in that list, at slots 0, 12, 32, and 22, so the examples did
+not change and every one of them now validates through the CLI.
+Referencing a name that is neither factory nor defined in `presets` is
+a semantic error that lists the closest known names. The catalog
+remains an injected argument to import: this format does not know the
+names, and a shell that supplies another catalog gets that catalog's
+names.
 
 A custom preset defines `waveform` (`pulse`, `triangle`, `noise`) and,
 optionally:
@@ -346,9 +352,13 @@ optionally:
 A custom name must not shadow a factory name. Custom presets occupy
 project preset slots beyond the factory set; slot numbers are a project
 detail and never appear in JSON. How the DSP interpolates between
-envelope frames, the voice limit, and noise pitch behavior are M2
+envelope frames, the voice limit, and noise pitch behavior are
 sound-engine decisions, not file format, and must not change what a
-valid version 1 document is.
+valid version 1 document is. The M2 first slice decided them in the
+core (no invented envelope interpolation, no offline voice limit,
+noise clocked from the note; [specification.md](specification.md)
+section 4 and ADR 0015); a per-preset noise mode is not in version 1
+and would be a format version decision.
 
 Effects: `delay` takes `division` (`4n`, `8n`, `8n.`, `16n`, `8t`;
 default `8n.`), `feedback` (default 35), `level` (default 50).

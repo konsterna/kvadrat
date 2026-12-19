@@ -14,22 +14,31 @@ browser: an arrangement timeline, reusable clips, a loop-machine
 performance view, and a rhythm-machine drum track, designed so that AI
 agents can compose through a validated JSON format.
 
-Current status: **M1 implemented, done when CI is green on it**, on
-the M0 foundation of monorepo, tooling, CI, rules, and a minimal
+Current status: **M1 implemented, and M2 in progress, first slice**,
+on the M0 foundation of monorepo, tooling, CI, rules, and a minimal
 static landing page. The domain model, the JSON import parser in
 `packages/project-format` (syntax, structural, and semantic layers,
 notation, and expansion to placements, with the factory preset catalog
-injected until M2), the binary project format
+injected by the shell), the binary project format
 ([docs/binary-format.md](docs/binary-format.md): chunked, CRC-checked,
 exact, with a version 1 golden file), JSON export (exact placement
 equivalence, ADR 0014: folding, refusal listing every unrepresentable
 item, and explicit lossy export reporting every change), and the CLI
 ([docs/cli.md](docs/cli.md): `validate`, `json-to-binary`,
-`binary-to-json [--lossy]`, documented exit codes, an honestly empty
-factory catalog until M2, so a JSON song defines its presets as custom
-presets) all exist and are tested. M1 has no browser surface beyond the
-landing page, so its acceptance is the suite and CI, not a browser
-check. No editing UI or sound engine exists yet. Never describe planned work as existing,
+`binary-to-json [--lossy]`, documented exit codes, shipping the 64
+factory presets as its catalog, so a JSON song may name a factory
+preset or define custom presets) all exist and are tested. So does
+the M2 first slice in `packages/audio-core`: the pure chip DSP (ADR
+0015, the adopted middle character as typed data), the offline
+renderer with mixer, send delay and reverb, and master limiter, the
+synthesized electronic drum kit, the 64 factory presets
+([docs/factory-presets.md](docs/factory-presets.md), a draft for
+audition), and the 16-bit PCM WAV encoder. What does not exist yet:
+AudioWorklet or any browser playback, the sampled acoustic kit (a
+render that sounds it is refused by name until a shell supplies its
+decoded samples), and any editing UI. M2 is therefore not done; its
+acceptance is the demo song playing in a real browser without
+dropouts, which nothing so far establishes. Never describe planned work as existing,
 in code, docs, comments, commits, or pull requests. Check
 [docs/MILESTONES.md](docs/MILESTONES.md) for what milestone is current
 and [docs/specification.md](docs/specification.md) for planned scope

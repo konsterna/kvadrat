@@ -6,25 +6,36 @@ that AI agents can compose for it through a validated JSON format.
 The name comes from the Russian word for a square, after the square wave
 at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
-## Status: pre-release, M1 implemented
+## Status: pre-release, M1 implemented, M2 first slice
 
-There is no sequencer yet.
+There is no sequencer yet, and the web page makes no sound yet.
 
 Kvadrat is currently at **M1, the domain model and project formats,
-implemented and done when CI is green on it**, on the M0
+implemented, plus the first slice of M2, the sound engine**, on the M0
 repository foundation of a pnpm monorepo, strict TypeScript and test
 tooling, CI, contributor and AI-agent rules, specifications, and
-architecture decision records, plus a minimal static landing page. It
-does not yet make sound or edit songs. The domain model, the JSON import
-parser, JSON export, and the binary project format exist as tested pure
-packages — a song in the composition format validates and expands into
-the domain model, a project encodes to `.kvadrat` bytes and back
-exactly, and JSON export folds a representable project back to the
-composition format or refuses it by name — and the CLI runs all of it
-headlessly (`pnpm kvadrat --help`, [docs/cli.md](docs/cli.md)). Until the
-M2 factory presets exist, a JSON song must define the presets it names
-as custom presets. There is no editing UI yet, so a song the CLI
-converts cannot be heard in Kvadrat.
+architecture decision records, plus a minimal static landing page. The
+domain model, the JSON import parser, JSON export, and the binary
+project format exist as tested pure packages — a song in the
+composition format validates and expands into the domain model, a
+project encodes to `.kvadrat` bytes and back exactly, and JSON export
+folds a representable project back to the composition format or
+refuses it by name — and the CLI runs all of it headlessly
+(`pnpm kvadrat --help`, [docs/cli.md](docs/cli.md)), shipping the 64
+factory presets, so a JSON song may name one or define its own.
+
+The M2 first slice is the pure sound core in `packages/audio-core`:
+chip DSP (pulse with selectable duty, stepped triangle, LFSR noise,
+4-bit volume quantization, in the adopted middle character of ADR
+0015), an offline renderer with mixer, send delay and reverb, and a
+master limiter, a synthesized electronic drum kit, the 64 factory
+presets ([docs/factory-presets.md](docs/factory-presets.md), a draft
+for audition), and 16-bit PCM WAV encoding, all tested headlessly.
+What does not exist yet: AudioWorklet or any browser playback, the
+sampled acoustic drum kit, and any editing UI. A project can be
+rendered to samples by the pure core, but Kvadrat the page cannot play
+or edit a song, and M2 is not done until the demo song plays in a real
+browser without dropouts.
 
 Everything described below under "What it will be" is planned work, not
 an existing feature. This README will be updated as each milestone is
@@ -47,8 +58,8 @@ The planned v1.0.0 is a usable static web page combining:
   clips and scenes, quantized to the bar. There is one project model,
   not a separate loop project.
 - **A rhythm-machine drum track** — drums occupy one of the eight
-  tracks. Two built-in kits are planned, sampled acoustic and
-  synthesized electronic, with identical sound layouts so switching kits
+  tracks. Two built-in kits, sampled acoustic (not yet) and
+  synthesized electronic (the pure core has it), with identical sound layouts so switching kits
   never changes the pattern.
 - **Chip sound** — pulse waves with selectable duty, stepped triangle,
   LFSR noise, and 4-bit volume quantization, with 256 instrument preset
@@ -82,7 +93,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | --- | --- | --- |
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
-| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | Planned |
+| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, and 64 presets exist; browser playback and the sampled acoustic kit do not |
 | M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | Planned |
 | M4 | Loop machine: quantized clip and scene launching | Planned |
 | M5 | v1.0.0 release: demo song, guides, static deployment, audit | Planned |
@@ -106,6 +117,7 @@ docs/
   MILESTONES.md        Milestones and acceptance criteria
   verification.md      Propositions, checks, and their honest limits
   cli.md               The validator and converter CLI
+  factory-presets.md   The 64 factory presets, a draft for audition
   adr/                 Architecture decision records
 .agents/skills/        Task skills for AI agents and contributors
 AGENTS.md              Canonical contributor and AI-agent rules

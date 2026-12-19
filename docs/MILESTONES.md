@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested, and no editing UI or sound engine exists yet. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress, first slice: the pure DSP core, the offline renderer, the synthesized electronic drum kit, and the 64 factory presets exist and are tested headlessly; AudioWorklet browser playback, the sampled acoustic kit, and any editing UI do not exist yet, so M2 is not done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
@@ -26,17 +26,22 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 - Time is normalized to ticks (PPQ 480) internally and expressed in bars and beats in JSON. The domain allows any tick; snapping is a UI concern.
 - Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data. The binary is canonical and stores placements exactly. Specified in [binary-format.md](binary-format.md) and implemented as a pure encoder and decoder with a version 1 golden file; the CLI saves and opens one, and the format is not frozen by a release until v1.0.0.
 - JSON as the AI composition language: public JSON Schema, import, export, and validation with actionable error messages. JSON keeps section base clips and per-bar overrides as an authoring shorthand; import expands them into placements exactly, and export folds placements back only when representable, refusing by default otherwise and losing data only on explicit request.
-- CLI: `validate`, `json-to-binary`, `binary-to-json [--lossy]`, with documented exit codes ([cli.md](cli.md)). It ships an empty factory preset catalog until M2 defines the 64, so a JSON song defines every preset it names as a custom preset, and a song naming a factory preset, this repository's examples included, is refused by name.
-- Acceptance: binary and JSON round-trip property tests pass; a hand-written JSON song validates, converts, and loads back identically. Stated against the evidence: the round-trip properties are B1 to B7 and J11 to J13 in [verification.md](verification.md), and the hand-written song is `packages/cli/fixtures/hand-written.json`, custom presets only, which the CLI tests validate, convert to binary, convert back, and find the same project and a stable text (C1 to C4). What that does not establish: a song naming factory presets, which cannot pass the CLI until M2, and anything in a browser, M1 having no browser surface. Done when CI is green on the whole of it.
+- CLI: `validate`, `json-to-binary`, `binary-to-json [--lossy]`, with documented exit codes ([cli.md](cli.md)). It shipped an empty factory preset catalog until the M2 first slice defined the 64; it now ships that catalog, so a JSON song may name a factory preset, this repository's examples included, or define custom presets, and a name that is neither is refused by name.
+- Acceptance: binary and JSON round-trip property tests pass; a hand-written JSON song validates, converts, and loads back identically. Stated against the evidence: the round-trip properties are B1 to B7 and J11 to J13 in [verification.md](verification.md), and the hand-written song is `packages/cli/fixtures/hand-written.json`, custom presets only, which the CLI tests validate, convert to binary, convert back, and find the same project and a stable text (C1 to C4). A song naming factory presets could not pass the CLI in M1; the M2 first slice closed that (verification C4: the shipped catalog is the 64 and every repository example validates). What none of it establishes: anything in a browser, M1 having no browser surface. Done when CI is green on the whole of it.
 
 ### M2 — Sound engine
 
-- Chip DSP as pure functions, played through an AudioWorklet: pulse with 12.5/25/50/75% duty, stepped triangle, LFSR noise, 4-bit volume quantization.
-- 64 built-in factory presets in 256 editable slots. A preset defines waveform, volume/pitch/duty envelopes, arpeggio, and vibrato.
-- Two built-in drum kits on one of the eight tracks, selectable per project: a sampled acoustic kit and a synthesized electronic kit, about 12 sounds each with the same sound layout, so switching kits never changes the pattern.
-- Mixer: volume, pan, mute, solo. Send delay and reverb; master limiter.
-- Offline WAV export from the same DSP, so the file matches what playback sounds like.
-- Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests.
+In progress. The first slice exists and is tested headlessly
+(verification A1 to A7 and C4); browser playback and the sampled
+acoustic kit are the slices that remain, and acceptance has not been
+met or claimed.
+
+- Chip DSP as pure functions: pulse with 12.5/25/50/75% duty, stepped triangle, LFSR noise, 4-bit volume quantization, in the adopted middle character (ADR 0015), with character as typed render data and one default. **Done in the pure core. Played through an AudioWorklet: not yet** — no browser playback exists, and whether the worklet pre-renders or renders live blocks is an open decision for that slice.
+- 64 built-in factory presets in 256 editable slots ([factory-presets.md](factory-presets.md)), a draft for audition: names and slot order meant to last, numbers expected to move once heard. The CLI ships them as its catalog. A preset defines waveform, volume/pitch/duty envelopes, arpeggio, and vibrato. Open: the version 1 preset has no noise-mode field, so long or short LFSR mode is render-wide character for now; a per-preset mode is a format decision, not a field quietly added.
+- Two built-in drum kits on one of the eight tracks, selectable per project, 12 sounds each with the same sound layout, so switching kits never changes the pattern. **The synthesized electronic kit exists. The sampled acoustic kit does not**: its sample source, provenance, and license are undecided, decoded sample data is a shell's to supply, and a render that sounds the acoustic kit is refused by name rather than played with a different kit quietly.
+- Mixer: volume, pan, mute, solo. Send delay and reverb; master limiter. Done in the offline renderer.
+- Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests. No UI or CLI command exposes it yet, and "matches what playback sounds like" cannot be checked until playback exists.
+- Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests. **Not met**: there is no browser playback, no demo song, and nothing has been measured on an audio thread.
 
 ### M3 — Editing UI
 

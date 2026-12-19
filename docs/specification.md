@@ -4,7 +4,11 @@ Status: planned product, adopted 2026-12-19. **M1 is implemented and
 done when CI is green on it, on the M0 repository foundation and a
 minimal static landing page. The domain model, the JSON import parser,
 the binary project format, JSON export, and the CLI exist and are
-tested; no editing UI or sound engine exists yet.** This specification describes what
+tested, and the M2 first slice exists beside them: the pure DSP core,
+the offline renderer, the synthesized electronic drum kit, and the 64
+factory presets. No AudioWorklet or browser playback, no sampled
+acoustic kit, and no editing UI exist yet, so M2 is not done.** This
+specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
 Where a detail is not yet
 decided, this document says so rather than inventing it.
@@ -142,6 +146,20 @@ specific artist or song.
 - Waveforms: pulse with 12.5, 25, 50, and 75 percent duty, stepped
   triangle, and LFSR noise, with 4-bit volume quantization as part of
   the sound.
+- The character is the adopted middle ([ADR 0015](adr/0015-marked-dsp-kernel-and-middle-chip-character.md)):
+  authentic waveforms, duties, 4-bit steps, and LFSR noise, with
+  band-limited (polyBLEP) pulse edges instead of harsh high-note
+  aliasing, centered pulses, a millisecond of volume smoothing
+  instead of clicks, a gentle per-voice lowpass, and very high notes
+  eased back. Character is typed data in the DSP with one default;
+  version 1 stores none of it in the project or the formats, so a song
+  sounds the same everywhere, and making it editable is a later format
+  decision. All expression updates on 60 Hz frame boundaries with no
+  invented interpolation. Noise pitch is an LFSR clock at sixteen
+  times the note frequency; the version 1 preset has no noise-mode
+  field, so long or short LFSR mode is a render character choice for
+  now. There is no voice limit in the offline render: every written
+  note sounds, and the limiter is the guard.
 - Presets are data in the project, carried identically by binary and
   JSON, so a song sounds the same wherever it is opened and an agent can
   design sounds, not only notes.
@@ -159,7 +177,18 @@ specific artist or song.
 - The selected kit is stored in binary and JSON.
 - Bundled samples are CC0 in principle, provenance and license recorded
   individually. The exact sample source is an M2 decision and is not
-  claimed here.
+  claimed here. The sampled acoustic kit does not exist yet: the
+  renderer takes a kit as supplied data and refuses by name a project
+  that sounds a kit nobody supplied, which is the acoustic kit's state
+  today.
+- The electronic kit is analog drum machine style synthesis, twelve
+  sounds as recipe data: a pitch-enveloped sine kick with a beater
+  click, a shell-and-noise snare, a clap of repeated noise bursts,
+  inharmonic square clusters for hats and cymbals, rim, three toms,
+  and a shaker. Drum noise is seeded white noise, not the chip LFSR,
+  which chip tracks keep. A kit sound is a recipe or decoded sample
+  data behind one type, so the sampled kit slots in without the
+  renderer or the pattern knowing; decoding files is shell work.
 - v2.0.0 adds user-imported samples embedded in the binary project and a
   kit editor, with a tested format migration.
 
@@ -170,8 +199,14 @@ specific artist or song.
   in beat divisions) where that serves the user better than raw units.
 - A master limiter, so a dense arrangement does not clip on export.
 - Effects are part of the pure DSP. Playback and WAV export run the same
-  rendering code, including effect tails, whose handling on export is
-  documented in M2.
+  rendering code, including effect tails. Decided in the core: the
+  delay darkens in its feedback path and 100 percent feedback maps to
+  a long stable tail rather than an unstable loop; the reverb is four
+  damped combs into two allpasses, size scaling length and feedback
+  together; the limiter is stereo-linked, always on, ceiling 0.98,
+  and a mix already under it is untouched. Swing delays an event that
+  starts exactly on an odd sixteenth and touches nothing else, so
+  triplets and off-grid notes stay where their author put them.
 - No per-track plug-in chains, no automation lanes in v1.
 
 ## 7. Modes
@@ -261,16 +296,19 @@ packages, with documented exit codes and errors on stderr. Headless
 validation is what makes the AI loop below practical. It exists as of
 M1 and is specified in [cli.md](cli.md): files are the output, no file
 is written on refusal, a conversion never overwrites its input, loss is
-explicit and reported whole, and the factory catalog it ships is empty
-until M2, so a JSON song defines its presets as custom presets until
-then.
+explicit and reported whole, and since the M2 first slice the factory
+catalog it ships is the 64 factory presets, so a JSON song may name
+one or define custom presets.
 
 ### WAV
 
 Offline export from the same DSP as playback, so the file matches what
-playback sounds like. Sample rate, bit depth, channel count, limiter,
-and effect-tail handling are documented in M2 and tested for exact frame
-counts and sample consistency with the offline render.
+playback sounds like. The core renders stereo at a stated sample rate
+with the limiter applied and a stated tail - two seconds by default,
+for delays, reverb, and the last cymbal, or none for the song exactly -
+and encodes 16-bit PCM with the canonical header. Exact frame counts
+and sample consistency with the offline render are tested
+([verification.md](verification.md), A7).
 
 ## 9. The AI composition loop
 

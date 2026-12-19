@@ -12,6 +12,7 @@
     "./cli": "./src/cli.ts"
   },
   "dependencies": {
+    "@kvadrat/audio-core": "workspace:*",
     "@kvadrat/domain": "workspace:*",
     "@kvadrat/project-format": "workspace:*",
     "fp-ts": "2.16.11"

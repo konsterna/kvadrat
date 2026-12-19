@@ -1,3 +1,4 @@
+import { FACTORY_PRESETS } from '@kvadrat/audio-core/factory-presets';
 import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
 import { encodeBinaryProject } from '@kvadrat/project-format/binary-encode';
 import { renderBinaryEncodeError, renderBinaryError } from '@kvadrat/project-format/binary-errors';
@@ -50,22 +51,23 @@ import type { Either } from 'fp-ts/lib/Either.js';
 export const CLI_VERSION = '0.0.0';
 
 /**
- * The factory preset catalog this CLI ships: empty, honestly.
+ * The factory preset catalog this CLI ships: the 64 factory presets
+ * from `audio-core`, in slot order (`docs/factory-presets.md`).
  *
- * The 64 factory presets and their names are an M2 sound-engine decision
- * (`docs/json-format.md` section 7), and inventing placeholder
- * definitions here would write fake instruments into real project files.
- * Until M2 supplies the set, a JSON song must define every preset it
- * names as a custom preset in `presets`; a song naming a factory preset,
- * the repository examples included, is refused as an unknown preset by
- * name. Binary projects are unaffected on the way out: export states
- * every occupied preset as a custom definition, so nothing is lost for
- * want of a catalog, within the schema's custom preset limit.
+ * The catalog is still an injected port - `project-format` never knows
+ * the names, and a test may supply another catalog - but the shell now
+ * supplies the real set, so a JSON song may name a factory preset
+ * without defining it, the repository examples included, and import
+ * places the whole set in slots 0 to 63. A name that is neither
+ * factory nor a custom preset defined in `presets` is still refused by
+ * name. The presets are a draft for audition; their names and slot
+ * order are the part meant to last, and the numbers may move before
+ * v1.0.0.
  */
 export const SHIPPED_FACTORY_CATALOG: FactoryPresetCatalog = (() => {
-  const catalog = createFactoryPresetCatalog([]);
+  const catalog = createFactoryPresetCatalog(FACTORY_PRESETS);
   if (E.isLeft(catalog)) {
-    throw new Error('The empty catalog broke the catalog rules');
+    throw new Error('The factory presets broke the catalog rules');
   }
   return catalog.right;
 })();
@@ -88,8 +90,8 @@ output: there is no stdin or stdout data mode, and "--" ends options.
 
 binary-to-json refuses what JSON cannot say and lists every item.
 --lossy is the explicit request to lose it instead; every change is
-reported on stderr. Until the M2 factory presets exist, a JSON song
-must define the presets it names as custom presets in "presets".
+reported on stderr. A JSON song may name any of the 64 factory presets,
+or define its own custom presets in "presets".
 
 Exit codes:
   0  success

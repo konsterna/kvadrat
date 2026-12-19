@@ -6,6 +6,17 @@
   "description": "Pure audio DSP core for Kvadrat: no Web Audio, no DOM, no I/O.",
   "license": "MIT",
   "exports": {
-    "./sample": "./src/sample.ts"
+    "./drums": "./src/drums.ts",
+    "./dsp-options": "./src/dsp-options.ts",
+    "./factory-presets": "./src/factory-presets.ts",
+    "./oscillator": "./src/oscillator.ts",
+    "./render": "./src/render.ts",
+    "./sample": "./src/sample.ts",
+    "./timing": "./src/timing.ts",
+    "./wav": "./src/wav.ts"
+  },
+  "dependencies": {
+    "@kvadrat/domain": "workspace:*",
+    "fp-ts": "2.16.11"
   }
 }
