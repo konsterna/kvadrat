@@ -1,0 +1,47 @@
+{
+  "clips": {
+    "drums-a": {
+      "bars": 1,
+      "steps": {
+        "hat": "x.x.x.x.x.x.x>",
+        "kick": "x.....x.......",
+        "snare": "....x.......x."
+      }
+    },
+    "riff": {
+      "bars": 1,
+      "notes": "A4 8n C5 E5 A5 G5 E5 C5"
+    }
+  },
+  "format": "kvadrat",
+  "key": "A minor",
+  "sections": [
+    {
+      "bars": 2,
+      "chords": [
+        "Am . . . F . .",
+        ". . . . E7 . ."
+      ],
+      "clips": {
+        "drums": "drums-a",
+        "lead": "riff"
+      },
+      "name": "main"
+    }
+  ],
+  "tempo": 148,
+  "timeSignature": "7/8",
+  "title": "Seven Steps",
+  "tracks": [
+    {
+      "id": "lead",
+      "preset": "square-lead",
+      "role": "lead"
+    },
+    {
+      "id": "drums",
+      "role": "drums"
+    }
+  ],
+  "version": 1
+}
