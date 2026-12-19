@@ -36,9 +36,28 @@ only adds the order of work for domain changes.
   "Invalid" is not a variant; "clip not found", "placement outside the
   song", and "track is the drum track" are.
 - Check invariants that must hold for every project, not only after this
-  command: 8 tracks, exactly one drum track, preset slots in range,
+  command: 8 tracks, at most one drum track, preset slots in range,
   placements referencing existing clips, loop scenes referencing
   existing clips.
+- The arrangement is free clip placement, and only that
+  ([ADR 0011](../../../docs/adr/0011-free-clip-placement-canonical-arrangement.md)).
+  A placement is a unique id, track, clip, absolute tick start, offset
+  into the clip, and played length; `offset + length` is at most the
+  clip length, so nothing loops inside a placement and repetition is
+  multiple placements. Placements on one track never overlap, touching
+  is allowed, and every placement fits within the song. Any tick is
+  legal; snapping is a UI concern and never a domain rule. Sections
+  are markers (name, bars, chord lane per beat) tiling the song with
+  no gaps, they hold no clip assignments, and inserting or removing
+  one does not shift placements in v1: if the song shrinks past a
+  placement, revalidation rejects the edit. Section base clips and
+  overrides are JSON shorthand and must not appear in this package.
+- Timeline boundary rules are domain rules, tested here rather than
+  rediscovered by the renderer: a note or drum hit sounds if and only
+  if its clip-relative start is in `[offset, offset + length)`, a
+  sounding note is truncated at the placement end, a drum hit in the
+  window rings out past it, and a note starting before `offset` is
+  silent. Test the boundary ticks themselves, not only the middle.
 
 ## Red, green, refactor
 

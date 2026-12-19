@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is in progress and the domain model is being built; no editing UI, sound engine, or JSON import or export exists yet. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser, not when its code merely exists.
 
 ## Product in one line
 
@@ -22,9 +22,10 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 ### M1 — Domain model and project formats
 
 - Domain: song, tempo, time signature, key, swing, sections, chord progression, 8 tracks with roles, reusable clips, arrangement placements, loop scenes, 256 preset slots, mixer settings.
-- Time is normalized to ticks (PPQ 480) internally and expressed in bars and beats in JSON.
-- Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data.
-- JSON as the AI composition language: public JSON Schema, import, export, and validation with actionable error messages.
+- Free clip placement is the canonical arrangement ([ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md)): a placement has a unique id, track, clip, absolute tick start, offset into the clip, and played length, with no looping inside a placement, no overlap on a track, and every placement inside the song. Sections are markers (name, bars, chord lane per beat) tiling the song; inserting or removing one does not shift placements in v1. Scenes assign a clip per track.
+- Time is normalized to ticks (PPQ 480) internally and expressed in bars and beats in JSON. The domain allows any tick; snapping is a UI concern.
+- Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data. The binary is canonical and stores placements exactly.
+- JSON as the AI composition language: public JSON Schema, import, export, and validation with actionable error messages. JSON keeps section base clips and per-bar overrides as an authoring shorthand; import expands them into placements exactly, and export folds placements back only when representable, refusing by default otherwise and losing data only on explicit request.
 - CLI: `validate`, `json-to-binary`, `binary-to-json`.
 - Acceptance: binary and JSON round-trip property tests pass; a hand-written JSON song validates, converts, and loads back identically.
 
@@ -39,7 +40,7 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 
 ### M3 — Editing UI
 
-- Arrange mode: 8-track timeline, section lane, chord lane, clip placement, move, duplicate, loop range.
+- Arrange mode: 8-track timeline, section lane, chord lane, free clip placement at any tick with bar and beat snapping in the UI, move, trim either end, duplicate to repeat, loop range. No base-clip or override editing; those exist only in JSON.
 - Edit mode: piano roll for chip tracks; step sequencer for drums with accents, swing, and pattern switching for fills.
 - Preset browser and editor with graphical envelope editing.
 - Mouse editing plus computer-keyboard audition and step input.

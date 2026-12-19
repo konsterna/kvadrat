@@ -6,15 +6,17 @@ that AI agents can compose for it through a validated JSON format.
 The name comes from the Russian word for a square, after the square wave
 at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
-## Status: pre-release, M0 foundation only
+## Status: pre-release, M1 in progress
 
 There is no sequencer yet.
 
-Kvadrat is currently at **M0, the repository foundation**: a pnpm
-monorepo, strict TypeScript and test tooling, CI, contributor and
-AI-agent rules, specifications, and architecture decision records, plus a
-minimal static landing page. It does not yet make sound, edit songs, or
-read or write project files.
+Kvadrat is currently at **M1, the domain model and project formats,
+which is in progress**: the domain model is being built on the M0
+repository foundation of a pnpm monorepo, strict TypeScript and test
+tooling, CI, contributor and AI-agent rules, specifications, and
+architecture decision records, plus a minimal static landing page. It
+does not yet make sound, edit songs, or read or write project files;
+there is no editing UI and no JSON parser, import, or export yet.
 
 Everything described below under "What it will be" is planned work, not
 an existing feature. This README will be updated as each milestone is
@@ -27,7 +29,10 @@ against planned features.
 The planned v1.0.0 is a usable static web page combining:
 
 - **Arrange mode** — an 8-track arrangement timeline with section and
-  chord lanes and reusable clips placed along the song.
+  chord lanes and reusable clips placed freely along the song: any
+  position, trimmed at either end, duplicated to repeat, with snapping
+  to bars and beats. Sections are markers, not containers, so dropping
+  a part for a bar or bringing one in mid-section is one drag.
 - **Edit mode** — a piano roll for chip tracks and a step sequencer for
   the drum track, plus a preset browser and envelope editor.
 - **Loop mode** — a loop-machine performance view that launches the same
@@ -48,6 +53,10 @@ The planned v1.0.0 is a usable static web page combining:
 - **AI composition as a first-class path** — JSON is not only an export.
   An AI agent (or a person) should be able to write a song as JSON,
   validate it with actionable error messages, fix it, and import it.
+  JSON states an arrangement as section base clips with per-bar
+  overrides, which import expands into ordinary placements; the binary
+  project stays canonical and exact, and JSON export refuses what it
+  cannot say rather than losing it silently.
 
 No vocal or audio-recording track is planned. User-imported samples are
 planned for v2.0.0, not v1.
@@ -64,7 +73,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
-| M1 | Domain model, binary and JSON formats, validator CLI | Planned |
+| M1 | Domain model, binary and JSON formats, validator CLI | In progress |
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | Planned |
 | M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | Planned |
 | M4 | Loop machine: quantized clip and scene launching | Planned |
@@ -111,7 +120,7 @@ pnpm verify    # typecheck, lint, tests, coverage, guards, and build
 pnpm build     # produce the static build
 ```
 
-`pnpm verify` must pass before a change is called done. At M0 the web
+`pnpm verify` must pass before a change is called done. So far the web
 app is only a minimal landing page, so `pnpm dev` and `pnpm build`
 demonstrate the foundation, not a sequencer.
 

@@ -6,8 +6,11 @@ description: Work on Kvadrat project formats - the chunked binary file, the JSON
 # Project formats
 
 Read [AGENTS.md](../../../AGENTS.md) first; it is canonical. Background:
-[ADR 0002](../../../docs/adr/0002-json-as-ai-composition-language.md) and
-[ADR 0003](../../../docs/adr/0003-custom-chunked-binary-format.md).
+[ADR 0002](../../../docs/adr/0002-json-as-ai-composition-language.md),
+[ADR 0003](../../../docs/adr/0003-custom-chunked-binary-format.md),
+[ADR 0011](../../../docs/adr/0011-free-clip-placement-canonical-arrangement.md),
+and [docs/json-format.md](../../../docs/json-format.md), whose section
+11 defines import expansion and export folding.
 
 Formats are public interfaces with a long memory. A project file written
 today must load in later versions or be rejected explicitly with a
@@ -65,9 +68,20 @@ of internal structures.
   validates, never hand-waved snippets.
 - Export is stable and diff-friendly: deterministic key and array order,
   consistent formatting, no incidental churn.
-- JSON and binary must carry the same song. If something cannot be
-  represented in JSON, that is a specification decision to record, not
-  a silent loss on export.
+- The arrangement is translated, not copied. The domain and the binary
+  hold free clip placements (unique id, track, clip, absolute tick
+  start, offset, length); JSON holds section base clips and per-bar
+  overrides, and neither side gains the other's vocabulary. Import
+  expands exactly: one placement per repetition, a truncated last
+  repetition through `length`, a base clip resuming mid-clip after an
+  override through `offset`, a `null` override as a gap. Export folds
+  placements back only when representable in those terms. Placement
+  ids are assigned on import and never appear in JSON.
+- The binary is canonical and exact; JSON is composition-level, so
+  some projects cannot be said in it. Default export refuses those and
+  lists why, writing no file; loss happens only through an explicit
+  lossy option that reports every change. Never a silent loss, and
+  never a quiet rewrite into a similar song presented as exact.
 
 ## Versioning and migrations
 
@@ -84,7 +98,11 @@ of internal structures.
 ## Tests required
 
 - Round-trip properties with fast-check: project to binary to project,
-  project to JSON to project, and JSON to binary to JSON stability.
+  representable project to JSON to project, and JSON to binary to JSON
+  stability. Expansion followed by folding needs its own cases:
+  truncated last repetitions, resume offsets, `null` gaps, overrides
+  with no base clip, odd meters, and arrangements that must be refused
+  rather than folded.
 - Malformed-input properties: arbitrary bytes and arbitrary JSON never
   throw, never hang, and return `Either`.
 - Truncation and single-byte corruption of a valid file.

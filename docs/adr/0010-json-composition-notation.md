@@ -35,9 +35,14 @@ is the JSON Schema in `packages/project-format/schema/`.
   triplets, inherited durations, optional `!` velocity. Drums are step
   strings, `x > o .`, one bar per string, sixteenth or thirty-second
   resolution by length.
-- Arrangement is section-level clip assignment with repetition, plus
-  per-bar overrides for fills and silence. There is no bar-by-bar
-  timeline in JSON.
+- Arrangement in JSON is section-level clip assignment with
+  repetition, plus per-bar overrides for fills and silence. There is
+  no bar-by-bar timeline in JSON. That is the composition language
+  only, not the internal model: the domain's canonical arrangement
+  is free clip placement, import expands base clips and overrides
+  into placements, and export folds them back only when
+  representable. See
+  [ADR 0011](0011-free-clip-placement-canonical-arrangement.md).
 - Chords and key are semantic guidance only. Musical lint is not part
   of version 1. Amended 2026-12-19, the same day and before any parser
   existed, on the project owner's decision: a chord can change on any
