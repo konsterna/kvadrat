@@ -93,6 +93,19 @@ export default tseslint.config(
     },
   },
   {
+    // The one marked DSP kernel, by ADR 0015: per-sample loops and
+    // mutation of buffers the module itself allocated, behind a pure
+    // surface. Every other rule still applies there, and no other
+    // file may join this block without its own ADR.
+    files: ['packages/audio-core/src/kernel.ts'],
+    rules: {
+      'functional/no-let': 'off',
+      'functional/no-loop-statements': 'off',
+      'functional/immutable-data': 'off',
+      'functional/prefer-readonly-type': 'off',
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.spec.ts'],
     // Tests wire mutable in-memory sinks into ports; production code stays immutable.
     rules: { 'functional/immutable-data': 'off', 'functional/prefer-readonly-type': 'off' },

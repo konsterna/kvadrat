@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { parseIdentifier, parseTick } from '@kvadrat/domain/primitives';
+import { parseTick } from '@kvadrat/domain/primitives';
 import { createEmptyProject, createProject } from '@kvadrat/domain/project';
 import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
 import { encodeBinaryProject } from '@kvadrat/project-format/binary-encode';
@@ -9,7 +9,6 @@ import { createFactoryPresetCatalog } from '@kvadrat/project-format/factory-cata
 import { parseJsonSongBytes } from '@kvadrat/project-format/json-song';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
-import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
 import type { CliEnvironment } from '../src/cli.js';
@@ -29,12 +28,20 @@ const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 /** Bytes a test wrote as text, read back. */
 const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
-/** The hand-written song fixture: custom presets only, so the shipped empty catalog takes it whole. */
+/** The hand-written song fixture: custom presets only, beside the shipped factory catalog. */
 const HAND_WRITTEN = readFileSync(new URL('../fixtures/hand-written.json', import.meta.url));
 
-/** A repository example that names a factory preset the M2 set will define. */
+/** A repository example that names a factory preset. */
 const FACTORY_EXAMPLE = readFileSync(
   new URL('../../project-format/fixtures/json/valid/minimal.json', import.meta.url),
+);
+
+/** Every valid repository JSON example, by file name: all name factory presets. */
+const REPOSITORY_EXAMPLES: Readonly<Record<string, Uint8Array>> = Object.fromEntries(
+  ['minimal.json', 'neon-commute.json', 'odd-meter.json'].map((name) => [
+    name,
+    readFileSync(new URL(`../../project-format/fixtures/json/valid/${name}`, import.meta.url)),
+  ]),
 );
 
 /** One invocation's result, as a person at a terminal meets it. */
@@ -224,31 +231,37 @@ describe('validate', () => {
     expect(result.err).toMatch(/corrupt|CRC/);
   });
 
-  it('is honest about factory presets: the shipped catalog is empty until M2', () => {
-    expect(SHIPPED_FACTORY_CATALOG.presets).toEqual([]);
-    const result = worldOf({ 'minimal.json': FACTORY_EXAMPLE }).run(['validate', 'minimal.json']);
-    expect(result.code).toBe(1);
-    expect(result.err).toContain('unknown preset "square-lead"');
+  it('ships the 64 factory presets, and every repository example validates', () => {
+    expect(SHIPPED_FACTORY_CATALOG.presets).toHaveLength(64);
+    const names = SHIPPED_FACTORY_CATALOG.presets.map((preset) => preset.name);
+    expect(names).toEqual(
+      expect.arrayContaining(['square-lead', 'pulse-arp', 'soft-pad', 'triangle-bass']),
+    );
+    const world = worldOf(REPOSITORY_EXAMPLES);
+    Object.keys(REPOSITORY_EXAMPLES).forEach((name) => {
+      expect(world.run(['validate', name]), name).toEqual({
+        code: 0,
+        out: `${name}: valid\n`,
+        err: '',
+      });
+    });
   });
 
-  it('takes the same song whole when a catalog defines the name, as M2 will', () => {
-    const catalog = rightOf(
-      createFactoryPresetCatalog([
-        {
-          name: rightOf(parseIdentifier('square-lead')),
-          voice: { kind: 'pulse', duty: 50, dutyEnvelope: O.none },
-          volumeEnvelope: O.none,
-          pitchEnvelope: O.none,
-          arpeggio: O.none,
-          vibrato: O.none,
-        },
-      ]),
-    );
+  it('refuses a preset name that is neither factory nor custom, by name', () => {
+    const unknown = textOf(FACTORY_EXAMPLE).replace('square-lead', 'no-such-lead');
+    const result = worldOf({ 'minimal.json': bytesOf(unknown) }).run(['validate', 'minimal.json']);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('unknown preset "no-such-lead"');
+  });
+
+  it('takes its catalog from the shell: an injected empty catalog refuses a factory name', () => {
+    const catalog = rightOf(createFactoryPresetCatalog([]));
     const result = worldOf({ 'minimal.json': FACTORY_EXAMPLE }, { catalog }).run([
       'validate',
       'minimal.json',
     ]);
-    expect(result.code).toBe(0);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('unknown preset "square-lead"');
   });
 
   it('a missing file is exit 2, not an invalid song', () => {

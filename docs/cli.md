@@ -3,8 +3,10 @@
 `kvadrat` validates and converts Kvadrat project files headlessly: the
 thin shell over the pure formats that makes the AI composition loop of
 [specification.md](specification.md) section 9 practical. It exists as
-of M1, in `packages/cli`. There is no editing UI or sound engine yet, so
-a song it converts cannot be heard in Kvadrat yet.
+of M1, in `packages/cli`. The pure DSP core and offline renderer exist
+since the M2 first slice, but there is no browser playback and no
+editing UI, and the CLI has no render or WAV command, so a song it
+converts still cannot be heard through Kvadrat's own surfaces yet.
 
 ## Running it
 
@@ -95,33 +97,36 @@ The distinction a script relies on: 1 is the song's fault and the
 stderr lines say how to correct it; 2 is the invocation's or the file
 system's.
 
-## Factory presets: the honest M1 limit
+## Factory presets
 
-The CLI ships an **empty factory preset catalog**, because the 64
-factory presets and their names are an M2 sound-engine decision
-([json-format.md](json-format.md) section 7) and placeholder
-definitions would write fake instruments into real project files.
+The CLI ships **the 64 factory presets** from `packages/audio-core`
+([factory-presets.md](factory-presets.md)) as its catalog, in slot
+order, since the M2 first slice. In M1 the catalog was honestly empty,
+because the set did not exist and placeholder definitions would have
+written fake instruments into real project files; that limit is closed.
 
-Until M2 supplies the set:
+- A JSON song may name any factory preset without defining it, this
+  repository's own examples (`square-lead`, `pulse-arp`, `soft-pad`,
+  `triangle-bass`) included: every valid example in
+  `packages/project-format/fixtures/json/valid` validates through the
+  shipped catalog, and the CLI tests state it. Import places the whole
+  set in slots 0 to 63, so a track naming a factory preset plays it
+  and export can name it back.
+- A song may still define custom presets in `presets`, which occupy
+  slots beyond the factory set and must not shadow a factory name.
+  `packages/cli/fixtures/hand-written.json` is such a song, and the CLI
+  tests round-trip it.
+- A name that is neither factory nor custom is refused by name as an
+  unknown preset, with the closest known names.
+- The presets are a draft for audition. Names and slot order are the
+  part meant to last; levels and decays may move before v1.0.0, and a
+  binary project converted today carries the preset data it was
+  converted with, because presets are data in the project.
 
-- A JSON song must define every preset it names as a custom preset in
-  `presets`. Such a song validates, converts, and loads back whole;
-  `packages/cli/fixtures/hand-written.json` is one, and the CLI tests
-  round-trip it.
-- A song naming a factory preset is refused by name as an unknown
-  preset. That includes this repository's own examples
-  (`square-lead`, `pulse-arp`, `soft-pad`, `triangle-bass`), which the
-  pure format tests take with a catalog they inject. The examples are
-  not wrong and the CLI is not broken; the set they name does not exist
-  yet, and section 7 already states the names must exist in it or the
-  examples change in the M2 pull request.
-- Binary projects lose nothing on the way out for want of a catalog:
-  export states every occupied preset as a custom definition, within
-  the schema's 192 custom presets. A project occupying more slots than
-  that is refused by the stated limit, as any project past it is.
-
-The catalog is an injected port, so M2 changes what the process shell
-supplies and no command behavior.
+The catalog is still an injected port: `project-format` never knows
+the names, M2 changed what the shell supplies and no command behavior,
+and a test that injects an empty catalog still gets a factory name
+refused.
 
 ## Shape
 
