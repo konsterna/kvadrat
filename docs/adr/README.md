@@ -20,6 +20,7 @@ to say so.
 | [0010](0010-json-composition-notation.md) | JSON notation: structure in JSON, content in strings | Accepted | 2026-12-19 |
 | [0011](0011-free-clip-placement-canonical-arrangement.md) | Free clip placement is the canonical arrangement | Accepted | 2026-12-19 |
 | [0012](0012-hand-written-json-parser.md) | A hand-written JSON parser mirroring the schema | Accepted | 2026-12-20 |
+| [0013](0013-binary-layout-versioning-and-strings.md) | Binary layout, required reader version, and WTF-8 strings | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

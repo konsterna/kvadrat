@@ -6,6 +6,10 @@
   "description": "Binary and JSON project formats for Kvadrat, as pure parsers and encoders.",
   "license": "MIT",
   "exports": {
+    "./binary-decode": "./src/binary-decode.ts",
+    "./binary-encode": "./src/binary-encode.ts",
+    "./binary-errors": "./src/binary-errors.ts",
+    "./binary-format": "./src/binary-format.ts",
     "./chord-notation": "./src/chord-notation.ts",
     "./drum-notation": "./src/drum-notation.ts",
     "./factory-catalog": "./src/factory-catalog.ts",

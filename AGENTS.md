@@ -19,8 +19,10 @@ the M0 foundation of monorepo, tooling, CI, rules, and a minimal
 static landing page. The JSON import parser exists in
 `packages/project-format` (syntax, structural, and semantic layers,
 notation, and expansion to placements, with the factory preset catalog
-injected until M2). No editing UI, sound engine, CLI, JSON export, or
-binary format exists yet. Never describe planned work as existing,
+injected until M2), and so does the binary project format
+([docs/binary-format.md](docs/binary-format.md): chunked, CRC-checked,
+exact, with a version 1 golden file; no shell saves or opens one yet).
+No editing UI, sound engine, CLI, or JSON export exists yet. Never describe planned work as existing,
 in code, docs, comments, commits, or pull requests. Check
 [docs/MILESTONES.md](docs/MILESTONES.md) for what milestone is current
 and [docs/specification.md](docs/specification.md) for planned scope
@@ -286,6 +288,10 @@ guard. See [ADR 0008](docs/adr/0008-english-only-repository.md).
 - No test depends on the network, the wall clock, local timezone, or
   test execution order. Pass time and randomness in; seed properties
   reproducibly and keep counterexamples as regression tests.
+- Binary fixtures are stored as base64 text (`.b64`, wrapped at 64
+  columns), never as raw binary files, so every fixture travels
+  through text-only tooling and shows up in diffs; tests decode the
+  text before use.
 - A bug fix starts with a failing regression test.
 - Browser behavior is verified in a real browser, not inferred from a
   passing build. Audio changes state how they were listened to or
@@ -325,10 +331,8 @@ types prove only what they encode.
 - The obligations already owed by later slices are listed in
   `docs/verification.md` and land with the behavior, not after it:
   JSON round-trip
-  for representable projects plus refusal and lossy reporting, binary
-  round-trip identity with byte fuzzing (arbitrary bytes, truncation
-  at every point, single-byte corruption, limits before allocation),
-  DSP bounds and determinism and WAV consistency at M2, undo/redo and
+  for representable projects plus refusal and lossy reporting (binary
+  round-trip identity and byte fuzzing landed as B1 to B7), DSP bounds and determinism and WAV consistency at M2, undo/redo and
   geometry properties at M3, and the M4 loop scheduler, where TLA+ is
   considered against a stateful fast-check model and decided with an
   ADR either way. Mutation testing and long fuzz campaigns are
