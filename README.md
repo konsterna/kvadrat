@@ -15,8 +15,11 @@ which is in progress**: the domain model is being built on the M0
 repository foundation of a pnpm monorepo, strict TypeScript and test
 tooling, CI, contributor and AI-agent rules, specifications, and
 architecture decision records, plus a minimal static landing page. It
-does not yet make sound, edit songs, or read or write project files;
-there is no editing UI and no JSON parser, import, or export yet.
+does not yet make sound or edit songs. The JSON import parser exists
+as a tested pure package — a song in the composition format validates
+and expands into the domain model — but there is no editing UI, CLI,
+JSON export, or binary project file yet, so nothing a user can run
+reads or writes a song.
 
 Everything described below under "What it will be" is planned work, not
 an existing feature. This README will be updated as each milestone is
@@ -96,6 +99,7 @@ packages/
 docs/
   specification.md     Planned product specification
   MILESTONES.md        Milestones and acceptance criteria
+  verification.md      Propositions, checks, and their honest limits
   adr/                 Architecture decision records
 .agents/skills/        Task skills for AI agents and contributors
 AGENTS.md              Canonical contributor and AI-agent rules

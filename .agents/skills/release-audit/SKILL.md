@@ -81,6 +81,15 @@ earned. Report evidence, not impressions, and name every gap.
   in older-code behavior is the documented clear error.
 - Round-trip and malformed-input properties pass. Exported JSON from the
   released build validates against the released schema.
+- [docs/verification.md](../../../docs/verification.md) is audited as a
+  claim list, not read as decoration: every proposition's test exists
+  and passes, no obligation of a shipped slice is still listed as
+  owed, no status says pending for work that landed or verified for
+  work that did not, and the limits sections still tell the truth.
+  Mutation testing and long fuzz campaigns are periodic audits rather
+  than a release gate; if one was run, its survivors and
+  counterexamples are reported as a list that was judged, and if none
+  was run, that is stated instead of implied.
 
 ## 7. Release mechanics
 

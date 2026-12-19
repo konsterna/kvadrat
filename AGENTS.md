@@ -16,8 +16,11 @@ agents can compose through a validated JSON format.
 
 Current status: **M1 in progress, the domain model being built**, on
 the M0 foundation of monorepo, tooling, CI, rules, and a minimal
-static landing page. No editing UI, sound engine, JSON parser,
-import, or export exists yet. Never describe planned work as existing,
+static landing page. The JSON import parser exists in
+`packages/project-format` (syntax, structural, and semantic layers,
+notation, and expansion to placements, with the factory preset catalog
+injected until M2). No editing UI, sound engine, CLI, JSON export, or
+binary format exists yet. Never describe planned work as existing,
 in code, docs, comments, commits, or pull requests. Check
 [docs/MILESTONES.md](docs/MILESTONES.md) for what milestone is current
 and [docs/specification.md](docs/specification.md) for planned scope
@@ -289,6 +292,49 @@ guard. See [ADR 0008](docs/adr/0008-english-only-repository.md).
   measured; "tests pass" alone does not establish that playback has no
   dropouts.
 
+### The proposition list
+
+[docs/verification.md](docs/verification.md) is what this project
+claims is true, how each claim is checked, and what none of it
+establishes. The stance is lightweight and deliberate: types first,
+exhaustive enumeration where the domain is finite and small, property
+tests, fuzzing of untrusted input, and stateful command sequences. No
+proof assistant and no second formal copy of the model; property tests
+search for counterexamples and are never described as proofs, and
+types prove only what they encode.
+
+- A change that adds behavior, a format, or an invariant extends the
+  proposition list in the same pull request: the new propositions,
+  their method, where the test lives, and their honest limits, or a
+  plain statement of why there are none. Shipping the behavior without
+  the proposition is incomplete in the same way as shipping it with a
+  document made false.
+- Every property states a seed and a bounded run count, so CI is
+  reproducible and a failure replays exactly. A generator is part of
+  the proposition: say what it can and cannot produce, and judge a
+  generator that might go degenerate (mostly rejections, one meter,
+  no bar crossed) in the test itself.
+- A counterexample becomes a regression test with the value in it, in
+  the same change as the fix. Never weaken a proposition to make it
+  pass without stating why the proposition was wrong rather than the
+  code.
+- Oracles are written from the specification in a different shape from
+  the code, so they do not share its bug by construction. Where the
+  domain judges itself, say so and state the independent check beside
+  it.
+- The obligations already owed by later slices are listed in
+  `docs/verification.md` and land with the behavior, not after it:
+  JSON round-trip
+  for representable projects plus refusal and lossy reporting, binary
+  round-trip identity with byte fuzzing (arbitrary bytes, truncation
+  at every point, single-byte corruption, limits before allocation),
+  DSP bounds and determinism and WAV consistency at M2, undo/redo and
+  geometry properties at M3, and the M4 loop scheduler, where TLA+ is
+  considered against a stateful fast-check model and decided with an
+  ADR either way. Mutation testing and long fuzz campaigns are
+  periodic (weekly or manual) audits of the tests, never a
+  per-pull-request gate and never a score to game.
+
 ## Workflow
 
 - One pull request is one verifiable change. If the acceptance check
@@ -374,5 +420,6 @@ Read the matching skill before starting that kind of work:
 5. Are documentation comments present where required, and is all text
    English?
 6. Do the specification, milestones, ADRs, skills, and README still tell
-   the truth after this change?
+   the truth after this change, and does `docs/verification.md` carry
+   the propositions this change owes, with their method and limits?
 7. Did `pnpm verify` pass, and is anything unverified stated plainly?

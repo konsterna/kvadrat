@@ -26,8 +26,14 @@ that stops agreeing with any of them is a bug in one of them.
   chords array that does not match the section, a chord bar with the
   wrong number of beat slots, a song opening on a chord continuation
   with nothing to continue, and a note clip on the
-  drum track. Until the M1 parser exists, these are specified
-  expectations, not executed tests, and nothing should claim otherwise.
+  drum track. The M1 import parser executes all of these: the valid
+  fixtures parse to projects with musical assertions, and each invalid
+  fixture fails with its exact expected message, in
+  `tests/json-song-fixtures.test.ts`. The schema itself executes them
+  too, in `tests/json-schema.test.ts`: valid accepted by both,
+  invalid-schema refused by the schema and by the parser at some layer
+  (the unsupported version is the parser's semantic gate), and
+  invalid-semantic accepted by the schema and refused semantically.
 
 Each invalid fixture breaks exactly one rule, so a test failure names
 the rule that moved.

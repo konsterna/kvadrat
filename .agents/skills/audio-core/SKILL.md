@@ -110,6 +110,20 @@ acceptable.
   song in a real browser, state the browser, and report dropouts,
   latency, and CPU honestly. "Tests pass" does not establish that
   playback is clean.
+- The proposition list, in the same pull request.
+  [docs/verification.md](../../../docs/verification.md) names what M2
+  owes: bounds (no NaN, no infinity, nothing outside the documented
+  range after the limiter, for any valid project, at more than one
+  sample rate), determinism including noise, silence in and out,
+  timing from absolute position not drifting over a long song at
+  awkward tempos, and WAV samples equal to the offline render. At M4
+  the loop scheduler's claims are concurrency claims (a launch never
+  tears a bar, a scene switch is atomic, an edit lands at a defined
+  boundary), and TLA+ is considered there against a stateful
+  fast-check model with generated interleavings, decided with an ADR
+  either way; a model nobody maintains verifies a scheduler that no
+  longer exists, so the maintenance question is part of the decision,
+  not an afterthought.
 
 ## Done means
 

@@ -61,8 +61,12 @@ of internal structures.
   convenience is not a design argument.
 - The public JSON Schema, the parser, and the specification move
   together in one pull request. A schema that accepts what the parser
-  rejects, or the reverse, is a bug; test them against shared fixtures,
-  valid and invalid.
+  rejects, or the reverse, is a bug; the schema is executed in CI by
+  ajv, development-only, against the shared fixtures, boundary probes,
+  and mutated songs (`tests/json-schema.test.ts`, verification J8 to
+  J10). A new constraint owes a fixture, probe, or mutation there, and
+  string lengths are Unicode code points in schema, parser, and domain
+  alike.
 - Schema carries descriptions and examples, because agents read it as
   documentation. Examples in docs and schema are real fixtures that CI
   validates, never hand-waved snippets.
@@ -110,6 +114,23 @@ of internal structures.
   that validates, converts, and loads back identically.
 - CLI behavior thinly: exit codes, stderr messages, no partial output
   file left behind on failure.
+- The proposition list, in the same pull request.
+  [docs/verification.md](../../../docs/verification.md) names what
+  each format slice owes, and it lands with the behavior: notation
+  fuzzing over arbitrary and notation-shaped strings (F1 to F3, whose
+  status whoever integrates that slice updates), import expansion
+  landing inside the domain propositions and schema/parser agreement
+  executed against the schema itself, JSON round-trip for
+  representable projects with refusal and lossy reporting checked against what actually changed,
+  and binary round-trip identity with byte fuzzing (arbitrary bytes,
+  truncation at every point, single-byte corruption never loading as a
+  different song silently, unknown chunks, limits before allocation).
+  Fuzzing establishes that a parser does not throw or hang, not that
+  it accepts exactly the right documents; the acceptance oracles and
+  generated-valid-input properties speak to that, so a slice needs
+  both. Stated seeds, bounded run counts, counterexamples kept as
+  regression tests. Longer fuzz campaigns are periodic, and anything
+  they find is reduced into the ordinary suite.
 
 ## Done means
 

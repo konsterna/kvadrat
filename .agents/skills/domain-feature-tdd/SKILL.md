@@ -69,7 +69,20 @@ only adds the order of work for domain changes.
 3. Add property tests with fast-check where a property is the spec:
    applying a command then undoing returns the original project, a
    valid project stays valid after any generated command sequence,
-   conversions round-trip.
+   conversions round-trip. Read
+   [docs/verification.md](../../../docs/verification.md) first: the
+   propositions already stated, the checkers in
+   `packages/domain/tests/verification-support.ts` to reuse rather
+   than near-copy, and the conventions (a stated seed and bounded run
+   count, a generator that says what it cannot produce, an oracle
+   written from the specification in a different shape from the code).
+   A finite small domain is enumerated, not sampled. A new command
+   kind or chord quality breaks compilation in the stateful and
+   exhaustive tests on purpose; extend their generators, never the
+   completeness check away. A bound that lives in a parser but not in
+   a type (a bare number in a record) is enforced again at the project
+   boundary, because a literal can state what no parser accepts; that
+   gap has bitten twice, R1 and R2.
 4. Implement the simplest pure functions that pass. No `let`, loops,
    classes, mutation, `any`, `as`, or `!`. Exhaustive `switch` with
    `assertNever` — adding your command variant should break compilation
@@ -88,6 +101,13 @@ only adds the order of work for domain changes.
 - UI: does a mode need a new view state? View state stays in the shell.
 - Docs: update the specification, and add an ADR if the decision is hard
   to reverse or likely to be re-litigated.
+- Verification: extend the proposition list in
+  [docs/verification.md](../../../docs/verification.md) in this same
+  pull request, with the new propositions, their method (types,
+  exhaustive, property, fuzz, stateful), where the test lives, and
+  their honest limits. A counterexample becomes a regression test
+  with the value in it; a proposition is never weakened to make it
+  pass without stating why it was wrong.
 
 ## Done means
 
