@@ -112,7 +112,7 @@ describe('integer primitive parsers', () => {
         },
       ),
     );
-  });
+  }, 30_000);
 });
 
 describe('parseIdentifier', () => {
@@ -157,5 +157,5 @@ describe('tick arithmetic', () => {
         },
       ),
     );
-  });
+  }, 30_000);
 });

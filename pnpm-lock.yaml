@@ -237,7 +237,17 @@ importers:
 
   packages/audio-core: {}
 
-  packages/cli: {}
+  packages/cli:
+    dependencies:
+      '@kvadrat/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@kvadrat/project-format':
+        specifier: workspace:*
+        version: link:../project-format
+      fp-ts:
+        specifier: 2.16.11
+        version: 2.16.11
 
   packages/domain:
     dependencies:

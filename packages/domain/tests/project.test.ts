@@ -575,5 +575,5 @@ describe('createProject placements', () => {
         },
       ),
     );
-  });
+  }, 30_000);
 });

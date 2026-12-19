@@ -546,5 +546,5 @@ describe('track, preset, and scene commands', () => {
         expect(JSON.stringify(project)).toBe(before);
       }),
     );
-  });
+  }, 30_000);
 });

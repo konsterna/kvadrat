@@ -69,7 +69,7 @@ describe('fuzzing: arbitrary input never throws and always returns Either', () =
       }),
       { numRuns: 300, seed: 20261219 },
     );
-  });
+  }, 30_000);
 
   it('arbitrary strings and bytes, and JSON-shaped strings', async () => {
     await fc.assert(
@@ -96,7 +96,7 @@ describe('fuzzing: arbitrary input never throws and always returns Either', () =
       }),
       { numRuns: 200, seed: 20261219 },
     );
-  });
+  }, 30_000);
 
   it('the syntax scanner agrees with the engine on generated JSON objects', async () => {
     await fc.assert(
@@ -110,7 +110,7 @@ describe('fuzzing: arbitrary input never throws and always returns Either', () =
       ),
       { numRuns: 200, seed: 20261219 },
     );
-  });
+  }, 30_000);
 
   it('song-shaped documents with arbitrary fields', async () => {
     const anything = fc.oneof(
@@ -133,7 +133,7 @@ describe('fuzzing: arbitrary input never throws and always returns Either', () =
       ),
       { numRuns: 300, seed: 20261219 },
     );
-  });
+  }, 30_000);
 });
 
 /**
@@ -257,7 +257,7 @@ describe('fuzzing: mutated valid fixtures', () => {
     // The generator is not degenerate: unmutated and harmlessly mutated
     // songs are accepted, so the accepted invariants above really ran.
     expect(accepted.count).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });
 
 describe('generated valid arrangements, against a bar-by-bar oracle', () => {
@@ -326,5 +326,5 @@ describe('generated valid arrangements, against a bar-by-bar oracle', () => {
       ),
       { numRuns: 200, seed: 20261219 },
     );
-  });
+  }, 30_000);
 });

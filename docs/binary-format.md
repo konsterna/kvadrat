@@ -5,8 +5,8 @@ encoder and decoder in `packages/project-format` (`binary-encode.ts`,
 `binary-decode.ts`, `binary-format.ts`, `binary-bytes.ts`,
 `binary-errors.ts`), with a version 1 golden file in
 `packages/project-format/fixtures/binary/`, stored as base64 text
-like every binary fixture. **No shell saves or opens
-one yet**: the CLI and the editing UI are later M1 and M3 slices, and
+like every binary fixture. The CLI saves and opens one
+([cli.md](cli.md)); the editing UI is the M3 slice, and
 the format is not frozen by a release until v1.0.0 ships it. Decisions
 and reasoning: [ADR 0003](adr/0003-custom-chunked-binary-format.md) for
 a custom chunked format at all,

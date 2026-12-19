@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is in progress and the domain model is being built; the JSON import parser and the binary project format exist as tested pure packages, and no editing UI, sound engine, CLI, or JSON export exists yet. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested, and no editing UI or sound engine exists yet. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
@@ -24,10 +24,10 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 - Domain: song, tempo, time signature, key, swing, sections, chord progression, 8 tracks with roles, reusable clips, arrangement placements, loop scenes, 256 preset slots, mixer settings.
 - Free clip placement is the canonical arrangement ([ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md)): a placement has a unique id, track, clip, absolute tick start, offset into the clip, and played length, with no looping inside a placement, no overlap on a track, and every placement inside the song. Sections are markers (name, bars, chord lane per beat) tiling the song; inserting or removing one does not shift placements in v1. Scenes assign a clip per track.
 - Time is normalized to ticks (PPQ 480) internally and expressed in bars and beats in JSON. The domain allows any tick; snapping is a UI concern.
-- Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data. The binary is canonical and stores placements exactly. Specified in [binary-format.md](binary-format.md) and implemented as a pure encoder and decoder with a version 1 golden file; no shell saves or opens one yet, and the format is not frozen by a release until v1.0.0.
+- Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data. The binary is canonical and stores placements exactly. Specified in [binary-format.md](binary-format.md) and implemented as a pure encoder and decoder with a version 1 golden file; the CLI saves and opens one, and the format is not frozen by a release until v1.0.0.
 - JSON as the AI composition language: public JSON Schema, import, export, and validation with actionable error messages. JSON keeps section base clips and per-bar overrides as an authoring shorthand; import expands them into placements exactly, and export folds placements back only when representable, refusing by default otherwise and losing data only on explicit request.
-- CLI: `validate`, `json-to-binary`, `binary-to-json`.
-- Acceptance: binary and JSON round-trip property tests pass; a hand-written JSON song validates, converts, and loads back identically.
+- CLI: `validate`, `json-to-binary`, `binary-to-json [--lossy]`, with documented exit codes ([cli.md](cli.md)). It ships an empty factory preset catalog until M2 defines the 64, so a JSON song defines every preset it names as a custom preset, and a song naming a factory preset, this repository's examples included, is refused by name.
+- Acceptance: binary and JSON round-trip property tests pass; a hand-written JSON song validates, converts, and loads back identically. Stated against the evidence: the round-trip properties are B1 to B7 and J11 to J13 in [verification.md](verification.md), and the hand-written song is `packages/cli/fixtures/hand-written.json`, custom presets only, which the CLI tests validate, convert to binary, convert back, and find the same project and a stable text (C1 to C4). What that does not establish: a song naming factory presets, which cannot pass the CLI until M2, and anything in a browser, M1 having no browser surface. Done when CI is green on the whole of it.
 
 ### M2 — Sound engine
 

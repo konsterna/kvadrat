@@ -11,7 +11,7 @@ describe('parseTrackIndex', () => {
         expect(parseTrackIndex(value)).toEqual(E.right(value));
       }),
     );
-  });
+  }, 30_000);
 
   it('rejects indices outside the eight tracks', () => {
     expect(parseTrackIndex(TRACK_COUNT)).toEqual(

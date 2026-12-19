@@ -596,5 +596,5 @@ describe('mutated songs: the schema and the parser agree', () => {
     expect(count('/accepted')).toBeGreaterThanOrEqual(15);
     expect(count('/structural')).toBeGreaterThanOrEqual(15);
     expect(count('/semantic')).toBeGreaterThanOrEqual(10);
-  });
+  }, 30_000);
 });

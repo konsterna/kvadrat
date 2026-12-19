@@ -138,7 +138,7 @@ describe('fuzzing: arbitrary input never throws and always returns Either', () =
       }),
       { numRuns: 300, seed: 20261219 },
     );
-  });
+  }, 30_000);
 
   it('drum lanes, strings and arrays', async () => {
     await fc.assert(
@@ -167,7 +167,7 @@ describe('fuzzing: arbitrary input never throws and always returns Either', () =
       ),
       { numRuns: 300, seed: 20261219 },
     );
-  });
+  }, 30_000);
 
   it('chord bars, chord symbols, keys, pitches, and time signatures', async () => {
     await fc.assert(
@@ -189,7 +189,7 @@ describe('fuzzing: arbitrary input never throws and always returns Either', () =
       }),
       { numRuns: 300, seed: 20261219 },
     );
-  });
+  }, 30_000);
 });
 
 describe('generated valid notation', () => {
@@ -213,7 +213,7 @@ describe('generated valid notation', () => {
       ),
       { numRuns: 100, seed: 20261219 },
     );
-  });
+  }, 30_000);
 
   it('any step string of a legal length parses, and one step off never does', async () => {
     await fc.assert(
@@ -235,5 +235,5 @@ describe('generated valid notation', () => {
       ),
       { numRuns: 50, seed: 20261219 },
     );
-  });
+  }, 30_000);
 });

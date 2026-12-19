@@ -1,10 +1,10 @@
 # Kvadrat — product specification
 
-Status: planned product, adopted 2026-12-19. **M1 is in progress and
-the domain model is being built, on the M0 repository foundation and a
-minimal static landing page. The JSON import parser and the binary
-project format exist as tested pure packages; no editing UI, sound
-engine, CLI, or JSON export exists yet.** This specification describes what
+Status: planned product, adopted 2026-12-19. **M1 is implemented and
+done when CI is green on it, on the M0 repository foundation and a
+minimal static landing page. The domain model, the JSON import parser,
+the binary project format, JSON export, and the CLI exist and are
+tested; no editing UI or sound engine exists yet.** This specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
 Where a detail is not yet
 decided, this document says so rather than inventing it.
@@ -250,15 +250,20 @@ and export folds placements back only when they are representable
 that way. JSON is composition-level; the binary project is canonical
 and exact, export refuses unrepresentable data by default rather
 than losing it silently, and loss happens only on explicit request.
-The parser and import exist; export and the CLI are still M1 work and
-do not exist yet.
+The parser, import, and export exist (export folding, refusal, and
+explicit lossy export, ADR 0014), and so does the CLI below.
 
 ### CLI
 
 `kvadrat validate`, `kvadrat json-to-binary`, and
-`kvadrat binary-to-json`, as a thin shell over the pure packages, with
-documented exit codes and errors on stderr. Headless validation is what
-makes the AI loop below practical.
+`kvadrat binary-to-json [--lossy]`, as a thin shell over the pure
+packages, with documented exit codes and errors on stderr. Headless
+validation is what makes the AI loop below practical. It exists as of
+M1 and is specified in [cli.md](cli.md): files are the output, no file
+is written on refusal, a conversion never overwrites its input, loss is
+explicit and reported whole, and the factory catalog it ships is empty
+until M2, so a JSON song defines its presets as custom presets until
+then.
 
 ### WAV
 

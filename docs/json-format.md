@@ -5,7 +5,9 @@ exists in `packages/project-format`: the syntax, structural, and semantic
 layers of sections 8 and 9, the notation of sections 2, 4, 5, and 6, the
 error model of section 10, and the import expansion of section 11, tested
 against the shared fixtures and fuzzed ([ADR 0012](adr/0012-hand-written-json-parser.md)).
-**The CLI and JSON export do not exist yet**; the binary format does ([binary-format.md](binary-format.md)), and the
+JSON export exists beside it (folding, refusal, and explicit lossy
+export, section 11 and [ADR 0014](adr/0014-json-export-exact-placement-equivalence.md));
+the CLI that runs both headlessly exists beside them ([cli.md](cli.md)), shipping an empty factory catalog until M2. The binary format does ([binary-format.md](binary-format.md)), and the
 64 factory presets are M2, so import takes the factory catalog as an
 injected argument rather than knowing their names. This document and the
 [JSON Schema](../packages/project-format/schema/kvadrat-song.schema.json)
@@ -125,9 +127,13 @@ changes behavior; the rest are guidance for colors, defaults, and
 agents. At most one track is the drum track, and a song may have none.
 A preset on the drum track is an error.
 
-JSON lists only the tracks a song uses. The project always has eight
-tracks; unlisted positions become empty chip tracks on import, and
-export omits tracks that are empty and unreferenced.
+The project always has eight tracks; unlisted positions become empty
+chip tracks on import. Export omits only trailing tracks import would
+recreate exactly as that padding (an unreferenced chip track of role
+`other`, no name, preset slot 0, default mixer, the padded id). An empty
+interior track is listed, because omitting it would move every later
+track's index, and a trailing track with a name, a mixer setting, a
+role, or a reference is not padding and is listed.
 
 Mixer fields: `volume` 0-100 (default 80), `pan` -100 to 100 (default
 0), `state` `on` / `muted` / `solo` (default `on`), `delaySend` and
@@ -160,7 +166,13 @@ Semantics:
 - Pitches are scientific pitch notation, `C4` is middle C. `F#4` and
   `Gb4` are both legal and mean the same pitch; export writes sharps
   except for `Bb`, `Eb`, and `Ab` in flat keys, and sharps when no key
-  is stated. There are no MIDI numbers in JSON.
+  is stated. `C#` and `F#` stay sharps in a flat key: the rule names
+  three flats, not a flat for every black key. A key is a flat key when
+  its canonical signature has flats, and export names keys canonically
+  (`Db major`, not `C# major`; `F# major` over `Gb major`; `Eb minor`
+  over `D# minor`), because the domain keeps only the sounding root.
+  Chord roots and slash basses follow the note spelling. There are no
+  MIDI numbers in JSON.
 - `C4+E4+G4` is a chord: all pitches start together and share one
   duration and velocity. Duplicate pitches in one chord are an error.
   A chip track is not promised unlimited polyphony; the sound engine
@@ -454,9 +466,7 @@ track and a clip, starts at an absolute tick in the song, begins
 inside a placement, placements on one track never overlap (touching
 is allowed), and every placement fits within the song. See
 [ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md).
-Import exists and implements the expansion below; export does not exist
-yet, and its half of this section is what a later M1 slice must
-implement.
+Import and export both exist and implement this section.
 
 ### Import expands, exactly
 
@@ -499,18 +509,55 @@ resurrect a note that began under the fill.
 ### Export folds, or refuses
 
 The binary project can hold things JSON cannot say: a note nudged off
-the grid in the piano roll, a placement starting off a bar line or
-crossing a section boundary, a trim that no base clip and override
-spelling expands to, a clip edited to a length no notation spells, a
-chord change that does not fall on a beat, mixer or preset values
-between JSON's steps.
+the grid in the piano roll, notes overlapping where notation states one
+event at a time, a drum hit off the thirty-second grid or between step
+velocities, a placement starting off a bar line or crossing a section
+boundary, a trim that no base clip and override spelling expands to,
+more overrides, custom presets, or notation than the schema states, an
+empty or factory-shadowed preset, no clips at all, and a document past
+the file limit. Two things an earlier draft feared cannot arise in
+version 1: the domain chord lane is already one slot per beat, and its
+mixer and preset values are already JSON's steps (integer percents, the
+four duty cycles), so neither is a refusal.
 
-An arrangement is representable when it can be stated in section 6
-terms, a base clip or none plus non-overlapping overrides per
-section and track, so that importing the exported song gives the
-same arrangement back. Placement ids are not part of that, because
-JSON has none. Export states the project; it does not rewrite it
-into a similar one and call that exact.
+**Representability is exact placement equivalence, not same sound**
+([ADR 0014](adr/0014-json-export-exact-placement-equivalence.md)). An
+arrangement is representable when it can be stated in section 6 terms, a
+base clip or none plus non-overlapping overrides per section and track,
+so that importing the exported song gives the same blocks back: clip,
+track, start, offset, and length, truncated repetitions and resume
+offsets included. A silent clip trimmed to half a bar sounds like
+nothing placed and is still refused, because it is not the arrangement
+JSON would expand to. Export searches that spelling (fewest overrides,
+then the most bars carried by the base, then name order); it does not
+rewrite the project into a similar one and call that exact.
+
+The round-trip proposition, precisely: for a representable project,
+importing its default export gives the same song in this sense and no
+stronger. Exact: metadata, tempo, meter, key, swing, kit, track indexes,
+ids, names, roles, and mixer, every clip including unused ones and its
+content, sections with the chord resolved on every beat, placements,
+scenes, custom preset definitions including unused ones, and effects.
+Not carried, because JSON has no words for them: placement ids (import
+assigns `p-1`, `p-2`, and so on), preset slot numbers (a track names a
+preset, and custom presets return in sorted slots beyond the factory
+set), the injected factory catalog itself (the environment, not project
+content; a track naming a factory preset is exact), array order JSON
+does not state (clips by name, tracks by index, clip content sorted),
+enharmonic spelling (the sounding pitch is exact; section 4 states the
+canonical name), and chord continuation spelling (a restated chord may
+return as `.`). A second export of the re-imported song is the same
+text.
+
+Note notation is representable exactly where the notation can say it:
+events one at a time, a chord of at most eight distinct pitches sharing
+one duration and velocity, and every note and gap a sum of legal
+durations, ties and repeated rests included, within the schema's
+notation limit. Bar lines are written where an event falls on a bar
+boundary, and a segment splits at bar lines only where every piece is
+still spellable. Drum lanes are sixteenths unless a hit needs
+thirty-seconds, one string where every bar repeats, and an empty drum
+clip is one silent lane.
 
 The rule is **refuse by default, lose only on request**:
 
@@ -520,11 +567,23 @@ The rule is **refuse by default, lose only on request**:
   standard as section 10, so the user knows what the binary holds
   that JSON does not.
 - An explicit lossy export (a named option in the app and CLI, never
-  the default and never implied by a file extension) quantizes note
-  starts and lengths to the nearest legal notation, folds placements
-  into sections and overrides where it can, drops what it cannot fold,
-  and reports every change it made. The report is part of the result,
-  not a log line that can be missed.
+  the default and never implied by a file extension) reports every
+  change it made, as part of the result, not a log line that can be
+  missed. A spellable clip is untouched, triplets included. Otherwise
+  notes and hits quantize to the thirty-second grid (nearest, ties up;
+  a chord takes its longest length and its lowest pitch's velocity,
+  hits the nearest step velocity), duplicates, pitches past eight, and
+  overlapping groups drop, and notation past the limit drops groups
+  from the end. Placements quantize to whole bars inside the section
+  their start is in, a placement overlapping a kept one drops, a section
+  and track that still does not fold keeps its full-clip placements as
+  overrides and drops the trimmed rest, and a section past the override
+  limit drops its highest tracks' placements until it fits. A shadowed
+  preset definition gives way to the factory preset of its name, custom
+  presets past the limit drop unused first, and a listed track with an
+  empty slot names a preset that exists; no name is invented. What loss
+  cannot repair is still refused: no clips, no preset anywhere to name,
+  and a document past the file limit.
 - Import is the reverse promise: a valid JSON song imports to a project
   that default export writes back as an equivalent song, and
   JSON to binary to JSON is stable. Expansion followed by folding is
