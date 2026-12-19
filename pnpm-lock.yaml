@@ -244,6 +244,9 @@ importers:
 
   packages/project-format:
     dependencies:
+      '@kvadrat/domain':
+        specifier: workspace:*
+        version: link:../domain
       fp-ts:
         specifier: 2.16.11
         version: 2.16.11

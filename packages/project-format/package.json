@@ -6,9 +6,19 @@
   "description": "Binary and JSON project formats for Kvadrat, as pure parsers and encoders.",
   "license": "MIT",
   "exports": {
-    "./format-version": "./src/format-version.ts"
+    "./chord-notation": "./src/chord-notation.ts",
+    "./drum-notation": "./src/drum-notation.ts",
+    "./factory-catalog": "./src/factory-catalog.ts",
+    "./format-version": "./src/format-version.ts",
+    "./json-errors": "./src/json-errors.ts",
+    "./json-song": "./src/json-song.ts",
+    "./json-syntax": "./src/json-syntax.ts",
+    "./musical-names": "./src/musical-names.ts",
+    "./note-notation": "./src/note-notation.ts",
+    "./song-errors": "./src/song-errors.ts"
   },
   "dependencies": {
+    "@kvadrat/domain": "workspace:*",
     "fp-ts": "2.16.11"
   }
 }

@@ -2,7 +2,7 @@
   "clips": {
     "melody": {
       "bars": 1,
-      "notes": "C5 4n E5 G5 E5 8n"
+      "notes": "C5 4n E5 G5 E5 C5 8n"
     }
   },
   "format": "kvadrat",

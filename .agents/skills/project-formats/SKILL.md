@@ -110,6 +110,23 @@ of internal structures.
   that validates, converts, and loads back identically.
 - CLI behavior thinly: exit codes, stderr messages, no partial output
   file left behind on failure.
+- The proposition list, in the same pull request.
+  [docs/verification.md](../../../docs/verification.md) names what
+  each format slice owes, and it lands with the behavior: notation
+  fuzzing over arbitrary and notation-shaped strings (F1 to F3, whose
+  status whoever integrates that slice updates), import expansion
+  landing inside the domain propositions and schema/parser agreement
+  on shared fixtures, JSON round-trip for representable projects with
+  refusal and lossy reporting checked against what actually changed,
+  and binary round-trip identity with byte fuzzing (arbitrary bytes,
+  truncation at every point, single-byte corruption never loading as a
+  different song silently, unknown chunks, limits before allocation).
+  Fuzzing establishes that a parser does not throw or hang, not that
+  it accepts exactly the right documents; the acceptance oracles and
+  generated-valid-input properties speak to that, so a slice needs
+  both. Stated seeds, bounded run counts, counterexamples kept as
+  regression tests. Longer fuzz campaigns are periodic, and anything
+  they find is reduced into the ordinary suite.
 
 ## Done means
 

@@ -13,9 +13,17 @@ import type {
   Key,
   TimeSignature,
 } from './music.js';
-import { barTicks, DEFAULT_TIME_SIGNATURE } from './music.js';
+import { barTicks, DEFAULT_TIME_SIGNATURE, parseTimeSignature } from './music.js';
 import type { Effects, MixerSettings, PresetSlotState } from './preset.js';
-import { defaultEffects, defaultMixer } from './preset.js';
+import {
+  defaultEffects,
+  defaultMixer,
+  parseArpeggio,
+  parseDutyEnvelope,
+  parsePitchEnvelope,
+  parseVibrato,
+  parseVolumeEnvelope,
+} from './preset.js';
 import type {
   BarCount,
   DurationTicks,
@@ -233,8 +241,9 @@ export type ProjectData = {
 declare const projectBrand: unique symbol;
 
 /**
- * A project whose invariants hold: eight tracks with unique indexes and
- * ids and at most one drum track, counts inside their limits, every
+ * A project whose invariants hold: a legal meter, eight tracks with
+ * unique indexes and ids and at most one drum track, preset values
+ * their parsers accept, counts inside their limits, every
  * reference resolving to a clip of the right kind, notes and hits
  * inside their clips under the song meter, a sound chord chain, and
  * placements with unique ids that fit their clip and the song without
@@ -532,11 +541,68 @@ const placementsOverlapError = (data: ProjectData): Option<DomainError> => {
 };
 
 /**
- * Every invariant of a project, as the first error that breaks one.
- * Counts and structure come before references, so a report names the
- * most structural problem rather than a consequence of it.
+ * The error a parser returned, if it returned one, for checks that
+ * judge a value already sitting in project data.
  */
-const projectError = (data: ProjectData): Option<DomainError> =>
+const errorOf = (either: Either<DomainError, unknown>): Option<DomainError> =>
+  E.isLeft(either) ? O.some(either.left) : O.none;
+
+/**
+ * One preset slot: an occupied slot's envelopes, arpeggio, and vibrato
+ * judged through the same parsers a format layer uses. Those values
+ * are bare numbers inside their records rather than brands, so a
+ * literal can state what no parser would accept, and the project
+ * boundary is where that stops being possible. A value that came
+ * through the parsers passes unchanged, with the parser's own error
+ * when it does not.
+ */
+const presetError = (slot: PresetSlotState): Option<DomainError> =>
+  slot.kind === 'empty'
+    ? O.none
+    : firstError([
+        slot.preset.voice.kind === 'pulse'
+          ? pipe(
+              slot.preset.voice.dutyEnvelope,
+              O.chain((envelope) =>
+                errorOf(parseDutyEnvelope(envelope.values, envelope.loopStart)),
+              ),
+            )
+          : O.none,
+        pipe(
+          slot.preset.volumeEnvelope,
+          O.chain((envelope) =>
+            errorOf(parseVolumeEnvelope(envelope.values, envelope.loopStart)),
+          ),
+        ),
+        pipe(
+          slot.preset.pitchEnvelope,
+          O.chain((envelope) =>
+            errorOf(parsePitchEnvelope(envelope.values, envelope.loopStart)),
+          ),
+        ),
+        pipe(
+          slot.preset.arpeggio,
+          O.chain((arpeggio) =>
+            errorOf(parseArpeggio(arpeggio.semitones, arpeggio.framesPerStep)),
+          ),
+        ),
+        pipe(
+          slot.preset.vibrato,
+          O.chain((vibrato) =>
+            errorOf(parseVibrato(vibrato.delayFrames, vibrato.rateHz, vibrato.depthCents)),
+          ),
+        ),
+      ]);
+
+/**
+ * Every invariant of a project whose meter is already legal, as the
+ * first error that breaks one. Counts and structure come before
+ * references, so a report names the most structural problem rather
+ * than a consequence of it. The list is evaluated whole, which is why
+ * the meter is judged before this runs: a bar length derived from an
+ * illegal numerator is not a duration at all.
+ */
+const projectErrorUnderLegalMeter = (data: ProjectData): Option<DomainError> =>
   firstError([
     requiredTextError('title', data.title, 120),
     optionalTextError('author', data.author, 120),
@@ -556,6 +622,7 @@ const projectError = (data: ProjectData): Option<DomainError> =>
       'preset.name',
       data.presets.flatMap((slot) => (slot.kind === 'occupied' ? [slot.preset.name] : [])),
     ),
+    ...data.presets.map((slot) => presetError(slot)),
     data.clips.length <= MAX_CLIPS
       ? O.none
       : O.some({ kind: 'clip-count', count: data.clips.length }),
@@ -589,6 +656,19 @@ const projectError = (data: ProjectData): Option<DomainError> =>
     ...data.placements.map((placement) => placementError(data, placement)),
     placementsOverlapError(data),
   ]);
+
+/**
+ * Every invariant of a project, as the first error that breaks one.
+ * The meter comes before everything else and short-circuits it: its
+ * numerator is a bare number rather than a brand, so project data can
+ * state a meter no parser would accept, and no clip, chord, or
+ * placement can be measured until a bar has a length.
+ */
+const projectError = (data: ProjectData): Option<DomainError> =>
+  pipe(
+    errorOf(parseTimeSignature(data.timeSignature.numerator, data.timeSignature.denominator)),
+    O.alt(() => projectErrorUnderLegalMeter(data)),
+  );
 
 /**
  * Type predicate that carries the project brand without an assertion:

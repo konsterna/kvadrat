@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is in progress and the domain model is being built; no editing UI, sound engine, or JSON import or export exists yet. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is in progress and the domain model is being built; the JSON import parser exists as a tested pure package, and no editing UI, sound engine, CLI, JSON export, or binary format exists yet. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser, not when its code merely exists.
 
 ## Product in one line
 

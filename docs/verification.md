@@ -1,0 +1,280 @@
+# Kvadrat — verification
+
+What this project claims is true, how each claim is checked, where the
+check lives, and what none of it establishes. This is the proposition
+list: a change that adds behavior, a format, or an invariant extends
+this file in the same pull request, with the new propositions and
+their method, or says plainly why there are none. A proposition
+without a check is a hope, and a check nobody listed is one a refactor
+can delete without anyone noticing what was lost.
+
+## The stance: lightweight, and honest about it
+
+Kvadrat is a TypeScript instrument, not a theorem. There is no proof
+assistant here (no Lean, no Coq, no extracted model of the domain),
+because the cost of keeping a second, formal copy of a model that is
+still moving would be paid in the model not moving, and the proof
+would still stop at the boundary where TypeScript, JSON, bytes, Web
+Audio, and a browser begin. What is used instead, in order of strength
+for the claim each one fits:
+
+1. **Types**, where a state can be made unrepresentable. The cheapest
+   proof there is, checked on every compile.
+2. **Exhaustive enumeration**, where the domain is finite and small.
+   96 meters, 16 durations, 19 chord qualities: sampling those is a
+   weaker statement than the one available.
+3. **Property tests** (fast-check), where the space is large but the
+   sentence is clear: a generated project, acceptance judged against
+   an oracle written from the specification.
+4. **Fuzzing**, where the input is untrusted: arbitrary strings and
+   bytes never throw, never hang, and return errors as data.
+5. **Stateful sequence testing**, where the risk is not one edit but
+   the fortieth: random command sequences interpreted against the
+   project they actually meet.
+6. **Example tests**, for the boundary tick, the exact error variant,
+   and the message an agent must correct a file from. They live beside
+   the code and are not relisted here one by one.
+
+Model checking (TLA+) is a candidate at exactly one place, the M4 loop
+scheduler, for reasons stated below. Mutation testing is a candidate
+as a periodic audit of the tests themselves. Neither exists yet, and
+this file never describes either as existing.
+
+## What each method does not establish
+
+- **Types prove only what they encode.** A `Tick` is a non-negative
+  safe integer; it is not inside any song. A branded primitive cannot
+  be written as a literal, but a value whose bound lives in a parser
+  rather than its type can: `TimeSignature.numerator` is a bare number
+  and envelope frames are bare numbers, which is how the two
+  regressions below (R1, R2) were possible at all. Types also say
+  nothing about values that arrive as JSON or bytes until a parser has
+  judged them, and nothing about runtime behavior TypeScript erases.
+- **Exhaustive checks are proofs over the domain they enumerate, and
+  over nothing wider.** Every meter has whole bar ticks; that is not a
+  claim about every song in one. Every integer around a bound parses
+  correctly; `2 ** 60` and `NaN` needed their own sentences.
+- **Property tests search for counterexamples. They are not proofs.**
+  Passing is evidence over the generated space at the stated seed and
+  run count. The generator is part of the proposition: a generator
+  that never crosses a bar line, never states a continuation, or
+  mostly produces rejections verifies correspondingly less, so the
+  generators in the tests say what they can and cannot produce, and
+  the stateful test judges its own generator (every command kind
+  attempted, acceptance the common case) rather than assuming it.
+- **An oracle can share the bug.** Oracles here are written from the
+  specification in a different shape from the code (pairwise where the
+  domain sorts and judges neighbors, counting where it resolves), which
+  lowers that risk without removing it. Where the domain judges itself
+  (revalidation through `createProject`), the test says so and states
+  the independent check beside it.
+- **Fuzzing finds crashes and hangs, not wrong answers.** "Never
+  throws and returns `Either`" is compatible with accepting something
+  it should refuse; the acceptance oracles and generated-valid-input
+  properties are what speak to that, and only over their generators.
+- **Stateful testing explores sequences, it does not cover them.** The
+  command space is astronomically larger than any run count, the
+  interpreter biases toward edits a screen makes, and a defect that
+  needs one specific long sequence can survive it indefinitely.
+- **Coverage is a floor, not evidence.** A line executed by a test that
+  asserts nothing about it is covered and unverified.
+- **Nothing here verifies sound, timing in a browser, latency,
+  dropouts, accessibility, performance, or that the instrument is any
+  good.** Those are measured and listened to, per
+  [AGENTS.md](../AGENTS.md), and reported as what they are.
+
+## Conventions
+
+- Every property states a seed and a bounded run count
+  (`propertyRuns(seed, numRuns)` in
+  `packages/domain/tests/verification-support.ts`), so CI is
+  reproducible and a failure replays exactly. Raising a count is a
+  deliberate change with a runtime cost stated, not a default. The
+  properties that predate this file still use fast-check defaults;
+  bringing them under the same convention when they are next touched
+  is welcome, and not worth a change of its own.
+- A counterexample becomes a regression test with the value in it, in
+  the same change as the fix. A proposition is never weakened to make
+  it pass without stating, in the test and here, why the proposition
+  was wrong rather than the code.
+- Verification tests run in the ordinary suite, in CI, on every pull
+  request. Anything too slow for that (mutation testing, a long fuzz
+  campaign) is scheduled and named as such, never quietly dropped.
+- No new dependency for verification without the usual justification.
+  fast-check is already here and covers properties, fuzz-shaped
+  generators, and sequences.
+
+## Types
+
+| Id | Proposition | Method | Where |
+| --- | --- | --- | --- |
+| T1 | Ticks, durations, tempo, swing, velocity, percent, pan, bar counts and numbers, preset slots, pitches, identifiers, and track indexes are brands, constructed only through parsers or predicates; a zero duration and a negative tick are unrepresentable | Types | `packages/domain/src/primitives.ts`, `track-index.ts` |
+| T2 | Mutually exclusive states are unions: a clip is notes or drums, the drum track has no preset or chip role to get wrong, a duty envelope exists only on a pulse voice, a chord slot is a chord, a continuation, or no chord, a preset slot is empty or occupied, absence is `Option`, expected failure is an error union in `Either` | Types | `project.ts`, `preset.ts`, `music.ts`, `errors.ts` |
+| T3 | Every union is matched exhaustively with no `default` to swallow a new variant; adding a command or error variant is a compile error at every unhandled site | Types, lint | `commands.ts`, `timeline.ts`, `eslint.config.mjs` |
+| T4 | A `Project` is branded and constructible only through `createProject` or `createEmptyProject`, so code holding one never re-checks its invariants | Types | `project.ts` |
+| T5 | The verification tests themselves cannot fall behind the model: a new chord quality or command kind breaks compilation in the exhaustive and stateful tests until they cover it | Types | `verification-exhaustive.test.ts`, `verification-stateful.test.ts` |
+
+Known limit, stated rather than hidden: a meter's numerator and the
+numbers inside envelopes, arpeggios, and vibrato are not brands, so
+their bounds are enforced by their parsers and again at the project
+boundary (R1, R2), not by the compiler. String lengths, counts, and
+every cross-reference are runtime invariants of `createProject` for
+the same reason: they are facts about a whole project, not a value.
+
+## Exhaustive: the finite domain
+
+All in `packages/domain/tests/verification-exhaustive.test.ts`. The
+duration spellings and drum step counts are the JSON format's
+vocabulary; their grammar is verified in `packages/project-format`,
+and what is checked here is what the domain owns, that PPQ 480 and the
+bar formula make every one of them whole ticks.
+
+| Id | Proposition | Method |
+| --- | --- | --- |
+| E1 | A numerator and denominator parse exactly when the meter is legal (1 to 32 over 2, 4, or 8); all 96 meters have whole beat and bar ticks, bars add up to 512 with no tick lost, every bar divides into whole sixteenth and thirty-second drum steps within the schema's 512-step cap, and a chord bar is accepted at one slot or one per beat and at no other count from 0 to 34, in every meter | Exhaustive |
+| E2 | All 16 durations (plain, dotted, triplet) are whole positive ticks derived from PPQ with no rounding, and every delay division is one of them | Exhaustive |
+| E3 | Every chord quality on every root, with and without a slash bass, and every key (12 roots, both modes), is accepted | Exhaustive |
+| E4 | The pitch class of every pitch from C0 to B8, octaves agreeing | Exhaustive |
+| E5 | Swing 0 to 100 delays the odd sixteenth monotonically from straight to the last triplet position and never reorders an eighth; four duty cycles and nothing between them; all 12 drum sounds in one clip | Exhaustive |
+| E6 | Every integer primitive accepts exactly its range, judged at every integer around every bound, never rounds a fraction, and refuses `NaN`, infinities, and integers past the safe range; ticks and durations are bounded by the safe integers; eight track indexes | Exhaustive |
+| E7 | Envelope lengths 0 to 129: 1 to 128 frames accepted, a loop start inside accepted and at, past, below, or between frames refused | Exhaustive |
+| E8 | The longest song, 512 bars, in the longest and shortest meters, and 513 refused by name | Exhaustive at the limit |
+
+## Properties: projects, acceptance, arithmetic
+
+In `packages/domain/tests/verification-properties.test.ts`, with the
+propositions themselves stated once in `verification-support.ts` so
+the property, exhaustive, and stateful tests judge a project by the
+same sentences.
+
+| Id | Proposition | Method |
+| --- | --- | --- |
+| P1 | A generated project in any of the 96 meters (sections stated and unstated, chord chains across boundaries, note and drum clips with arbitrary content, trimmed placements, a scene) has a timeline sorted by start, track, then clip; every note ends by the song end and inside a placement of its own clip on its own track; every hit starts inside one; exactly the events the placement windows state sound; placements are unique, inside their clip and the song, and pairwise non-overlapping per track; sections tile the song with no gap; one chord state per beat, on the beat, unstated exactly where no chords are stated; the project revalidates; resolution is deterministic. Limit: this generator places blocks in bar cells, so a block never crosses a bar here; P2 and S1 generate those | Property, 150 runs |
+| P2 | Placements are accepted **exactly when** the specification allows them: unique ids, references resolving to the right clip kind, window inside the clip, span inside the song, no overlap on a track, judged against an oracle over duplicates, missing and wrong-kind clips, arbitrary ticks, offsets, and lengths in musical meters. The same data earns the same answer, error included | Property, 300 runs |
+| P3 | A chord continuation is accepted exactly when a state is carried into it, over generated section chains in any meter, with `chord-chain-broken` as the only refusal | Property, 200 runs |
+| P4 | A note is accepted exactly when it ends by its clip end, a drum hit exactly when it starts inside, with the exact error variant | Property, 200 runs |
+| P5 | A scene is accepted exactly when it holds at most one clip per track, of the right kind, that exists | Property, 200 runs |
+| P6 | Duration addition is exact, order-independent, and monotonic; it saturates at the last safe tick rather than losing whole ticks; bars add additively in every meter, and `barsToTicks` is total for any stated count, `NaN` and infinities included, always a whole number of bars or the saturation bound | Property, 500 runs |
+| P7 | Primitive and meter parsers return data for any number at all, and a value only inside the bound; an identifier is accepted exactly when it matches the stated pattern, over arbitrary strings | Fuzz-shaped property, 600 runs |
+| P8 | An envelope of in-range frames parses, is copied so caller mutation cannot reach into the domain, and one frame outside the bound refuses it | Property, 100 runs |
+
+Properties that predate this file, kept beside the code they specify
+and extended rather than duplicated above: two placements on one track
+accepted exactly when they do not overlap (`project.test.ts`), trimmed
+chip placements in 4/4 resolving inside their spans
+(`timeline.test.ts`), bar and beat formulas over sampled meters
+(`music.test.ts`, enumerated in E1), tick addition and sampled preset
+slots and tempos (`primitives.test.ts`), sampled command non-mutation
+(`commands.test.ts`, sequenced in S2), and track indexes
+(`track-index.test.ts`). Example tests in the same files carry the
+boundary ticks of the timeline rule (a note at the offset, at the end,
+one tick before it), every error variant, and the count limits,
+including 4096 placements.
+
+## Stateful: command sequences
+
+In `packages/domain/tests/verification-stateful.test.ts`. A generated
+specification is an action and three numbers, resolved against the
+project it meets: an existing clip or placement by position, a fresh
+identifier from the step, a start on the current meter's grid with a
+jitter, a window inside its clip, weighted toward arrangement edits,
+with a stated minority wrong on purpose (unknown identifier, empty
+title, a continuation with nothing before it, a meter that shrinks the
+song under its placements). Overlap, shrinkage, and removal of
+material in use arise from the sequence rather than being scripted.
+
+| Id | Proposition | Method |
+| --- | --- | --- |
+| S1 | Every accepted state of a random sequence of 8 to 32 commands revalidates whole through `createProject` and satisfies the placement, timeline, and section propositions of P1, stated independently | Stateful, 80 sequences |
+| S2 | No command, accepted or refused, mutates the project it was given, byte for byte | Stateful |
+| S3 | A refused command is data and changes nothing: the sequence continues from the same project, never a repaired one | Stateful |
+
+The generator is judged in the same test: at the stated seed every one
+of the 28 command kinds is attempted, refusals are more than a tenth
+of commands, acceptance is the common case, and at least 24 kinds are
+accepted somewhere. The floors sit well under what the seed produces;
+they exist to catch a generator gone degenerate, not to pin a count.
+There is no history API yet, so undo and redo have no proposition
+here; they acquire one in the slice that builds them, below.
+
+## Regressions the propositions found
+
+In `packages/domain/tests/verification-regressions.test.ts`, kept with
+their counterexamples.
+
+| Id | Counterexample | Fix |
+| --- | --- | --- |
+| R1 | Project data stating a meter no parser accepts. A numerator of 33 or 3.5 was accepted when nothing needed a bar length, and a numerator of 0 with a clip present **threw** out of `createProject`, an `Either` API, because the bar formula produced a duration of zero and the invariant list is evaluated whole | The meter is judged first and short-circuits the rest, returning `invalid-time-signature` as data |
+| R2 | An occupied preset slot whose envelope frames, loop start, arpeggio, or vibrato no parser would accept (a volume frame of 16, a loop at the end, an empty duty envelope, a 40 hertz vibrato) was accepted into a `Project` | An occupied slot is judged through the same parsers a format layer uses, with the parser's own error |
+
+Both were the same gap, a bound in a parser but not in a type, which
+is why the limit is stated under Types above. Values that came through
+the parsers are unaffected by either fix.
+
+## Parser verification: notation and JSON import
+
+The JSON import parser exists: notation, syntax, structural and semantic
+layers, and expansion to placements. The CLI, JSON export, and the binary
+format do not. Every randomized check below uses seed `20261219`; the run
+counts are the ones in the tests. None of the fuzz checks asserts a
+per-input time or allocation bound: completing inside the ordinary suite
+is the only timing evidence, and "never throws" says nothing by itself
+about accepting exactly the right documents.
+
+### Notation
+
+All in `packages/project-format/tests/notation-properties.test.ts`.
+
+| Id | Proposition | Method | Where |
+| --- | --- | --- | --- |
+| F1 | All 16 notation durations are whole positive ticks. All 96 legal meters parse from their string, have whole bar ticks, divide exactly into sixteenth steps of 120 ticks and thirty-second steps of 60, accept a full sixteenth drum lane, and accept a per-beat chord bar of one chord and continuations | Exhaustive | `notation-properties.test.ts`, "exhaustive finite checks" |
+| F2 | All 19 version 1 chord qualities parse on each of 11 stated root spellings (`A` to `G`, `F#`, `Bb`, `Cb`, `B#`), with the stated quality and a root class of 0 to 11. All 189 pitch spellings (7 letters, natural/sharp/flat, octaves 0 to 8) either sound inside C0 to B8 or earn exactly `pitch-out-of-range`. Limit: 11 root spellings are not every spelling, and slash basses are example-tested, not enumerated here | Exhaustive over the stated sets | `notation-properties.test.ts`, "exhaustive finite checks" |
+| F3 | Note notation, drum lanes (string and array forms), chord bars, chord symbols, keys, pitches, and time signatures never throw and always return `Either`, over arbitrary strings and over strings built from the notation alphabet, which reach deeper than noise. Anything accepted is checked where the test states an invariant: notes inside the two-bar 4/4 clip, whole ticks, pitch and velocity in range; hits inside it, on a 60-tick grid, at a stated velocity; a chord bar of 1 or 4 slots; a legal meter. Refusals of notes and lanes carry at least one error. Limits: the fuzzed clip is 4/4 (other meters are F1 and F4), and for chord symbols, keys, and pitches this check asserts only that an answer comes back | Fuzz, 300 runs each of three properties | `notation-properties.test.ts`, "fuzzing: arbitrary input never throws and always returns Either" |
+| F4 | Generated valid notation parses: any eight eighth-note events drawn from six stated tokens (pitches, a chord, a velocity, a rest) fill a 4/4 bar, every note 240 ticks on the eighth grid; and in any of the 96 meters a generated step string of either legal length parses, while one step more than the sixteenth count never does. Limits: one duration, one meter, and no ties, dots, triplets, or bar lines in the generated notes, and "one step off" is the one stated direction, not every illegal length | Property, 100 and 50 runs | `notation-properties.test.ts`, "generated valid notation" |
+
+The notation example tests beside the parsers
+(`note-notation.test.ts`, `drum-notation.test.ts`,
+`chord-notation.test.ts`, `musical-names.test.ts`, `json-errors.test.ts`)
+carry the exact error variants and messages, ties, durations carried
+across events, and the boundary cases the generators above do not reach.
+
+### JSON import
+
+| Id | Proposition | Method | Where |
+| --- | --- | --- | --- |
+| J1 | Arbitrary JSON values, arbitrary strings, JSON-shaped strings, arbitrary bytes, song-shaped documents (a valid song with generated fields written over it), and the three valid fixtures under up to three mutations each (deletion, wrong type, huge count, repeated sections, broken reference, garbled notation, overrides, unknown field, tempo; the mutated songs as both value and text), never throw and always return `Either`. A refusal carries at least one renderable error and is never `domain-rejected`, the variant with which the parser would be reporting its own bug. The mutated generator is judged: some songs are accepted, so the accepted checks really ran | Fuzz, 300 + 300 + 200 + 300 + 120 runs | `packages/project-format/tests/json-fuzz.test.ts` |
+| J2 | Anything J1 or J4 accepts revalidates whole through `createProject` and, independently of the parser, has eight tracks and 256 preset slots, unique placement ids, every placement positive, inside its clip and the song, and non-overlapping on its track, and a timeline whose event starts are sorted and inside the song. Limit: `createProject` is the domain judging itself, and the independent checks are placement and timeline checks, not the whole of P1: chord states, section tiling, and exactly which events sound are not re-derived for imported songs | Property, inside J1 and J4 | `json-fuzz.test.ts`, `judged` |
+| J3 | The hand-written syntax scanner agrees with the engine: a generated JSON object, stringified, parses to exactly what `JSON.parse` reads. Limits, stated plainly: one direction only (valid documents the generator can stringify; no claim that the scanner refuses everything `JSON.parse` refuses), at most eight keys of at most twelve characters, values to depth four, and no duplicate keys, byte order marks, or hand-spelled escapes or numbers, which are example-tested instead | Property, 200 runs | `json-fuzz.test.ts`; `json-syntax.test.ts` for the examples |
+| J4 | Generated arrangement expansion matches an oracle written bar by bar from the specification, in a different shape from the span arithmetic: every bar sounds the base clip at the clip position repetition alone would have reached (the resume rule), the one-bar fill, or nothing for a `null` override, with truncation where the clip does not divide the section. Limits: one section, one track with a base clip, at most one override of one bar, sections of 1 to 16 bars, clips of 1 to 5, and 4/4 only. Multi-section, multi-track, multi-override, and odd-meter expansion are example and fixture tests (7/8 included), not generated | Property, 200 runs | `json-fuzz.test.ts`, "generated valid arrangements"; `json-song.test.ts`, `json-song-fixtures.test.ts` |
+| J5 | The shared fixtures run against the parser: three valid songs parse to projects with musical assertions, and nine invalid-schema and seven invalid-semantic fixtures, each breaking one rule, fail with their exact expected message. **No schema validator is executed in CI**, so schema/parser agreement rests on these shared fixtures and review alone: a constraint with no fixture can drift between the schema and the structural parser without any check failing. Executing a validator is a maintainer decision still pending, because it means a new dependency ([ADR 0012](adr/0012-hand-written-json-parser.md)); until it is taken, this file does not claim the schema itself verified | Examples | `json-song-fixtures.test.ts`, `packages/project-format/fixtures/json/` |
+| J6 | Determinism, one case: a stated song and the same song with its top-level keys reversed import to the same project, clips sorted by name and placement ids `p-1`, `p-2` in expansion order; text and value entry points agree on one stated song. Not a property over generated songs, and nested key order is not permuted | Example | `json-song.test.ts` |
+| J7 | Limits are judged before large data is built, as unit tests of the refusal: a file over 4 MiB refused before decoding, nesting deeper than 64 levels, and counts over the track, clip, notation-length, and override limits. Nothing is timed and no allocation is measured, so "fails fast" is the design and the error, not a measured bound; a value handed to the value entry point was already allocated by its caller | Examples | `json-syntax.test.ts`, `json-song.test.ts` |
+
+## Obligations of the slices that come next
+
+Each of these lands with the behavior it verifies, in the same pull
+request, and updates this file from obligation to proposition with
+its method, seed, and limits. Shipping the behavior without the
+proposition is an incomplete change, in the same way as shipping it
+with a document made false.
+
+| Slice | Propositions owed |
+| --- | --- |
+| Schema validator in CI | Pending a maintainer decision (J5): if one is adopted, the shared fixtures run against the schema itself as well as the parser, and a document one accepts structurally and the other refuses is a bug with a fixture. If it is declined, the decision and the residual drift risk are recorded, and J5 stays as stated |
+| JSON export | Round-trip for representable projects: importing the export gives the same arrangement back, placement identifiers excepted because JSON has none, over generated representable projects and not only examples; an unrepresentable project is refused by default with every reason listed, and lossy export reports every change it made, checked against what actually changed; export is deterministic and diff-stable |
+| Binary | Round-trip identity: a project to bytes to a project is the same project, over generated projects including the awkward ones (empty, maximum counts, odd meters, any-tick placements, empty and occupied preset slots); the same project always serializes to the same bytes. Byte fuzzing: arbitrary bytes never throw or hang, truncation at every point of a valid file is a clean error, single-byte corruption is caught by CRC or refused as data and never loads as a different song silently, unknown chunks are skipped by length, and limits are enforced before allocation so a hostile length fails fast. Golden files for every released version |
+| CLI | Exit codes and messages as data at the shell, no partial output file left behind on failure, `validate` and the conversions agreeing with the pure parsers they wrap |
+| M2 sound engine | DSP bounds: no `NaN`, no infinity, no sample outside the documented range after the master limiter, for any valid project, at more than one sample rate. Determinism: the same project, sample rate, and seed give the same samples, noise included. Silence in, silence out where that should hold. Timing computed from absolute position does not drift over a long song at awkward tempos, swing included. The WAV samples equal the offline render samples, header and frame count exact. None of this establishes that playback in a browser has no dropouts; that is listened to and measured separately |
+| M3 editing UI | Undo and redo over command sequences: undoing an accepted command returns the snapshot before it, redoing returns the one after, a new command after undo discards the redo branch, stated statefully over the same generator shape as S1. Geometry properties where they fit (pixel to tick to pixel, snapping never moving a tick the domain would refuse), autosave loading what it wrote or refusing it by name, and Playwright smoke tests for the paths that matter |
+| M4 loop machine | The scheduler is the one place a model checker may earn its keep, and the decision is taken then, with an ADR either way. The claims are concurrency claims, which example and property tests sample badly: a launch requested at any moment applies at a bar boundary and never tears a bar, a scene switch is atomic across tracks, an edit during playback takes effect at a defined boundary with sounding notes accounted for, and no interleaving of transport, launch, and edit leaves the engine in a state with no next bar. **TLA+ is considered at M4 for exactly this**, against the cheaper alternative of a stateful model in fast-check with generated interleavings; the question is whether the scheduler's state space is small and subtle enough that exhaustive model checking finds what sampling would miss, and whether anyone will keep the model true afterward. A model nobody maintains verifies a scheduler that no longer exists |
+| Periodic, not per pull request | Mutation testing over the pure packages, weekly or manual, never a per-pull-request gate: it is slow, its survivors need triage by a person, and a mutation score chased as a number produces tests written to kill mutants rather than to state behavior. Its use here is the honest one, finding assertions that execute code without constraining it, especially in the oracles above. A tool is chosen then, with the usual dependency justification, and survivors are reported as a list to judge, not a threshold to game. Longer fuzz campaigns over the binary and JSON parsers belong on the same schedule, with any counterexample reduced into the ordinary suite |
+
+## Reading a failure
+
+A fast-check failure prints its seed, its path, and a shrunk
+counterexample; the checkers in `verification-support.ts` return the
+sentences a project breaks, so the failure names the proposition
+rather than only the value. Reproduce it, decide whether the code or
+the proposition is wrong, and keep the value either way: as a
+regression test if the code was wrong, and in this file, with the
+reason, if the proposition was.

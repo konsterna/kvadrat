@@ -1,9 +1,15 @@
 # Kvadrat JSON composition format, version 1
 
-Status: specified 2026-12-19 for M1. **The parser, CLI, and import and
-export code do not exist yet.** This document and the
+Status: specified 2026-12-19 for M1. The whole-song JSON import parser
+exists in `packages/project-format`: the syntax, structural, and semantic
+layers of sections 8 and 9, the notation of sections 2, 4, 5, and 6, the
+error model of section 10, and the import expansion of section 11, tested
+against the shared fixtures and fuzzed ([ADR 0012](adr/0012-hand-written-json-parser.md)).
+**The CLI, JSON export, and the binary format do not exist yet**, and the
+64 factory presets are M2, so import takes the factory catalog as an
+injected argument rather than knowing their names. This document and the
 [JSON Schema](../packages/project-format/schema/kvadrat-song.schema.json)
-define what they must accept and reject. Validated examples live in
+define what they must accept and reject. Examples and shared fixtures live in
 [packages/project-format/fixtures/json](../packages/project-format/fixtures/json/).
 Decision records: [ADR 0010](adr/0010-json-composition-notation.md)
 for the notation, and
@@ -331,7 +337,10 @@ always on and has no field in version 1.
 Validation has three layers, and error messages say which layer failed.
 
 1. **JSON syntax.** The file must be one JSON object, UTF-8, at most
-   4 MiB. Duplicate object keys are an error, not last-one-wins.
+   4 MiB. Duplicate object keys are an error, not last-one-wins. Nesting
+   is bounded at 64 levels, far above anything the schema can say, so a
+   hostile file of brackets fails fast; a UTF-8 byte order mark is
+   accepted and dropped.
 2. **JSON Schema** (structural). Types, required fields, unknown
    fields, enums, numeric ranges, identifier and chord patterns, and
    notation token syntax. The note-string regular expression enforces
@@ -342,7 +351,11 @@ Validation has three layers, and error messages say which layer failed.
    bar adds up to.
 
 A schema that accepts what the parser rejects structurally, or the
-reverse, is a bug. Shared valid and invalid fixtures test both.
+reverse, is a bug. The shared valid and invalid fixtures are executed
+against the parser; no schema validator runs in CI yet, so agreement
+for a constraint with no fixture rests on review, and adopting a
+validator is a pending maintainer decision. See
+[verification.md](verification.md), J5.
 
 ## 9. Semantic rules
 
@@ -427,8 +440,9 @@ track and a clip, starts at an absolute tick in the song, begins
 inside a placement, placements on one track never overlap (touching
 is allowed), and every placement fits within the song. See
 [ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md).
-Import and export do not exist yet; this section is what the next M1
-slice must implement.
+Import exists and implements the expansion below; export does not exist
+yet, and its half of this section is what a later M1 slice must
+implement.
 
 ### Import expands, exactly
 

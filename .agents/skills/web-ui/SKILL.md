@@ -117,6 +117,13 @@ rule is in the wrong place.
 - Verify in a real browser at a realistic window size, and state which
   browser. A passing build is not a working page. Check the static
   export as served files, not only the dev server.
+- Extend [docs/verification.md](../../../docs/verification.md) in the
+  same pull request. M3 owes undo and redo stated statefully over
+  command sequences (undo returns the snapshot before, redo the one
+  after, a new command discards the redo branch), geometry and
+  snapping properties, and autosave loading what it wrote or refusing
+  it by name. Snapping is a screen behavior over a domain that allows
+  any tick, so a snapping property never becomes a domain rule.
 
 ## Done means
 
