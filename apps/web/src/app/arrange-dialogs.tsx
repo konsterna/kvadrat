@@ -629,9 +629,9 @@ export type SectionDialogProps = {
  * One section marker: its name (the one text value), its bars
  * stepped, a section inserted before or after it, its deletion, and
  * its chord bars as presses into the picker. Save is one command and
- * one undo step. Sections are markers, so the dialog says plainly
- * that no placement moves, and a shrink past one is the domain's
- * refusal, shown here.
+ * one undo step. A section is a reusable part (ADR 0028), so the
+ * dialog says plainly that an edit changes every appearance, and a
+ * shrink past a placement is the domain's refusal, shown here.
  *
  * @param props - The project, the section, and the routes out.
  * @returns The section dialog.
@@ -721,8 +721,8 @@ export const SectionDialog = (props: SectionDialogProps) => {
           </div>
         </div>
         <p className={styles['note']}>
-          A marker over the music: resizing or inserting moves the later markers, never a
-          placement. Shrinking the song past a block is refused.
+          A reusable part: editing it changes every appearance, and inserting or deleting
+          shifts what follows. Shrinking it past a block is refused.
         </p>
 
         <div className={styles['group']}>

@@ -8,6 +8,7 @@ import type { DomainError } from './errors.ts';
 import type { ChipRole, DrumKit, Key, TimeSignature } from './music.ts';
 import type { Effects, MixerSettings, PresetSlotState } from './preset.ts';
 import type {
+  BarNumber,
   DurationTicks,
   Identifier,
   PresetSlot,
@@ -15,16 +16,21 @@ import type {
   Tempo,
   Tick,
 } from './primitives.ts';
+import { parseIdentifier, parseTick } from './primitives.ts';
 import type {
   Clip,
+  ExpandedPlacement,
+  InstanceOverride,
   Placement,
   Project,
   ProjectData,
   Scene,
   Section,
+  SectionDefinition,
+  SectionInstance,
   Track,
 } from './project.ts';
-import { createProject } from './project.ts';
+import { createProject, instanceStartTicks } from './project.ts';
 import type { TrackIndex } from './track-index.ts';
 
 /**
@@ -59,14 +65,15 @@ import type { TrackIndex } from './track-index.ts';
  *   nothing would report success for an edit that never happened. A
  *   fresh id, for a placement or its copy, is passed in by the shell
  *   and judged for uniqueness like everything else.
- * - Sections are markers and placements are absolute ticks, so adding,
- *   updating, or removing a section does not shift any placement, in
- *   version 1 deliberately (ADR 0011). Inserting one lengthens the song
- *   and moves the later markers over music that stays where it was;
- *   shrinking the song past a placement is refused by revalidation
- *   rather than truncating or moving it. Ripple editing, if it is ever
- *   wanted, is a later decision, and a shell can already compose it
- *   from moves.
+ * - Sections are parts and the song is a sequence (ADR 0028). The
+ *   parts commands state definitions, placements inside a part,
+ *   instances, overrides, and silences directly. The older timeline
+ *   commands are shims until the modes interface replaces them: an
+ *   absolute edit lands in the part under it, so a repeated block
+ *   edits every appearance, a block shaped by an instance override is
+ *   refused, and inserting or removing a section shifts later
+ *   instances whole. A shrink past a placement is refused by
+ *   revalidation rather than truncating or moving music silently.
  * - Section and scene indexes are positions in song order, checked
  *   against the project they are applied to. Adding a section states
  *   where, or `none` for the end; scenes append.
@@ -113,6 +120,44 @@ export type Command =
       readonly start: Tick;
     }
   | { readonly kind: 'remove-placement'; readonly placement: Identifier }
+  | { readonly kind: 'add-section-definition'; readonly section: SectionDefinition }
+  | { readonly kind: 'update-section-definition'; readonly section: SectionDefinition }
+  | { readonly kind: 'remove-section-definition'; readonly section: Identifier }
+  | {
+      readonly kind: 'place-in-section';
+      readonly section: Identifier;
+      readonly placement: Placement;
+    }
+  | {
+      readonly kind: 'update-section-placement';
+      readonly section: Identifier;
+      readonly placement: Placement;
+    }
+  | {
+      readonly kind: 'remove-section-placement';
+      readonly section: Identifier;
+      readonly placement: Identifier;
+    }
+  | { readonly kind: 'insert-instance'; readonly instance: SectionInstance; readonly at: Option<number> }
+  | { readonly kind: 'remove-instance'; readonly instance: Identifier }
+  | { readonly kind: 'move-instance'; readonly instance: Identifier; readonly to: number }
+  | {
+      readonly kind: 'set-instance-override';
+      readonly instance: Identifier;
+      readonly override: InstanceOverride;
+    }
+  | {
+      readonly kind: 'clear-instance-override';
+      readonly instance: Identifier;
+      readonly track: TrackIndex;
+      readonly bar: BarNumber;
+    }
+  | {
+      readonly kind: 'set-instance-silence';
+      readonly instance: Identifier;
+      readonly track: TrackIndex;
+      readonly state: 'silenced' | 'sounding';
+    }
   | { readonly kind: 'add-scene'; readonly scene: Scene }
   | { readonly kind: 'update-scene'; readonly sceneIndex: number; readonly scene: Scene }
   | { readonly kind: 'remove-scene'; readonly sceneIndex: number }
@@ -142,24 +187,6 @@ const indexIn = (
  */
 const replacedAt = <T>(list: readonly T[], index: number, item: T): readonly T[] =>
   list.map((current, position) => (position === index ? item : current));
-
-/**
- * The project data with one section transformed, or the index error.
- */
-const withSection = (
-  project: Project,
-  sectionIndex: number,
-  transform: (section: Section) => Section,
-): Either<DomainError, ProjectData> =>
-  pipe(
-    indexIn('section.index', sectionIndex, project.sections.length - 1),
-    E.map((index) => ({
-      ...project,
-      sections: project.sections.map((section, position) =>
-        position === index ? transform(section) : section,
-      ),
-    })),
-  );
 
 /**
  * The project data with one track transformed. Every track index
@@ -207,30 +234,150 @@ const existingClip = (project: Project, clip: Identifier): Either<DomainError, I
 const existingPlacement = (
   project: Project,
   placement: Identifier,
-): Either<DomainError, Placement> =>
+): Either<DomainError, ExpandedPlacement> =>
   pipe(
-    O.fromNullable(project.placements.find((candidate) => candidate.id === placement)),
+    O.fromNullable(
+      project.placements.find(
+        (candidate) =>
+          candidate.id === placement ||
+          (O.isSome(candidate.source) && candidate.source.value === placement),
+      ),
+    ),
     E.fromOption((): DomainError => ({ kind: 'not-found', field: 'placement', value: placement })),
   );
 
-/**
- * The project data with one named placement transformed in place, so
- * an edit does not reshuffle the list it touched, or the not-found
- * error.
- */
-const withPlacement = (
+/** A generated id no stated id uses, `prefix-1`, `prefix-2`, and so on. */
+const freshId = (prefix: string, taken: readonly string[], attempt = 1): Identifier => {
+  const candidate = `${prefix}-${String(attempt)}`;
+  return taken.includes(candidate)
+    ? freshId(prefix, taken, attempt + 1)
+    : pipe(
+        parseIdentifier(candidate),
+        E.getOrElse((): Identifier => {
+          throw new Error(`Generated id was not an identifier: ${candidate}`);
+        }),
+      );
+};
+
+/** The definition an id names, or the not-found error. */
+const existingDefinition = (
   project: Project,
-  placement: Identifier,
-  transform: (placement: Placement) => Placement,
+  id: Identifier,
+): Either<DomainError, SectionDefinition> =>
+  pipe(
+    O.fromNullable(project.sectionDefinitions.find((section) => section.id === id)),
+    E.fromOption((): DomainError => ({ kind: 'not-found', field: 'section', value: id })),
+  );
+
+/** The instance an id names, or the not-found error. */
+const existingInstance = (
+  project: Project,
+  id: Identifier,
+): Either<DomainError, SectionInstance> =>
+  pipe(
+    O.fromNullable(project.sequence.find((instance) => instance.id === id)),
+    E.fromOption((): DomainError => ({ kind: 'not-found', field: 'instance', value: id })),
+  );
+
+/** The data with one definition transformed. */
+const withDefinition = (
+  project: Project,
+  id: Identifier,
+  transform: (section: SectionDefinition) => SectionDefinition,
 ): Either<DomainError, ProjectData> =>
   pipe(
-    existingPlacement(project, placement),
+    existingDefinition(project, id),
     E.map(() => ({
       ...project,
-      placements: project.placements.map((candidate) =>
-        candidate.id === placement ? transform(candidate) : candidate,
+      sectionDefinitions: project.sectionDefinitions.map((section) =>
+        section.id === id ? transform(section) : section,
       ),
     })),
+  );
+
+/** The data with one instance transformed. */
+const withInstance = (
+  project: Project,
+  id: Identifier,
+  transform: (instance: SectionInstance) => SectionInstance,
+): Either<DomainError, ProjectData> =>
+  pipe(
+    existingInstance(project, id),
+    E.map(() => ({
+      ...project,
+      sequence: project.sequence.map((instance) =>
+        instance.id === id ? transform(instance) : instance,
+      ),
+    })),
+  );
+
+/**
+ * The instance an absolute tick starts in (the last starting at or before
+ * it), with its start: how a timeline gesture finds the part it edits.
+ */
+const homeInstance = (
+  project: Project,
+  start: number,
+): { readonly instance: SectionInstance; readonly at: number } => {
+  const starts = instanceStartTicks(project);
+  const index = starts.reduce((home, at, position) => (at <= start ? position : home), 0);
+  const instance = project.sequence[index];
+  if (instance === undefined) {
+    throw new Error('A valid project had no sequence instance');
+  }
+  return { instance, at: starts[index] ?? 0 };
+};
+
+/** Brands a tick command arithmetic has proven non-negative. */
+const tickOf = (value: number): Tick =>
+  pipe(
+    parseTick(Math.max(0, value)),
+    E.getOrElse((): Tick => {
+      throw new Error(`Proven tick was not a tick: ${String(value)}`);
+    }),
+  );
+
+/** The data with a placement put into the definition an absolute start falls in. */
+const placedAbsolute = (
+  project: Project,
+  placement: Placement,
+  without: Option<Identifier>,
+): Either<DomainError, ProjectData> => {
+  const home = homeInstance(project, placement.start);
+  const relative = { ...placement, start: tickOf(placement.start - home.at) };
+  return E.right({
+    ...project,
+    sectionDefinitions: project.sectionDefinitions.map((section) => {
+      const kept = section.placements.filter(
+        (candidate) => O.isNone(without) || candidate.id !== without.value,
+      );
+      return section.id === home.instance.section
+        ? { ...section, placements: [...kept, relative] }
+        : { ...section, placements: kept };
+    }),
+  });
+};
+
+/**
+ * A timeline block a gesture may edit as definition material. A block an
+ * instance override shaped is refused by name: editing it as the part
+ * would silently rewrite every instance, and the override commands are
+ * where that exception lives.
+ */
+const editablePlacement = (
+  project: Project,
+  id: Identifier,
+): Either<DomainError, ExpandedPlacement> =>
+  pipe(
+    existingPlacement(project, id),
+    E.chain((placement) =>
+      placement.origin === 'section' && O.isSome(placement.source)
+        ? E.right(placement)
+        : E.left({
+            kind: 'invalid-project',
+            reason: 'this block is shaped by an instance override; edit the override',
+          }),
+    ),
   );
 
 /**
@@ -285,9 +432,20 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
           clips: project.clips.map((clip) =>
             clip.id === command.clip ? { ...clip, id: command.id } : clip,
           ),
-          placements: project.placements.map((placement) =>
-            placement.clip === command.clip ? { ...placement, clip: command.id } : placement,
-          ),
+          sectionDefinitions: project.sectionDefinitions.map((section) => ({
+            ...section,
+            placements: section.placements.map((placement) =>
+              placement.clip === command.clip ? { ...placement, clip: command.id } : placement,
+            ),
+          })),
+          sequence: project.sequence.map((instance) => ({
+            ...instance,
+            overrides: instance.overrides.map((override) =>
+              O.isSome(override.clip) && override.clip.value === command.clip
+                ? { ...override, clip: O.some(command.id) }
+                : override,
+            ),
+          })),
           scenes: project.scenes.map((scene) => ({
             ...scene,
             clips: scene.clips.map((assignment) =>
@@ -296,71 +454,262 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
           })),
         })),
       );
-    case 'add-section':
+    case 'add-section': {
+      // A timeline section is a new empty part plus one instance of it.
+      const section = freshId(
+        'section',
+        project.sectionDefinitions.map((candidate) => candidate.id),
+      );
+      const instance = freshId(
+        'instance',
+        project.sequence.map((candidate) => candidate.id),
+      );
       return pipe(
         indexIn(
           'section.index',
           pipe(
             command.at,
-            O.getOrElse(() => project.sections.length),
+            O.getOrElse(() => project.sequence.length),
           ),
-          project.sections.length,
+          project.sequence.length,
         ),
         E.map((index) => ({
           ...project,
-          sections: [
-            ...project.sections.slice(0, index),
-            command.section,
-            ...project.sections.slice(index),
+          sectionDefinitions: [
+            ...project.sectionDefinitions,
+            { id: section, ...command.section, placements: [] },
+          ],
+          sequence: [
+            ...project.sequence.slice(0, index),
+            { id: instance, section, name: O.none, overrides: [], silencedTracks: [] },
+            ...project.sequence.slice(index),
           ],
         })),
       );
+    }
     case 'update-section':
-      return withSection(project, command.sectionIndex, () => command.section);
-    case 'remove-section':
+      // Editing the part an instance shows, so every instance follows.
       return pipe(
-        indexIn('section.index', command.sectionIndex, project.sections.length - 1),
+        indexIn('section.index', command.sectionIndex, project.sequence.length - 1),
+        E.chain((index) => {
+          const instance = project.sequence[index];
+          return instance === undefined
+            ? E.left({ kind: 'not-found', field: 'section', value: String(index) })
+            : pipe(
+                withDefinition(project, instance.section, (section) => ({
+                  ...section,
+                  ...command.section,
+                })),
+                E.map((data) => ({
+                  ...data,
+                  sequence: data.sequence.map((candidate) =>
+                    candidate.id === instance.id ? { ...candidate, name: O.none } : candidate,
+                  ),
+                })),
+              );
+        }),
+      );
+    case 'remove-section':
+      // Removing a timeline section removes the instance; the part stays.
+      return pipe(
+        indexIn('section.index', command.sectionIndex, project.sequence.length - 1),
         E.map((index) => ({
           ...project,
-          sections: project.sections.filter((_, position) => position !== index),
+          sequence: project.sequence.filter((_, position) => position !== index),
         })),
       );
     case 'place-clip':
-      return E.right({ ...project, placements: [...project.placements, command.placement] });
+      return placedAbsolute(project, command.placement, O.none);
     case 'move-placement':
-      return withPlacement(project, command.placement, (placement) => ({
-        ...placement,
-        track: command.track,
-        start: command.start,
-      }));
+      return pipe(
+        editablePlacement(project, command.placement),
+        E.chain((placement) =>
+          placedAbsolute(
+            project,
+            {
+              id: O.isSome(placement.source) ? placement.source.value : placement.id,
+              track: command.track,
+              clip: placement.clip,
+              start: command.start,
+              offset: placement.offset,
+              length: placement.length,
+            },
+            placement.source,
+          ),
+        ),
+      );
     case 'set-placement-span':
-      return withPlacement(project, command.placement, (placement) => ({
-        ...placement,
-        start: command.start,
-        offset: command.offset,
-        length: command.length,
-      }));
+      return pipe(
+        editablePlacement(project, command.placement),
+        E.chain((placement) =>
+          placedAbsolute(
+            project,
+            {
+              id: O.isSome(placement.source) ? placement.source.value : placement.id,
+              track: placement.track,
+              clip: placement.clip,
+              start: command.start,
+              offset: command.offset,
+              length: command.length,
+            },
+            placement.source,
+          ),
+        ),
+      );
     case 'duplicate-placement':
       return pipe(
         existingPlacement(project, command.source),
-        E.map((source) => ({
-          ...project,
-          placements: [
-            ...project.placements,
-            { ...source, id: command.id, track: command.track, start: command.start },
-          ],
-        })),
+        E.chain((source) =>
+          placedAbsolute(
+            project,
+            {
+              id: command.id,
+              track: command.track,
+              clip: source.clip,
+              start: command.start,
+              offset: source.offset,
+              length: source.length,
+            },
+            O.none,
+          ),
+        ),
       );
     case 'remove-placement':
       return pipe(
-        existingPlacement(project, command.placement),
+        editablePlacement(project, command.placement),
+        E.map((placement) => ({
+          ...project,
+          sectionDefinitions: project.sectionDefinitions.map((section) => ({
+            ...section,
+            placements: section.placements.filter(
+              (candidate) => O.isNone(placement.source) || candidate.id !== placement.source.value,
+            ),
+          })),
+        })),
+      );
+    case 'add-section-definition':
+      return E.right({
+        ...project,
+        sectionDefinitions: [...project.sectionDefinitions, command.section],
+      });
+    case 'update-section-definition':
+      return withDefinition(project, command.section.id, () => command.section);
+    case 'remove-section-definition':
+      return pipe(
+        existingDefinition(project, command.section),
         E.map(() => ({
           ...project,
-          placements: project.placements.filter(
-            (placement) => placement.id !== command.placement,
+          sectionDefinitions: project.sectionDefinitions.filter(
+            (section) => section.id !== command.section,
           ),
         })),
       );
+    case 'place-in-section':
+      return withDefinition(project, command.section, (section) => ({
+        ...section,
+        placements: [...section.placements, command.placement],
+      }));
+    case 'update-section-placement':
+      return pipe(
+        existingDefinition(project, command.section),
+        E.chain((section) =>
+          section.placements.some((candidate) => candidate.id === command.placement.id)
+            ? withDefinition(project, command.section, (current) => ({
+                ...current,
+                placements: current.placements.map((candidate) =>
+                  candidate.id === command.placement.id ? command.placement : candidate,
+                ),
+              }))
+            : E.left({ kind: 'not-found', field: 'placement', value: command.placement.id }),
+        ),
+      );
+    case 'remove-section-placement':
+      return pipe(
+        existingDefinition(project, command.section),
+        E.chain((section) =>
+          section.placements.some((candidate) => candidate.id === command.placement)
+            ? withDefinition(project, command.section, (current) => ({
+                ...current,
+                placements: current.placements.filter(
+                  (candidate) => candidate.id !== command.placement,
+                ),
+              }))
+            : E.left({ kind: 'not-found', field: 'placement', value: command.placement }),
+        ),
+      );
+    case 'insert-instance':
+      return pipe(
+        indexIn(
+          'instance.index',
+          pipe(
+            command.at,
+            O.getOrElse(() => project.sequence.length),
+          ),
+          project.sequence.length,
+        ),
+        E.map((index) => ({
+          ...project,
+          sequence: [
+            ...project.sequence.slice(0, index),
+            command.instance,
+            ...project.sequence.slice(index),
+          ],
+        })),
+      );
+    case 'remove-instance':
+      return pipe(
+        existingInstance(project, command.instance),
+        E.map(() => ({
+          ...project,
+          sequence: project.sequence.filter((instance) => instance.id !== command.instance),
+        })),
+      );
+    case 'move-instance':
+      return pipe(
+        existingInstance(project, command.instance),
+        E.chain((instance) =>
+          pipe(
+            indexIn('instance.index', command.to, project.sequence.length - 1),
+            E.map((to) => {
+              const rest = project.sequence.filter(
+                (candidate) => candidate.id !== command.instance,
+              );
+              return {
+                ...project,
+                sequence: [...rest.slice(0, to), instance, ...rest.slice(to)],
+              };
+            }),
+          ),
+        ),
+      );
+    case 'set-instance-override':
+      return withInstance(project, command.instance, (instance) => ({
+        ...instance,
+        overrides: [
+          ...instance.overrides.filter(
+            (override) =>
+              override.track !== command.override.track || override.bar !== command.override.bar,
+          ),
+          command.override,
+        ],
+      }));
+    case 'clear-instance-override':
+      return withInstance(project, command.instance, (instance) => ({
+        ...instance,
+        overrides: instance.overrides.filter(
+          (override) => override.track !== command.track || override.bar !== command.bar,
+        ),
+      }));
+    case 'set-instance-silence':
+      return withInstance(project, command.instance, (instance) => ({
+        ...instance,
+        silencedTracks:
+          command.state === 'silenced'
+            ? instance.silencedTracks.includes(command.track)
+              ? instance.silencedTracks
+              : [...instance.silencedTracks, command.track]
+            : instance.silencedTracks.filter((track) => track !== command.track),
+      }));
     case 'add-scene':
       return E.right({ ...project, scenes: [...project.scenes, command.scene] });
     case 'update-scene':

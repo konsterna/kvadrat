@@ -84,7 +84,7 @@ export const renderDomainError = (error: DomainError): string => {
     case 'placement-count':
       return `${String(error.count)} placements is more than 4096.`;
     case 'placement-outside-song':
-      return `Placement "${error.placement}" would fall outside the song.`;
+      return `Placement "${error.placement}" would run past the end of its section.`;
     case 'placement-outside-clip':
       return `Placement "${error.placement}" would play past clip "${error.clip}".`;
     case 'placements-overlap':

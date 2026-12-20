@@ -26,6 +26,7 @@ import {
 } from './preset.ts';
 import type {
   BarCount,
+  BarNumber,
   DurationTicks,
   Identifier,
   Pitch,
@@ -37,6 +38,9 @@ import type {
 } from './primitives.ts';
 import {
   codePointLength,
+  isDurationTicks,
+  isIdentifier,
+  isTick,
   parseBarCount,
   parseIdentifier,
   parsePresetSlot,
@@ -60,6 +64,9 @@ export const MAX_CLIP_BARS = 32;
 
 /** The most sections one song holds. A song always has at least one. */
 export const MAX_SECTIONS = 64;
+
+/** The most section instances one song sequence holds: one bar each at the song limit. */
+export const MAX_SEQUENCE = 512;
 
 /** The longest song, in bars, across all of its sections. */
 export const MAX_SONG_BARS = 512;
@@ -157,8 +164,9 @@ export type ClipAssignment = {
 };
 
 /**
- * One clip placed on the arrangement timeline, the canonical
- * arrangement (ADR 0011). `start` is an absolute tick in the song, any
+ * One clip placed inside a section definition (ADR 0028), or, in an
+ * {@link ExpandedPlacement}, on the expanded song timeline. In a
+ * definition `start` is relative to the section start; any tick, any
  * tick: snapping to bars and beats is a screen behavior, never a domain
  * rule. `offset` is how many ticks into the clip playback begins and
  * `length` how many ticks play, so both ends trim, and a placement is
@@ -168,9 +176,12 @@ export type ClipAssignment = {
  * it depends on the meter, the clip, and the song: ids are unique,
  * `offset + length` stays inside the clip, so there is no looping
  * inside a placement and repetition is more placements, the placement
- * ends by the song end, and placements on one track never overlap,
- * though touching end to start is allowed. A placement may cross a
- * section boundary, because sections are markers, not containers.
+ * ends by the section end (placements are closed inside their
+ * section), and placements on one track never overlap, though
+ * touching end to start is allowed. Notes and hits start inside the
+ * placement window; drum ring-out, envelope release, and effect tails
+ * may sound past the section boundary, while a written note duration
+ * is truncated at the placement end (see `timeline.ts`).
  *
  * That is exactly enough to say what JSON import must expand to: a
  * repeated base clip as one placement per repetition, its last
@@ -188,19 +199,82 @@ export type Placement = {
 };
 
 /**
- * A marker over a named span of the song, not arrangement: a section
- * holds no clips, and placements are absolute ticks that no section
- * contains. Sections tile the song in array order with no gaps, so
- * their starts are derived and the song length is the sum of their
- * bars. `chords` is one bar of slots per section bar, or `none` when
- * the progression is unstated here, which also breaks the continuation
- * chain: the next stated section must start with a real chord or no
- * chord rather than reaching back across unstated bars.
+ * The name, bars, and chord lane of one section instance in song order,
+ * derived from the sequence: a reading of the song for screens and the
+ * chord lane, never stored. `chords` is one bar of slots per section
+ * bar, or `none` when the progression is unstated. A definition's chord
+ * lane is self-contained (its first slot is never a continuation), so a
+ * part means the same music wherever it is sequenced.
  */
 export type Section = {
   readonly name: string;
   readonly bars: BarCount;
   readonly chords: Option<readonly (readonly ChordSlot[])[]>;
+};
+
+/**
+ * A reusable section part (ADR 0028, Reason Blocks style): a stable id,
+ * a name, bars, a self-contained chord lane, and placements relative to
+ * the section start, closed inside it. Clips carry no sound; the track a
+ * placement names owns the preset or kit. Editing a definition changes
+ * every instance of it; there are no copies.
+ */
+export type SectionDefinition = {
+  readonly id: Identifier;
+  readonly name: string;
+  readonly bars: BarCount;
+  readonly chords: Option<readonly (readonly ChordSlot[])[]>;
+  readonly placements: readonly Placement[];
+};
+
+/**
+ * One per-instance exception: from a 1-based bar of the section, one
+ * track plays a named clip in full (for the clip's own bars) instead of
+ * the definition's material, or is silent for exactly that bar where
+ * `clip` is none. Overrides on one track of one instance never overlap,
+ * and an override fits inside the section.
+ */
+export type InstanceOverride = {
+  readonly track: TrackIndex;
+  readonly bar: BarNumber;
+  readonly clip: Option<Identifier>;
+};
+
+/**
+ * One appearance of a section definition in the song sequence. `name`
+ * is an optional label for this appearance ("chorus-2"); absent, the
+ * definition's name shows. `silencedTracks` drops whole tracks for this
+ * instance only (the dropped chorus), and `overrides` replace or
+ * silence bars; neither touches the definition or any other instance.
+ */
+export type SectionInstance = {
+  readonly id: Identifier;
+  readonly section: Identifier;
+  readonly name: Option<string>;
+  readonly overrides: readonly InstanceOverride[];
+  readonly silencedTracks: readonly TrackIndex[];
+};
+
+/** Where an expanded placement came from: the definition, or an instance exception. */
+export type PlacementOrigin = 'section' | 'instance-override';
+
+/**
+ * One placement on the expanded absolute timeline. `id` is a derived,
+ * project-unique `x-<n>` in expansion order (a definition placement
+ * sounds once per instance, so its own id cannot name one sounding);
+ * `source` is the definition placement it came from, none for a clip an
+ * override put there. Derived data: never stored in a file.
+ */
+export type ExpandedPlacement = Placement & {
+  readonly instance: Identifier;
+  readonly source: Option<Identifier>;
+  readonly origin: PlacementOrigin;
+};
+
+/** The canonical arrangement: section parts, and the song as a sequence of instances. */
+export type Arrangement = {
+  readonly sectionDefinitions: readonly SectionDefinition[];
+  readonly sequence: readonly SectionInstance[];
 };
 
 /**
@@ -232,8 +306,8 @@ export type ProjectData = {
   readonly drumKit: DrumKit;
   readonly tracks: readonly Track[];
   readonly clips: readonly Clip[];
-  readonly sections: readonly Section[];
-  readonly placements: readonly Placement[];
+  readonly sectionDefinitions: readonly SectionDefinition[];
+  readonly sequence: readonly SectionInstance[];
   readonly scenes: readonly Scene[];
   readonly presets: readonly PresetSlotState[];
   readonly effects: Effects;
@@ -252,7 +326,13 @@ declare const projectBrand: unique symbol;
  * {@link createProject} or {@link createEmptyProject}; code that holds
  * a `Project` never re-checks any of this.
  */
-export type Project = ProjectData & { readonly [projectBrand]: 'Project' };
+export type Project = ProjectData & {
+  /** The instances in song order as markers, derived by {@link createProject}. */
+  readonly sections: readonly Section[];
+  /** The expanded absolute timeline, derived by {@link expandSequence}. */
+  readonly placements: readonly ExpandedPlacement[];
+  readonly [projectBrand]: 'Project';
+};
 
 /**
  * The first error of a list of checks, in the order stated, so the
@@ -417,7 +497,7 @@ const clipError = (data: ProjectData, clip: Clip): Option<DomainError> => {
  * each bar one slot for the whole bar or one slot per beat, where the
  * beat count is the meter numerator. There is no other slot count.
  */
-const chordBarsError = (data: ProjectData, section: Section): Option<DomainError> =>
+const chordBarsError = (data: ProjectData, section: SectionDefinition): Option<DomainError> =>
   pipe(
     section.chords,
     O.chain((bars) =>
@@ -438,54 +518,45 @@ const chordBarsError = (data: ProjectData, section: Section): Option<DomainError
   );
 
 /**
- * Whether the chord chain carries a state into the next section, and
- * the error that stopped it, if one did.
+ * A definition's chord lane is self-contained: its first stated slot is a
+ * real chord or no chord, never a continuation reaching into whatever
+ * instance happens to precede it. Continuation still runs across bars
+ * inside the definition.
  */
-type ChainState = {
-  readonly carrying: Option<'carrying'>;
-  readonly error: Option<DomainError>;
-};
+const chordChainError = (section: SectionDefinition): Option<DomainError> =>
+  pipe(
+    section.chords,
+    O.chain((bars) =>
+      bars[0]?.[0]?.kind === 'continuation'
+        ? O.some<DomainError>({ kind: 'chord-chain-broken' })
+        : O.none,
+    ),
+  );
+
+/** The definition an identifier names, if the data has one. */
+const definitionNamed = (data: ProjectData, id: Identifier): Option<SectionDefinition> =>
+  O.fromNullable(data.sectionDefinitions.find((section) => section.id === id));
+
+/** The bars an override spans: its clip's bars, or one silent bar. */
+const overrideBars = (data: ProjectData, override: InstanceOverride): number =>
+  pipe(
+    override.clip,
+    O.chain((clip) => clipNamed(data, clip)),
+    O.match(
+      () => 1,
+      (clip) => clip.bars,
+    ),
+  );
 
 /**
- * The continuation chain in song order. Only the first slot of a stated
- * section can dangle: every later continuation has the slot before it.
- * An unstated section breaks the chain.
+ * One definition placement: a sound reference, its window inside its
+ * clip, and its span closed inside its section.
  */
-const chordChainError = (data: ProjectData): Option<DomainError> =>
-  data.sections.reduce<ChainState>(
-    (state, section) => {
-      if (O.isSome(state.error)) {
-        return state;
-      }
-      return pipe(
-        section.chords,
-        O.match(
-          (): ChainState => ({ carrying: O.none, error: O.none }),
-          (bars): ChainState =>
-            bars[0]?.[0]?.kind === 'continuation' && O.isNone(state.carrying)
-              ? { carrying: O.none, error: O.some({ kind: 'chord-chain-broken' }) }
-              : { carrying: O.some('carrying'), error: O.none },
-        ),
-      );
-    },
-    { carrying: O.none, error: O.none },
-  ).error;
-
-/**
- * The tick the song ends at, for data not yet proven a project: the
- * section bars added up, under the meter. `timeline.ts` states the
- * same fact for a valid project, as a tick.
- */
-const songEndTicks = (data: ProjectData): number =>
-  data.sections.reduce((total, section) => total + section.bars, 0) *
-  barTicks(data.timeSignature);
-
-/**
- * One placement: a sound reference, its window inside its clip under
- * the meter, and its span inside the song. An unknown clip is the
- * reference error alone; there is no clip length to judge it against.
- */
-const placementError = (data: ProjectData, placement: Placement): Option<DomainError> => {
+const placementError = (
+  data: ProjectData,
+  section: SectionDefinition,
+  placement: Placement,
+): Option<DomainError> => {
   const reference = referenceError(data, placement.track, placement.clip);
   if (O.isSome(reference)) {
     return reference;
@@ -503,22 +574,19 @@ const placementError = (data: ProjectData, placement: Placement): Option<DomainE
             }),
       ),
     ),
-    placement.start + placement.length <= songEndTicks(data)
+    placement.start + placement.length <= section.bars * barTicks(data.timeSignature)
       ? O.none
       : O.some({ kind: 'placement-outside-song', placement: placement.id }),
   ]);
 };
 
 /**
- * Placements on one track must not overlap; touching end to start is
- * allowed, and different tracks are independent. Sorted by track,
- * start, and id, only neighbors need judging, because a placement that
- * reaches past a later one reaches past the neighbor between them too,
- * and the error names the pair in song order however the list was
- * written.
+ * Placements on one track of one definition must not overlap; touching
+ * end to start is allowed. Sorted by track, start, and id, only neighbors
+ * need judging.
  */
-const placementsOverlapError = (data: ProjectData): Option<DomainError> => {
-  const sorted = data.placements.toSorted((a, b) => {
+const placementsOverlapError = (placements: readonly Placement[]): Option<DomainError> => {
+  const sorted = placements.toSorted((a, b) => {
     const byTrack = a.track - b.track;
     const byStart = a.start - b.start;
     return byTrack !== 0 ? byTrack : byStart !== 0 ? byStart : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -542,6 +610,297 @@ const placementsOverlapError = (data: ProjectData): Option<DomainError> => {
       }),
     ),
   );
+};
+
+/** One instance override: a sound reference, inside the section, not on a silenced track. */
+const overrideError = (
+  data: ProjectData,
+  section: SectionDefinition,
+  instance: SectionInstance,
+  override: InstanceOverride,
+): Option<DomainError> =>
+  firstError([
+    O.isNone(trackAt(data, override.track))
+      ? O.some({ kind: 'not-found', field: 'track', value: String(override.track) })
+      : O.none,
+    pipe(
+      override.clip,
+      O.chain((clip) => referenceError(data, override.track, clip)),
+    ),
+    override.bar - 1 + overrideBars(data, override) <= section.bars
+      ? O.none
+      : O.some({
+          kind: 'invalid-project',
+          reason: 'an instance override must fit inside its section',
+        }),
+    instance.silencedTracks.includes(override.track)
+      ? O.some({
+          kind: 'invalid-project',
+          reason: 'an instance override cannot name a silenced track',
+        })
+      : O.none,
+  ]);
+
+/** Overrides on one track of one instance must not overlap. */
+const overridesOverlapError = (
+  data: ProjectData,
+  instance: SectionInstance,
+): Option<DomainError> => {
+  const sorted = instance.overrides.toSorted((a, b) => (a.track !== b.track ? a.track - b.track : a.bar - b.bar));
+  return sorted.some((override, index) => {
+    const next = sorted[index + 1];
+    return (
+      next?.track === override.track &&
+      next.bar < override.bar + overrideBars(data, override)
+    );
+  })
+    ? O.some({
+        kind: 'invalid-project',
+        reason: 'instance overrides on one track must not overlap',
+      })
+    : O.none;
+};
+
+/** One sequence instance: its definition exists, its exceptions are sound. */
+const instanceError = (data: ProjectData, instance: SectionInstance): Option<DomainError> =>
+  pipe(
+    definitionNamed(data, instance.section),
+    O.match(
+      (): Option<DomainError> =>
+        O.some({ kind: 'not-found', field: 'section', value: instance.section }),
+      (section) =>
+        firstError([
+          optionalTextError('section.name', instance.name, 60),
+          duplicateError(
+            'instance.silencedTracks',
+            instance.silencedTracks.map((track) => String(track)),
+          ),
+          ...instance.silencedTracks.map((track) =>
+            O.isNone(trackAt(data, track))
+              ? O.some<DomainError>({ kind: 'not-found', field: 'track', value: String(track) })
+              : O.none,
+          ),
+          ...instance.overrides.map((override) => overrideError(data, section, instance, override)),
+          overridesOverlapError(data, instance),
+        ]),
+    ),
+  );
+
+/** Brands a number or name this module has proven; reaching the throw is a programmer bug. */
+const provenTick = (value: number): Tick => {
+  if (!isTick(value)) {
+    throw new Error(`Proven tick was not a tick: ${String(value)}`);
+  }
+  return value;
+};
+
+/** Brands a proven positive length. */
+const provenDuration = (value: number): DurationTicks => {
+  if (!isDurationTicks(value)) {
+    throw new Error(`Proven duration was not a duration: ${String(value)}`);
+  }
+  return value;
+};
+
+/** Brands a generated identifier of a stated shape. */
+const provenId = (value: string): Identifier => {
+  if (!isIdentifier(value)) {
+    throw new Error(`Generated id was not an identifier: ${value}`);
+  }
+  return value;
+};
+
+/** The absolute start tick of every sequence instance, in song order. */
+export const instanceStartTicks = (data: ProjectData): readonly Tick[] =>
+  data.sequence.reduce<readonly Tick[]>((starts, _instance, index) => {
+    const before = data.sequence
+      .slice(0, index)
+      .reduce(
+        (total, earlier) =>
+          total +
+          pipe(
+            definitionNamed(data, earlier.section),
+            O.match(
+              () => 0,
+              (section) => section.bars,
+            ),
+          ),
+        0,
+      );
+    return [...starts, provenTick(before * barTicks(data.timeSignature))];
+  }, []);
+
+/** One piece of an instance being expanded, in section-relative ticks. */
+type Piece = {
+  readonly track: TrackIndex;
+  readonly clip: Identifier;
+  readonly start: number;
+  readonly offset: number;
+  readonly length: number;
+  readonly source: Option<Identifier>;
+  readonly origin: PlacementOrigin;
+};
+
+/**
+ * A piece with one interval cut out of its track: nothing, the piece
+ * whole, one trimmed side, or both sides with the later side resuming at
+ * the clip offset it would have reached. A cut piece is instance-shaped,
+ * so its origin says so.
+ */
+const cutPiece = (piece: Piece, track: TrackIndex, from: number, to: number): readonly Piece[] => {
+  const end = piece.start + piece.length;
+  return piece.track !== track || to <= piece.start || from >= end
+    ? [piece]
+    : [
+        ...(from > piece.start
+          ? [{ ...piece, length: from - piece.start, origin: 'instance-override' as const }]
+          : []),
+        ...(to < end
+          ? [
+              {
+                ...piece,
+                start: to,
+                offset: piece.offset + (to - piece.start),
+                length: end - to,
+                origin: 'instance-override' as const,
+              },
+            ]
+          : []),
+      ];
+};
+
+/** The pieces of one instance: the definition, minus silences, cut and filled by overrides. */
+const instancePieces = (
+  data: ProjectData,
+  section: SectionDefinition,
+  instance: SectionInstance,
+): readonly Piece[] => {
+  const bar = barTicks(data.timeSignature);
+  const base: readonly Piece[] = section.placements
+    .filter((placement) => !instance.silencedTracks.includes(placement.track))
+    .map((placement) => ({
+      track: placement.track,
+      clip: placement.clip,
+      start: placement.start,
+      offset: placement.offset,
+      length: placement.length,
+      source: O.some(placement.id),
+      origin: 'section' as const,
+    }));
+  const cut = instance.overrides.reduce<readonly Piece[]>(
+    (pieces, override) =>
+      pieces.flatMap((piece) =>
+        cutPiece(
+          piece,
+          override.track,
+          (override.bar - 1) * bar,
+          (override.bar - 1 + overrideBars(data, override)) * bar,
+        ),
+      ),
+    base,
+  );
+  const filled = instance.overrides.flatMap((override) =>
+    pipe(
+      override.clip,
+      O.match(
+        (): readonly Piece[] => [],
+        (clip): readonly Piece[] => [
+          {
+            track: override.track,
+            clip,
+            start: (override.bar - 1) * bar,
+            offset: 0,
+            length: overrideBars(data, override) * bar,
+            source: O.none,
+            origin: 'instance-override' as const,
+          },
+        ],
+      ),
+    ),
+  );
+  return [...cut, ...filled].toSorted((a, b) => (a.track !== b.track ? a.track - b.track : a.start - b.start));
+};
+
+/**
+ * The song expanded: every instance's definition placements at absolute
+ * ticks, silenced tracks dropped, overrides cutting the definition's
+ * material out of their bars (the rest resuming at the offset it would
+ * have reached) and putting their clip, or silence, in its place. Pure
+ * and sample-exact by construction: ticks only, no rounding, and the
+ * renderer consumes exactly this. Order is instance, then track, then
+ * start; ids are `x-<n>` in that order.
+ */
+export const expandSequence = (data: ProjectData): readonly ExpandedPlacement[] => {
+  const starts = instanceStartTicks(data);
+  return data.sequence
+    .flatMap((instance, index) =>
+      pipe(
+        definitionNamed(data, instance.section),
+        O.match(
+          (): readonly { readonly instance: SectionInstance; readonly at: number; readonly piece: Piece }[] => [],
+          (section) =>
+            instancePieces(data, section, instance).map((piece) => ({
+              instance,
+              at: starts[index] ?? 0,
+              piece,
+            })),
+        ),
+      ),
+    )
+    .map(({ instance, at, piece }, index): ExpandedPlacement => ({
+      id: provenId(`x-${String(index + 1)}`),
+      track: piece.track,
+      clip: piece.clip,
+      start: provenTick(at + piece.start),
+      offset: provenTick(piece.offset),
+      length: provenDuration(piece.length),
+      instance: instance.id,
+      source: piece.source,
+      origin: piece.origin,
+    }));
+};
+
+/**
+ * Section parts from markers and absolute placements, one definition and
+ * one instance per marker (`section-<n>`, `instance-<n>`), each placement
+ * made relative to the marker it starts in. A placement crossing its
+ * section's end stays crossing, so {@link createProject} refuses it by
+ * name rather than this function repairing it. For format layers and
+ * tests that state a song flat; the canonical model is the result.
+ */
+export const arrangementFromAbsolute = (
+  timeSignature: TimeSignature,
+  sections: readonly Section[],
+  placements: readonly Placement[],
+): Arrangement => {
+  const bar = barTicks(timeSignature);
+  const starts = sections.map(
+    (_, index) => sections.slice(0, index).reduce((total, s) => total + s.bars, 0) * bar,
+  );
+  /** The marker a placement starts in: the last one starting at or before it. */
+  const homeOf = (placement: Placement): number =>
+    starts.reduce((home, start, index) => (start <= placement.start ? index : home), 0);
+  return {
+    sectionDefinitions: sections.map((section, index) => ({
+      id: provenId(`section-${String(index + 1)}`),
+      name: section.name,
+      bars: section.bars,
+      chords: section.chords,
+      placements: placements
+        .filter((placement) => homeOf(placement) === index)
+        .map((placement) => ({
+          ...placement,
+          start: provenTick(placement.start - (starts[index] ?? 0)),
+        })),
+    })),
+    sequence: sections.map((_, index) => ({
+      id: provenId(`instance-${String(index + 1)}`),
+      section: provenId(`section-${String(index + 1)}`),
+      name: O.none,
+      overrides: [],
+      silencedTracks: [],
+    })),
+  };
 };
 
 /**
@@ -636,30 +995,56 @@ const projectErrorUnderLegalMeter = (data: ProjectData): Option<DomainError> =>
       data.clips.map((clip) => clip.id),
     ),
     ...data.clips.map((clip) => clipError(data, clip)),
-    data.sections.length >= 1 && data.sections.length <= MAX_SECTIONS
+    data.sectionDefinitions.length >= 1 && data.sectionDefinitions.length <= MAX_SECTIONS
       ? O.none
-      : O.some({ kind: 'section-count', count: data.sections.length }),
+      : O.some({ kind: 'section-count', count: data.sectionDefinitions.length }),
+    data.sequence.length >= 1 && data.sequence.length <= MAX_SEQUENCE
+      ? O.none
+      : O.some({ kind: 'section-count', count: data.sequence.length }),
+    duplicateError(
+      'section.id',
+      data.sectionDefinitions.map((section) => section.id),
+    ),
+    duplicateError(
+      'instance.id',
+      data.sequence.map((instance) => instance.id),
+    ),
     pipe(
-      data.sections.reduce((total, section) => total + section.bars, 0),
+      data.sequence.reduce(
+        (total, instance) =>
+          total +
+          pipe(
+            definitionNamed(data, instance.section),
+            O.match(
+              () => 0,
+              (section) => section.bars,
+            ),
+          ),
+        0,
+      ),
       (bars) => (bars <= MAX_SONG_BARS ? O.none : O.some({ kind: 'song-too-long', bars })),
     ),
     data.scenes.length <= MAX_SCENES
       ? O.none
       : O.some({ kind: 'scene-count', count: data.scenes.length }),
-    data.placements.length <= MAX_PLACEMENTS
-      ? O.none
-      : O.some({ kind: 'placement-count', count: data.placements.length }),
-    ...data.sections.map((section) => requiredTextError('section.name', section.name, 60)),
+    pipe(
+      data.sectionDefinitions.reduce((total, section) => total + section.placements.length, 0),
+      (count) => (count <= MAX_PLACEMENTS ? O.none : O.some({ kind: 'placement-count', count })),
+    ),
+    ...data.sectionDefinitions.map((section) => requiredTextError('section.name', section.name, 60)),
     ...data.scenes.map((scene) => requiredTextError('scene.name', scene.name, 60)),
-    ...data.sections.map((section) => chordBarsError(data, section)),
-    chordChainError(data),
+    ...data.sectionDefinitions.map((section) => chordBarsError(data, section)),
+    ...data.sectionDefinitions.map((section) => chordChainError(section)),
     ...data.scenes.map((scene) => assignmentsError(data, scene.clips)),
     duplicateError(
       'placement.id',
-      data.placements.map((placement) => placement.id),
+      data.sectionDefinitions.flatMap((section) => section.placements.map((placement) => placement.id)),
     ),
-    ...data.placements.map((placement) => placementError(data, placement)),
-    placementsOverlapError(data),
+    ...data.sectionDefinitions.flatMap((section) =>
+      section.placements.map((placement) => placementError(data, section, placement)),
+    ),
+    ...data.sectionDefinitions.map((section) => placementsOverlapError(section.placements)),
+    ...data.sequence.map((instance) => instanceError(data, instance)),
   ]);
 
 /**
@@ -679,7 +1064,33 @@ const projectError = (data: ProjectData): Option<DomainError> =>
  * Type predicate that carries the project brand without an assertion:
  * the data is a project exactly when no invariant is broken.
  */
-const isProject = (data: ProjectData): data is Project => O.isNone(projectError(data));
+const isProject = (
+  data: ProjectData & {
+    readonly sections: readonly Section[];
+    readonly placements: readonly ExpandedPlacement[];
+  },
+): data is Project => O.isNone(projectError(data));
+
+/** The instances as markers in song order, an instance label over the definition name. */
+const derivedSections = (data: ProjectData): readonly Section[] =>
+  data.sequence.flatMap((instance) =>
+    pipe(
+      definitionNamed(data, instance.section),
+      O.match(
+        (): readonly Section[] => [],
+        (section) => [
+          {
+            name: pipe(
+              instance.name,
+              O.getOrElse(() => section.name),
+            ),
+            bars: section.bars,
+            chords: section.chords,
+          },
+        ],
+      ),
+    ),
+  );
 
 /**
  * Checks project data against every invariant, returning the project or
@@ -696,10 +1107,15 @@ export const createProject = (data: ProjectData): Either<DomainError, Project> =
   if (O.isSome(error)) {
     return E.left(error.value);
   }
-  if (!isProject(data)) {
+  const whole = {
+    ...data,
+    sections: derivedSections(data),
+    placements: expandSequence(data),
+  };
+  if (!isProject(whole)) {
     throw new Error('Project data passed and failed the same invariants');
   }
-  return E.right(data);
+  return E.right(whole);
 };
 
 /**
@@ -753,14 +1169,24 @@ export const createEmptyProject = (title: string): Either<DomainError, Project> 
       },
     ],
     clips: [],
-    sections: [
+    sectionDefinitions: [
       {
+        id: proven(parseIdentifier('section-1')),
         name: 'Section 1',
         bars: proven(parseBarCount(4)),
         chords: O.none,
+        placements: [],
       },
     ],
-    placements: [],
+    sequence: [
+      {
+        id: proven(parseIdentifier('instance-1')),
+        section: proven(parseIdentifier('section-1')),
+        name: O.none,
+        overrides: [],
+        silencedTracks: [],
+      },
+    ],
     scenes: [],
     presets: Array.from({ length: PRESET_SLOT_COUNT }, (): PresetSlotState => ({ kind: 'empty' })),
     effects: defaultEffects(),

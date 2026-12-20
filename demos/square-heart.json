@@ -374,75 +374,6 @@
     {
       "bars": 8,
       "chords": [
-        "D",
-        "F#m",
-        "G",
-        "A",
-        "D",
-        "F#m",
-        "G",
-        "A"
-      ],
-      "clips": {
-        "arp": "arp-verse",
-        "bass": "bass-verse",
-        "drums": "drums-verse",
-        "keys": "keys-verse",
-        "lead": "lead-verse2",
-        "pad": "pad-verse"
-      },
-      "name": "verse-2",
-      "overrides": [
-        {
-          "bar": 8,
-          "clip": "drums-fill",
-          "track": "drums"
-        },
-        {
-          "bar": 8,
-          "clip": "fx-riser",
-          "track": "fx"
-        }
-      ]
-    },
-    {
-      "bars": 8,
-      "chords": [
-        "G",
-        "A . . E",
-        "F#m",
-        "Bm",
-        "G",
-        "A . . E",
-        "D",
-        "D . G A"
-      ],
-      "clips": {
-        "arp": "arp-chorus",
-        "bass": "bass-chorus",
-        "drums": "drums-chorus",
-        "harmony": "harmony-chorus",
-        "keys": "keys-chorus",
-        "lead": "lead-chorus",
-        "pad": "pad-chorus"
-      },
-      "name": "chorus-2",
-      "overrides": [
-        {
-          "bar": 1,
-          "clip": "drums-crash",
-          "track": "drums"
-        },
-        {
-          "bar": 8,
-          "clip": "drums-fill",
-          "track": "drums"
-        }
-      ]
-    },
-    {
-      "bars": 8,
-      "chords": [
         "Bm",
         "G",
         "D",
@@ -531,6 +462,35 @@
         }
       ]
     }
+  ],
+  "sequence": [
+    "intro",
+    "verse",
+    "chorus",
+    "interlude",
+    {
+      "name": "verse-2",
+      "overrides": [
+        {
+          "bar": 1,
+          "clip": "keys-verse",
+          "track": "keys"
+        },
+        {
+          "bar": 1,
+          "clip": "lead-verse2",
+          "track": "lead"
+        }
+      ],
+      "section": "verse"
+    },
+    {
+      "name": "chorus-2",
+      "section": "chorus"
+    },
+    "bridge",
+    "final-chorus",
+    "outro"
   ],
   "swing": 0,
   "tempo": 138,

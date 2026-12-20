@@ -18,6 +18,7 @@ import {
   fMajor,
   noteClip,
   noteOf,
+  parts,
   placementOf,
   projectOf,
   sectionOf,
@@ -36,8 +37,8 @@ const notesOf = (events: readonly TimelineEvent[]): readonly (readonly number[])
 const songOf = (
   clips: ProjectData['clips'],
   sections: readonly Section[],
-  placements: ProjectData['placements'] = [],
-) => projectOf({ ...emptyData(), clips, sections, placements });
+  placements: Parameters<typeof parts>[1] = [],
+) => projectOf({ ...emptyData(), clips, ...parts(sections, placements) });
 
 describe('song and section lengths', () => {
   it('adds sections up in bars and ticks, with each section start', () => {
@@ -104,20 +105,19 @@ describe('resolveTimeline placements', () => {
     expect(events.map((event) => event.clip)).toEqual(['drums-a', 'lead-a', 'drums-a']);
   });
 
-  it('a placement may start on a beat or any tick, and cross a section', () => {
-    // The domain does not snap: 123 ticks is a start, and a section
-    // boundary is a marker, so a note rings across it untruncated.
+  it('a placement may start on a beat or any tick, inside its section', () => {
+    // The domain does not snap: 123 ticks is a start. The part closes
+    // the placement, not the grid.
     const project = songOf(
       [noteClip('lead-a', 2, [noteOf(480, 480, 60), noteOf(960, BAR, 62)])],
-      [sectionOf('Intro', 1), sectionOf('Verse', 3)],
+      [sectionOf('Verse', 4)],
       [
         placementOf('lead-1', 0, 'lead-a', 123, BAR),
         placementOf('lead-2', 1, 'lead-a', 480, 2 * BAR),
       ],
     );
-    // Pitch 62 on the second track starts before the section boundary
-    // at one bar and rings a whole bar across it; on the first track the
-    // placement itself ends sooner, and only that truncates it.
+    // Pitch 62 on the second track rings its whole bar; on the first
+    // track the placement itself ends sooner, and only that truncates it.
     expect(notesOf(resolveTimeline(project))).toEqual([
       [603, 480, 60],
       [960, 480, 60],
@@ -315,7 +315,7 @@ describe('resolveChords', () => {
     const project = projectOf({
       ...emptyData(),
       timeSignature: { numerator: 6, denominator: 8 },
-      sections: [{ ...sectionOf('Verse', 1), chords: O.some([[aMinor]]) }],
+      ...parts([{ ...sectionOf('Verse', 1), chords: O.some([[aMinor]]) }], [], { numerator: 6, denominator: 8 }),
     });
     const chords = resolveChords(project);
     expect(chords).toHaveLength(6);

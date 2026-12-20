@@ -100,27 +100,34 @@ specific artist or song.
 - Clips are reusable musical material belonging to a track kind. Editing
   a clip changes every placement and scene that uses it. A variation is
   a new clip, typically by duplication.
-- Free clip placement is the canonical arrangement, per
-  [ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md).
-  A placement has a unique id, a track, a clip, a start at an absolute
-  tick in the song, an `offset` into the clip, and a played `length`.
-  The domain allows any tick; snapping to bars and beats is UI
-  behavior. `offset + length` is at most the clip length, so there is
-  no looping inside a placement, repetition is multiple placements,
-  and both ends trim. Placements on one track never overlap, touching
-  is allowed, and every placement fits within the song, though it may
-  cross a section boundary.
-- Sections are markers, not arrangement: a name, a length in bars, and
-  a chord lane with one slot per beat where chords are stated. They
-  tile the song in order with no gaps, and the song length is the sum
-  of the section bars. A section holds no clip assignments; section
-  base clips and per-bar overrides exist only in JSON, as an authoring
-  shorthand that import expands into placements. The chord lane records
-  the progression as guidance for people and agents; chords do not
-  silently rewrite notes. Inserting or removing a section in v1 does
-  not shift placements, whose starts are absolute, and an edit that
-  would shrink the song past a placement is rejected by revalidation
-  rather than truncating or moving music silently.
+- Clips have no sound; tracks own sound (preset or kit) and belong to
+  the song. Sections are reusable parts and the song is a sequence of
+  their instances, per
+  [ADR 0028](adr/0028-sections-are-reusable-parts.md), which supersedes
+  ADR 0011. A section definition is a name, a length in bars, a
+  self-contained chord lane (its first stated slot is never a
+  continuation), and placements at ticks relative to the part. A
+  placement has a unique id, a track, a clip, a relative start, an
+  `offset` into the clip, and a played `length`. The domain allows any
+  tick inside the part; snapping is UI behavior. `offset + length` is
+  at most the clip length, there is no looping inside a placement, both
+  ends trim, placements on one track never overlap, and a placement is
+  closed inside its part: it never crosses a section boundary, though
+  ring-out and effect tails may sound past one.
+- An instance names a definition, an optional label, per-instance
+  overrides (one track, one 1-based bar, a clip in full or silence),
+  and silenced tracks, the dropped chorus. There are no real copies:
+  editing a definition changes every instance. The song length is the
+  sum of the sequenced parts; inserting, removing, or reordering an
+  instance shifts later instances whole. At most 64 definitions, 512
+  instances, 512 song bars, and 4096 definition placements; an unused
+  definition is allowed and a sequenced one cannot be removed. The
+  absolute timeline is a pure derived expansion (silences dropped,
+  overrides cutting and resuming exactly), never stored, and the
+  renderer and loop engine consume it. Section base clips exist only
+  in JSON, as authoring shorthand inside a part. Chords record the
+  progression as guidance; they do not silently rewrite notes, and
+  there is no per-instance chord override.
 - The timeline derived from placements has fixed boundary rules, the
   same in playback and in every export: a note or drum hit sounds if
   and only if its clip-relative start lies in the half-open window
@@ -135,8 +142,9 @@ specific artist or song.
   applied identically in playback and export.
 - Invariants hold for every project the domain will produce: track count
   and drum track, references resolve, slots and values in range, unique
-  placement ids, no overlapping placements on a track, no placement
-  outside its clip or the song, sections tiling the song with no gaps.
+  placement, definition, and instance ids, no overlapping placements
+  or overrides on a track, no placement outside its clip or its part,
+  every instance naming a definition that exists.
   Illegal projects are unrepresentable or
   rejected at the parse and command boundaries, never repaired silently.
 - Exact ranges (tempo, song length, clip and note counts, title length)
@@ -340,10 +348,10 @@ design is specified in [json-format.md](json-format.md) with its JSON
 Schema and fixtures, per
 [ADR 0010](adr/0010-json-composition-notation.md): structure in JSON,
 notes and drums as compact strings, and an arrangement stated as
-section base clips with per-bar overrides. That shorthand is JSON
-only. The domain's canonical arrangement is free clip placement
-([ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md)),
-so import expands base clips and overrides into placements exactly,
+section parts, base clips, and a sequence. Base clips are JSON
+only. The domain's canonical arrangement is parts plus a sequence
+([ADR 0028](adr/0028-sections-are-reusable-parts.md)),
+so import expands base clips into a part's placements exactly,
 and export folds placements back only when they are representable
 that way. JSON is composition-level; the binary project is canonical
 and exact, export refuses unrepresentable data by default rather

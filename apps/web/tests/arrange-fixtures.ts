@@ -8,7 +8,7 @@ import {
   parseTick,
 } from '@kvadrat/domain/primitives';
 import type { Placement, Project, Section } from '@kvadrat/domain/project';
-import { createEmptyProject, createProject } from '@kvadrat/domain/project';
+import { createEmptyProject, arrangementFromAbsolute, createProject } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
@@ -102,5 +102,6 @@ export const laneProject = (): Project => {
     },
     { name: 'Outro', bars: unwrap(parseBarCount(2)), chords: O.none },
   ];
-  return unwrap(createProject({ ...unwrap(createEmptyProject('Lanes')), sections }));
+  const empty = unwrap(createEmptyProject('Lanes'));
+  return unwrap(createProject({ ...empty, ...arrangementFromAbsolute(empty.timeSignature, sections, []) }));
 };

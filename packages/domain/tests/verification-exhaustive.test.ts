@@ -33,7 +33,7 @@ import {
 } from '../src/primitives.ts';
 import { createProject } from '../src/project.ts';
 import { parseTrackIndex, TRACK_COUNT } from '../src/track-index.ts';
-import { drumClip, emptyData, sectionOf, unwrap } from './project-fixtures.ts';
+import { drumClip, emptyData, parts, sectionOf, unwrap } from './project-fixtures.ts';
 import { LEGAL_METERS } from './verification-support.ts';
 
 /**
@@ -161,12 +161,12 @@ describe('E1: every legal meter is exact, and only the legal meters parse', () =
         const result = createProject({
           ...base,
           timeSignature: signature,
-          sections: [
+          ...parts([
             {
               ...sectionOf('Verse', 1),
               chords: O.some([Array.from({ length: slots }, () => chord)]),
             },
-          ],
+          ]),
         });
         expect(E.isRight(result)).toBe(slots === 1 || slots === signature.numerator);
         if (E.isLeft(result)) {
@@ -232,7 +232,7 @@ describe('E3: chord qualities, roots, basses, and keys', () => {
         E.isRight(
           createProject({
             ...base,
-            sections: [{ ...sectionOf('Verse', 12), chords: O.some(bars) }],
+            ...parts([{ ...sectionOf('Verse', 12), chords: O.some(bars) }]),
           }),
         ),
       ).toBe(true);
@@ -401,12 +401,12 @@ describe('E8: counts at their limits', () => {
     const sections = Array.from({ length: 8 }, (_, index) => sectionOf(`S${String(index)}`, 64));
     [{ numerator: 32, denominator: 2 } as const, { numerator: 1, denominator: 8 } as const].forEach(
       (timeSignature) => {
-        expect(E.isRight(createProject({ ...base, timeSignature, sections }))).toBe(true);
+        expect(E.isRight(createProject({ ...base, timeSignature, ...parts(sections, [], timeSignature) }))).toBe(true);
         expect(
           createProject({
             ...base,
             timeSignature,
-            sections: [...sections, sectionOf('One too many', 1)],
+            ...parts([...sections, sectionOf('One too many', 1)], [], timeSignature),
           }),
         ).toEqual(E.left({ kind: 'song-too-long', bars: 513 }));
       },

@@ -51,7 +51,7 @@ describe('valid fixtures', () => {
       })),
     ).toEqual(
       [0, 1920, 3840, 5760].map((start, index) => ({
-        id: `p-${String(index + 1)}`,
+        id: `x-${String(index + 1)}`,
         track: 0,
         clip: 'melody',
         start,
@@ -173,7 +173,7 @@ describe('invalid-schema fixtures, exact messages', () => {
     ],
     [
       'unknown-field.json',
-      'surprise [structural]: unknown field "surprise"; known fields are "$schema", "format", "version", "title", "author", "comment", "tempo", "timeSignature", "key", "swing", "drumKit", "tracks", "presets", "clips", "sections", "scenes", "effects". Unknown fields are errors, never ignored.',
+      'surprise [structural]: unknown field "surprise"; known fields are "$schema", "format", "version", "title", "author", "comment", "tempo", "timeSignature", "key", "swing", "drumKit", "tracks", "presets", "clips", "sections", "sequence", "scenes", "effects". Unknown fields are errors, never ignored.',
     ],
     [
       'unsupported-version.json',

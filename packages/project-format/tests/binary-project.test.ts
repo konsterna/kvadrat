@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import type { DomainError } from '@kvadrat/domain/errors';
 import { parsePitch, parseVelocity } from '@kvadrat/domain/primitives';
-import { createEmptyProject } from '@kvadrat/domain/project';
+import { arrangementFromAbsolute, createEmptyProject } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
@@ -97,7 +97,7 @@ describe('exact round-trips', () => {
       title: 'A \u{1f600} title \ud800',
       author: O.some('e\u0301'),
       comment: O.some(''),
-      sections: [{ name: 'A\u0000B', bars: barsCountOf(1), chords: O.none }],
+      ...arrangementFromAbsolute(emptyData().timeSignature, [{ name: 'A\u0000B', bars: barsCountOf(1), chords: O.none }], []),
     });
     expect(rightOf(decodeBinaryProject(bytesOf(project)))).toEqual(project);
   });
@@ -163,7 +163,7 @@ describe('the byte layout', () => {
       'TRKS',
       'CLPS',
       'SECT',
-      'PLAC',
+      'SEQU',
       'SCEN',
       'PRST',
       'TAIL',
@@ -503,7 +503,7 @@ describe('messages', () => {
       [{ kind: 'section-count', count: 0 }, 'outside 1 to 64'],
       [{ kind: 'song-too-long', bars: 513 }, 'past the limit of 512'],
       [{ kind: 'placement-count', count: 4097 }, 'past the limit of 4096'],
-      [{ kind: 'placement-outside-song', placement: 'p-1' }, 'past the end of the song'],
+      [{ kind: 'placement-outside-song', placement: 'p-1' }, 'past the end of its section'],
       [
         { kind: 'placement-outside-clip', placement: 'p-1', clip: 'lead' },
         'past the end of clip "lead"',

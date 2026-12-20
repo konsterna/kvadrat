@@ -50,7 +50,7 @@ export const CHUNK_PAYLOAD_VERSION = 1;
  * all critical, so that a future writer may interleave new chunks
  * without a version increase where the new data is safely ignorable.
  */
-export const KNOWN_CHUNKS = ['SONG', 'TRKS', 'CLPS', 'SECT', 'PLAC', 'SCEN', 'PRST', 'TAIL'] as const;
+export const KNOWN_CHUNKS = ['SONG', 'TRKS', 'CLPS', 'SECT', 'SEQU', 'SCEN', 'PRST', 'TAIL'] as const;
 
 /**
  * One of the chunks version 1 knows.

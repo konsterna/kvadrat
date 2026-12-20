@@ -118,8 +118,9 @@ decisions are in [adr/](adr/README.md).
   free clip placement at any tick with bar, beat, or no snapping,
   move, trim either end, duplicate by button, key, or Alt-drag,
   delete, a clip palette, ruler seek and bar loop, zoom, mute and solo
-  as project data. Sections are markers, not containers, so dropping a
-  part for a bar is one drag (ADR 0011).
+  as project data. Sections are reusable parts sequenced with
+  per-appearance overrides and silences (ADR 0028); the dedicated
+  parts interface is still owed before these notes are final.
 - **Piano roll.** One note clip on Canvas: draw and select tools,
   marquee, move, resize, duplicate, delete, quantize, snap without
   triplets, zoom, a velocity lane, computer-keyboard audition by
@@ -196,8 +197,8 @@ what was actually run before it is published.
 
 ## Known limits, as drafted
 
-- Sections are markers: adding or resizing one never shifts a
-  placement (no ripple editing), a meter change under music written
+- The parts and sequence modes interface does not exist yet: the
+  timeline draws the expanded song through shims, a meter change under music written
   to the old bar line is refused whole, a chord cannot be auditioned
   from inside its picker, and there is no master volume, metronome, or
   count-in.

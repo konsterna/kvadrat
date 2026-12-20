@@ -65,9 +65,9 @@ type SectionRange = {
 /** The sections in song order with their starts, derived as the domain derives them. */
 const sectionRanges = (project: Project): readonly SectionRange[] => {
   const bar = barTicks(project.timeSignature);
-  return project.sections.reduce<readonly SectionRange[]>((ranges, section, index) => {
+  return project.sectionDefinitions.reduce<readonly SectionRange[]>((ranges, section, index) => {
     const startBar = ranges.reduce(
-      (total, range) => total + (project.sections[range.index]?.bars ?? 0),
+      (total, range) => total + (project.sectionDefinitions[range.index]?.bars ?? 0),
       0,
     );
     return [
@@ -80,6 +80,31 @@ const sectionRanges = (project: Project): readonly SectionRange[] => {
       },
     ];
   }, []);
+};
+
+
+/**
+ * Every definition placement, at the tick its definition's range gives it
+ * when the parts are laid end to end. Export folds parts, never the
+ * expanded song, so a chorus sequenced three times is stated once; the
+ * ranges are only this module's way of keeping parts apart.
+ */
+const definitionPlacements = (project: Project): readonly Placement[] => {
+  const ranges = sectionRanges(project);
+  return project.sectionDefinitions.flatMap((section, index) =>
+    section.placements.map((placement) => ({
+      ...placement,
+      start: tickOfRange((ranges[index]?.startTicks ?? 0) + placement.start),
+    })),
+  );
+};
+
+/** Brands a range tick. */
+const tickOfRange = (value: number): Tick => {
+  if (!isTick(value)) {
+    throw new Error(`Proven tick was not a tick: ${String(value)}`);
+  }
+  return value;
 };
 
 /** The eight tracks by index, whatever order the project states them in. */
@@ -112,7 +137,14 @@ const listedTracks = (project: Project): readonly Track[] => {
   const mixer = defaultMixer();
   /** Whether a placement or scene names a track. */
   const referenced = (track: Track): boolean =>
-    project.placements.some((placement) => placement.track === track.index) ||
+    project.sectionDefinitions.some((section) =>
+      section.placements.some((placement) => placement.track === track.index),
+    ) ||
+    project.sequence.some(
+      (instance) =>
+        instance.silencedTracks.includes(track.index) ||
+        instance.overrides.some((override) => override.track === track.index),
+    ) ||
     project.scenes.some((scene) => scene.clips.some((clip) => clip.track === track.index));
   /** Whether a track is exactly the padding import recreates. */
   const isPadding = (track: Track): boolean =>
@@ -231,32 +263,18 @@ const arrangement = (project: Project): Arrangement => {
         (range) => range.startTicks <= placement.start && placement.start < range.endTicks,
       ),
     );
-  const placementErrors: readonly JsonExportError[] = [...project.placements]
+  const placementErrors: readonly JsonExportError[] = [...definitionPlacements(project)]
     .toSorted((a, b) =>
       compareNumbers(a.track - b.track, a.start - b.start, a.id < b.id ? -1 : 1),
     )
     .flatMap((placement) => {
       const range = rangeOf(placement);
-      const section = O.isSome(range) ? project.sections[range.value.index] : undefined;
+      const section = O.isSome(range) ? project.sectionDefinitions[range.value.index] : undefined;
       const path =
         O.isSome(range) && section !== undefined
           ? namedIndexPath('sections', range.value.index, section.name)
           : 'sections';
       return [
-        ...(O.isSome(range) &&
-        section !== undefined &&
-        placement.start + placement.length > range.value.endTicks
-          ? [
-              {
-                path,
-                detail: {
-                  kind: 'placement-crosses-section' as const,
-                  placement: placement.id,
-                  section: section.name,
-                },
-              },
-            ]
-          : []),
         ...(placement.start % bar !== 0 || placement.offset % bar !== 0 || placement.length % bar !== 0
           ? [
               {
@@ -276,18 +294,17 @@ const arrangement = (project: Project): Arrangement => {
     });
   const refused = new Set(
     placementErrors.flatMap((error) =>
-      error.detail.kind === 'placement-crosses-section' ||
       error.detail.kind === 'placement-not-bar-aligned'
         ? [error.detail.placement]
         : [],
     ),
   );
   const sections = ranges.map((range) => {
-    const section = project.sections[range.index];
+    const section = project.sectionDefinitions[range.index];
     if (section === undefined) {
       throw new Error('A section range had no section');
     }
-    const inSection = project.placements.filter(
+    const inSection = definitionPlacements(project).filter(
       (placement) =>
         range.startTicks <= placement.start && placement.start < range.endTicks,
     );
@@ -393,6 +410,21 @@ const proven = <T>(value: Option<T>): T => {
   return value.value;
 };
 
+
+/**
+ * Whether the sequence is the one JSON assumes when none is stated: every
+ * part once, in order, with no label or exception.
+ */
+const isIdentitySequence = (project: Project): boolean =>
+  project.sequence.length === project.sectionDefinitions.length &&
+  project.sequence.every(
+    (instance, index) =>
+      instance.section === project.sectionDefinitions[index]?.id &&
+      O.isNone(instance.name) &&
+      instance.overrides.length === 0 &&
+      instance.silencedTracks.length === 0,
+  );
+
 /**
  * The document of a project with no refusals, in fixed field order:
  * clips and presets sorted by name, tracks by index, overrides by bar
@@ -451,7 +483,7 @@ const document = (
         }
       : {}),
     clips,
-    sections: project.sections.map((section, sectionIndex) => {
+    sections: project.sectionDefinitions.map((section, sectionIndex) => {
       const perTrack = folded[sectionIndex] ?? [];
       const bases = listed.flatMap((track) => {
         const found = perTrack[track.index] ?? O.none;
@@ -482,6 +514,42 @@ const document = (
         ...(overrides.length > 0 ? { overrides } : {}),
       };
     }),
+    ...(isIdentitySequence(project)
+      ? {}
+      : {
+          sequence: project.sequence.map((instance) => {
+            const section = project.sectionDefinitions.find(
+              (candidate) => candidate.id === instance.section,
+            );
+            const name = section?.name ?? instance.section;
+            return O.isNone(instance.name) &&
+              instance.overrides.length === 0 &&
+              instance.silencedTracks.length === 0
+              ? name
+              : {
+                  section: name,
+                  ...(O.isSome(instance.name) ? { name: instance.name.value } : {}),
+                  ...(instance.overrides.length > 0
+                    ? {
+                        overrides: [...instance.overrides]
+                          .toSorted((a, b) => compareNumbers(a.bar - b.bar, a.track - b.track))
+                          .map((override) => ({
+                            bar: override.bar,
+                            track: tracks[override.track]?.id ?? String(override.track),
+                            clip: O.isSome(override.clip) ? override.clip.value : null,
+                          })),
+                      }
+                    : {}),
+                  ...(instance.silencedTracks.length > 0
+                    ? {
+                        silencedTracks: instance.silencedTracks.map(
+                          (track) => tracks[track]?.id ?? String(track),
+                        ),
+                      }
+                    : {}),
+                };
+          }),
+        }),
     ...(project.scenes.length > 0
       ? {
           scenes: project.scenes.map((scene) => ({
@@ -549,6 +617,31 @@ export const exportJsonSong = (
       : []),
     ...rendered.flatMap((clip) => clip.errors),
     ...folded.errors,
+    ...project.sectionDefinitions.flatMap((section, index) =>
+      project.sectionDefinitions.findIndex((candidate) => candidate.name === section.name) ===
+      index
+        ? []
+        : [
+            {
+              path: namedIndexPath('sections', index, section.name),
+              detail: { kind: 'duplicate-section-name' as const, name: section.name },
+            },
+          ],
+    ),
+    ...project.sequence.flatMap((instance, index) =>
+      instance.overrides.length > MAX_OVERRIDES
+        ? [
+            {
+              path: `sequence[${String(index)}]`,
+              detail: {
+                kind: 'too-many-overrides' as const,
+                count: instance.overrides.length,
+                max: MAX_OVERRIDES,
+              },
+            },
+          ]
+        : [],
+    ),
     ...shadowedPresets(catalog, project).map(({ preset }) => ({
       path: fieldPath('presets', preset.name),
       detail: { kind: 'preset-shadows-factory' as const, name: preset.name },
@@ -904,9 +997,9 @@ const lossyPlacements = (
     }
     return range;
   };
-  const quantized = project.placements.map((original) => {
+  const quantized = definitionPlacements(project).map((original) => {
     const range = rangeOf(original.start);
-    const section = project.sections[range.index];
+    const section = project.sectionDefinitions[range.index];
     const clip = project.clips.find((candidate) => candidate.id === original.clip);
     if (section === undefined || clip === undefined) {
       throw new Error('A placement named no section or clip');
@@ -966,7 +1059,7 @@ const lossyPlacements = (
     range: SectionRange,
     track: number,
   ): Option<number> => {
-    const section = project.sections[range.index];
+    const section = project.sectionDefinitions[range.index];
     if (section === undefined) {
       return O.none;
     }
@@ -1237,7 +1330,23 @@ export const exportJsonSongLossy = (
   const interim = createProject({
     ...project,
     clips: clips.map(({ clip }) => clip),
-    placements: placed.placements,
+    sectionDefinitions: project.sectionDefinitions.map((section, index) => {
+      const range = sectionRanges(project)[index];
+      return {
+        ...section,
+        placements: placed.placements
+          .filter(
+            (placement) =>
+              range !== undefined &&
+              range.startTicks <= placement.start &&
+              placement.start < range.endTicks,
+          )
+          .map((placement) => ({
+            ...placement,
+            start: tickOfRange(placement.start - (range?.startTicks ?? 0)),
+          })),
+      };
+    }),
   });
   if (E.isLeft(interim)) {
     throw new Error(`A lossy rebuild left the domain: ${JSON.stringify(interim.left)}`);

@@ -118,6 +118,20 @@ export type DocumentSection = {
 };
 
 /**
+ * One sequence instance as JSON states it: a section name, an optional
+ * label for this appearance, per-bar overrides, and whole tracks
+ * silenced for this instance only. A bare string in the sequence is this
+ * with no exceptions.
+ */
+export type DocumentInstance = {
+  readonly path: ErrorPath;
+  readonly section: string;
+  readonly name: Option<string>;
+  readonly overrides: readonly DocumentOverride[];
+  readonly silencedTracks: readonly Identifier[];
+};
+
+/**
  * One Loop mode scene as JSON states it.
  */
 export type DocumentScene = {
@@ -146,6 +160,7 @@ export type SongDocument = {
   readonly presets: readonly Preset[];
   readonly clips: readonly DocumentClip[];
   readonly sections: readonly DocumentSection[];
+  readonly sequence: Option<readonly DocumentInstance[]>;
   readonly scenes: readonly DocumentScene[];
   readonly effects: Effects;
 };
@@ -846,6 +861,51 @@ const section = (rawPath: ErrorPath, value: unknown): R<DocumentSection> => {
   );
 };
 
+
+/**
+ * One sequence instance: a bare section name, or an object stating the
+ * section and this appearance's exceptions.
+ */
+const instance = (path: ErrorPath, value: unknown): R<DocumentInstance> => {
+  if (typeof value === 'string') {
+    const name = boundedString(1, 60)(path, value);
+    return E.isRight(name)
+      ? E.right({ path, section: name.right, name: O.none, overrides: [], silencedTracks: [] })
+      : name;
+  }
+  const record = recordValue(path, value);
+  if (E.isLeft(record)) {
+    return record;
+  }
+  const sectionName = required(path, record.right, 'section', boundedString(1, 60));
+  const name = optional(path, record.right, 'name', boundedString(1, 60));
+  const overrides = optional(
+    path,
+    record.right,
+    'overrides',
+    arrayOf('overrides', 0, 128, (p, v) => override(p, v)),
+  );
+  const silenced = optional(
+    path,
+    record.right,
+    'silencedTracks',
+    arrayOf('silenced tracks', 0, 8, (p, v) => identifierValue(p, v)),
+  );
+  return build(
+    [
+      ...unknownFields(path, record.right, ['section', 'name', 'overrides', 'silencedTracks']),
+      ...errorsOf(sectionName, name, overrides, silenced),
+    ],
+    () => ({
+      path,
+      section: proven(valueOf(sectionName)),
+      name: proven(valueOf(name)),
+      overrides: O.getOrElse((): readonly DocumentOverride[] => [])(proven(valueOf(overrides))),
+      silencedTracks: O.getOrElse((): readonly Identifier[] => [])(proven(valueOf(silenced))),
+    }),
+  );
+};
+
 /**
  * One scene, its path carrying the author's name.
  */
@@ -918,7 +978,7 @@ const effects = (path: ErrorPath, value: unknown): R<Effects> => {
 
 const ROOT_FIELDS: readonly string[] = [
   '$schema', 'format', 'version', 'title', 'author', 'comment', 'tempo', 'timeSignature', 'key',
-  'swing', 'drumKit', 'tracks', 'presets', 'clips', 'sections', 'scenes', 'effects',
+  'swing', 'drumKit', 'tracks', 'presets', 'clips', 'sections', 'sequence', 'scenes', 'effects',
 ];
 
 /**
@@ -1007,6 +1067,7 @@ export const parseSongDocument = (
     'sections',
     arrayOf('sections', 1, 64, (p, v) => section(p, v)),
   );
+  const sequence = optional('', record, 'sequence', arrayOf('sequence instances', 1, 512, (p, v) => instance(p, v)));
   const scenes = optional('', record, 'scenes', arrayOf('scenes', 0, 32, (p, v) => scene(p, v)));
   const statedEffects = optional('', record, 'effects', effects);
   return build(
@@ -1014,7 +1075,7 @@ export const parseSongDocument = (
       ...unknownFields('', record, ROOT_FIELDS),
       ...errorsOf(
         editorHint, title, author, comment, tempo, timeSignature, key, swing, drumKit, tracks,
-        presets, clips, sections, scenes, statedEffects,
+        presets, clips, sections, sequence, scenes, statedEffects,
       ),
     ],
     () => ({
@@ -1030,6 +1091,7 @@ export const parseSongDocument = (
       presets: O.getOrElse((): readonly Preset[] => [])(proven(valueOf(presets))),
       clips: proven(valueOf(clips)),
       sections: proven(valueOf(sections)),
+      sequence: proven(valueOf(sequence)),
       scenes: O.getOrElse((): readonly DocumentScene[] => [])(proven(valueOf(scenes))),
       effects: O.getOrElse(defaultEffects)(proven(valueOf(statedEffects))),
     }),

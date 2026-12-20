@@ -48,11 +48,6 @@ export type JsonExportErrorDetail =
     }
   | { readonly kind: 'duplicate-drum-hit'; readonly sound: DrumSound; readonly start: number }
   | {
-      readonly kind: 'placement-crosses-section';
-      readonly placement: string;
-      readonly section: string;
-    }
-  | {
       readonly kind: 'placement-not-bar-aligned';
       readonly placement: string;
       readonly start: number;
@@ -64,7 +59,8 @@ export type JsonExportErrorDetail =
   | { readonly kind: 'too-many-overrides'; readonly count: number; readonly max: number }
   | { readonly kind: 'track-preset-empty'; readonly track: string; readonly slot: number }
   | { readonly kind: 'preset-shadows-factory'; readonly name: string }
-  | { readonly kind: 'too-many-custom-presets'; readonly count: number; readonly max: number };
+  | { readonly kind: 'too-many-custom-presets'; readonly count: number; readonly max: number }
+  | { readonly kind: 'duplicate-section-name'; readonly name: string };
 
 /**
  * One unrepresentable item at a path in the author's own names:
@@ -181,8 +177,6 @@ export const renderJsonExportErrorDetail = (detail: JsonExportErrorDetail): stri
       return `a ${detail.sound} hit ${at(detail.start)} has velocity ${String(detail.velocity)}; step strings state ghost 55, normal 100, and accent 127 only. ${LOSSY}`;
     case 'duplicate-drum-hit':
       return `${detail.sound} is hit twice ${at(detail.start)}; a step string states one hit per step. ${LOSSY}`;
-    case 'placement-crosses-section':
-      return `placement "${detail.placement}" crosses the end of section "${detail.section}". JSON states clips inside one section. ${LOSSY}`;
     case 'placement-not-bar-aligned':
       return `placement "${detail.placement}" starts at ${String(detail.start)} ticks with offset ${String(detail.offset)} and length ${String(detail.length)}, not in whole bars of ${String(detail.barTicks)} ticks. JSON states bars, never raw ticks. ${LOSSY}`;
     case 'arrangement-unfoldable':
@@ -193,6 +187,8 @@ export const renderJsonExportErrorDetail = (detail: JsonExportErrorDetail): stri
       return `track "${detail.track}" points at empty preset slot ${String(detail.slot)}, and a JSON chip track names a factory or custom preset. Choose a preset first.`;
     case 'preset-shadows-factory':
       return `preset "${detail.name}" has a factory name and a different definition, and JSON cannot say which one a track means. Rename the custom preset.`;
+    case 'duplicate-section-name':
+      return `two section parts are named "${detail.name}", and a JSON sequence names parts, so it cannot say which one an instance means. Rename one part.`;
     case 'too-many-custom-presets':
       return `${String(detail.count)} custom presets, past the ${String(detail.max)} JSON states beyond the factory set. Remove unused presets. ${LOSSY}`;
   }

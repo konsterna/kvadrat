@@ -444,21 +444,9 @@ describe('refusals', () => {
     ).toEqual(['duplicate-drum-hit']);
   });
 
-  it('refuses placements across a section, unfoldable combinations, and override overflow', () => {
-    const two = projectOf({
-      clips: { melody: { bars: 2, notes: 'C5 1n | E5 1n' } },
-      sections: [
-        { name: 'a', bars: 2 },
-        { name: 'b', bars: 2 },
-      ],
-    });
-    expect(
-      kinds(
-        edited(two, {
-          placements: [placement('cross', trackIndex(two, 0), 'melody', 1920, 0, 3840)],
-        }),
-      ),
-    ).toEqual(['placement-crosses-section']);
+  it('refuses unfoldable combinations and override overflow', () => {
+    // A placement crossing a section cannot be stated at all now: the
+    // domain closes placements inside their part (ADR 0028).
 
     const pair = projectOf({
       clips: {
@@ -735,7 +723,6 @@ describe('messages', () => {
       { kind: 'drum-hit-off-grid', sound: 'kick', start: 30 },
       { kind: 'drum-hit-velocity', sound: 'hat', start: 0, velocity: 90 },
       { kind: 'duplicate-drum-hit', sound: 'snare', start: 0 },
-      { kind: 'placement-crosses-section', placement: 'a', section: 'verse' },
       { kind: 'placement-not-bar-aligned', placement: 'a', start: 30, offset: 0, length: 1920, barTicks: 1920 },
       { kind: 'arrangement-unfoldable', placements: ['a', 'b'] },
       { kind: 'too-many-overrides', count: 200, max: 128 },

@@ -190,11 +190,11 @@ const byStart = (a: TimelineEvent, b: TimelineEvent): number => {
 
 /**
  * The whole arrangement as flat events in start order, resolved from
- * the placements alone: sections are markers, so no section boundary
+ * the expanded placements alone: no section boundary
  * truncates, repeats, or silences anything, and scenes never affect
  * the arrangement.
  *
- * The boundary rule, chosen once here (ADR 0011): **an event sounds
+ * The boundary rule, chosen once here (ADR 0011, kept by ADR 0028): **an event sounds
  * exactly when its clip-relative start lies in its placement window,
  * `[offset, offset + length)`, and a note never rings across a
  * placement end.** A note starting before the offset is silent even if

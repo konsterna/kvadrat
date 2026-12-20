@@ -107,7 +107,8 @@ describe('import expansion, exactly (specification section 11)', () => {
     const first = rightOf(parseJsonSongValue(TEST_CATALOG, stated));
     expect(rightOf(parseJsonSongValue(TEST_CATALOG, reordered))).toEqual(first);
     expect(first.clips.map((clip) => clip.id)).toEqual(['alpha', 'zebra']);
-    expect(first.placements.map((p) => p.id)).toEqual(['p-1', 'p-2']);
+    expect(first.placements.map((p) => p.id)).toEqual(['x-1', 'x-2']);
+    expect(first.sectionDefinitions[0]?.placements.map((p) => p.id)).toEqual(['p-1', 'p-2']);
     // The unused clip is material, not an error, and it is kept.
     expect(first.clips).toHaveLength(2);
   });
@@ -279,7 +280,7 @@ describe('whole-song semantic rules', () => {
     ).toContain('overrides on track "lead" starting at bars 2 and 3 overlap');
   });
 
-  it('a section without chords breaks the continuation chain', () => {
+  it('a part is self-contained: no definition opens with a continuation', () => {
     expect(
       songErrorsOf(
         parse({
@@ -290,15 +291,12 @@ describe('whole-song semantic rules', () => {
           ],
         }),
       ),
-    ).toContain('the previous section states no chords');
+    ).toContain('this is the first chord of the song');
     // N.C. is a state a continuation can carry.
     expect(
       E.isRight(
         parse({
-          sections: [
-            { name: 'a', bars: 1, chords: ['N.C.'] },
-            { name: 'b', bars: 1, chords: ['.'] },
-          ],
+          sections: [{ name: 'a', bars: 2, chords: ['N.C.', '.'] }],
         }),
       ),
     ).toBe(true);

@@ -30,6 +30,7 @@ import {
   id,
   noteClip,
   noteOf,
+  parts,
   placementOf,
   projectOf,
   sectionOf,
@@ -153,7 +154,7 @@ const builtSections = (
             }
           : { kind: 'no-chord' };
       const opening: ChordSlot =
-        spec.first === 'continue' && fold.carrying ? { kind: 'continuation' } : stated;
+        stated; // a part is self-contained (ADR 0028), whatever the spec tried
       const slotsPerBar = spec.chords === 'bar' ? 1 : signature.numerator;
       const bars = Array.from({ length: spec.bars }, (_, barIndex) =>
         Array.from({ length: slotsPerBar }, (_, slotIndex): ChordSlot =>
@@ -249,8 +250,7 @@ const validProject = fc
       timeSignature: spec.signature,
       drumKit: spec.drumKit,
       clips,
-      sections,
-      placements,
+      ...parts(sections, placements, spec.signature),
       scenes:
         spec.scene === 'scene'
           ? [
@@ -343,8 +343,7 @@ describe('P2: placements are accepted exactly when the specification allows them
             ...emptyData(),
             timeSignature: signature,
             clips: [noteClip('note-a', 2), noteClip('note-b', 1), drumClip('drums-a', 2)],
-            sections: [sectionOf('Verse', 8)],
-            placements,
+            ...parts([sectionOf('Verse', 8)], placements, signature),
           };
           const ids = placements.map((placement) => placement.id);
           const allowed =
@@ -383,7 +382,7 @@ describe('P2: placements are accepted exactly when the specification allows them
 });
 
 describe('P3: the chord chain', () => {
-  it('accepts a continuation exactly when a state is carried into it', async () => {
+  it('refuses a definition opening with a continuation, exactly', async () => {
     await fc.assert(
       fc.property(
         fc.constantFrom(...LEGAL_METERS),
@@ -418,14 +417,12 @@ describe('P3: the chord chain', () => {
                     ]),
                   ),
           }));
-          const sound = specs.reduce<{ readonly carrying: boolean; readonly sound: boolean }>(
-            (fold, spec) => ({
-              carrying: spec.opening !== 'none',
-              sound: fold.sound && (spec.opening !== 'continuation' || fold.carrying),
-            }),
-            { carrying: false, sound: true },
-          ).sound;
-          const result = createProject({ ...emptyData(), timeSignature: signature, sections });
+          const sound = specs.every((spec) => spec.opening !== 'continuation');
+          const result = createProject({
+            ...emptyData(),
+            timeSignature: signature,
+            ...parts(sections, [], signature),
+          });
           expect(E.isRight(result)).toBe(sound);
           if (E.isLeft(result)) {
             expect(result.left).toEqual({ kind: 'chord-chain-broken' });

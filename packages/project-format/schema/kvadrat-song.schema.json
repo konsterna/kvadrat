@@ -205,6 +205,49 @@
       "pattern": "^[a-z][a-z0-9-]{0,31}$",
       "type": "string"
     },
+    "instance": {
+      "anyOf": [
+        {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "overrides": {
+              "items": {
+                "$ref": "#/$defs/override"
+              },
+              "maxItems": 128,
+              "type": "array"
+            },
+            "section": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "silencedTracks": {
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "maxItems": 8,
+              "type": "array"
+            }
+          },
+          "required": [
+            "section"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "One appearance of a section part."
+    },
     "mixer": {
       "additionalProperties": false,
       "properties": {
@@ -667,11 +710,20 @@
       "type": "array"
     },
     "sections": {
-      "description": "The song in order. Total length is at most 512 bars (semantic rule).",
+      "description": "Section parts, each defined once; names are unique (semantic rule). Without a sequence they play once each, in order.",
       "items": {
         "$ref": "#/$defs/section"
       },
       "maxItems": 64,
+      "minItems": 1,
+      "type": "array"
+    },
+    "sequence": {
+      "description": "The song as a sequence of section instances. An entry is a section name, or an object with per-instance overrides and silenced tracks. Total length is at most 512 bars (semantic rule).",
+      "items": {
+        "$ref": "#/$defs/instance"
+      },
+      "maxItems": 512,
       "minItems": 1,
       "type": "array"
     },

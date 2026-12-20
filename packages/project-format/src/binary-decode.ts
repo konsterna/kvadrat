@@ -13,6 +13,7 @@ import {
 import type { Swing, Tempo } from '@kvadrat/domain/primitives';
 import {
   parseBarCount,
+  parseBarNumber,
   parseDurationTicks,
   parseIdentifier,
   parsePan,
@@ -29,7 +30,8 @@ import type {
   Placement,
   Project,
   Scene,
-  Section,
+  SectionDefinition,
+  SectionInstance,
   Track,
 } from '@kvadrat/domain/project';
 import {
@@ -38,6 +40,7 @@ import {
   MAX_PLACEMENTS,
   MAX_SCENES,
   MAX_SECTIONS,
+  MAX_SEQUENCE,
   PRESET_SLOT_COUNT,
 } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
@@ -717,8 +720,12 @@ const readChordSlot = (cursor: Cursor): Read<ChordSlot> => {
  * holds at most 32 slots in a file, the widest meter's beats; whether
  * the count is one or this song's numerator is the project's rule.
  */
-const readSection = (cursor: Cursor): Read<Section> => {
-  const name = readString(cursor, 'section name');
+const readSection = (cursor: Cursor): Read<SectionDefinition> => {
+  const id = readIdentifier(cursor, 'section id');
+  if (E.isLeft(id)) {
+    return id;
+  }
+  const name = readString(id.right.next, 'section name');
   if (E.isLeft(name)) {
     return name;
   }
@@ -738,16 +745,97 @@ const readSection = (cursor: Cursor): Read<Section> => {
         : readMany(slots.right.next, slots.right.value, readChordSlot);
     });
   });
-  return E.isLeft(chords)
-    ? chords
+  if (E.isLeft(chords)) {
+    return chords;
+  }
+  const count = readCount(chords.right.next, 'section placements', MAX_PLACEMENTS, 23);
+  if (E.isLeft(count)) {
+    return count;
+  }
+  const placements = readMany(count.right.next, count.right.value, readPlacement);
+  return E.isLeft(placements)
+    ? placements
     : E.right({
-        value: { name: name.right.value, bars: bars.right.value, chords: chords.right.value },
-        next: chords.right.next,
+        value: {
+          id: id.right.value,
+          name: name.right.value,
+          bars: bars.right.value,
+          chords: chords.right.value,
+          placements: placements.right.value,
+        },
+        next: placements.right.next,
       });
 };
 
 /**
- * One placement at absolute ticks. Its references, window, and overlap
+ * One sequence instance: id, section, optional label, overrides (at most
+ * one a track a bar in a file), and silenced tracks. References and fit
+ * are the project's rules, judged whole.
+ */
+const readInstance = (cursor: Cursor): Read<SectionInstance> => {
+  const id = readIdentifier(cursor, 'instance id');
+  if (E.isLeft(id)) {
+    return id;
+  }
+  const section = readIdentifier(id.right.next, 'instance section');
+  if (E.isLeft(section)) {
+    return section;
+  }
+  const name = readOption(section.right.next, 'instance name', (next) =>
+    readString(next, 'instance name'),
+  );
+  if (E.isLeft(name)) {
+    return name;
+  }
+  const count = readCount(name.right.next, 'instance overrides', 512, 3);
+  if (E.isLeft(count)) {
+    return count;
+  }
+  const overrides = readMany(count.right.next, count.right.value, (next) => {
+    const track = readTrackIndex(next, 'override track');
+    if (E.isLeft(track)) {
+      return track;
+    }
+    const bar = readParsed(track.right.next, 'override bar', readU8, parseBarNumber);
+    if (E.isLeft(bar)) {
+      return bar;
+    }
+    const clip = readOption(bar.right.next, 'override clip', (inner) =>
+      readIdentifier(inner, 'override clip'),
+    );
+    return E.isLeft(clip)
+      ? clip
+      : E.right({
+          value: { track: track.right.value, bar: bar.right.value, clip: clip.right.value },
+          next: clip.right.next,
+        });
+  });
+  if (E.isLeft(overrides)) {
+    return overrides;
+  }
+  const silencedCount = readCount(overrides.right.next, 'silenced tracks', TRACK_COUNT, 1);
+  if (E.isLeft(silencedCount)) {
+    return silencedCount;
+  }
+  const silenced = readMany(silencedCount.right.next, silencedCount.right.value, (next) =>
+    readTrackIndex(next, 'silenced track'),
+  );
+  return E.isLeft(silenced)
+    ? silenced
+    : E.right({
+        value: {
+          id: id.right.value,
+          section: section.right.value,
+          name: name.right.value,
+          overrides: overrides.right.value,
+          silencedTracks: silenced.right.value,
+        },
+        next: silenced.right.next,
+      });
+};
+
+/**
+ * One placement at relative ticks. Its references, window, and overlap
  * are the project's rules, judged whole.
  */
 const readPlacement = (cursor: Cursor): Read<Placement> => {
@@ -1098,14 +1186,14 @@ const readProject = (
   if (E.isLeft(sections)) {
     return sections;
   }
-  const placements = readChunk(
+  const sequence = readChunk(
     bytes,
     chunks,
-    'PLAC',
-    readList('placements', MAX_PLACEMENTS, 23, readPlacement),
+    'SEQU',
+    readList('sequence', MAX_SEQUENCE, 19, readInstance),
   );
-  if (E.isLeft(placements)) {
-    return placements;
+  if (E.isLeft(sequence)) {
+    return sequence;
   }
   const scenes = readChunk(bytes, chunks, 'SCEN', readList('scenes', MAX_SCENES, 9, readScene));
   if (E.isLeft(scenes)) {
@@ -1124,8 +1212,8 @@ const readProject = (
     ...song.right,
     tracks: tracks.right,
     clips: clips.right,
-    sections: sections.right,
-    placements: placements.right,
+    sectionDefinitions: sections.right,
+    sequence: sequence.right,
     scenes: scenes.right,
     presets: presets.right,
   });

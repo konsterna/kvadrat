@@ -21,12 +21,14 @@ import {
   id,
   noteClip,
   noteOf,
+  parts,
   placementOf,
   projectOf,
   sectionOf,
   tickOf,
   trackIndex,
   unwrap,
+  withPlacements,
 } from './project-fixtures.ts';
 
 /** Applies commands in order, failing loudly at the first rejection. */
@@ -41,8 +43,7 @@ const starting = (): Project =>
   projectOf({
     ...emptyData(),
     clips: [noteClip('lead-a', 2, [noteOf(0, 480)]), drumClip('drums-a', 1, [['kick', 0]])],
-    sections: [sectionOf('Verse', 4)],
-    placements: [placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR)],
+    ...parts([sectionOf('Verse', 4)], [placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR)]),
   });
 
 describe('song setting commands', () => {
@@ -98,9 +99,8 @@ describe('song setting commands', () => {
     // A placement is rejudged too: a whole 4/4 bar of a one-bar clip is
     // longer than that clip in 3/4, and is refused rather than trimmed.
     const placed = projectOf({
-      ...emptyData(),
+      ...withPlacements(emptyData(), [placementOf('lead-1', 0, 'lead-a', 0, BAR)]),
       clips: [noteClip('lead-a', 1)],
-      placements: [placementOf('lead-1', 0, 'lead-a', 0, BAR)],
     });
     expect(
       applyCommand(placed, {
@@ -162,8 +162,7 @@ describe('clip commands', () => {
     const project = projectOf({
       ...emptyData(),
       clips: [noteClip('lead-a', 2, [noteOf(0, 480)]), drumClip('drums-a', 1, [['kick', 0]])],
-      sections: [sectionOf('Verse', 4)],
-      placements: [placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR)],
+      ...parts([sectionOf('Verse', 4)], [placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR)]),
       scenes: [{ name: 'Verse', clips: [{ track: trackIndex(0), clip: id('lead-a') }] }],
     });
     const renamed = unwrap(
@@ -222,29 +221,29 @@ describe('section commands', () => {
     );
   });
 
-  it('sections are markers: inserting one does not shift absolute placements', () => {
+  it('sections are parts: inserting one shifts later instances whole', () => {
     const before = starting();
     const project = applyAll(before, [
       { kind: 'add-section', section: sectionOf('Intro', 2), at: O.some(0) },
     ]);
-    // The song got two bars longer at the front and the placement is
-    // still at tick zero, now under the intro. Shifting music with a
-    // section is a composed edit a shell may offer, never a side effect
-    // of naming a span.
+    // ADR 0028: the music lives in the verse part, so the verse instance
+    // and everything in it move two bars later, untouched inside.
     expect(project.sections.map((section) => section.name)).toEqual(['Intro', 'Verse']);
-    expect(project.placements).toEqual(before.placements);
+    expect(project.placements.map((placement) => placement.start)).toEqual([2 * BAR]);
+    expect(before.placements.map((placement) => placement.start)).toEqual([0]);
   });
 
-  it('shrinking the song past a placement is refused, not repaired', () => {
+  it('shrinking a part past a placement is refused, not repaired', () => {
     const project = projectOf({
       ...emptyData(),
       clips: [noteClip('lead-a', 2)],
-      sections: [sectionOf('Intro', 2), sectionOf('Verse', 4)],
-      placements: [placementOf('lead-1', 0, 'lead-a', 4 * BAR, 2 * BAR)],
+      ...parts([sectionOf('Intro', 2), sectionOf('Verse', 4)], [placementOf('lead-1', 0, 'lead-a', 4 * BAR, 2 * BAR)]),
     });
-    expect(applyCommand(project, { kind: 'remove-section', sectionIndex: 0 })).toEqual(
-      E.left({ kind: 'placement-outside-song', placement: 'lead-1' }),
-    );
+    // Removing an instance removes only that appearance; the verse
+    // part and its music stay, now at the front.
+    const without = unwrap(applyCommand(project, { kind: 'remove-section', sectionIndex: 0 }));
+    expect(without.sections.map((section) => section.name)).toEqual(['Verse']);
+    expect(without.placements.map((placement) => placement.start)).toEqual([2 * BAR]);
     expect(
       applyCommand(starting(), {
         kind: 'update-section',
@@ -261,11 +260,11 @@ describe('placement commands', () => {
       { kind: 'place-clip', placement: placementOf('lead-2', 0, 'lead-a', 2 * BAR, BAR, BAR) },
       { kind: 'place-clip', placement: placementOf('drums-1', 7, 'drums-a', 123, BAR) },
     ]);
-    expect(project.placements.map((placement) => placement.id)).toEqual([
-      'lead-1',
-      'lead-2',
-      'drums-1',
-    ]);
+    expect(
+      project.placements.map((placement) =>
+        O.isSome(placement.source) ? placement.source.value : placement.id,
+      ),
+    ).toEqual(['lead-1', 'lead-2', 'drums-1']);
     expect(project.placements[1]).toMatchObject({ start: 2 * BAR, offset: BAR, length: BAR });
   });
 
@@ -324,7 +323,6 @@ describe('placement commands', () => {
       },
     ]);
     expect(project.placements[0]).toMatchObject({
-      id: 'lead-1',
       track: 1,
       start: BAR + 123,
       offset: 0,
@@ -441,7 +439,7 @@ describe('placement commands', () => {
         start: tickOf(2 * BAR),
       },
     ]);
-    expect(project.placements[1]).toEqual(placementOf('lead-2', 1, 'lead-a', 2 * BAR, BAR, BAR));
+    expect(project.placements[1]).toMatchObject({ track: 1, clip: 'lead-a', start: 2 * BAR, offset: BAR, length: BAR, source: O.some('lead-2') });
     expect(
       applyCommand(project, {
         kind: 'duplicate-placement',

@@ -20,6 +20,7 @@ import type { ErrorPath, ParseResult } from './json-errors.ts';
 import { fieldPath, indexPath, namedIndexPath, sequenceResults } from './json-errors.ts';
 import type {
   DocumentClip,
+  DocumentOverride,
   DocumentSection,
   DocumentTrack,
   SongDocument,
@@ -306,11 +307,16 @@ const overrideBars = (
  * overlap on a track. An override past the section end still has a span,
  * so overlap is judged with it rather than after it is fixed.
  */
-const overrideErrors = (document: SongDocument, section: DocumentSection): readonly SongError[] => {
-  const spans = section.overrides.map((override, index) => ({
+const overrideErrors = (
+  document: SongDocument,
+  section: DocumentSection,
+  overrides: readonly DocumentOverride[] = section.overrides,
+  ownerPath: ErrorPath = section.path,
+): readonly SongError[] => {
+  const spans = overrides.map((override, index) => ({
     override,
     index,
-    path: indexPath(fieldPath(section.path, 'overrides'), index),
+    path: indexPath(fieldPath(ownerPath, 'overrides'), index),
     bars: overrideBars(document, override.clip),
   }));
   const fit = spans.flatMap(({ override, path, bars }) => [
@@ -389,19 +395,81 @@ const chordErrors = (
   );
   const allRead = chords.every((stated) => O.isNone(stated) || E.isRight(stated.value));
   const chain = allRead
-    ? checkChordChain(
-        document.sections.map((section, index) => {
-          const stated = chords[index] ?? O.none;
-          return {
+    ? document.sections.flatMap((section, index) => {
+        const stated = chords[index] ?? O.none;
+        return checkChordChain([
+          {
             chordsPath: fieldPath(section.path, 'chords'),
             bars:
               O.isSome(stated) && E.isRight(stated.value) ? O.some(stated.value.right) : O.none,
-          };
-        }),
-      )
+          },
+        ]);
+      })
     : [];
   return [...lengths, ...chain];
 };
+
+
+/**
+ * Sequence rules: section names unique (the sequence names parts), every
+ * instance naming a defined section, its overrides judged against that
+ * section, and silenced tracks known, stated once, and not overridden.
+ */
+const sequenceErrors = (document: SongDocument): readonly SongError[] => [
+  ...document.sections.flatMap((section, index) =>
+    document.sections.findIndex((candidate) => candidate.name === section.name) === index
+      ? []
+      : [semanticError(section.path, { kind: 'duplicate-section-name' as const, name: section.name })],
+  ),
+  ...(O.isNone(document.sequence)
+    ? []
+    : document.sequence.value.flatMap((instance) => {
+        const section = document.sections.find((candidate) => candidate.name === instance.section);
+        return section === undefined
+          ? [
+              semanticError(instance.path, {
+                kind: 'unknown-section' as const,
+                name: instance.section,
+                suggestions: closestNames(
+                  instance.section,
+                  document.sections.map((candidate) => candidate.name),
+                  1,
+                  3,
+                ),
+              }),
+            ]
+          : [
+              ...overrideErrors(document, section, instance.overrides, instance.path),
+              ...instance.silencedTracks.flatMap((track, index) => [
+                ...(O.isNone(trackNamed(document, track))
+                  ? [
+                      semanticError(indexPath(fieldPath(instance.path, 'silencedTracks'), index), {
+                        kind: 'unknown-track' as const,
+                        name: track,
+                        suggestions: closestNames(track, document.tracks.map((t) => t.id), 1, 3),
+                      }),
+                    ]
+                  : []),
+                ...(instance.silencedTracks.indexOf(track) === index
+                  ? []
+                  : [
+                      semanticError(indexPath(fieldPath(instance.path, 'silencedTracks'), index), {
+                        kind: 'duplicate-silenced-track' as const,
+                        track,
+                      }),
+                    ]),
+              ]),
+              ...instance.overrides
+                .filter((override) => instance.silencedTracks.includes(override.track))
+                .map((override) =>
+                  semanticError(instance.path, {
+                    kind: 'override-on-silenced-track' as const,
+                    track: override.track,
+                  }),
+                ),
+            ];
+      })),
+];
 
 /**
  * Every whole-song semantic error of `docs/json-format.md` section 9,
@@ -416,13 +484,22 @@ const semanticErrors = (
   clips: readonly ParseResult<SongError, Clip>[],
   chords: readonly Option<ParseResult<SongError, readonly (readonly ChordSlot[])[]>>[],
 ): readonly SongError[] => {
-  const totalBars = document.sections.reduce((total, section) => total + section.bars, 0);
+  const totalBars =
+    O.isNone(document.sequence)
+      ? document.sections.reduce((total, section) => total + section.bars, 0)
+      : document.sequence.value.reduce(
+          (total, instance) =>
+            total +
+            (document.sections.find((section) => section.name === instance.section)?.bars ?? 0),
+          0,
+        );
   return [
     ...clips.flatMap((clip) => (E.isLeft(clip) ? clip.left : [])),
     ...chords.flatMap((stated) =>
       O.isSome(stated) && E.isLeft(stated.value) ? stated.value.left : [],
     ),
     ...trackErrors(document),
+    ...sequenceErrors(document),
     ...presetErrors(catalog, document),
     ...chordErrors(document, chords),
     ...document.sections.flatMap((section) => [
@@ -447,7 +524,7 @@ const semanticErrors = (
       ),
     ),
     ...(totalBars > MAX_SONG_BARS
-      ? [semanticError('sections', { kind: 'song-too-long' as const, bars: totalBars, max: MAX_SONG_BARS })]
+      ? [semanticError(O.isSome(document.sequence) ? 'sequence' : 'sections', { kind: 'song-too-long' as const, bars: totalBars, max: MAX_SONG_BARS })]
       : []),
   ];
 };
@@ -589,31 +666,42 @@ const trackIndexOf = (value: number): TrackIndex => {
  * appear in JSON; an edit in the app keeps the ids it has, and a later
  * import is a new project, not the same one renamed.
  */
-const placements = (document: SongDocument): readonly Placement[] => {
+const definitionPlacements = (
+  document: SongDocument,
+): readonly (readonly Placement[])[] => {
   const bar = barTicks(document.timeSignature);
-  const starts = document.sections.reduce<readonly number[]>(
-    (all, section) => [...all, (all[all.length - 1] ?? 0) + section.bars],
-    [0],
-  );
-  const pieces = document.sections.flatMap((section, sectionIndex) =>
+  const perSection = document.sections.map((section) =>
     document.tracks.flatMap((track, trackIndex) =>
-      expandTrack(document, section, starts[sectionIndex] ?? 0, trackIndex, track.id),
+      expandTrack(document, section, 0, trackIndex, track.id),
     ),
   );
-  return pieces.map((piece, index) => {
-    const id = `p-${String(index + 1)}`;
-    if (!isIdentifier(id)) {
-      throw new Error(`Placement id was not an identifier: ${id}`);
-    }
-    return {
-      id,
-      track: trackIndexOf(piece.track),
-      clip: piece.clip,
-      start: tickOf(piece.startBar * bar),
-      offset: tickOf(piece.offsetBars * bar),
-      length: durationOf(piece.lengthBars * bar),
-    };
-  });
+  const counts = perSection.map((pieces) => pieces.length);
+  return perSection.map((pieces, sectionIndex) =>
+    pieces.map((piece, index) => {
+      const before = counts.slice(0, sectionIndex).reduce((total, n) => total + n, 0);
+      const id = `p-${String(before + index + 1)}`;
+      if (!isIdentifier(id)) {
+        throw new Error(`Placement id was not an identifier: ${id}`);
+      }
+      return {
+        id,
+        track: trackIndexOf(piece.track),
+        clip: piece.clip,
+        start: tickOf(piece.startBar * bar),
+        offset: tickOf(piece.offsetBars * bar),
+        length: durationOf(piece.lengthBars * bar),
+      };
+    }),
+  );
+};
+
+/** A generated section or instance id. */
+const generatedId = (prefix: string, index: number): Identifier => {
+  const id = `${prefix}-${String(index + 1)}`;
+  if (!isIdentifier(id)) {
+    throw new Error(`Generated id was not an identifier: ${id}`);
+  }
+  return id;
 };
 
 /**
@@ -763,14 +851,40 @@ const toProject = (
     drumKit: document.drumKit,
     tracks: tracks(catalog, document),
     clips: [...clips].toSorted((a, b) => (a.id < b.id ? -1 : 1)),
-    sections: document.sections.map((section, index) => ({
+    sectionDefinitions: document.sections.map((section, index) => ({
+      id: generatedId('section', index),
       name: section.name,
       bars: section.bars,
       chords: O.map((bars: readonly (readonly ChordSlot[])[]) =>
         bars.map((bar) => beatSlots(document, bar)),
       )(chords[index] ?? O.none),
+      placements: definitionPlacements(document)[index] ?? [],
     })),
-    placements: placements(document),
+    sequence: (O.isSome(document.sequence)
+      ? document.sequence.value
+      : document.sections.map((section) => ({
+          path: section.path,
+          section: section.name,
+          name: O.none,
+          overrides: [],
+          silencedTracks: [],
+        }))
+    ).map((instance, index) => ({
+      id: generatedId('instance', index),
+      section: generatedId(
+        'section',
+        document.sections.findIndex((section) => section.name === instance.section),
+      ),
+      name: instance.name,
+      overrides: instance.overrides.map((override) => ({
+        track: trackIndexOf(document.tracks.findIndex((track) => track.id === override.track)),
+        bar: override.bar,
+        clip: override.clip,
+      })),
+      silencedTracks: instance.silencedTracks.map((track) =>
+        trackIndexOf(document.tracks.findIndex((candidate) => candidate.id === track)),
+      ),
+    })),
     scenes: document.scenes.map((scene) => ({
       name: scene.name,
       clips: scene.clips

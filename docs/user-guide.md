@@ -117,8 +117,13 @@ Escape during a drag discards it whole.
 
 ## Arrange
 
-The timeline shows, top to bottom: the **Sections** lane (markers
-such as `intro`, `verse`, `chorus`), the **Chords** lane (the chord
+Sections are reusable parts and the song is a sequence of them
+(ADR 0028). The dedicated parts and sequence modes do not exist yet:
+the timeline draws the expanded song, editing a repeated block edits
+its part everywhere, a block shaped by a per-appearance override is
+refused rather than rewritten, and inserting or deleting a section
+shifts what follows whole. The timeline shows, top to bottom: the
+**Sections** lane (appearances such as `intro`, `verse`, `chorus`), the **Chords** lane (the chord
 on each beat, labeled where it fits), the **Bars** ruler, and the
 eight track rows. Each track header states its number, name, and
 detail (preset or kit), with **M** (mute) and **S** (solo) buttons.
@@ -460,7 +465,7 @@ Three formats, three jobs. Nothing is ever lost silently.
 
 The canonical, exact project: a custom chunked binary with CRC checks
 ([binary-format.md](binary-format.md)). It holds everything the
-editor can make, including off-grid notes, free placements, edited
+editor can make, including off-grid notes, part placements, the sequence, edited
 preset slots, and every setting the panels state. **Save .kvadrat**
 downloads it under a name made from the title (letters, digits, dash,
 and underscore kept; a title in another script alone downloads as
@@ -572,9 +577,10 @@ stepped, key picked, and the sections, each a press into its dialog
 with its chord bars as presses into the picker. Setting a chord in a
 section that states none states the section around it, the other
 bars `N.C.`. The JSON chord notation (`Am . F G7`) is the agents'
-composition language and stays in JSON; the page picks. Sections are markers:
-adding or resizing one never shifts a placement, and shrinking the
-song past a placement, or changing the meter under clips and chord
+composition language and stays in JSON; the page picks. Sections are
+parts: adding or deleting an appearance shifts what follows whole,
+editing a part changes every appearance, and shrinking a part past a
+placement, or changing the meter under clips and chord
 slots written to the old bar line, is refused in words rather than
 the music being re-read - so set the meter before writing, or start
 that song in JSON. A clip in the dock duplicates whole as the

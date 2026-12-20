@@ -4,7 +4,7 @@ import { applyCommand } from '@kvadrat/domain/commands';
 import { DRUM_SOUNDS } from '@kvadrat/domain/music';
 import { parseBarCount, parsePresetSlot } from '@kvadrat/domain/primitives';
 import type { Placement, Project } from '@kvadrat/domain/project';
-import { createEmptyProject, createProject } from '@kvadrat/domain/project';
+import { createEmptyProject, arrangementFromAbsolute, createProject } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
@@ -55,7 +55,7 @@ const projectWith = (placements: readonly Placement[]): Project =>
         beat,
         { kind: 'note', id: idOf('riff'), bars: unwrap(parseBarCount(1)), notes: [] },
       ],
-      placements,
+      ...arrangementFromAbsolute({ numerator: 4, denominator: 4 }, [{ name: 'Section 1', bars: unwrap(parseBarCount(4)), chords: O.none }], placements),
     }),
   );
 

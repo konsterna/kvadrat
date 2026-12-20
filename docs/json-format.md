@@ -15,7 +15,7 @@ define what they must accept and reject. Examples and shared fixtures live in
 [packages/project-format/fixtures/json](../packages/project-format/fixtures/json/).
 Decision records: [ADR 0010](adr/0010-json-composition-notation.md)
 for the notation, and
-[ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md) for
+[ADR 0028](adr/0028-sections-are-reusable-parts.md) for
 how this format's arrangement relates to the domain model.
 
 ## 1. What this format is, and is not
@@ -27,13 +27,13 @@ because one object per note makes a song thousands of lines and costs an
 agent accuracy as well as tokens.
 
 JSON is **not** the exact representation of a project, and it is not
-the internal model. The domain's canonical arrangement is free clip
-placement: a placement puts one clip on one track at an absolute
-tick, trimmed at either end, and sections are only markers with a
-chord lane ([ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md)).
-Section base clips and per-bar overrides, section 6 below, are this
-format's authoring shorthand for that arrangement, and they exist
-nowhere else. The binary `.kvadrat` project is canonical and exact,
+the internal model. In the domain, clips have no sound, tracks own
+sound, sections are reusable parts holding placements at relative
+ticks, and the song is a sequence of instances with exceptions
+([ADR 0028](adr/0028-sections-are-reusable-parts.md)). This format
+states the same parts and sequence by name; section base clips and
+per-bar overrides, section 6 below, are its authoring shorthand for a
+part's placements, and they exist nowhere else. The binary `.kvadrat` project is canonical and exact,
 and MIDI and data export (v1.1 candidate) are where tick-exact
 performance data belongs. JSON therefore has no raw ticks, no
 placements, no tick-level fallback objects for micro-edited notes,
@@ -242,17 +242,18 @@ normal 100, ghost 55.
 ## 6. Sections, repetition, and overrides
 
 A section has `name`, `bars` (1-64), optional `chords`, optional base
-`clips`, and optional `overrides`. Sections play in array order with no
-gaps. There is no bar-level timeline in JSON.
+`clips`, and optional `overrides`. Each section is a part defined once;
+names are unique. The optional `sequence` below says how the parts
+play; without it they play once each, in array order, with no gaps.
+There is no bar-level timeline in JSON.
 
-Base clips and overrides are how an author states an arrangement
-without enumerating bars; they are not what a project stores. In the
-domain a section is a marker (name, bars, chord lane) and the
-arrangement is free clip placements at absolute ticks. Import
-expands everything this section defines into placements exactly, as
-section 11 states, so the rules below are also the definition of
-that expansion: what repeats, what is cut off, what resumes where,
-and what is silent.
+Base clips and overrides are how an author states a part without
+enumerating bars; they are not what a project stores. In the domain a
+section holds placements at ticks relative to itself, closed inside
+it. Import expands everything this section defines into those
+placements exactly, as section 11 states, so the rules below are also
+the definition of that expansion: what repeats, what is cut off, what
+resumes where, and what is silent.
 
 - `chords`, when present, has exactly one string per bar, and a chord
   can change on any beat. Each string is space-separated slots:
@@ -290,14 +291,11 @@ and what is silent.
   `N.C.` means no chord (a drum break, an unaccompanied riff); it is a
   state like any chord, so `.` after it continues having no chord.
 
-  Continuation runs in song order across bar and section boundaries: a
-  section may open with `"."` or `". . F ."`, carrying the last chord
-  of the previous section. Two limits,
-  both semantic rules: the very first chord slot of the song must be a
-  real chord or `N.C.`, never `.`, because there is nothing to
-  continue; and a section that omits `chords` breaks the chain, so the
-  next section that states chords must again start with a real chord
-  or `N.C.` rather than silently reaching back across unstated bars.
+  Continuation runs across bars inside a part, never across parts: a
+  part is self-contained, so its first stated slot must be a real
+  chord or `N.C.`, never `.`. A reusable part must mean the same music
+  wherever it is sequenced, so it cannot borrow its predecessor's
+  chord.
 - `clips` maps track id to clip name. A track that is absent is silent
   in that section. A base clip repeats from the section start. If the
   clip length does not divide the section evenly, the last repetition
@@ -312,6 +310,31 @@ and what is silent.
   silences exactly one bar. An override must fit entirely inside the
   section, and overrides on one track in one section must not overlap.
   An override may target a track with no base clip.
+
+The `sequence` is the song: 1 to 512 instances, at most 512 bars in
+total. An entry is a section name, or an object stating exceptions:
+
+```json
+"sequence": [
+  "intro",
+  "chorus",
+  { "section": "chorus", "name": "chorus-2",
+    "overrides": [{ "bar": 8, "track": "drums", "clip": "drums-fill" }] },
+  { "section": "chorus", "name": "dropped",
+    "silencedTracks": ["drums", "arp"] }
+]
+```
+
+`name` labels that appearance. An instance override follows the
+override rules above against the part: a clip in full or `null` for one
+silent bar, fitting inside the part, never overlapping another
+override on the track, and never naming a silenced track. The part's
+material is cut out of the override's bars and resumes at the position
+it would have reached. `silencedTracks` drops whole voices for that
+appearance, the dropped chorus. There are no copies: editing a section
+changes every instance, and there is no per-instance chord override, so
+a final chorus that reharmonizes its last bar is its own part. An
+unused section is allowed.
 
 Scenes are `{"name": "chorus", "clips": {...}}` over the same clips and
 tracks, at most one clip per track. Scenes are the same in JSON and
@@ -469,13 +492,14 @@ only explanation. Error variants and messages are tested exactly.
 ## 11. Import expansion, export, and unrepresentable data
 
 The arrangement crosses this format's boundary by translation, in
-both directions. In the domain it is placements: each one names a
-track and a clip, starts at an absolute tick in the song, begins
+both directions. In the domain a part holds placements: each one names
+a track and a clip, starts at a tick relative to the part, begins
 `offset` ticks into the clip, and plays `length` ticks, with
-`offset + length` at most the clip length. There is no looping
-inside a placement, placements on one track never overlap (touching
-is allowed), and every placement fits within the song. See
-[ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md).
+`offset + length` at most the clip length. There is no looping inside
+a placement, placements on one track never overlap (touching is
+allowed), and every placement is closed inside its part. The sequence
+of instances is stated in both models. See
+[ADR 0028](adr/0028-sections-are-reusable-parts.md).
 Import and export both exist and implement this section.
 
 ### Import expands, exactly
@@ -502,10 +526,11 @@ For each section and track:
 - A track with no base clip gets placements only from its overrides.
   A silent track gets none.
 
-Placement ids are assigned on import. They are a project detail,
-like preset slot numbers, and never appear in JSON. Section markers
-and the chord lane carry over as stated, stated chords resolved to
-one slot per beat; scenes carry over unchanged.
+Placement, definition, and instance ids are assigned on import. They
+are a project detail, like preset slot numbers, and never appear in
+JSON. Parts, the sequence, and the chord lanes carry over as stated,
+stated chords resolved to one slot per beat; scenes carry over
+unchanged.
 
 The timeline rules that make expansion mean what section 6 says are
 the domain's, in playback and in every export: a note or drum hit
@@ -521,8 +546,9 @@ resurrect a note that began under the fill.
 The binary project can hold things JSON cannot say: a note nudged off
 the grid in the piano roll, notes overlapping where notation states one
 event at a time, a drum hit off the thirty-second grid or between step
-velocities, a placement starting off a bar line or crossing a section
-boundary, a trim that no base clip and override spelling expands to,
+velocities, a placement starting off a bar line (crossing a section boundary is
+unstatable in the domain now), duplicate section names JSON cannot
+reference, a trim that no base clip and override spelling expands to,
 more overrides, custom presets, or notation than the schema states, an
 empty or factory-shadowed preset, no clips at all, and a document past
 the file limit. Two things an earlier draft feared cannot arise in
@@ -532,8 +558,11 @@ four duty cycles), so neither is a refusal.
 
 **Representability is exact placement equivalence, not same sound**
 ([ADR 0014](adr/0014-json-export-exact-placement-equivalence.md)). An
-arrangement is representable when it can be stated in section 6 terms, a
-base clip or none plus non-overlapping overrides per section and track,
+arrangement is representable when every part can be stated in section 6
+terms, a base clip or none plus non-overlapping overrides per part and
+track, with the sequence stated as labels, overrides, and silences
+(an identity sequence omitted), so export never makes a copy to say a
+return,
 so that importing the exported song gives the same blocks back: clip,
 track, start, offset, and length, truncated repetitions and resume
 offsets included. A silent clip trimmed to half a bar sounds like
@@ -546,10 +575,11 @@ The round-trip proposition, precisely: for a representable project,
 importing its default export gives the same song in this sense and no
 stronger. Exact: metadata, tempo, meter, key, swing, kit, track indexes,
 ids, names, roles, and mixer, every clip including unused ones and its
-content, sections with the chord resolved on every beat, placements,
+content, parts with the chord resolved on every beat, their placements, the
+sequence with labels, overrides, and silences,
 scenes, custom preset definitions including unused ones, and effects.
-Not carried, because JSON has no words for them: placement ids (import
-assigns `p-1`, `p-2`, and so on), preset slot numbers (a track names a
+Not carried, because JSON has no words for them: placement, definition, and instance ids (import
+assigns them in order), preset slot numbers (a track names a
 preset, and custom presets return in sorted slots beyond the factory
 set), the injected factory catalog itself (the environment, not project
 content; a track naming a factory preset is exact), array order JSON

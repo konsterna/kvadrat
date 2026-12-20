@@ -18,7 +18,7 @@ to say so.
 | [0008](0008-english-only-repository.md) | English-only repository | Accepted | 2026-12-19 |
 | [0009](0009-two-drum-kits-identical-layout.md) | Two drum kits, sampled and synthesized, with identical layout | Accepted | 2026-12-19 |
 | [0010](0010-json-composition-notation.md) | JSON notation: structure in JSON, content in strings | Accepted | 2026-12-19 |
-| [0011](0011-free-clip-placement-canonical-arrangement.md) | Free clip placement is the canonical arrangement | Accepted | 2026-12-19 |
+| [0011](0011-free-clip-placement-canonical-arrangement.md) | Free clip placement is the canonical arrangement | Superseded by 0028 | 2026-12-19 |
 | [0012](0012-hand-written-json-parser.md) | A hand-written JSON parser mirroring the schema | Accepted | 2026-12-20 |
 | [0013](0013-binary-layout-versioning-and-strings.md) | Binary layout, required reader version, and WTF-8 strings | Accepted | 2026-12-20 |
 | [0014](0014-json-export-exact-placement-equivalence.md) | JSON export representability is exact placement equivalence | Accepted | 2026-12-20 |
@@ -35,6 +35,7 @@ to say so.
 | [0025](0025-demo-songs-and-what-a-load-replaces.md) | Demo songs are JSON, and a load replaces the autosave at once | Accepted | 2026-12-20 |
 | [0026](0026-browser-smoke-over-the-devtools-protocol.md) | The browser smoke test over the DevTools protocol, not Playwright | Accepted | 2026-12-20 |
 | [0027](0027-radix-primitives-and-lucide-icons.md) | Radix unstyled primitives and Lucide icons, not a component library whole | Accepted | 2026-12-20 |
+| [0028](0028-sections-are-reusable-parts.md) | Sections are reusable parts, and the song is a sequence | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 
