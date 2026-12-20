@@ -84,15 +84,16 @@ all 256 slots searched and filed, a category only while a slot
 holds a factory preset whole, stepped SVG envelopes over the exact
 frames painted as one command a gesture with a numeric route to the
 same frames, waveform, duty, arpeggio, and vibrato, duplicate,
-rename, a referenced clear warned about, track assignment, and
-audition alone (ADR 0021), checked once in headless Chromium (W13,
+rename, a referenced clear warned about, and
+audition alone (ADR 0021; assignment moved to the track header in
+Song, ADR 0031), checked once in headless Chromium (W13,
 W14). Acceptance has not been met: no committed browser smoke test
 repeats the headless checks, and real-hardware listening stands
 open.
 
 - Sections and Song: reusable parts on relative timelines (per-beat chords, free clip placement at any tick inside a part with bar and beat snapping in the UI, move, trim either end, duplicate, part loop), sequenced as instances with labels, dropped tracks, and per-bar overrides over a display-only expanded timeline with ruler seek and bar loop (ADR 0028, ADR 0029). Base clips are JSON shorthand inside a part, never domain or UI data.
 - Clips: the library, piano roll for notes and step sequencer for drums in a frame stating a temporary unsaved sound, the clip looped alone placed or not; accents and swing with the drums.
-- Sounds: the tracks' sounds, preset browser and editor with graphical envelope editing, track assignment, and save-as.
+- Sounds: preset browser and editor with graphical envelope editing and save-as, making sounds alone; a track's sound is chosen on its header in Song, and enabling a loop range enters it (ADR 0031, verification W30 and W31).
 - Four modes only, mode selection at the far left, the song transport
   (play, stop, position, BPM) in Song only and leaving Song stopping
   song playback, each other level auditioning alone; selection as a

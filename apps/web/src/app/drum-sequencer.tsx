@@ -238,7 +238,7 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
 
   /** Sounds one drum through the project kit, a refusal stated. */
   const audition = (sound: DrumSound, level: HitLevel): void => {
-    void player.auditionDrum(sound, levelVelocity(level)).then((done) => {
+    void player.auditionDrum(project.drumKit, sound, levelVelocity(level)).then((done) => {
       if (E.isLeft(done)) {
         props.onNotice({ kind: 'error', message: done.left });
       }

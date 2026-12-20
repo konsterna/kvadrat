@@ -164,9 +164,10 @@
   padding: 0.4rem;
 }
 
-/* The status strip: what stands, the song in one line, and the way
-   to the source. The licenses the old footer stated stand whole in
-   Credits; an application window spends its height on the song. */
+/* The status strip: what stands, and the song in one line. The way
+   to the source is the Help menu's alone - one route, stated once -
+   and the licenses stand whole in Credits; an application window
+   spends its height on the song. */
 .statusBar {
   display: flex;
   align-items: center;
@@ -179,11 +180,6 @@
 .statusBar .meta {
   margin-left: auto;
   white-space: nowrap;
-}
-
-.statusBar a {
-  color: var(--cream-dim);
-  flex: none;
 }
 
 .notice,
@@ -271,6 +267,7 @@
   background: color-mix(in srgb, var(--red) 14%, transparent);
   border-left: 1px solid var(--red);
   border-right: 1px solid var(--red);
+  border-top: 0.3rem solid var(--red);
   z-index: 1;
   pointer-events: none;
 }
@@ -397,10 +394,29 @@
   flex: none;
 }
 
+/* The track's name and sound, one real button: pressing it chooses
+   the sound this track plays, beside mute and solo rather than over
+   them, so neither toggle is ever the price of the dialog. */
 .trackNames {
   display: grid;
   min-width: 0;
   flex: 1;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trackNames:hover {
+  border-color: var(--line);
+  background: var(--ink);
+}
+
+.trackNames:hover .trackDetail {
+  color: var(--cream);
 }
 
 .trackName {
@@ -549,7 +565,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shell * {
+  .shell *,
+  .opening * {
     transition: none;
     animation: none;
     scroll-behavior: auto;
@@ -664,4 +681,70 @@ button.sectionSelected {
   font-size: 0.62rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* The window before a song stands: the wordmark centered in the
+   whole of it, four squares stepping in turn while the opening song
+   travels, and a refusal stated plainly with no indicator over it.
+   The squares are the logo's own shape, not a spinner borrowed from
+   another application; reduced motion stills them above. */
+.opening {
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.openingPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  max-width: 34rem;
+  text-align: center;
+}
+
+.openingWordmark {
+  font-size: 2.6rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.openingSquares {
+  display: inline-flex;
+  gap: 0.45rem;
+}
+
+.openingSquares span {
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--line);
+  animation: opening-step 1.2s steps(1, end) infinite;
+}
+
+.openingSquares span:nth-child(2) { animation-delay: 0.3s; }
+.openingSquares span:nth-child(3) { animation-delay: 0.6s; }
+.openingSquares span:nth-child(4) { animation-delay: 0.9s; }
+
+@keyframes opening-step {
+  0% { background: var(--red); }
+  25% { background: var(--line); }
+  100% { background: var(--line); }
+}
+
+.openingNotice {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.opening .noticeError {
+  text-align: left;
+  overflow-wrap: anywhere;
 }

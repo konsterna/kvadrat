@@ -146,12 +146,14 @@ decisions are in [adr/](adr/README.md).
   or erased by drag as one command a gesture, the kit switched per
   project, the song's swing, and hits off the stated grid kept, marked,
   and listed rather than lost (ADR 0020).
-- **Sounds.** The eight tracks and the sound each owns over all 256
-  slots, searched and filed, stepped SVG envelopes over the exact
-  frames painted by drag with a numeric route to the same frames, loop
-  starts, waveform and duty, arpeggio and vibrato, save-as a named
-  copy, rename, a referenced clear warned about, track assignment, and
-  audition through the core's own chip voice alone (ADR 0021).
+- **Sounds.** All 256 slots, searched and filed, stepped SVG envelopes
+  over the exact frames painted by drag with a numeric route to the
+  same frames, loop starts, waveform and duty, arpeggio and vibrato,
+  save-as a named copy, rename, a referenced clear warned about, and
+  audition through the core's own chip voice alone (ADR 0021). Sounds
+  makes sounds and assigns nothing: SONG over SECTION over CLIP, and
+  SONG over TRACK over SOUND, so a track's sound is chosen on its
+  header in Song, and enabling a loop range enters it (ADR 0031).
 - **No Loop mode.** Performance is not a fifth hierarchy mode and not
   parallel to Song; it is v2, beside imported samples, to be framed
   as compose versus perform (ADR 0030). The loop domain and audio code

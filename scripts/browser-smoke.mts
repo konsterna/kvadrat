@@ -16,7 +16,11 @@
  * Settings button opening Song settings and Mixer there and
  * nowhere else, leaving Song stopping the
  * song, Space in a list starting nothing, and a clip auditioned
- * alone in Clips; and a reload restores the edit from the autosave. No console
+ * alone in Clips; one route to the source, in the Help menu alone;
+ * a loop range enabled from past its end bringing the playhead to
+ * its start; a track's sound chosen on its header in Song and no
+ * assignment standing in Sounds (ADR 0031); and a reload restores
+ * the edits from the autosave. No console
  * error, uncaught exception, browser log error, or unexpected
  * dialog stands at the end, with no allowlist: an error this run
  * learns to tolerate is an error nobody reads again.
@@ -424,19 +428,18 @@ const run = async (): Promise<void> => {
       return poll();
     };
 
-    /** A real pointer press at the middle of the one element a selector names. */
-    const press = async (name: string, selector: string): Promise<void> => {
-      await waitFor(`${name} to stand`, `document.querySelector(${JSON.stringify(selector)}) !== null`);
-      const at = await read(
-        `(() => { const e = document.querySelector(${JSON.stringify(selector)}); ` +
-          `e.scrollIntoView({ block: 'center', behavior: 'instant' }); ` +
-          `const b = e.getBoundingClientRect(); ` +
-          `return { x: b.left + b.width / 2, y: b.top + b.height / 2, width: b.width, height: b.height }; })()`,
-      );
+    /**
+     * A real pointer press at a point the page states: an element a
+     * selector cannot name alone - a menu by its word, a bar line on
+     * the ruler - still gets the pointer a hand would give it, never
+     * a scripted click.
+     */
+    const pressPoint = async (name: string, expression: string): Promise<void> => {
+      const at = await read(expression);
       const x = numberFieldOf(at, 'x');
       const y = numberFieldOf(at, 'y');
-      if (x === undefined || y === undefined || (numberFieldOf(at, 'width') ?? 0) === 0) {
-        throw new Error(`${name} (${selector}) stands with no size to press`);
+      if (x === undefined || y === undefined) {
+        throw new Error(`${name} stands with no point to press`);
       }
       await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
       await page('Input.dispatchMouseEvent', {
@@ -455,6 +458,25 @@ const run = async (): Promise<void> => {
         buttons: 0,
         clickCount: 1,
       });
+    };
+
+    /** A real pointer press at the middle of the one element a selector names. */
+    const press = async (name: string, selector: string): Promise<void> => {
+      await waitFor(`${name} to stand`, `document.querySelector(${JSON.stringify(selector)}) !== null`);
+      const sized = await read(
+        `(() => { const e = document.querySelector(${JSON.stringify(selector)}); ` +
+          `return e.getBoundingClientRect().width; })()`,
+      );
+      if (typeof sized !== 'number' || sized === 0) {
+        throw new Error(`${name} (${selector}) stands with no size to press`);
+      }
+      await pressPoint(
+        name,
+        `(() => { const e = document.querySelector(${JSON.stringify(selector)}); ` +
+          `e.scrollIntoView({ block: 'center', behavior: 'instant' }); ` +
+          `const b = e.getBoundingClientRect(); ` +
+          `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+      );
     };
 
     /** Control-Z as real key events, the way a hand states it. */
@@ -511,6 +533,33 @@ const run = async (): Promise<void> => {
     );
     check('no autosave before the first edit', fieldOf(opening, 'autosave') === null);
 
+    // One route to the source: the Help menu's GitHub item, and no
+    // second link standing in the status strip. Credits keeps its
+    // attribution links; they are not open here and not this check's.
+    await pressPoint(
+      'the Help menu',
+      `(() => { const e = [...document.querySelectorAll('[role="menubar"] button')] ` +
+        `.find((b) => b.textContent.trim() === 'Help'); ` +
+        `const b = e.getBoundingClientRect(); ` +
+        `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the Help menu to open',
+      `[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.includes('GitHub'))`,
+    );
+    check(
+      'GitHub stands once, in the Help menu, with no status-strip link',
+      (await read(
+        `[...document.querySelectorAll('[role="menuitem"]')]` +
+          `.filter((e) => e.textContent.trim() === 'GitHub').length === 1 && ` +
+          `[...document.querySelectorAll('a')].filter((a) => a.textContent.trim() === 'GitHub').length === 0`,
+      )) === true,
+    );
+    const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
+    await page('Input.dispatchKeyEvent', { type: 'keyDown', ...escape });
+    await page('Input.dispatchKeyEvent', { type: 'keyUp', ...escape });
+    await waitFor('the Help menu to close', `document.querySelector('[role="menu"]') === null`);
+
     // The arrangement plays, non-silently, and time moves.
     await read('window.__kvadratSmokeReset()');
     await press('Play', '[data-action="play"]');
@@ -551,8 +600,126 @@ const run = async (): Promise<void> => {
     await waitFor('redo to reapply the edit', `${muted} === 'true'`);
     check('redo reapplies it', true);
 
+    // A loop range enabled from past its end (ADR 0031): the engine
+    // never loops a position stated there, so the screen brings the
+    // playhead to the range start instead of lighting a toggle over
+    // bars playback would never reach. Stopped, so the counter states
+    // the cue exactly; the sounding case is the same seek, tested
+    // purely and owed real hardware like every other switch.
+    await pressPoint(
+      'bar 9 on the ruler',
+      `(() => { const line = [...document.querySelectorAll('[data-ruler] span')] ` +
+        `.find((e) => e.textContent.trim() === '9'); ` +
+        `line.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); ` +
+        `const r = document.querySelector('[data-ruler]').getBoundingClientRect(); ` +
+        `return { x: line.getBoundingClientRect().left + 4, y: r.top + r.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the cue at bar 9, past the first four bars',
+      `document.querySelector('[aria-label="Position"]').textContent.trim() === '009.1'`,
+    );
+    await press('the loop toggle, from past its end', '[data-action="loop"]');
+    await waitFor(
+      'the loop standing and the playhead brought to its start',
+      `document.querySelector('[data-action="loop"]').getAttribute('aria-pressed') === 'true' && ` +
+        `document.querySelector('[data-loop-range]') !== null && ` +
+        `document.querySelector('[aria-label="Position"]').textContent.trim() === '001.1'`,
+    );
+    check(
+      'enabling a loop past its end seeks to its start',
+      (await read(
+        `document.querySelector('[data-action="loop"]').textContent.includes('bars 1-4')`,
+      )) === true,
+      String(await read(`document.querySelector('[data-loop-range]').dataset.loopRange`)),
+    );
+    await press('the loop toggle off', '[data-action="loop"]');
+    await waitFor(
+      'the loop off again',
+      `document.querySelector('[data-action="loop"]').getAttribute('aria-pressed') === 'false'`,
+    );
+
+    // A track's sound, on the track (ADR 0031): the header beside
+    // mute and solo opens the picker, a different occupied slot is
+    // chosen and used, and the header states it. The drum header
+    // states the kit as the project's, and is cancelled unchanged.
+    await press('the first track header', '[data-track-sound="0"]');
+    await waitFor(
+      'the track sound dialog',
+      `document.querySelector('[data-track-sound-dialog="0"]') !== null && ` +
+        `document.querySelectorAll('[data-track-sound-slot]').length > 1`,
+    );
+    const chosenSound = await read(
+      `(() => { const e = [...document.querySelectorAll('[data-track-sound-slot]')] ` +
+        `.find((row) => row.getAttribute('aria-checked') !== 'true'); ` +
+        `return { slot: e.dataset.trackSoundSlot, name: e.children[1].textContent.trim(), ` +
+        `audition: document.querySelector('[data-action="audition-track-sound"]') !== null, ` +
+        `search: document.querySelector('[data-field="track-sound-search"]') !== null }; })()`,
+    );
+    const chosenSlot = stringFieldOf(chosenSound, 'slot') ?? '';
+    const chosenName = stringFieldOf(chosenSound, 'name') ?? '';
+    check(
+      'the track dialog picks a slot, with search and an audition',
+      chosenSlot !== '' &&
+        chosenName !== '' &&
+        fieldOf(chosenSound, 'audition') === true &&
+        fieldOf(chosenSound, 'search') === true,
+      `slot ${chosenSlot} ${chosenName}`,
+    );
+    await press('another preset slot', `[data-track-sound-slot="${chosenSlot}"]`);
+    await waitFor(
+      'the slot stated',
+      `document.querySelector('[data-track-sound-slot="${chosenSlot}"]').getAttribute('aria-checked') === 'true' && ` +
+        `document.querySelector('[data-action="audition-track-sound"]').disabled === false`,
+    );
+    await read('window.__kvadratSmokeReset()');
+    await press('Audition C4', '[data-action="audition-track-sound"]');
+    await waitFor('the preset alone to sound', `window.__kvadratSmoke.peak > 0.01`);
+    check('the chosen preset auditions before it is used', true, audioWords(await audio()));
+    await press('Use this sound', '[data-action="use-track-sound"]');
+    await waitFor(
+      'the dialog closed over the track stating its new sound',
+      `document.querySelector('[data-track-sound-dialog]') === null && ` +
+        `document.querySelector('[data-track-sound="0"]').textContent.includes(${JSON.stringify(chosenName)})`,
+    );
+    check('a preset is assigned from the track header in Song', true, chosenName);
+    await press('the drum track header', '[data-track-sound="7"]');
+    await waitFor(
+      'the drum kit dialog',
+      `document.querySelector('[data-track-sound-dialog="7"]') !== null`,
+    );
+    check(
+      'the drum dialog states one kit for the whole project',
+      (await read(
+        `document.querySelector('[data-kit-scope="project"]') !== null && ` +
+          `document.querySelectorAll('[data-field="track-sound-kit"] [role="radio"]').length === 2 && ` +
+          `document.querySelector('[data-action="audition-drum-kick"]') !== null`,
+      )) === true,
+    );
+    await read('window.__kvadratSmokeReset()');
+    await press('the kick, from the kit stated', '[data-action="audition-drum-kick"]');
+    await waitFor('the kick to sound', `window.__kvadratSmoke.peak > 0.01`);
+    check('the kit auditions before it is chosen', true, audioWords(await audio()));
+    await press('Cancel, the kit unchanged', '[data-action="cancel-track-sound"]');
+    await waitFor('the kit dialog closed', `document.querySelector('[data-track-sound-dialog]') === null`);
+
+    // Sounds makes sounds and assigns nothing: no track strip, no
+    // assign select or press, the slots themselves standing whole.
+    await press('the sounds mode', '[data-action="mode-sounds"]');
+    await waitFor('the preset editor', `document.querySelector('[data-preset-editor]') !== null`);
+    check(
+      'Sounds carries no track assignment',
+      (await read(
+        `document.querySelector('[data-action="assign-preset"]') === null && ` +
+          `document.querySelector('[data-field="assign-track"]') === null && ` +
+          `document.querySelector('[data-track-sound]') === null && ` +
+          `document.querySelectorAll('[data-preset-slot]').length > 1`,
+      )) === true,
+    );
+    await press('the song mode, after Sounds', '[data-action="mode-song"]');
+    await waitFor('the arrangement after Sounds', `document.querySelectorAll('[data-track]').length === 8`);
+
     // The sequence, one instance's exceptions, and the part itself:
-    // selection only, so the autosaved mute below is still the edit.
+    // selection only; the autosaved mute and track sound stand.
     await waitFor(
       'the song sequence',
       `document.querySelectorAll('[data-sequence] [data-instance]').length >= 2`,
@@ -725,7 +892,11 @@ const run = async (): Promise<void> => {
     await waitFor('the song to open again', titleStands);
     await waitFor('the arrangement to stand again', `document.querySelectorAll('[data-track]').length === 8`);
     await waitFor('the restored mute', `${muted} === 'true'`);
-    check('a reload restores the edit from the autosave', true);
+    await waitFor(
+      'the restored track sound',
+      `document.querySelector('[data-track-sound="0"]').textContent.includes(${JSON.stringify(chosenName)})`,
+    );
+    check('a reload restores the edits from the autosave', true, chosenName);
 
     check(
       'no console, exception, log, or dialog error in the whole run',

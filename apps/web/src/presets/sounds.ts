@@ -12,55 +12,49 @@ import type { Option } from 'fp-ts/lib/Option.js';
 import { presetCommand } from './presets';
 
 /**
- * The Sounds mode's two readings beyond the slot browser, purely:
- * which sound each of the eight tracks owns, and saving a preset
- * under a new name. Tracks own sound and clips hold none (ADR 0028),
- * so the track strip is the assignment stated whole - seven preset
- * slots or however the song divides, and the drum kit - rather than
- * a fact scattered over slot rows. Preset edits themselves land as
+ * Sound, purely, on the two sides of the hierarchy that own it
+ * (ADR 0031): choosing the sound a track plays, and saving a preset
+ * under a new name. SONG stands over TRACK stands over SOUND, so a
+ * track's sound is chosen on the track, in Song; Sounds is for making
+ * sounds alone and assigns nothing. Preset edits themselves land as
  * commands the moment they are made, as every edit in the studio
  * does; save-as is the one explicit copy, a named preset in the
  * first empty slot, the source slot untouched.
  */
 
-/** One chip track, the kind that owns a preset slot. */
-type ChipTrack = Extract<Track, { readonly kind: 'chip' }>;
+/**
+ * The sound a track can be given: a preset slot for a chip track -
+ * an empty slot included, silence by the model - or the drum kit,
+ * which the project holds once rather than the track holding it.
+ */
+export type TrackSoundChoice =
+  | { readonly kind: 'preset'; readonly preset: PresetSlot }
+  | { readonly kind: 'drum-kit'; readonly kit: DrumKit };
 
 /**
- * One track's sound as the strip states it: a chip track with its
- * slot and the preset's name where the slot holds one (an empty slot
- * is silence, stated as none), or the drum track with the project
- * kit, which no preset slot can replace.
+ * The one domain command a track sound choice means, or none. None
+ * where the choice already stands, so confirming it is never an undo
+ * step with nothing in it, and none where the choice belongs to the
+ * other kind of track, which a screen stating one track cannot ask
+ * for and this reading refuses to translate into a guess. The domain
+ * still judges the command; nothing legal is decided here.
  */
-export type TrackSoundRow =
-  | {
-      readonly kind: 'chip';
-      readonly track: ChipTrack;
-      readonly preset: PresetSlot;
-      readonly presetName: Option<Identifier>;
-    }
-  | {
-      readonly kind: 'drums';
-      readonly track: Extract<Track, { readonly kind: 'drums' }>;
-      readonly kit: DrumKit;
-    };
-
-/** All eight tracks in track order, each with the sound it owns. */
-export const trackSoundRows = (project: Project): readonly TrackSoundRow[] =>
-  project.tracks
-    .toSorted((first, second) => first.index - second.index)
-    .map((track): TrackSoundRow => {
-      if (track.kind === 'drums') {
-        return { kind: 'drums', track, kit: project.drumKit };
-      }
-      const slot = project.presets[track.preset];
-      return {
-        kind: 'chip',
-        track,
-        preset: track.preset,
-        presetName: slot?.kind === 'occupied' ? O.some(slot.preset.name) : O.none,
-      };
-    });
+export const trackSoundCommand = (
+  project: Project,
+  track: Track,
+  choice: TrackSoundChoice,
+): Option<Command> => {
+  switch (choice.kind) {
+    case 'preset':
+      return track.kind === 'chip' && track.preset !== choice.preset
+        ? O.some({ kind: 'set-track-preset', track: track.index, preset: choice.preset })
+        : O.none;
+    case 'drum-kit':
+      return track.kind === 'drums' && project.drumKit !== choice.kit
+        ? O.some({ kind: 'set-drum-kit', drumKit: choice.kit })
+        : O.none;
+  }
+};
 
 /**
  * Why a save-as was refused: the source slot is empty, no empty slot

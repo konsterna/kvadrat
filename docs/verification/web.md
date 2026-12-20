@@ -1047,3 +1047,85 @@ no committed rendering or browser test yet
 
 **Where:** `apps/web/src/app/shell.tsx`; the owed check is stated in
 [obligations.md](obligations.md)
+
+## Two hierarchies, and entering a loop range
+
+ADR 0031: SONG over SECTION over CLIP, and SONG over TRACK over SOUND.
+W25's eight-track strip reading and W26's screenshot of it, and the
+assignment inside W13 and W14, remain true of the code and the runs
+they describe; they do not describe the interface now. The strip
+reading is deleted with the strip, its test replaced by the track
+sound command below - the specification changed, stated here rather
+than a test quietly bent. The engine's loop propositions in
+[audio.md](audio.md) are untouched: a position at or past the loop end
+still never loops, because an explicit seek there is a hand asking for
+what stands there.
+
+### W30
+
+The two readings, purely, both seen failing first. Entering a loop
+range: a playhead inside the half-open range stays - at the start, in
+the middle in fractional ticks, a hair before the end - and one before
+it, at its end, past it, or no finite tick at all seeks to the start,
+the tick carried in the standing rather than a flag beside it. A
+property over starts, lengths, and fractional playheads either side:
+the playhead always lands inside the range, and only a playhead
+outside it is moved, judged against the half-open interval stated in
+the test rather than the code's own comparison. A track's sound: a
+chip track and a slot state `set-track-preset`, an empty slot included;
+the drum track and the other kit state `set-drum-kit`; the sound
+already standing states no command, so confirming it is never an undo
+step; a preset for the drums and a kit for a chip track state none,
+rather than a guess. Limits, plainly: readings as data, not gestures.
+That the toggle and the ruler drag take the one route through the
+entry, that the seek goes before the loop so a refusal leaves the
+standing loop untouched, that a dialog commits only on its one press,
+and what the jump into a range sounds like while playing, are not
+established here; W31 presses what a browser can press, and the
+sounding cut is real hardware's.
+
+**Method:** Unit tests and one seeded property over the pure gesture
+and sound modules, examples at every boundary of the half-open range
+
+**Where:** `apps/web/tests/arrange-gestures.test.ts`,
+`apps/web/tests/modes.test.ts`
+
+### W31
+
+The paths in a browser, in the committed smoke run, no allowlist and
+nothing weakened: 30 checks where 22 stood. The Help menu opened by a
+real pointer holds exactly one GitHub item and no anchor of that word
+stands anywhere, the status strip included; Credits and its
+attribution links are not open and not this check's. Stopped at bar 9
+by a real ruler press - past the first four bars, the counter stating
+009.1 - the loop toggle stands pressed over bars 1-4 with its column
+in the timeline and the counter at 001.1, then off again. The first
+track's header opens its dialog beside mute and solo, slots, search,
+and an audition standing; another occupied slot stated, **Audition
+C4** measured non-silent at the analyser tap (peak RMS about 0.25),
+**Use this sound** closing the dialog over a header stating the new
+preset. The drum header states one kit for the whole project, two kit
+radios, and a kick measured non-silent (about 0.30), cancelled
+unchanged. Sounds stands with its slots and no assign press, no assign
+select, and no track strip. A reload restores the mute and the track
+sound both. The opening window is construction and the static export's
+own markup - the centered wordmark, the stepping squares, `aria-busy`,
+reduced motion stilling them by the shell's rule - not a smoke check,
+because the demo opens before a poll could state the wait honestly.
+Limits, plainly: the loop entry is pressed stopped, where the counter
+states the cue exactly; enabling it while playing, the ruler drag
+route, a playhead inside left sounding, and the audible cut are the
+pure reading, the one shared route, and real hardware, in that order.
+One slot of 256, the occupied filing, no search typed, no empty slot
+used, no kit actually switched, no refusal earned in the dialog; one
+window size in one headless Chromium, so the dialog at a phone size,
+browser zoom, Safari, Firefox, touch, focus order with a screen
+reader, and whether a person finds the header a button at all are
+unchecked. Non-silent is a measured floor, never a claim anything was
+heard.
+
+**Method:** The committed smoke run, grown; headless Chromium over the
+static export, DevTools protocol, real pointer and key events, an
+analyser tap, no page error
+
+**Where:** `scripts/browser-smoke.mts`

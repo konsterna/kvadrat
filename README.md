@@ -146,11 +146,14 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
 - **Drum step sequencer** — twelve sounds as real buttons, sixteenths or
   thirty-seconds, normal, accent, and ghost painted by drag, the song's
   swing, and hits off the stated grid kept and listed rather than lost.
-- **Sounds** — the eight tracks and the sound each owns over 256
-  editable slots, 64 factory presets among them, track assignment,
-  save-as a named copy, stepped envelopes over the exact 1/60-second
-  frames the project stores, arpeggio and vibrato, and audition
-  through the core's own chip voice alone.
+- **Sounds** — 256 editable slots where sounds are made, 64 factory
+  presets among them, save-as a named copy, stepped envelopes over the
+  exact 1/60-second frames the project stores, arpeggio and vibrato,
+  and audition through the core's own chip voice alone. It assigns
+  nothing: SONG over SECTION over CLIP, and SONG over TRACK over SOUND,
+  so a track's sound is chosen on its header in Song — a slot searched
+  and auditioned, or the project's one drum kit (ADR 0031). Enabling a
+  loop range brings a playhead outside it to its start.
 - **One control language** — selection (one of many) is a connected
   segmented control with the standing choice filled; a toggle (an
   independent on/off) is a standalone button with a lit LED; a plain

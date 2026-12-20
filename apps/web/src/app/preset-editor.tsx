@@ -6,7 +6,7 @@ import type { DomainError } from '@kvadrat/domain/errors';
 import type { Envelope, Preset } from '@kvadrat/domain/preset';
 import { DUTY_CYCLES, isDutyCycle } from '@kvadrat/domain/preset';
 import type { PresetSlot, Velocity } from '@kvadrat/domain/primitives';
-import { isPresetSlot, isVelocity, parsePitch } from '@kvadrat/domain/primitives';
+import { isVelocity, parsePitch } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -16,7 +16,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { AUDITION_SECONDS } from '../audio/audition';
 import type { Player } from '../audio/player';
-import { chipTracks } from '../piano-roll/clips';
 import type { EnvelopeKind, FrameEdit, SlotFilter } from '../presets/presets';
 import {
   clearPresetCommand,
@@ -44,7 +43,7 @@ import {
   withVibrato,
   withVoiceKind,
 } from '../presets/presets';
-import { savePresetAs, trackSoundRows } from '../presets/sounds';
+import { savePresetAs } from '../presets/sounds';
 import { renderDomainError } from '../state/editor-state';
 import type { EditorNotice } from './piano-roll';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
@@ -75,6 +74,12 @@ import { SegmentedControl, ToggleButton } from './shell';
  * and the screen says so. Slots are editable in a project, factory
  * slots included; a category stands only while a slot holds a factory
  * preset whole, because category is catalog metadata, not song data.
+ *
+ * Sounds makes sounds and assigns nothing (ADR 0031): SONG stands
+ * over TRACK stands over SOUND, so the sound a track plays is chosen
+ * on the track, in Song. Which tracks name a slot stays stated on
+ * its row and beside the editor, because that is what clearing or
+ * editing the slot would change - information, never a control here.
  */
 
 /** The envelope surface in its own units; CSS scales it whole. */
@@ -608,7 +613,6 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const [filter, setFilter] = useState<SlotFilter>('all');
   const [kind, setKind] = useState<EnvelopeKind>('volume');
   const [pitch, setPitch] = useState(60);
-  const [trackIndex, setTrackIndex] = useState<number | undefined>(undefined);
   const [clearAsked, setClearAsked] = useState<'none' | 'asked'>('none');
   const [saveAs, setSaveAs] = useState<'none' | 'asked'>('none');
   const nameField = useRef<HTMLInputElement>(null);
@@ -617,8 +621,6 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const views = presetSlotViews(project, FACTORY_PRESET_ENTRIES);
   const shown = filterPresetSlots(views, query, filter);
   const view = views[slotNumber];
-  const tracks = chipTracks(project);
-  const target = tracks.find((track) => track.index === trackIndex) ?? tracks[0];
 
   /** The standing preset sounded alone, a refusal stated. */
   const audition = (): void => {
@@ -752,45 +754,6 @@ export const PresetEditor = (props: PresetEditorProps) => {
           Preview: preset alone, {String(AUDITION_SECONDS)} s
         </span>
       </div>
-      <div className={styles['tracks']} role="group" aria-label="Track sounds">
-        {trackSoundRows(project).map((row) =>
-          row.kind === 'drums' ? (
-            <div
-              key={row.track.index}
-              className={styles['trackDrums']}
-              data-track-sound={row.track.index}
-            >
-              <span className={styles['trackNumber']}>{String(row.track.index + 1)}</span>
-              <span className={styles['trackName']}>
-                {O.isSome(row.track.name) ? row.track.name.value : row.track.id}
-              </span>
-              <span className={styles['trackPreset']}>{row.kit} kit</span>
-            </div>
-          ) : (
-            <button
-              key={row.track.index}
-              type="button"
-              className={styles['track']}
-              data-track-sound={row.track.index}
-              aria-pressed={target?.index === row.track.index}
-              aria-label={`Track ${String(row.track.index + 1)} ${O.isSome(row.track.name) ? row.track.name.value : row.track.id}, slot ${slotText(row.preset)} ${O.isSome(row.presetName) ? row.presetName.value : 'empty'}`}
-              onClick={() => {
-                setTrackIndex(row.track.index);
-                show(row.preset);
-              }}
-            >
-              <span className={styles['trackNumber']}>{String(row.track.index + 1)}</span>
-              <span className={styles['trackName']}>
-                {O.isSome(row.track.name) ? row.track.name.value : row.track.id}
-              </span>
-              <span className={styles['trackPreset']}>
-                {slotText(row.preset)}{' '}
-                {O.isSome(row.presetName) ? row.presetName.value : 'empty'}
-              </span>
-            </button>
-          ),
-        )}
-      </div>
       <div className={styles['work']}>
         <section className={styles['browser']} aria-label="Preset slots">
           <div className={styles['row']}>
@@ -877,42 +840,6 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 track {view.usedBy.map((track) => String(track + 1)).join(', ')}
               </span>
             ) : null}
-          </div>
-          <div className={styles['row']}>
-            <label className={styles['field']}>
-              Track
-              <select
-                className={styles['select']}
-                value={String(target?.index ?? 0)}
-                data-field="assign-track"
-                onChange={(event) => {
-                  setTrackIndex(Number(event.currentTarget.value));
-                }}
-              >
-                {tracks.map((track) => (
-                  <option key={track.index} value={track.index}>
-                    {String(track.index + 1)} {track.id} / {track.role}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className={styles['key']}
-              data-action="assign-preset"
-              onClick={() => {
-                if (target !== undefined && isPresetSlot(slot)) {
-                  if (props.onCommand({ kind: 'set-track-preset', track: target.index, preset: slot }) === 'accepted') {
-                    props.onNotice({
-                      kind: 'info',
-                      message: `Track ${String(target.index + 1)} plays slot ${slotText(slot)}${preset === undefined ? ', which is empty and silent' : ` ${preset.name}`}.`,
-                    });
-                  }
-                }
-              }}
-            >
-              {`Assign slot ${slotText(slot)} to track`}
-            </button>
           </div>
           {preset === undefined ? (
             <div className={styles['section']}>

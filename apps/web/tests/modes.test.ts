@@ -14,7 +14,7 @@ import {
   temporarySoundStanding,
 } from '../src/audio/clip-audition';
 import { newPreset, presetCommand } from '../src/presets/presets';
-import { savePresetAs, trackSoundRows } from '../src/presets/sounds';
+import { savePresetAs, trackSoundCommand } from '../src/presets/sounds';
 import { sectionDefinitionRows } from '../src/sections/definitions';
 import {
   APP_MODES,
@@ -138,17 +138,50 @@ describe('app modes', () => {
 });
 
 describe('track sounds', () => {
-  it('states all eight tracks: preset slots for chips, the kit for drums', () => {
+  it('states a chip track preset and the drum kit as the one command each means', () => {
     const project = applied(song(), {
       kind: 'set-track-preset',
       track: trackOf(1),
       preset: slotOf(9),
     });
-    const rows = trackSoundRows(project);
-    expect(rows).toHaveLength(8);
-    expect(rows[1]).toMatchObject({ kind: 'chip', preset: 9, presetName: O.some('soft') });
-    expect(rows[7]).toMatchObject({ kind: 'drums', kit: project.drumKit });
-    expect(rows[0]).toMatchObject({ kind: 'chip', presetName: O.none });
+    const chip = project.tracks[1];
+    const drums = project.tracks[7];
+    if (chip === undefined || drums === undefined) {
+      throw new Error('Fixture tracks missing');
+    }
+    expect(trackSoundCommand(project, chip, { kind: 'preset', preset: slotOf(3) })).toEqual(
+      O.some({ kind: 'set-track-preset', track: 1, preset: 3 }),
+    );
+    // An empty slot is a stated choice too: silence by the model.
+    expect(trackSoundCommand(project, chip, { kind: 'preset', preset: slotOf(200) })).toEqual(
+      O.some({ kind: 'set-track-preset', track: 1, preset: 200 }),
+    );
+    const otherKit = project.drumKit === 'acoustic' ? 'electronic' : 'acoustic';
+    expect(trackSoundCommand(project, drums, { kind: 'drum-kit', kit: otherKit })).toEqual(
+      O.some({ kind: 'set-drum-kit', drumKit: otherKit }),
+    );
+  });
+
+  it('states no command for the sound standing, or for the other kind of track', () => {
+    const project = applied(song(), {
+      kind: 'set-track-preset',
+      track: trackOf(1),
+      preset: slotOf(9),
+    });
+    const chip = project.tracks[1];
+    const drums = project.tracks[7];
+    if (chip === undefined || drums === undefined) {
+      throw new Error('Fixture tracks missing');
+    }
+    // No command, so confirming what already stands is never an undo step.
+    expect(trackSoundCommand(project, chip, { kind: 'preset', preset: slotOf(9) })).toEqual(O.none);
+    expect(
+      trackSoundCommand(project, drums, { kind: 'drum-kit', kit: project.drumKit }),
+    ).toEqual(O.none);
+    expect(trackSoundCommand(project, drums, { kind: 'preset', preset: slotOf(3) })).toEqual(O.none);
+    expect(trackSoundCommand(project, chip, { kind: 'drum-kit', kit: 'electronic' })).toEqual(
+      O.none,
+    );
   });
 
   it('saves a preset as a named copy in the first empty slot, source untouched', () => {

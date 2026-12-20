@@ -334,3 +334,32 @@ export const loopRangeForPixelSelection = (
     ? loopRangeForBars(signature, anchor.value, current.value, songBarCount)
     : O.none;
 };
+
+/**
+ * What enabling a loop range does to the playhead: nothing, where it
+ * already stands inside the range, or a seek to the range start.
+ * A standing, not a flag, and the seek carries the tick it means.
+ */
+export type LoopEntry =
+  | { readonly kind: 'stay' }
+  | { readonly kind: 'seek-to-start'; readonly tick: Tick };
+
+/**
+ * Entering a loop range, read from the playhead in fractional ticks.
+ *
+ * The engine deliberately never loops a position at or past the loop
+ * end: an explicit seek past the range is a hand asking to hear what
+ * stands there, and dragging it back would overrule the hand. That
+ * rule made enabling a range from past its end silent - the toggle
+ * lit, bars 1-4 stood stated, and playback carried on to the song
+ * end with nothing saying why. Enabling is the other gesture: the
+ * hand asked for those bars, so a playhead outside the half-open
+ * range - before it, at its end, past it, or no finite tick at all -
+ * is brought to its start, and one inside is left exactly where it
+ * sounds. Only enabling reads this; a seek stated afterward keeps
+ * the engine's rule whole.
+ */
+export const loopEntry = (range: TickRange, currentTick: number): LoopEntry =>
+  Number.isFinite(currentTick) && currentTick >= range.start && currentTick < range.end
+    ? { kind: 'stay' }
+    : { kind: 'seek-to-start', tick: range.start };
