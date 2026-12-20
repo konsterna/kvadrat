@@ -89,10 +89,43 @@ how any preset sounds
 **Where:** `cli.test.ts`
 
 
+
+### C5
+
+`render` writes the offline render and states its limits as behavior:
+an electronic JSON song renders to stereo 16-bit PCM at a fixed 48000
+hertz with the exact song-plus-two-second-tail frame count, reading no
+assets at all; the same song on the acoustic kit renders from twelve
+supplied synthetic samples and is not the electronic file; a binary
+project is judged by its magic whatever it is called; an acoustic
+project whose drums never sound needs no assets and renders silence,
+because the renderer states the need and the shell never restates
+audibility. Twelve missing samples are one exit-2 message naming
+every file, with an earlier output untouched; a wrong-rate and an
+undecodable sample are refused together by name and reason, exit 2,
+no file; the kit directory is taken as the shell states it, trailing
+slash or not. An invalid song and a corrupt binary are exit 1 in the
+formats' words, the input is never the output, `--lossy` and a guessed
+rate flag are usage errors, a failed write is exit 2, and the usage
+states the command and the fixed rate. Limits, plainly: the samples
+are synthetic and the file system is memory, so nothing here verifies
+the real binaries, their presence, or the process shell's directory
+resolution against a real package layout - `main.ts` resolves the
+assets from the audio-core entry point, and that resolution was checked
+by hand against the real package, not by CI, whose smoke song sounds the acoustic
+kit and would need the binaries. No render option exists to test;
+fixed rate, character, seed, and tail are the stated decision
+
+**Method:** Examples
+
+**Where:** `cli.test.ts`; `packages/cli/src/main.ts` for the directory
+
 CI runs the repository runner (`bin/kvadrat.mjs`, Node type stripping
 plus one import-specifier rewrite) over the hand-written song on a real
 file system, validate and both conversions, which is a smoke test of the
-runner and the shell and not the refusal and identity cases above.
+runner and the shell and not the refusal and identity cases above. It
+does not render: the smoke song sounds the acoustic kit, and a CI
+render waits for the sample binaries rather than passing by skipping.
 Nothing here verifies a published or
 installed CLI, Windows paths or rename behavior, a file system that
 fills or dies mid-write, or permissions and ownership of a replaced

@@ -1,4 +1,16 @@
+import {
+  ACOUSTIC_KIT_ASSETS,
+  acousticKitFromBytes,
+  renderAcousticKitError,
+} from '@kvadrat/audio-core/acoustic-kit';
+import type { SampleRate } from '@kvadrat/audio-core/dsp-options';
+import { parseSampleRate } from '@kvadrat/audio-core/dsp-options';
+import type { DrumKitDefinition } from '@kvadrat/audio-core/drums';
 import { FACTORY_PRESETS } from '@kvadrat/audio-core/factory-presets';
+import type { RenderedAudio, RenderError } from '@kvadrat/audio-core/render';
+import { defaultRenderOptions, renderProject } from '@kvadrat/audio-core/render';
+import { encodeWavPcm16 } from '@kvadrat/audio-core/wav';
+import type { Project } from '@kvadrat/domain/project';
 import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
 import { encodeBinaryProject } from '@kvadrat/project-format/binary-encode';
 import { renderBinaryEncodeError, renderBinaryError } from '@kvadrat/project-format/binary-errors';
@@ -15,6 +27,7 @@ import { parseJsonSongBytes } from '@kvadrat/project-format/json-song';
 import { renderSongErrors } from '@kvadrat/project-format/song-errors';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
+import * as O from 'fp-ts/lib/Option.js';
 
 /**
  * The Kvadrat command line interface: a thin shell over the pure formats,
@@ -44,7 +57,15 @@ import type { Either } from 'fp-ts/lib/Either.js';
  * - Loss is explicit. `binary-to-json` refuses what JSON cannot say and
  *   lists every item; `--lossy` writes the lossy song and reports every
  *   change on stderr, where it cannot be mistaken for the file.
- * - Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O.
+ * - `render` judges its input by content, as `validate` does, and writes
+ *   the offline render as WAV at a fixed rate through the same pure DSP
+ *   playback will use. The acoustic kit's samples are read only when a
+ *   song actually sounds them - the renderer itself states that need,
+ *   so the shell never restates audibility - and missing or broken
+ *   assets are named whole, never a different kit quietly.
+ * - Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O,
+ *   the bundled kit assets included: a song is not at fault for a
+ *   checkout whose samples have not landed.
  */
 
 /** The CLI version, kept in step with the workspace version. */
@@ -81,6 +102,7 @@ Usage:
   kvadrat validate <input>
   kvadrat json-to-binary <input.json> <output.kvadrat>
   kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>
+  kvadrat render <input> <output.wav>
 
 validate judges a JSON song, or a .kvadrat project by its magic bytes.
 The conversions judge the format their name states, never the extension,
@@ -93,14 +115,22 @@ binary-to-json refuses what JSON cannot say and lists every item.
 reported on stderr. A JSON song may name any of the 64 factory presets,
 or define its own custom presets in "presets".
 
+render judges a JSON song, or a .kvadrat project by its magic bytes, and
+writes stereo 16-bit PCM WAV at a fixed 48000 hertz: the whole song, the
+master limiter, and a two-second tail for delays, reverb, and the last
+cymbal. There are no render options yet, on purpose. A song that sounds
+the acoustic kit reads its twelve bundled samples; missing or broken
+samples are named whole and no file is written.
+
 Exit codes:
   0  success
   1  a file was judged and refused (invalid, corrupt, or unrepresentable)
-  2  usage error, or a file could not be read or written
+  2  usage error, a file could not be read or written, or the acoustic
+     kit samples are missing or broken
 `;
 
 /** The file commands, named once so usage, dispatch, and tests cannot drift. */
-export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json'] as const;
+export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json', 'render'] as const;
 
 /** A file command name. */
 export type CommandName = (typeof COMMANDS)[number];
@@ -122,7 +152,8 @@ export type CliRequest =
       readonly input: string;
       readonly output: string;
       readonly mode: ExportMode;
-    };
+    }
+  | { readonly kind: 'render'; readonly input: string; readonly output: string };
 
 /** A request that reads a file: every command but help and version. */
 export type FileRequest = Exclude<CliRequest, { readonly kind: 'help' | 'version' }>;
@@ -173,11 +204,17 @@ export type CliOutput = {
   readonly writeErr: (text: string) => unknown;
 };
 
-/** Everything an invocation needs from outside: catalog, files, output. */
+/**
+ * Everything an invocation needs from outside: catalog, files, output,
+ * and where the acoustic kit's twelve samples stand. The directory is
+ * the shell's fact - a checkout, a package, a test's memory - and the
+ * file names inside it are the audio core's, so no shell restates them.
+ */
 export type CliEnvironment = {
   readonly catalog: FactoryPresetCatalog;
   readonly files: CliFiles;
   readonly output: CliOutput;
+  readonly acousticKitDirectory: string;
 };
 
 /** The documented exit codes: success, a judged refusal, usage or I/O. */
@@ -204,6 +241,39 @@ export type CliPlan =
       readonly stderr: string;
     };
 
+/** A render request on its own: the command that may need the kit assets. */
+export type RenderRequest = Extract<FileRequest, { readonly kind: 'render' }>;
+
+/**
+ * What planning a file command states: a plan, or the one need a pure
+ * plan cannot meet itself. A song that sounds the acoustic kit is
+ * judged whole first - the renderer refuses it by name without the
+ * kit, which is how the need is known without restating audibility
+ * here - and only then does the shell read twelve files. An electronic
+ * song, and an acoustic one whose drums never sound, read no assets.
+ */
+export type CliStep =
+  | CliPlan
+  | {
+      readonly kind: 'needs-acoustic-kit';
+      readonly request: RenderRequest;
+      readonly project: Project;
+    };
+
+/**
+ * The fixed render rate, in hertz. A WAV export states no options yet:
+ * one rate, the default character and seed, and the default tail, so
+ * the same song renders the same file everywhere. Options arrive when
+ * a surface needs them, as a stated decision, not as flags guessed now.
+ */
+export const RENDER_SAMPLE_RATE: SampleRate = (() => {
+  const rate = parseSampleRate(48000);
+  if (E.isLeft(rate)) {
+    throw new Error('48000 was refused as a sample rate');
+  }
+  return rate.right;
+})();
+
 /** Type predicate for command names. */
 const isCommand = (value: string): value is CommandName =>
   COMMANDS.some((command) => command === value);
@@ -215,6 +285,7 @@ const EXPECTED: Readonly<Record<CommandName, string>> = {
     'exactly an input and an output file: kvadrat json-to-binary <input.json> <output.kvadrat>',
   'binary-to-json':
     'exactly an input and an output file: kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>',
+  render: 'exactly an input and an output file: kvadrat render <input> <output.wav>',
 };
 
 /** Arguments after a command, split at `--`: options before it, paths after. */
@@ -270,6 +341,10 @@ const parseCommand = (command: CommandName, rest: readonly string[]): Either<Usa
             output,
             mode: options.length === 1 ? 'lossy' : 'exact',
           });
+    case 'render':
+      return output === undefined
+        ? E.left({ kind: 'wrong-arguments', command, expected: EXPECTED[command], found: paths })
+        : E.right({ kind: 'render', input, output });
   }
 };
 
@@ -417,15 +492,183 @@ const planBinaryToJson = (
 };
 
 /**
- * A file command and the bytes it read, as a plan. Pure: the same
+ * The project a render input states, judged by content as `validate`
+ * judges it - binary by its magic, JSON otherwise - or the refusal
+ * plan, in the formats' own words, with no file written.
+ */
+const judgedProject = (
+  catalog: FactoryPresetCatalog,
+  request: RenderRequest,
+  bytes: Uint8Array,
+): Either<CliPlan, Project> => {
+  if (isBinary(bytes)) {
+    const project = decodeBinaryProject(bytes);
+    return E.isLeft(project)
+      ? E.left(refused(`${request.input}: ${renderBinaryError(project.left)} No file was written.\n`))
+      : E.right(project.right);
+  }
+  const project = parseJsonSongBytes(catalog, bytes);
+  return E.isLeft(project)
+    ? E.left(invalidSong(request.input, renderSongErrors(project.left), '; no file was written'))
+    : E.right(project.right);
+};
+
+/**
+ * A render refusal the defaults cannot state - the tail is the
+ * default and the electronic kit is always supplied - kept as a named
+ * exit 2 rather than a throw, because a shell does not crash on a song.
+ */
+const renderFailure = (request: RenderRequest, error: RenderError): CliPlan =>
+  finish(
+    2,
+    '',
+    error.kind === 'drum-kit-not-supplied'
+      ? `kvadrat: "${request.input}" sounds the ${error.kit} kit and it was not supplied; no file was written.\n`
+      : `kvadrat: "${request.input}" states a render tail of ${String(error.seconds)} seconds, which is not a length; no file was written.\n`,
+  );
+
+/** A rendered song as the one WAV file to write, encoded whole first. */
+const wavPlan = (
+  request: RenderRequest,
+  rendered: Either<RenderError, RenderedAudio>,
+): CliPlan => {
+  if (E.isLeft(rendered)) {
+    return renderFailure(request, rendered.left);
+  }
+  const encoded = encodeWavPcm16(rendered.right);
+  return E.isLeft(encoded)
+    ? finish(
+        2,
+        '',
+        `kvadrat: "${request.input}" rendered channels of ${String(encoded.left.left)} and ${String(encoded.left.right)} frames; no file was written.\n`,
+      )
+    : {
+        kind: 'write',
+        path: request.output,
+        bytes: encoded.right,
+        stdout: `${request.output}: written\n`,
+        stderr: '',
+      };
+};
+
+/**
+ * `render` before any asset is read: the song judged, then rendered
+ * with the defaults. Success is the WAV plan. The renderer refusing
+ * the acoustic kit by name is the one stated need - it refused
+ * because the drums sound, judged by the core that owns audibility -
+ * and the shell reads the samples only then.
+ */
+const planRender = (
+  catalog: FactoryPresetCatalog,
+  request: RenderRequest,
+  bytes: Uint8Array,
+): CliStep => {
+  const project = judgedProject(catalog, request, bytes);
+  if (E.isLeft(project)) {
+    return project.left;
+  }
+  const rendered = renderProject(project.right, defaultRenderOptions(RENDER_SAMPLE_RATE));
+  return E.isLeft(rendered) &&
+    rendered.left.kind === 'drum-kit-not-supplied' &&
+    rendered.left.kit === 'acoustic'
+    ? { kind: 'needs-acoustic-kit', request, project: project.right }
+    : wavPlan(request, rendered);
+};
+
+/**
+ * The render a supplied acoustic kit completes: the same defaults,
+ * the kit beside the electronic one, so the pattern, the mixer, and
+ * the master section are exactly what the first attempt judged.
+ */
+const finishRender = (
+  request: RenderRequest,
+  project: Project,
+  kit: DrumKitDefinition,
+): CliPlan => {
+  const defaults = defaultRenderOptions(RENDER_SAMPLE_RATE);
+  return wavPlan(
+    request,
+    renderProject(project, {
+      ...defaults,
+      kits: { acoustic: O.some(kit), electronic: defaults.kits.electronic },
+    }),
+  );
+};
+
+/**
+ * A directory as stated, without trailing slashes, found in one linear
+ * scan rather than by pattern: the shell's path is uncontrolled text,
+ * and a quantified pattern over it is a denial-of-service shape. A
+ * directory of slashes alone is the root and stays `/`, never empty,
+ * so refusals name where the samples were actually sought.
+ */
+const withoutTrailingSlashes = (directory: string): string => {
+  const end = directory
+    .split('')
+    .reduce((last, character, index) => (character === '/' ? last : index + 1), 0);
+  return end === 0 && directory.startsWith('/') ? '/' : directory.slice(0, end);
+};
+
+/**
+ * One file inside a directory already stripped of trailing slashes.
+ * The root keeps its one slash, so joining never doubles it.
+ */
+const inDirectory = (directory: string, fileName: string): string =>
+  directory === '/' ? `/${fileName}` : `${directory}/${fileName}`;
+
+/**
+ * The acoustic kit from the shell's directory, or every reason it is
+ * not there: each unreadable file with the system's reason, or each
+ * sample the pure assembly refused, in its words. Exit 2 territory -
+ * the checkout's fault, never the song's - and the whole list at
+ * once, so twelve missing samples are one message, not twelve runs.
+ */
+const loadAcousticKit = (
+  environment: CliEnvironment,
+): Either<string, DrumKitDefinition> => {
+  const directory = withoutTrailingSlashes(environment.acousticKitDirectory);
+  const read = ACOUSTIC_KIT_ASSETS.map((asset) => ({
+    asset,
+    path: inDirectory(directory, asset.fileName),
+    bytes: environment.files.read(inDirectory(directory, asset.fileName)),
+  }));
+  const unreadable = read.flatMap((entry) =>
+    E.isLeft(entry.bytes) ? [{ path: entry.path, reason: entry.bytes.left.reason }] : [],
+  );
+  if (unreadable.length > 0) {
+    return E.left(
+      `kvadrat: the song sounds the acoustic kit, and its samples could not be read from "${directory}"; no file was written. The twelve bundled samples stand there in a whole checkout, and a different kit is never played quietly.\n${unreadable
+        .map((entry) => `  cannot read "${entry.path}": ${entry.reason}`)
+        .join('\n')}\n`,
+    );
+  }
+  const kit = acousticKitFromBytes(
+    Object.fromEntries(
+      read.flatMap((entry) =>
+        E.isRight(entry.bytes) ? [[entry.asset.sound, entry.bytes.right]] : [],
+      ),
+    ),
+  );
+  return E.isLeft(kit)
+    ? E.left(
+        `kvadrat: the song sounds the acoustic kit, and the samples in "${directory}" were refused; no file was written.\n${kit.left
+          .map((error) => `  ${renderAcousticKitError(error)}`)
+          .join('\n')}\n`,
+      )
+    : E.right(kit.right);
+};
+
+/**
+ * A file command and the bytes it read, as a step. Pure: the same
  * catalog, request, and bytes always plan the same invocation, which is
- * what makes the shell thin enough to trust.
+ * what makes the shell thin enough to trust. The one step that is not
+ * a finished plan states the acoustic kit a sounding song needs.
  */
 export const planFileRequest = (
   catalog: FactoryPresetCatalog,
   request: FileRequest,
   bytes: Uint8Array,
-): CliPlan => {
+): CliStep => {
   switch (request.kind) {
     case 'validate':
       return planValidate(catalog, request.input, bytes);
@@ -433,7 +676,20 @@ export const planFileRequest = (
       return planJsonToBinary(catalog, request, bytes);
     case 'binary-to-json':
       return planBinaryToJson(catalog, request, bytes);
+    case 'render':
+      return planRender(catalog, request, bytes);
   }
+};
+
+/** A stated kit need met from the shell's directory, or the whole refusal. */
+const planWithKit = (
+  environment: CliEnvironment,
+  step: Extract<CliStep, { readonly kind: 'needs-acoustic-kit' }>,
+): CliPlan => {
+  const kit = loadAcousticKit(environment);
+  return E.isLeft(kit)
+    ? finish(2, '', kit.left)
+    : finishRender(step.request, step.project, kit.right);
 };
 
 /** Prints a plan's words, stdout first, and answers its code. */
@@ -454,7 +710,8 @@ const ioFailure = (output: CliOutput, error: IoError): ExitCode =>
 /**
  * Runs one invocation against injected ports. The order is the safety:
  * arguments, then input and output identity, then the read, then the
- * whole plan, then at most one write, so nothing is written for an
+ * whole plan - the kit assets read only where the plan states the
+ * need - then at most one write, so nothing is written for an
  * invocation that was never going to succeed.
  */
 export const runCli = (args: readonly string[], environment: CliEnvironment): ExitCode => {
@@ -477,14 +734,15 @@ export const runCli = (args: readonly string[], environment: CliEnvironment): Ex
       environment.output,
       2,
       '',
-      `kvadrat: "${request.input}" and "${request.output}" are the same file; a conversion never overwrites its input. State another output.\n`,
+      `kvadrat: "${request.input}" and "${request.output}" are the same file; Kvadrat never overwrites its input. State another output.\n`,
     );
   }
   const bytes = environment.files.read(request.input);
   if (E.isLeft(bytes)) {
     return ioFailure(environment.output, bytes.left);
   }
-  const plan = planFileRequest(environment.catalog, request, bytes.right);
+  const step = planFileRequest(environment.catalog, request, bytes.right);
+  const plan = step.kind === 'needs-acoustic-kit' ? planWithKit(environment, step) : step;
   if (plan.kind === 'finish') {
     return print(environment.output, plan.code, plan.stdout, plan.stderr);
   }

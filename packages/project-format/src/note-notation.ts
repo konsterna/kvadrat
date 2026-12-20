@@ -386,6 +386,33 @@ const eventStep = (
 };
 
 /**
+ * The whitespace-separated tokens of notation, by one scan: splitting
+ * text is structure, not a pattern, and uncontrolled notation never
+ * meets a quantified regular expression here. The scan walks code
+ * units, deliberately: every whitespace character is one code unit,
+ * and a token's units are reassembled in order, so no character is
+ * decomposed or altered.
+ */
+const whitespaceTokens = (text: string): readonly string[] => {
+  const scanned = Array.from({ length: text.length }, (_, index) =>
+    text.charAt(index),
+  ).reduce<{
+    readonly tokens: readonly string[];
+    readonly current: string;
+  }>(
+    (fold, character) =>
+      character.trim() === ''
+        ? {
+            tokens: fold.current === '' ? fold.tokens : [...fold.tokens, fold.current],
+            current: '',
+          }
+        : { tokens: fold.tokens, current: fold.current + character },
+    { tokens: [], current: '' },
+  );
+  return scanned.current === '' ? scanned.tokens : [...scanned.tokens, scanned.current];
+};
+
+/**
  * Parses a note clip's notation into domain notes, clip-relative ticks at
  * PPQ 480, in the order written.
  *
@@ -405,12 +432,10 @@ export const parseNoteNotation = (
   if (trimmed === '') {
     return E.left([notationError(context.path, { kind: 'empty-notation' })]);
   }
-  const syntax = trimmed
-    .split(/\s+/)
-    .reduce<SyntaxFold>(
-      (fold, token, tokenIndex) => syntaxStep(context.path, fold, token, tokenIndex),
-      { items: [], errors: [], pending: { kind: 'none' } },
-    );
+  const syntax = whitespaceTokens(trimmed).reduce<SyntaxFold>(
+    (fold, token, tokenIndex) => syntaxStep(context.path, fold, token, tokenIndex),
+    { items: [], errors: [], pending: { kind: 'none' } },
+  );
   const firstSyntaxError = syntax.errors[0];
   if (firstSyntaxError !== undefined) {
     return E.left([firstSyntaxError, ...syntax.errors.slice(1)]);

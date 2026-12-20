@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Kvadrat - an 8-track chiptune DAW in the browser.",
-  "license": "MIT",
+  "license": "MIT AND CC0-1.0",
   "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": "^24.0.0 || >=26.0.0",

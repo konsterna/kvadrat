@@ -25,18 +25,24 @@ exact, with a version 1 golden file), JSON export (exact placement
 equivalence, ADR 0014: folding, refusal listing every unrepresentable
 item, and explicit lossy export reporting every change), and the CLI
 ([docs/cli.md](docs/cli.md): `validate`, `json-to-binary`,
-`binary-to-json [--lossy]`, documented exit codes, shipping the 64
-factory presets as its catalog, so a JSON song may name a factory
-preset or define custom presets) all exist and are tested. So does
-the M2 first slice in `packages/audio-core`: the pure chip DSP (ADR
+`binary-to-json [--lossy]`, and `render` to stereo 16-bit PCM WAV at a
+fixed 48000 hertz with no options yet, documented exit codes, shipping
+the 64 factory presets as its catalog, so a JSON song may name a
+factory preset or define custom presets) all exist and are tested. So
+does the M2 sound core in `packages/audio-core`: the pure chip DSP (ADR
 0015, the adopted middle character as typed data), the offline
 renderer with mixer, send delay and reverb, and master limiter, the
 synthesized electronic drum kit, the 64 factory presets
 ([docs/factory-presets.md](docs/factory-presets.md), a draft for
-audition), and the 16-bit PCM WAV encoder. What does not exist yet:
-AudioWorklet or any browser playback, the sampled acoustic kit (a
-render that sounds it is refused by name until a shell supplies its
-decoded samples), and any editing UI. M2 is therefore not done; its
+audition), the 16-bit PCM WAV encoder and decoder, and the acoustic
+kit's twelve asset names, contract (stereo 16-bit PCM at 48000 hertz,
+audible), and pure assembly from bytes a shell supplies. The sample
+binaries are prepared and committed by the maintainer as binary assets
+separately from that code, with provenance per asset; do not claim they
+have landed in a given checkout, and no test reads them - the suite is
+synthetic on purpose, an acoustic render without them is refused by
+name, and an asset-presence test is owed with the binaries. What does
+not exist yet: AudioWorklet or any browser playback, and any editing UI. M2 is therefore not done; its
 acceptance is the demo song playing in a real browser without
 dropouts, which nothing so far establishes. Never describe planned work as existing,
 in code, docs, comments, commits, or pull requests. Check
@@ -220,6 +226,21 @@ spread higher-kinded machinery, typeclass dictionaries, or effect
 systems through the codebase. Readability for contributors and AI agents
 comes first; a plain named function beats a clever combinator chain.
 See [ADR 0005](docs/adr/0005-fp-ts-practical-subset.md).
+
+### Regular expressions are a last resort
+
+Casual pattern matching is not a parsing strategy. Prefer ready-made
+functions first (standard library string operations, URL and path
+parsers, number and date parsers), then decomposing the structure
+yourself: scanners, small parsers, split and trim operations, explicit
+character checks. A regular expression is allowed only when the pattern
+is genuinely regular, bounded, and clearer than the alternatives, with
+the reason evident where it stands. Anchored, bounded spellings of a
+format's own grammar (an identifier, a pitch name, a time signature)
+can meet that bar; trimming, splitting, path handling, and anything
+quantified over uncontrolled input do not, because a quantified pattern
+over hostile text is a denial-of-service shape as well as a readability
+one. When a pattern stays, state what bounds its input.
 
 ### Documentation comments
 

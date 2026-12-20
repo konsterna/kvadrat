@@ -58,7 +58,7 @@ const HomePage = () => (
       ))}
     </ul>
     <p className={styles['footer']}>
-      Named for the square at the core of the sound. MIT licensed.{' '}
+      Named for the square at the core of the sound. Code MIT licensed; drum recordings CC0.{' '}
       <a href="https://github.com/konsterna/kvadrat">Source and milestones on GitHub</a>
     </p>
   </main>

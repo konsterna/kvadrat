@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Pure audio DSP core for Kvadrat: no Web Audio, no DOM, no I/O.",
-  "license": "MIT",
+  "license": "MIT AND CC0-1.0",
   "exports": {
+    "./acoustic-kit": "./src/acoustic-kit.ts",
     "./drums": "./src/drums.ts",
     "./dsp-options": "./src/dsp-options.ts",
     "./factory-presets": "./src/factory-presets.ts",

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -83,6 +84,26 @@ const sameFile = (first: string, second: string): 'same-file' | 'different-files
   }
 };
 
+/**
+ * Where the acoustic kit's samples stand, resolved from the audio
+ * core package itself rather than from the working directory, so the
+ * CLI renders the same kit wherever it is run from: the package's
+ * entry point states where the package is, and the assets stand
+ * beside its sources. A package that cannot be resolved at all falls
+ * back to the checkout layout beside this file, and a directory that
+ * holds no samples is the render command's named refusal, never a
+ * startup crash for a command that needs no kit.
+ */
+const acousticKitDirectory = (): string => {
+  try {
+    return fileURLToPath(
+      new URL('../assets/acoustic-kit/', import.meta.resolve('@kvadrat/audio-core/drums')),
+    );
+  } catch {
+    return fileURLToPath(new URL('../../audio-core/assets/acoustic-kit/', import.meta.url));
+  }
+};
+
 /** The real file port. */
 const files: CliFiles = { read, write, sameFile };
 
@@ -90,6 +111,7 @@ process.exit(
   runCli(process.argv.slice(2), {
     catalog: SHIPPED_FACTORY_CATALOG,
     files,
+    acousticKitDirectory: acousticKitDirectory(),
     output: {
       writeOut: (text) => process.stdout.write(text),
       writeErr: (text) => process.stderr.write(text),

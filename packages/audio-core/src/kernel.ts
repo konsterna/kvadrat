@@ -452,3 +452,27 @@ export const pcm16WavBytes = (
   }
   return bytes;
 };
+
+/**
+ * One channel of interleaved signed 16-bit PCM as samples from -1 to
+ * 1: the decoder's per-sample loop, here in the marked kernel for the
+ * same reason the encoder's is. Signed 16-bit over 32768, so -32768
+ * is exactly -1, silence is exactly zero, and no sample leaves the
+ * range. The caller has already proved the bounds - offset, frames,
+ * and channel count inside the bytes - and the view honors the byte
+ * offset a file read may stand at.
+ */
+export const pcm16Channel = (
+  bytes: Uint8Array,
+  offset: number,
+  frames: number,
+  channels: number,
+  channel: number,
+): Float32Array => {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = new Float32Array(frames);
+  for (let i = 0; i < frames; i += 1) {
+    out[i] = view.getInt16(offset + (i * channels + channel) * 2, true) / 32768;
+  }
+  return out;
+};

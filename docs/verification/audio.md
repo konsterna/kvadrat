@@ -10,11 +10,15 @@ master limiter, the offline render, the WAV encoder, and the 64
 factory presets as data (`factory-presets.test.ts`: exactly 64, unique
 names, slot order and categories, the four example names at their
 slots, every preset built through the domain parsers; C4 states the
-CLI shipping them). Randomized checks use seed
+CLI shipping them), the WAV decoder (A8), and the acoustic kit's
+names, contract, and pure assembly from supplied bytes (A9).
+Randomized checks use seed
 `20261220`. What none of this establishes, stated first: that playback
 in a browser has no dropouts, that the tunings and the middle chip
-character sound good, or anything about the sampled acoustic kit,
-whose data a shell supplies and whose provenance is its own slice.
+character sound good, or anything about the real acoustic samples,
+which no test reads: the binaries are committed by the maintainer
+separately, their provenance is recorded with them, and A9 states
+exactly what synthetic bytes do and do not prove.
 Those are listened to and measured separately; tests pin bounds,
 timing, and identity, not taste or an audio thread.
 
@@ -112,6 +116,64 @@ that want chunks beyond the canonical header
 
 **Where:** `render.test.ts`
 
+
+
+### A8
+
+The WAV decoder plays exactly what it states and refuses the rest by
+name: stereo and mono 16-bit PCM decode with -32768 exactly -1 and
+silence exactly zero, unknown chunks are skipped by length wherever
+they stand (odd sizes and their pad included), extra `fmt ` bytes are
+a writer's business, and bytes standing at an offset in a larger
+buffer - what a file read gives - decode the same. Every refusal is
+stated as data with its counts: too short, not RIFF, not WAVE, an
+invalid or truncated RIFF, a truncated chunk header or chunk, more
+chunks than the stated limit, a duplicated or missing `fmt ` or
+`data`, a short `fmt `, a format code that is not PCM (float and
+extensible included), a channel count that is not one or two, an
+illegal rate, a bit depth that is not 16, an inconsistent block align,
+and a partial frame, each rendered as a sentence naming the fix.
+Arbitrary bytes never throw, and neither do near-miss files - a true
+header over arbitrary chunks, which is where bounds bugs live - and
+anything accepted is finite, inside -1 to 1, and channel-equal.
+Encoding then decoding returns the stated frames within two 16-bit
+steps at three rates, the encoder's 32767 scale and the decoder's
+32768 stated rather than hidden. Limits: the fixture bytes are built
+chunk by chunk from the RIFF layout, not by the production encoder,
+so the examples do not share its bug, but no third-party WAV file is
+in the suite; the fuzz generators sample hostile structure, they do
+not enumerate it; float, 24-bit, and extensible files are refused,
+not decoded, and widening the parser owes its own propositions
+
+**Method:** Examples, fuzz property (500 runs), round-trip property
+(200 runs), seed `20261220`
+
+**Where:** `packages/audio-core/tests/wav-decode.test.ts`, synthetic
+bytes from `wav-fixtures.ts`
+
+### A9
+
+The acoustic kit is data and a pure assembly: exactly the twelve
+sounds in layout order, one `.wav` file named for each, and twelve
+stereo 48000-hertz samples assemble into the kit type the renderer
+already took, so a song that sounds the kit renders bounded,
+deterministic, and resampled at another rate, and is still refused by
+name where nobody supplied it. Every refusal is listed at once and
+names the file to fix: a missing sound, undecodable bytes with the
+decoder's own error inside, a wrong rate with both rates stated, mono,
+empty, and all silence. Limits, stated plainly because they are the
+point: **no bundled binary is read here or anywhere in the suite.**
+The samples are synthetic bursts, so this establishes the decoder,
+the contract, and the wiring, and nothing about the real assets -
+not their presence, not their provenance, not how they sound. The
+binaries are committed by the maintainer separately; their contract
+is judged at every render that sounds them, an asset-presence test is
+owed once they are in the repository (obligations), and a conditional
+test that passes by skipping was refused on purpose
+
+**Method:** Examples, exhaustive over the twelve sounds
+
+**Where:** `packages/audio-core/tests/acoustic-kit.test.ts`
 
 Performance, measured rather than claimed: on the development VM a
 deliberately dense 130-second render (1533 chip notes three voices

@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 
+import { ACOUSTIC_KIT_ASSETS } from '@kvadrat/audio-core/acoustic-kit';
+import { parseSampleRate } from '@kvadrat/audio-core/dsp-options';
+import { decodeWavPcm16, encodeWavPcm16 } from '@kvadrat/audio-core/wav';
 import { parseTick } from '@kvadrat/domain/primitives';
 import { createEmptyProject, createProject } from '@kvadrat/domain/project';
 import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
@@ -64,6 +67,7 @@ const worldOf = (
   options: {
     readonly catalog?: FactoryPresetCatalog;
     readonly unwritable?: readonly string[];
+    readonly acousticKitDirectory?: string;
   } = {},
 ): World => {
   const files = new Map(Object.entries(initial));
@@ -90,6 +94,7 @@ const worldOf = (
         normalize(first) === normalize(second) ? 'same-file' : 'different-files',
     },
     output: { writeOut: (text) => out.push(text), writeErr: (text) => err.push(text) },
+    acousticKitDirectory: options.acousticKitDirectory ?? 'assets/acoustic-kit',
   });
   return {
     files,
@@ -379,5 +384,230 @@ describe('json-to-binary and binary-to-json', () => {
     const world = worldOf({ 'song.json': HAND_WRITTEN, 'song.kvadrat': bytesOf('earlier') });
     expect(world.run(['json-to-binary', 'song.json', 'song.kvadrat']).code).toBe(0);
     expect(world.run(['validate', 'song.kvadrat']).code).toBe(0);
+  });
+});
+
+/**
+ * A two-bar song that sounds its drums, small enough to render in a
+ * test: four seconds at 120 BPM, plus the render's two-second tail.
+ * The kit is stated, so a test can state the other one by name.
+ */
+const RENDER_SONG = `{
+  "format": "kvadrat",
+  "version": 1,
+  "title": "Render Test",
+  "tempo": 120,
+  "drumKit": "acoustic",
+  "tracks": [
+    { "id": "lead", "preset": "square-lead", "role": "lead" },
+    { "id": "drums", "role": "drums" }
+  ],
+  "clips": {
+    "melody": { "bars": 1, "notes": "C5 4n E5 G5 E5" },
+    "drums-a": {
+      "bars": 1,
+      "steps": {
+        "kick": "x.....x.x.....x.",
+        "snare": "....x.......x...",
+        "hat": "x.x.x.x.x.x.x.x>",
+        "crash": "x..............."
+      }
+    }
+  },
+  "sections": [
+    { "name": "main", "bars": 2, "clips": { "lead": "melody", "drums": "drums-a" } }
+  ]
+}`;
+
+/**
+ * One synthetic kit sample at a stated rate: a short decaying burst,
+ * stereo. The suite never reads the bundled binaries, so it is green
+ * in a checkout they have not landed in, and what they sound like is
+ * an audition rather than a test.
+ */
+const syntheticSample = (hertz: number): Uint8Array =>
+  rightOf(
+    encodeWavPcm16({
+      sampleRate: rightOf(parseSampleRate(hertz)),
+      left: Float32Array.from({ length: 4800 }, (_, index) =>
+        (index % 2 === 0 ? 1 : -1) * 0.7 * Math.exp(-index / 600),
+      ),
+      right: Float32Array.from({ length: 4800 }, (_, index) =>
+        (index % 2 === 0 ? 1 : -1) * 0.35 * Math.exp(-index / 600),
+      ),
+    }),
+  );
+
+/** All twelve synthetic assets where the in-memory shell states they stand. */
+const syntheticAssets = (): Readonly<Record<string, Uint8Array>> =>
+  Object.fromEntries(
+    ACOUSTIC_KIT_ASSETS.map((asset) => [
+      `assets/acoustic-kit/${asset.fileName}`,
+      syntheticSample(48000),
+    ]),
+  );
+
+/** The largest absolute sample of a written WAV, decoded by the pure core. */
+const wavPeak = (bytes: Uint8Array): number => {
+  const decoded = rightOf(decodeWavPcm16(bytes));
+  if (decoded.channels.kind !== 'stereo') {
+    throw new Error('A render is stereo');
+  }
+  return decoded.channels.left.reduce(
+    (largest, sample) => Math.max(largest, Math.abs(sample)),
+    0,
+  );
+};
+
+describe('render', () => {
+  it('renders an electronic JSON song to 48 kHz WAV, reading no assets at all', () => {
+    const electronic = RENDER_SONG.replace('"acoustic"', '"electronic"');
+    const world = worldOf({ 'song.json': bytesOf(electronic) });
+    const result = world.run(['render', 'song.json', 'song.wav']);
+    expect(result).toEqual({ code: 0, out: 'song.wav: written\n', err: '' });
+    const wav = world.files.get('song.wav');
+    if (wav === undefined) {
+      throw new Error('The WAV stands');
+    }
+    // Two bars of 4/4 at 120 BPM are four seconds; the default tail
+    // is two more. Six seconds at 48000, four bytes a stereo frame,
+    // and the canonical 44-byte header.
+    expect(wav.length).toBe(44 + 6 * 48000 * 4);
+    expect(rightOf(decodeWavPcm16(wav)).sampleRate).toBe(48000);
+    expect(wavPeak(wav)).toBeGreaterThan(0.05);
+    expect(wavPeak(wav)).toBeLessThanOrEqual(1);
+  });
+
+  it('renders an acoustic song from the supplied assets, and it is not the electronic file', () => {
+    const world = worldOf({ 'song.json': bytesOf(RENDER_SONG), ...syntheticAssets() });
+    expect(world.run(['render', 'song.json', 'acoustic.wav']).code).toBe(0);
+    const electronic = worldOf({
+      'song.json': bytesOf(RENDER_SONG.replace('"acoustic"', '"electronic"')),
+    });
+    expect(electronic.run(['render', 'song.json', 'electronic.wav']).code).toBe(0);
+    const acoustic = world.files.get('acoustic.wav');
+    const synthesized = electronic.files.get('electronic.wav');
+    if (acoustic === undefined || synthesized === undefined) {
+      throw new Error('Both WAVs stand');
+    }
+    expect(acoustic.length).toBe(synthesized.length);
+    // Byte by byte, not a deep equality over two million-element arrays:
+    // that comparison alone could time the test out under coverage.
+    expect(acoustic.some((byte, index) => byte !== synthesized[index])).toBe(true);
+    expect(wavPeak(acoustic)).toBeGreaterThan(0.05);
+  });
+
+  it('judges the input by content: a binary project renders whatever it is called', () => {
+    const binary = rightOf(
+      encodeBinaryProject(rightOf(parseJsonSongBytes(SHIPPED_FACTORY_CATALOG, bytesOf(RENDER_SONG)))),
+    );
+    const world = worldOf({ 'song.json': binary, ...syntheticAssets() });
+    expect(world.run(['render', 'song.json', 'song.wav']).code).toBe(0);
+    expect(world.files.get('song.wav')?.length).toBe(44 + 6 * 48000 * 4);
+  });
+
+  it('needs no assets for an acoustic project whose drums never sound', () => {
+    const empty = rightOf(encodeBinaryProject(rightOf(createEmptyProject('Empty'))));
+    const world = worldOf({ 'empty.kvadrat': empty });
+    expect(world.run(['render', 'empty.kvadrat', 'empty.wav']).code).toBe(0);
+    const wav = world.files.get('empty.wav');
+    if (wav === undefined) {
+      throw new Error('The WAV stands');
+    }
+    expect(wavPeak(wav)).toBe(0);
+  });
+
+  it('names every missing asset at once, exit 2, and writes no file', () => {
+    const earlier = bytesOf('earlier');
+    const world = worldOf({ 'song.json': bytesOf(RENDER_SONG), 'song.wav': earlier });
+    const result = world.run(['render', 'song.json', 'song.wav']);
+    expect(result.code).toBe(2);
+    expect(result.out).toBe('');
+    expect(result.err).toContain('acoustic kit');
+    ACOUSTIC_KIT_ASSETS.forEach((asset) => {
+      expect(result.err, asset.fileName).toContain(asset.fileName);
+    });
+    expect(result.err).toContain('no file was written');
+    expect(world.files.get('song.wav')).toBe(earlier);
+  });
+
+  it('refuses a broken asset by name and reason, exit 2, no file', () => {
+    const world = worldOf({
+      'song.json': bytesOf(RENDER_SONG),
+      ...syntheticAssets(),
+      'assets/acoustic-kit/kick.wav': syntheticSample(44100),
+      'assets/acoustic-kit/ride.wav': bytesOf('not a wav at all'),
+    });
+    const result = world.run(['render', 'song.json', 'song.wav']);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('kick.wav');
+    expect(result.err).toContain('44100');
+    expect(result.err).toContain('ride.wav');
+    expect(world.files.has('song.wav')).toBe(false);
+  });
+
+  it('states the asset directory as the shell gives it, trailing slash or not', () => {
+    const world = worldOf(
+      { 'song.json': bytesOf(RENDER_SONG), ...syntheticAssets() },
+      { acousticKitDirectory: 'assets/acoustic-kit///' },
+    );
+    expect(world.run(['render', 'song.json', 'song.wav']).code).toBe(0);
+    const rootAssets = Object.fromEntries(
+      ACOUSTIC_KIT_ASSETS.map((asset) => [`/${asset.fileName}`, syntheticSample(48000)]),
+    );
+    const root = worldOf(
+      { 'song.json': bytesOf(RENDER_SONG), ...rootAssets },
+      { acousticKitDirectory: '///' },
+    );
+    expect(root.run(['render', 'song.json', 'song.wav']).code).toBe(0);
+    const missing = worldOf(
+      { 'song.json': bytesOf(RENDER_SONG) },
+      { acousticKitDirectory: '/' },
+    );
+    const refusal = missing.run(['render', 'song.json', 'song.wav']);
+    expect(refusal.code).toBe(2);
+    expect(refusal.err).toContain('could not be read from "/"');
+    expect(refusal.err).toContain('cannot read "/kick.wav"');
+  });
+
+  it('an invalid song is exit 1 and a corrupt binary is exit 1, neither writes', () => {
+    const broken = RENDER_SONG.replace('"lead": "melody"', '"lead": "melodi"');
+    const world = worldOf({ 'song.json': bytesOf(broken), ...syntheticAssets() });
+    const invalid = world.run(['render', 'song.json', 'song.wav']);
+    expect(invalid.code).toBe(1);
+    expect(invalid.err).toContain('unknown clip "melodi"');
+    expect(world.files.has('song.wav')).toBe(false);
+    const corrupt = Uint8Array.from(handWrittenBinary());
+    corrupt[corrupt.length - 20] = (corrupt[corrupt.length - 20] ?? 0) ^ 0xff;
+    const other = worldOf({ 'song.kvadrat': corrupt });
+    expect(other.run(['render', 'song.kvadrat', 'song.wav']).code).toBe(1);
+    expect(other.files.has('song.wav')).toBe(false);
+  });
+
+  it('never overwrites its input, takes exactly two files, and states no options', () => {
+    const world = worldOf({ 'song.json': bytesOf(RENDER_SONG) });
+    expect(world.run(['render', 'song.json', './song.json']).code).toBe(2);
+    expect(world.run(['render', 'song.json']).err).toContain('render takes exactly');
+    expect(world.run(['render', '--lossy', 'song.json', 'song.wav']).err).toContain(
+      'unknown option "--lossy" for render',
+    );
+    expect(world.run(['render', '--rate', '44100', 'song.json', 'song.wav']).code).toBe(2);
+    expect(rightOf(parseCliRequest(['render', 'a.json', 'a.wav']))).toEqual({
+      kind: 'render',
+      input: 'a.json',
+      output: 'a.wav',
+    });
+  });
+
+  it('a failed write is exit 2, and the usage states the command', () => {
+    const world = worldOf(
+      { 'song.json': bytesOf(RENDER_SONG.replace('"acoustic"', '"electronic"')) },
+      { unwritable: ['song.wav'] },
+    );
+    const result = world.run(['render', 'song.json', 'song.wav']);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('cannot write "song.wav"');
+    expect(world.run(['--help']).out).toContain('kvadrat render <input> <output.wav>');
+    expect(world.run(['--help']).out).toContain('48000');
   });
 });

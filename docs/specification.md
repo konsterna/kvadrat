@@ -4,10 +4,13 @@ Status: planned product, adopted 2026-12-19. **M1 is implemented and
 done when CI is green on it, on the M0 repository foundation and a
 minimal static landing page. The domain model, the JSON import parser,
 the binary project format, JSON export, and the CLI exist and are
-tested, and the M2 first slice exists beside them: the pure DSP core,
-the offline renderer, the synthesized electronic drum kit, and the 64
-factory presets. No AudioWorklet or browser playback, no sampled
-acoustic kit, and no editing UI exist yet, so M2 is not done.** This
+tested, and the M2 sound core exists beside them: the pure DSP core,
+the offline renderer, the synthesized electronic drum kit, the 64
+factory presets, WAV encoding and decoding, the acoustic kit's
+contract and assembly, and a CLI `render` command. The acoustic
+sample binaries are committed by the maintainer separately from the
+code that reads them and are not claimed here. No AudioWorklet or
+browser playback and no editing UI exist yet, so M2 is not done.** This
 specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
 Where a detail is not yet
@@ -176,11 +179,18 @@ specific artist or song.
   [ADR 0009](adr/0009-two-drum-kits-identical-layout.md).
 - The selected kit is stored in binary and JSON.
 - Bundled samples are CC0 in principle, provenance and license recorded
-  individually. The exact sample source is an M2 decision and is not
-  claimed here. The sampled acoustic kit does not exist yet: the
-  renderer takes a kit as supplied data and refuses by name a project
-  that sounds a kit nobody supplied, which is the acoustic kit's state
-  today.
+  individually. The kit's code exists: twelve files in
+  `packages/audio-core/assets/acoustic-kit`, one stereo 16-bit PCM WAV
+  at 48000 hertz per sound, named for the sound, with the names, the
+  contract, and the pure assembly in the audio core and file reading in
+  each shell. The binaries are prepared and committed by the maintainer
+  as binary assets separately, and their source and provenance are
+  recorded with them, not claimed here. A checkout without them refuses
+  an acoustic render naming every missing file; a sample at the wrong
+  rate, mono, empty, silent, or undecodable is refused by name rather
+  than repaired quietly. No test reads the real binaries yet, so the
+  suite proves the contract and the wiring with synthetic bytes and
+  nothing about the samples themselves.
 - The electronic kit is analog drum machine style synthesis, twelve
   sounds as recipe data: a pitch-enveloped sine kick with a beater
   click, a shell-and-noise snare, a clap of repeated noise bursts,
@@ -188,7 +198,8 @@ specific artist or song.
   and a shaker. Drum noise is seeded white noise, not the chip LFSR,
   which chip tracks keep. A kit sound is a recipe or decoded sample
   data behind one type, so the sampled kit slots in without the
-  renderer or the pattern knowing; decoding files is shell work.
+  renderer or the pattern knowing; reading files is shell work, and the
+  WAV bytes parse in the pure core beside the encoder.
 - v2.0.0 adds user-imported samples embedded in the binary project and a
   kit editor, with a tested format migration.
 
@@ -290,15 +301,18 @@ explicit lossy export, ADR 0014), and so does the CLI below.
 
 ### CLI
 
-`kvadrat validate`, `kvadrat json-to-binary`, and
-`kvadrat binary-to-json [--lossy]`, as a thin shell over the pure
+`kvadrat validate`, `kvadrat json-to-binary`,
+`kvadrat binary-to-json [--lossy]`, and `kvadrat render`, as a thin
+shell over the pure
 packages, with documented exit codes and errors on stderr. Headless
 validation is what makes the AI loop below practical. It exists as of
 M1 and is specified in [cli.md](cli.md): files are the output, no file
 is written on refusal, a conversion never overwrites its input, loss is
 explicit and reported whole, and since the M2 first slice the factory
 catalog it ships is the 64 factory presets, so a JSON song may name
-one or define custom presets.
+one or define custom presets. `render` judges JSON or binary by
+content and writes WAV at a fixed 48000 hertz with no options yet,
+reading the acoustic samples only where a song sounds them.
 
 ### WAV
 
@@ -308,7 +322,11 @@ with the limiter applied and a stated tail - two seconds by default,
 for delays, reverb, and the last cymbal, or none for the song exactly -
 and encodes 16-bit PCM with the canonical header. Exact frame counts
 and sample consistency with the offline render are tested
-([verification/audio.md](verification/audio.md), A7).
+([verification/audio.md](verification/audio.md), A7), the decoder that
+reads kit samples is A8, and the CLI surface a user can reach today is
+`kvadrat render` ([cli.md](cli.md), C5): fixed 48000 hertz, default
+character, seed, and tail, no options yet. The page has no WAV surface
+until it has playback and editing.
 
 ## 9. The AI composition loop
 
@@ -365,7 +383,14 @@ uncommitted.
   pinned by full SHA, exact dependency versions with a 7-day minimum
   release age.
 - **Licensing.** MIT code, CC0 assets in principle, provenance recorded
-  per asset, original demo content.
+  per asset, original demo content. The acoustic kit recordings are
+  CC0-1.0 (Virtuosity Drums and VCSL), not MIT, with the manifest in
+  `packages/audio-core/assets/acoustic-kit/README.md`. CC0 requires no
+  credit, but the v1.0.0 page still carries an about or credits
+  surface naming the code license, the sample sources and their CC0
+  dedication, and the modifications, so users of the static build -
+  who may never see the repository - can check what they may do with
+  the sounds in their own music.
 
 ## 11. Acceptance for v1.0.0
 

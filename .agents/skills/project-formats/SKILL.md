@@ -37,6 +37,10 @@ of internal structures.
 - Limits are explicit and enforced before allocation: file size, chunk
   count and length, note and clip counts, string lengths, nesting. A
   hostile or truncated file must fail fast, not hang or exhaust memory.
+- Regular expressions are a last resort (AGENTS.md): scanners, split
+  and trim operations, and explicit character checks first. A pattern
+  stays only for a genuinely regular, bounded spelling of the format's
+  own grammar, never quantified over uncontrolled input.
 
 ## Binary format
 
@@ -126,7 +130,7 @@ of internal structures.
   that validates, converts, and loads back identically.
 - CLI behavior thinly: exit codes, stderr messages, no partial output
   file left behind on failure. The CLI exists
-  ([docs/cli.md](../../../docs/cli.md), propositions C1 to C4): files are
+  ([docs/cli.md](../../../docs/cli.md), propositions C1 to C5): files are
   the output, refusal writes nothing, the input is never the output,
   `--lossy` is explicit and reported on stderr, and the shipped factory
   catalog is the 64 factory presets since the M2 first slice. A format
