@@ -2,15 +2,15 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import { notationError } from '../src/json-errors.js';
+import { notationError } from '../src/json-errors.ts';
 import {
   NOTATION_DURATIONS,
   parseChordSymbol,
   parseKeyName,
   parsePitchName,
   parseTimeSignatureString,
-} from '../src/musical-names.js';
-import { rightOf } from './notation-fixtures.js';
+} from '../src/musical-names.ts';
+import { rightOf } from './notation-fixtures.ts';
 
 describe('parseTimeSignatureString', () => {
   it('accepts every meter the formula allows, extremes included', () => {

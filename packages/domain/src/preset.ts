@@ -3,9 +3,9 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { DomainError } from './errors.js';
-import type { Identifier, Pan, Percent } from './primitives.js';
-import { isPan, isPercent } from './primitives.js';
+import type { DomainError } from './errors.ts';
+import type { Identifier, Pan, Percent } from './primitives.ts';
+import { isPan, isPercent } from './primitives.ts';
 
 /**
  * A pulse duty cycle in percent. Only the four chip duty cycles exist;

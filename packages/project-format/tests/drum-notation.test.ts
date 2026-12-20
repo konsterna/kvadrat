@@ -1,10 +1,10 @@
 import * as E from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
-import type { DrumLaneContext } from '../src/drum-notation.js';
-import { drumStepsPerBar, parseDrumLane } from '../src/drum-notation.js';
-import { notationError } from '../src/json-errors.js';
-import { barsOf, rightOf } from './notation-fixtures.js';
+import type { DrumLaneContext } from '../src/drum-notation.ts';
+import { drumStepsPerBar, parseDrumLane } from '../src/drum-notation.ts';
+import { notationError } from '../src/json-errors.ts';
+import { barsOf, rightOf } from './notation-fixtures.ts';
 
 const FOUR_FOUR = { numerator: 4, denominator: 4 } as const;
 

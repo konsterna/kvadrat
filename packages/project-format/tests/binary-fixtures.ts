@@ -18,8 +18,8 @@ import { createEmptyProject, createProject, PRESET_SLOT_COUNT } from '@kvadrat/d
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as O from 'fp-ts/lib/Option.js';
 
-import { crc32 } from '../src/binary-bytes.js';
-import { rightOf } from './notation-fixtures.js';
+import { crc32 } from '../src/binary-bytes.ts';
+import { rightOf } from './notation-fixtures.ts';
 
 /**
  * Fixtures for the binary format tests: a rich project that states

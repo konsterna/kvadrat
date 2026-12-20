@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, and AudioWorklet browser playback and any editing UI do not exist yet, so M2 is not done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and any editing UI and the built-in demo song do not exist yet, so M2 is not done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
@@ -33,16 +33,18 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 
 In progress. The pure core, the kit contract, and the CLI render
 surface exist and are tested headlessly
-(verification A1 to A9, C4, and C5); the sample binaries, browser
-playback, and the demo song are what remain, and acceptance has not been
-met or claimed.
+(verification A1 to A13, C4, and C5, the ADR 0016 block engine
+included), and the worklet shell plays the example song on the page
+(ADR 0017, A14); the sample binaries in a given checkout, the demo
+song, and real-hardware listening are what remain, and acceptance has
+not been met or claimed.
 
-- Chip DSP as pure functions: pulse with 12.5/25/50/75% duty, stepped triangle, LFSR noise, 4-bit volume quantization, in the adopted middle character (ADR 0015), with character as typed render data and one default. **Done in the pure core. Played through an AudioWorklet: not yet** — no browser playback exists, and whether the worklet pre-renders or renders live blocks is an open decision for that slice.
+- Chip DSP as pure functions: pulse with 12.5/25/50/75% duty, stepped triangle, LFSR noise, 4-bit volume quantization, in the adopted middle character (ADR 0015), with character as typed render data and one default. **Done in the pure core, and played through an AudioWorklet** — live blocks ([ADR 0016](adr/0016-audioworklet-block-engine.md): one block kernel for playback and export, sample-exact at any block size, no `SharedArrayBuffer`, edits at a block boundary) and the shell around them ([ADR 0017](adr/0017-audioworklet-shell-and-esbuild-prebundle.md)), verified in headless Chromium (A14), not yet listened to on real hardware.
 - 64 built-in factory presets in 256 editable slots ([factory-presets.md](factory-presets.md)), a draft for audition: names and slot order meant to last, numbers expected to move once heard. The CLI ships them as its catalog. A preset defines waveform, volume/pitch/duty envelopes, arpeggio, and vibrato. Open: the version 1 preset has no noise-mode field, so long or short LFSR mode is render-wide character for now; a per-preset mode is a format decision, not a field quietly added.
 - Two built-in drum kits on one of the eight tracks, selectable per project, 12 sounds each with the same sound layout, so switching kits never changes the pattern. **The synthesized electronic kit exists, and so does the sampled acoustic kit's code**: twelve asset names in `packages/audio-core/assets/acoustic-kit`, a strict contract (stereo 16-bit PCM at 48000 hertz, audible), a pure WAV decoder and assembly, and shells that read the files. The binaries are prepared and committed by the maintainer separately, provenance recorded per asset with them, and are not claimed here; no test reads them, a checkout without them refuses an acoustic render by name rather than playing a different kit quietly, and an asset-presence test lands with the binaries.
 - Mixer: volume, pan, mute, solo. Send delay and reverb; master limiter. Done in the offline renderer.
-- Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests, and `kvadrat render` exposes it headlessly at a fixed 48000 hertz with no options yet. No UI exposes it, and "matches what playback sounds like" cannot be checked until playback exists.
-- Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests. **Not met**: there is no browser playback, no demo song, and nothing has been measured on an audio thread.
+- Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests, and `kvadrat render` exposes it headlessly at a fixed 48000 hertz with no options yet. No UI exposes it; it is the same engine playback will run, sample-exact in tests (A10), and the browser plays that engine live (A14).
+- Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests. **Not met**: the page plays the example song in headless Chromium with a measured non-silent output (A14), but there is no built-in demo song yet, and audible sound, dropouts under load, latency, and Safari are unchecked on real hardware.
 
 ### M3 — Editing UI
 

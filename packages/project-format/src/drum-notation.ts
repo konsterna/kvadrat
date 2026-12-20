@@ -7,8 +7,8 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { ErrorPath, NotationError, ParseResult } from './json-errors.js';
-import { indexPath, notationError, resultOrErrors, sequenceResults } from './json-errors.js';
+import type { ErrorPath, NotationError, ParseResult } from './json-errors.ts';
+import { indexPath, notationError, resultOrErrors, sequenceResults } from './json-errors.ts';
 
 /**
  * What one drum lane is judged against: where it is, the song meter, the

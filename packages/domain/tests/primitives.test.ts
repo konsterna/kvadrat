@@ -3,7 +3,7 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { DomainError } from '../src/errors.js';
+import type { DomainError } from '../src/errors.ts';
 import {
   addDuration,
   parseBarCount,
@@ -20,7 +20,7 @@ import {
   parseVelocity,
   PPQ,
   ZERO_TICK,
-} from '../src/primitives.js';
+} from '../src/primitives.ts';
 
 /**
  * Unwraps a value a test has already established is valid, failing the

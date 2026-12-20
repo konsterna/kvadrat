@@ -8,12 +8,12 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import { decodeBinaryProject } from '../src/binary-decode.js';
-import { encodeBinaryProject } from '../src/binary-encode.js';
-import type { BinaryError } from '../src/binary-errors.js';
-import { renderBinaryEncodeError, renderBinaryError } from '../src/binary-errors.js';
-import { MAX_BINARY_BYTES, MAX_NOTES_PER_CLIP } from '../src/binary-format.js';
-import { parseJsonSongBytes } from '../src/json-song.js';
+import { decodeBinaryProject } from '../src/binary-decode.ts';
+import { encodeBinaryProject } from '../src/binary-encode.ts';
+import type { BinaryError } from '../src/binary-errors.ts';
+import { renderBinaryEncodeError, renderBinaryError } from '../src/binary-errors.ts';
+import { MAX_BINARY_BYTES, MAX_NOTES_PER_CLIP } from '../src/binary-format.ts';
+import { parseJsonSongBytes } from '../src/json-song.ts';
 import {
   barsCountOf,
   chunkBytes,
@@ -29,9 +29,9 @@ import {
   tickOf,
   withChunkInserted,
   withChunkReplaced,
-} from './binary-fixtures.js';
-import { rightOf } from './notation-fixtures.js';
-import { fixtureBytes, TEST_CATALOG } from './song-fixtures.js';
+} from './binary-fixtures.ts';
+import { rightOf } from './notation-fixtures.ts';
+import { fixtureBytes, TEST_CATALOG } from './song-fixtures.ts';
 
 /**
  * The binary project format of `docs/binary-format.md`, by example:

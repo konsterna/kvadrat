@@ -7,8 +7,8 @@ import { pipe } from 'fp-ts/lib/function.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { ErrorPath, NotationError, ParseResult } from './json-errors.js';
-import { notationError } from './json-errors.js';
+import type { ErrorPath, NotationError, ParseResult } from './json-errors.ts';
+import { notationError } from './json-errors.ts';
 
 /**
  * The semitone of each natural letter, C as 0.

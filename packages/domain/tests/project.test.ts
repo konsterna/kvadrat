@@ -3,8 +3,8 @@ import * as O from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { ProjectData, Section } from '../src/project.js';
-import { createEmptyProject, createProject, MAX_PLACEMENTS } from '../src/project.js';
+import type { ProjectData, Section } from '../src/project.ts';
+import { createEmptyProject, createProject, MAX_PLACEMENTS } from '../src/project.ts';
 import {
   aMinor,
   drumClip,
@@ -17,7 +17,7 @@ import {
   sectionOf,
   trackIndex,
   unwrap,
-} from './project-fixtures.js';
+} from './project-fixtures.ts';
 
 /** The empty project with one section replaced, plus optional clips. */
 const withSection = (section: Section, clips: ProjectData['clips'] = []): ProjectData => ({

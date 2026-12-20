@@ -2,14 +2,14 @@ import type { DomainError } from '@kvadrat/domain/errors';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { FormatVersionError } from './format-version.js';
+import type { FormatVersionError } from './format-version.ts';
 import type {
   ErrorLayer,
   ErrorPath,
   LocatedError,
   NotationErrorDetail,
-} from './json-errors.js';
-import { renderLocatedError, renderNotationErrorDetail } from './json-errors.js';
+} from './json-errors.ts';
+import { renderLocatedError, renderNotationErrorDetail } from './json-errors.ts';
 
 /**
  * The kinds of value JSON has, named for error messages. A wrong type is

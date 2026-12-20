@@ -2,9 +2,9 @@ import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { DomainError } from './errors.js';
-import type { DurationTicks, Pitch, Swing, Tick } from './primitives.js';
-import { isDurationTicks, isTick, PPQ } from './primitives.js';
+import type { DomainError } from './errors.ts';
+import type { DurationTicks, Pitch, Swing, Tick } from './primitives.ts';
+import { isDurationTicks, isTick, PPQ } from './primitives.ts';
 
 /**
  * The beat unit of a meter: a half, quarter, or eighth note. The

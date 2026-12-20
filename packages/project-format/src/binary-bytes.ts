@@ -4,8 +4,8 @@ import { pipe } from 'fp-ts/lib/function.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { BinaryError } from './binary-errors.js';
-import { MAX_STRING_BYTES } from './binary-format.js';
+import type { BinaryError } from './binary-errors.ts';
+import { MAX_STRING_BYTES } from './binary-format.ts';
 
 /**
  * The byte layer of `docs/binary-format.md`: CRC-32, WTF-8 strings,

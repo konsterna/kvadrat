@@ -3,8 +3,8 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import type { DomainError } from '../src/errors.js';
-import type { ChordQuality, ChordSlot, KeyMode } from '../src/music.js';
+import type { DomainError } from '../src/errors.ts';
+import type { ChordQuality, ChordSlot, KeyMode } from '../src/music.ts';
 import {
   barTicks,
   barsToTicks,
@@ -14,9 +14,9 @@ import {
   parseTimeSignature,
   pitchClassOf,
   swingDelayTicks,
-} from '../src/music.js';
-import type { DelayDivision } from '../src/preset.js';
-import { DUTY_CYCLES, parseDutyCycle, parseVolumeEnvelope } from '../src/preset.js';
+} from '../src/music.ts';
+import type { DelayDivision } from '../src/preset.ts';
+import { DUTY_CYCLES, parseDutyCycle, parseVolumeEnvelope } from '../src/preset.ts';
 import {
   parseBarCount,
   parseBarNumber,
@@ -30,11 +30,11 @@ import {
   parseTick,
   parseVelocity,
   PPQ,
-} from '../src/primitives.js';
-import { createProject } from '../src/project.js';
-import { parseTrackIndex, TRACK_COUNT } from '../src/track-index.js';
-import { drumClip, emptyData, sectionOf, unwrap } from './project-fixtures.js';
-import { LEGAL_METERS } from './verification-support.js';
+} from '../src/primitives.ts';
+import { createProject } from '../src/project.ts';
+import { parseTrackIndex, TRACK_COUNT } from '../src/track-index.ts';
+import { drumClip, emptyData, sectionOf, unwrap } from './project-fixtures.ts';
+import { LEGAL_METERS } from './verification-support.ts';
 
 /**
  * Exhaustive verification, `docs/verification.md` propositions E1 to

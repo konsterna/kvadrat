@@ -2,7 +2,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { parseTrackIndex, TRACK_COUNT } from '../src/track-index.js';
+import { parseTrackIndex, TRACK_COUNT } from '../src/track-index.ts';
 
 describe('parseTrackIndex', () => {
   it('accepts every index of the eight tracks', async () => {

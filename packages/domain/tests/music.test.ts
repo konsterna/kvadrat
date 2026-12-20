@@ -4,8 +4,8 @@ import * as O from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { DomainError } from '../src/errors.js';
-import type { ChordSlot, Key } from '../src/music.js';
+import type { DomainError } from '../src/errors.ts';
+import type { ChordSlot, Key } from '../src/music.ts';
 import {
   barTicks,
   barsToTicks,
@@ -16,8 +16,8 @@ import {
   parseTimeSignature,
   pitchClassOf,
   swingDelayTicks,
-} from '../src/music.js';
-import { parsePitch, parseSwing } from '../src/primitives.js';
+} from '../src/music.ts';
+import { parsePitch, parseSwing } from '../src/primitives.ts';
 
 /**
  * Unwraps a value a test has already established is valid, failing the

@@ -40,13 +40,13 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import { parseFormatVersion } from './format-version.js';
-import type { ErrorPath, ParseResult } from './json-errors.js';
-import { fieldPath, indexPath, namedIndexPath, sequenceResults } from './json-errors.js';
-import { isRecord } from './json-syntax.js';
-import { parseKeyName, parseTimeSignatureString } from './musical-names.js';
-import type { SongError } from './song-errors.js';
-import { jsonTypeName, semanticError, structuralError } from './song-errors.js';
+import { parseFormatVersion } from './format-version.ts';
+import type { ErrorPath, ParseResult } from './json-errors.ts';
+import { fieldPath, indexPath, namedIndexPath, sequenceResults } from './json-errors.ts';
+import { isRecord } from './json-syntax.ts';
+import { parseKeyName, parseTimeSignatureString } from './musical-names.ts';
+import type { SongError } from './song-errors.ts';
+import { jsonTypeName, semanticError, structuralError } from './song-errors.ts';
 
 /**
  * A structural parse: the strict value, or every independent error found.

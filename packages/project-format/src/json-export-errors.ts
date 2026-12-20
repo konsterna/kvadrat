@@ -1,7 +1,7 @@
 import type { DrumSound } from '@kvadrat/domain/music';
 
-import type { ErrorPath } from './json-errors.js';
-import { describeDurationTicks } from './json-errors.js';
+import type { ErrorPath } from './json-errors.ts';
+import { describeDurationTicks } from './json-errors.ts';
 
 /**
  * Every way a project can hold something JSON version 1 cannot say, one

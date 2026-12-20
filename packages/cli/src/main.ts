@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 
-import type { CliFiles, IoError } from './cli.js';
-import { runCli, SHIPPED_FACTORY_CATALOG } from './cli.js';
+import type { CliFiles, IoError } from './cli.ts';
+import { runCli, SHIPPED_FACTORY_CATALOG } from './cli.ts';
 
 /**
  * Process entry point: the imperative shell around {@link runCli}.

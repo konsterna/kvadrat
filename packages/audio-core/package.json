@@ -9,11 +9,15 @@
     "./acoustic-kit": "./src/acoustic-kit.ts",
     "./drums": "./src/drums.ts",
     "./dsp-options": "./src/dsp-options.ts",
+    "./engine": "./src/engine.ts",
     "./factory-presets": "./src/factory-presets.ts",
     "./oscillator": "./src/oscillator.ts",
+    "./plan": "./src/plan.ts",
+    "./protocol": "./src/protocol.ts",
     "./render": "./src/render.ts",
     "./sample": "./src/sample.ts",
     "./timing": "./src/timing.ts",
+    "./transport": "./src/transport.ts",
     "./wav": "./src/wav.ts"
   },
   "dependencies": {

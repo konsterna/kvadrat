@@ -23,6 +23,8 @@ to say so.
 | [0013](0013-binary-layout-versioning-and-strings.md) | Binary layout, required reader version, and WTF-8 strings | Accepted | 2026-12-20 |
 | [0014](0014-json-export-exact-placement-equivalence.md) | JSON export representability is exact placement equivalence | Accepted | 2026-12-20 |
 | [0015](0015-marked-dsp-kernel-and-middle-chip-character.md) | One marked DSP kernel, and the middle chip character | Accepted | 2026-12-20 |
+| [0016](0016-audioworklet-block-engine.md) | A block engine for the AudioWorklet, one kernel for playback and export | Accepted | 2026-12-20 |
+| [0017](0017-audioworklet-shell-and-esbuild-prebundle.md) | The AudioWorklet shell, its one class, and an esbuild pre-bundle | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

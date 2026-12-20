@@ -1,7 +1,7 @@
 import * as E from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
-import type { NotationErrorDetail } from '../src/json-errors.js';
+import type { NotationErrorDetail } from '../src/json-errors.ts';
 import {
   describeDurationTicks,
   fieldPath,
@@ -11,7 +11,7 @@ import {
   renderNotationError,
   renderNotationErrors,
   sequenceResults,
-} from '../src/json-errors.js';
+} from '../src/json-errors.ts';
 
 const FOUR_FOUR = { numerator: 4, denominator: 4 } as const;
 

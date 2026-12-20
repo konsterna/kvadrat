@@ -2,7 +2,7 @@ import * as O from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { crc32, decodeWtf8, encodeWtf8 } from '../src/binary-bytes.js';
+import { crc32, decodeWtf8, encodeWtf8 } from '../src/binary-bytes.ts';
 
 /**
  * The byte-level primitives of `docs/binary-format.md`: CRC-32 against

@@ -18,8 +18,8 @@ import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 
-import type { SampleRate } from '../src/dsp-options.js';
-import { parseSampleRate } from '../src/dsp-options.js';
+import type { SampleRate } from '../src/dsp-options.ts';
+import { parseSampleRate } from '../src/dsp-options.ts';
 
 /** Unwraps a fixture value already established valid, failing loudly. */
 export const unwrap = <T>(either: Either<unknown, T>): T => {

@@ -1,8 +1,8 @@
 import * as O from 'fp-ts/lib/Option.js';
 
-import type { TimeSignature } from '../src/music.js';
-import { barTicks, beatTicks, parseTimeSignature } from '../src/music.js';
-import type { Placement, Project } from '../src/project.js';
+import type { TimeSignature } from '../src/music.ts';
+import { barTicks, beatTicks, parseTimeSignature } from '../src/music.ts';
+import type { Placement, Project } from '../src/project.ts';
 import {
   resolveChords,
   resolveTimeline,
@@ -10,8 +10,8 @@ import {
   songBars,
   songTicks,
   timelineEventStart,
-} from '../src/timeline.js';
-import { unwrap } from './project-fixtures.js';
+} from '../src/timeline.ts';
+import { unwrap } from './project-fixtures.ts';
 
 /**
  * Shared machinery for the verification tests: the propositions of

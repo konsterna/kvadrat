@@ -5,10 +5,15 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build"
+    "prepare:web": "node ../../scripts/prepare-web.mts",
+    "dev": "pnpm prepare:web && next dev",
+    "build": "pnpm prepare:web && next build"
   },
   "dependencies": {
+    "@kvadrat/audio-core": "workspace:*",
+    "@kvadrat/domain": "workspace:*",
+    "@kvadrat/project-format": "workspace:*",
+    "fp-ts": "2.16.11",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

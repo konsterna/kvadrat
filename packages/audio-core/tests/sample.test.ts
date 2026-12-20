@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { clampSample } from '../src/sample.js';
+import { clampSample } from '../src/sample.ts';
 
 describe('clampSample', () => {
   it('keeps samples already inside the range unchanged', async () => {

@@ -1,0 +1,100 @@
+.panel {
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 0.35rem solid var(--red);
+  padding: 1.1rem 1.25rem;
+  margin: 0 0 2.5rem;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.lamp {
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+  flex: none;
+}
+
+.lamp[data-on="true"] {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.songTitle {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.counter {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 1.9rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--cream);
+}
+
+.meta {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.buttons {
+  margin-left: auto;
+  display: flex;
+  gap: 0.6rem;
+}
+
+.play,
+.stop {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.65rem 1.4rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+
+.play {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--cream);
+}
+
+.stop {
+  background: var(--panel-raised);
+  color: var(--cream);
+}
+
+.play:disabled,
+.stop:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.play:focus-visible,
+.stop:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 3px;
+}
+
+.error {
+  margin: 0;
+  color: var(--red);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}

@@ -2,10 +2,10 @@ import * as fc from 'fast-check';
 import * as E from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
-import type { WavDecodeError } from '../src/wav.js';
-import { decodeWavPcm16, encodeWavPcm16, renderWavDecodeError } from '../src/wav.js';
-import { rateOf, unwrap } from './audio-fixtures.js';
-import { fmtChunk, fmtDefaults, pcm16Data, riffFile, wavChunk, wavFile } from './wav-fixtures.js';
+import type { WavDecodeError } from '../src/wav.ts';
+import { decodeWavPcm16, encodeWavPcm16, renderWavDecodeError } from '../src/wav.ts';
+import { rateOf, unwrap } from './audio-fixtures.ts';
+import { fmtChunk, fmtDefaults, pcm16Data, riffFile, wavChunk, wavFile } from './wav-fixtures.ts';
 
 /** The refusal a test states must happen, or a loud failure. */
 const refusalOf = (bytes: Uint8Array): WavDecodeError => {

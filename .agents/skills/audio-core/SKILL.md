@@ -19,9 +19,12 @@ acceptable.
   rendering a project or a block to samples. No Web Audio, no DOM, no
   React, no clock, no file I/O. Sample rate, block size, and any seed
   are arguments.
-- The AudioWorklet is a thin shell in `apps/web`: it receives an
-  immutable render plan or project snapshot and transport messages, calls
-  the pure core, and writes the output buffers the browser gives it. No
+- The AudioWorklet is a thin shell in `apps/web` (ADR 0017): the
+  pure engine and its typed protocol exist (ADR 0016, `plan.ts`,
+  `transport.ts`, `engine.ts`, `protocol.ts` in the core). The shell
+  holds an engine, applies `WorkletCommand` messages between quanta,
+  and hands the browser's own output buffers to `renderEngineBlock` -
+  the block size is the buffers' length, never an assumed 128. No
   domain rules and no DSP decisions in the worklet.
 - The engine lives outside React. React sends commands and reads coarse
   state (playing or stopped, current section). The playhead and other
@@ -66,8 +69,11 @@ acceptable.
   accumulating rounded increments.
 - Clip and scene launching is quantized to the bar. A launch requested
   late applies at the next boundary; it never tears a bar or glitches.
-- Edits during playback apply as a new immutable snapshot at a defined
-  boundary. Define and test what happens to sounding notes.
+- Edits during playback apply as a new immutable plan at the next
+  block boundary (ADR 0016): sounding voices finish under the snapshot
+  they started under, events behind the playhead never retrigger, and
+  the tests in `engine.test.ts` pin it. Do not re-decide this in a
+  shell.
 - Swing is a timing rule in the core, shared by playback, export, and
   any display that shows effective positions.
 - Placement boundaries are already decided in the domain

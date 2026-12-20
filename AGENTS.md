@@ -41,10 +41,18 @@ binaries are prepared and committed by the maintainer as binary assets
 separately from that code, with provenance per asset; do not claim they
 have landed in a given checkout, and no test reads them - the suite is
 synthetic on purpose, an acoustic render without them is refused by
-name, and an asset-presence test is owed with the binaries. What does
-not exist yet: AudioWorklet or any browser playback, and any editing UI. M2 is therefore not done; its
+name, and an asset-presence test is owed with the binaries. The block engine a worklet will drive also exists in the core
+(ADR 0016): a project compiled to an immutable plan, a pure transport,
+one block kernel sample-exact at any block size and shared with the
+offline render, and the typed message protocol, and the AudioWorklet
+shell around it (ADR 0017): a tested worklet core, the one processor
+class the platform requires, an esbuild pre-bundle, and a page that
+plays the JSON example song with play, stop, and a counter, verified
+in headless Chromium (verification A14). What does not exist yet: any
+editing UI, and the built-in demo song. M2 is therefore not done; its
 acceptance is the demo song playing in a real browser without
-dropouts, which nothing so far establishes. Never describe planned work as existing,
+dropouts, which headless checks do not establish - audible sound,
+dropouts under load, latency, and Safari are unchecked. Never describe planned work as existing,
 in code, docs, comments, commits, or pull requests. Check
 [docs/MILESTONES.md](docs/MILESTONES.md) for what milestone is current
 and [docs/specification.md](docs/specification.md) for planned scope

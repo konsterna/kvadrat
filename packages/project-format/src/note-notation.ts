@@ -7,9 +7,9 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { ErrorPath, NotationError, ParseResult } from './json-errors.js';
-import { notationError, resultOrErrors } from './json-errors.js';
-import { durationSpellingOf, spelledPitch } from './musical-names.js';
+import type { ErrorPath, NotationError, ParseResult } from './json-errors.ts';
+import { notationError, resultOrErrors } from './json-errors.ts';
+import { durationSpellingOf, spelledPitch } from './musical-names.ts';
 
 /**
  * What a note clip's notation is judged against: where it is, the song

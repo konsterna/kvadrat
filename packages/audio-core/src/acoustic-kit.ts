@@ -3,12 +3,12 @@ import type { DrumSound } from '@kvadrat/domain/music';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 
-import type { SampleRate } from './dsp-options.js';
-import { parseSampleRate } from './dsp-options.js';
-import type { DrumKitDefinition, DrumSoundSource } from './drums.js';
-import { drumKitFrom } from './drums.js';
-import type { WavDecodeError } from './wav.js';
-import { decodeWavPcm16, renderWavDecodeError } from './wav.js';
+import type { SampleRate } from './dsp-options.ts';
+import { parseSampleRate } from './dsp-options.ts';
+import type { DrumKitDefinition, DrumSoundSource } from './drums.ts';
+import { drumKitFrom } from './drums.ts';
+import type { WavDecodeError } from './wav.ts';
+import { decodeWavPcm16, renderWavDecodeError } from './wav.ts';
 
 /**
  * The sampled acoustic kit as data and a pure assembly: which files a

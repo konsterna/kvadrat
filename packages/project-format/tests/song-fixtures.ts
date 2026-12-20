@@ -5,12 +5,12 @@ import { parseIdentifier } from '@kvadrat/domain/primitives';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 
-import type { FactoryPresetCatalog } from '../src/factory-catalog.js';
-import { createFactoryPresetCatalog } from '../src/factory-catalog.js';
-import type { ParseResult } from '../src/json-errors.js';
-import type { SongError } from '../src/song-errors.js';
-import { renderSongErrors } from '../src/song-errors.js';
-import { rightOf } from './notation-fixtures.js';
+import type { FactoryPresetCatalog } from '../src/factory-catalog.ts';
+import { createFactoryPresetCatalog } from '../src/factory-catalog.ts';
+import type { ParseResult } from '../src/json-errors.ts';
+import type { SongError } from '../src/song-errors.ts';
+import { renderSongErrors } from '../src/song-errors.ts';
+import { rightOf } from './notation-fixtures.ts';
 
 /**
  * One plain preset of a stated name, for catalogs a test injects. The 64

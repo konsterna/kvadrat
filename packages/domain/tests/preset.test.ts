@@ -2,7 +2,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import type { Preset, PresetSlotState } from '../src/preset.js';
+import type { Preset, PresetSlotState } from '../src/preset.ts';
 import {
   defaultEffects,
   defaultMixer,
@@ -13,8 +13,8 @@ import {
   parsePitchEnvelope,
   parseVibrato,
   parseVolumeEnvelope,
-} from '../src/preset.js';
-import { parseIdentifier } from '../src/primitives.js';
+} from '../src/preset.ts';
+import { parseIdentifier } from '../src/primitives.ts';
 
 describe('parseDutyCycle', () => {
   it('accepts only the four pulse duty cycles', () => {
