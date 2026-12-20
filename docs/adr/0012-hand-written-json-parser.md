@@ -109,3 +109,51 @@ imports to the same project.
   Fuzzing establishes that the parser does not throw or hang, not that it
   accepts exactly the right documents; the fixtures and the generated
   arrangement oracle speak to that.
+
+## Note, 2026-12-20: the scanner is hand-written now
+
+The syntax layer as first written did not live up to this ADR or to
+the repository's regular expression rule. Its tokens came from one
+pattern, `TOKEN_PATTERN`, quantified over the whole uncontrolled
+document, which AGENTS.md refuses as a parsing strategy, and the
+claim above that a hostile file stays linear was false for it: on
+unterminated escaped quotes it rescanned from every quote and was
+quadratic, measured outside the suite at 2.7 seconds for 64 KiB.
+
+The tokenizer is now a hand-written scanner in the same module. It
+reads whitespace, strings, numbers, literals, and punctuation by
+explicit character checks, hands the grammar each token as it proves
+it rather than listing tokens first, and stops lexing and judging at
+the first error. Stated exactly, the fold still traverses the code
+units the document was split into, returning the scanner unchanged
+for each one behind the error, so an early error in a large file is
+cheap per character rather than free. The decision above otherwise
+stands unchanged: the scanner judges the grammar, duplicate keys,
+and nesting depth and names offsets itself, and the engine's
+`JSON.parse` still builds the value of a document already proven.
+The linear claim holds from this change for the scan itself, not
+before it: one pass over the document, no input rescanned, and a
+container stack bounded at 64. Two honest edges beside it: duplicate
+keys are judged by sorting a closed object's keys, linearithmic in
+that object's key count rather than linear, and the chunked list
+those keys accumulate in copies its list of chunks each time a chunk
+fills, which is quadratic in the chunk count with a small constant
+(one chunk per 64 keys), not in the document the way the pattern
+was. Inside the 4 MiB bound neither is the denial-of-service shape
+the pattern was, and neither is claimed away here. Measured outside the
+suite on a shared virtual machine, the escaped-quote file is about
+190 milliseconds at 4 MiB; a single long string or run of whitespace
+is slower than one native match was (about 130 to 260 milliseconds
+at 4 MiB), and realistic and token-dense documents are faster. No
+timing is asserted in the suite.
+
+Behavior did not change with the mechanism. Characterization tables
+read off the old tokenizer before it was replaced keep its exact
+offsets, expectations, and found text, and properties judge the
+scanner against the engine in both directions the contract allows
+(docs/verification/json.md, J3 and J7). One preserved behavior is
+named there rather than smoothed over: a literal control character
+in a string is refused over the whole Unicode control category, DEL
+and the C1 range included, stricter than JSON, and whether to relax
+that to JSON is a decision still pending, not one this replacement
+made quietly.

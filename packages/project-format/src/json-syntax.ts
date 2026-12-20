@@ -22,46 +22,16 @@ export const MAX_JSON_DEPTH = 64;
 
 /**
  * One lexical piece of JSON: a bracket or separator, a string, a number,
- * a literal, or a character no JSON token starts with. `raw` is the text
- * as written and `offset` its first character, which is what an error
- * names.
+ * a literal, or text no JSON token can be read from. `raw` is the text
+ * as written and `offset` its first character, in UTF-16 code units of
+ * the decoded document, which is what an error names. Tokens are handed
+ * to the grammar as the scanner proves them, never listed.
  */
 type Token = {
   readonly kind: 'punctuation' | 'string' | 'scalar' | 'invalid';
   readonly raw: string;
   readonly offset: number;
 };
-
-// Whitespace, then a whole string (escapes included, control characters
-// refused), a number as JSON spells one, a literal, punctuation, and
-// finally any single character, so nothing is ever skipped silently.
-const TOKEN_PATTERN =
-  /[ \t\n\r]+|"(?:[^"\\\p{Cc}]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null|[{}[\]:,]|./gsu;
-
-/**
- * The tokens of a document, whitespace dropped. Tokenizing in one pass
- * with the engine's regular expression keeps a 4 MiB file linear, where
- * character recursion would also risk the call stack.
- */
-const tokenize = (text: string): readonly Token[] =>
-  [...text.matchAll(TOKEN_PATTERN)].flatMap((match) => {
-    const raw = match[0];
-    const first = raw.charAt(0);
-    if (first === ' ' || first === '\t' || first === '\n' || first === '\r') {
-      return [];
-    }
-    const kind =
-      first === '"'
-        ? raw.length > 1 && raw.endsWith('"')
-          ? 'string'
-          : 'invalid'
-        : '{}[]:,'.includes(first)
-          ? 'punctuation'
-          : /^(?:-?[0-9]|true|false|null)/.test(raw)
-            ? 'scalar'
-            : 'invalid';
-    return [{ kind, raw, offset: match.index }];
-  });
 
 /**
  * A list built in chunks, so appending to a long one copies a chunk and
@@ -260,7 +230,7 @@ const scalarStep = (scan: Scan, token: Token): Scan => {
     if (token.kind !== 'string') {
       return unexpected(scan, 'an object key', token);
     }
-    // The tokenizer has already proven the string; the engine decodes its
+    // The scanner has already proven the string; the engine decodes its
     // escapes, so a key spelled with \u escapes duplicates its plain twin.
     const key: unknown = JSON.parse(token.raw);
     return replaceTop(scan, {
@@ -356,6 +326,380 @@ const scanStep = (scan: Scan, token: Token): Scan => {
 };
 
 /**
+ * Where the scanner stands in the text: between tokens, or inside one
+ * token whose start is remembered because its raw text, or its error,
+ * is named from there. A number is two states on purpose. `number` is
+ * already a whole JSON number, whatever follows; `number-suffix` has
+ * read a point, an exponent letter, or an exponent sign that no digit
+ * has proven yet, and `proven` is where the number before it ended, so
+ * `1e+` is the value `1` and then an unexpected `e`, never one bad
+ * number. A literal remembers how much of its one word has matched.
+ */
+type Lexing =
+  | { readonly kind: 'between' }
+  | { readonly kind: 'string'; readonly start: number; readonly part: 'text' | 'escape' }
+  | { readonly kind: 'unicode-escape'; readonly start: number; readonly digits: number }
+  | { readonly kind: 'minus'; readonly start: number }
+  | {
+      readonly kind: 'number';
+      readonly start: number;
+      readonly part: 'zero' | 'digits' | 'fraction' | 'exponent-digits';
+    }
+  | {
+      readonly kind: 'number-suffix';
+      readonly start: number;
+      readonly proven: number;
+      readonly part: 'point' | 'exponent' | 'exponent-sign';
+    }
+  | {
+      readonly kind: 'literal';
+      readonly start: number;
+      readonly word: 'true' | 'false' | 'null';
+      readonly matched: number;
+    };
+
+/**
+ * The scanner so far: the token being read, and the grammar every proven
+ * token has already been judged by.
+ */
+type Lexer = { readonly lexing: Lexing; readonly scan: Scan };
+
+/**
+ * Between tokens, the one state with nothing to remember.
+ */
+const BETWEEN: Lexing = { kind: 'between' };
+
+/**
+ * A proven token judged by the grammar, and the scanner between tokens
+ * again.
+ */
+const emit = (lexer: Lexer, token: Token): Lexer => ({
+  lexing: BETWEEN,
+  scan: scanStep(lexer.scan, token),
+});
+
+/**
+ * Text no JSON token can be read from, judged where it stands. The
+ * grammar always answers an invalid token with its one error, so the
+ * scanner reads nothing after one.
+ */
+const invalidToken = (lexer: Lexer, raw: string, offset: number): Lexer =>
+  emit(lexer, { kind: 'invalid', raw, offset });
+
+/**
+ * Whether a character is a decimal digit, the only digits JSON has.
+ */
+const isDigit = (character: string): boolean => character >= '0' && character <= '9';
+
+/**
+ * Whether a character is a hexadecimal digit, either case, as a unicode
+ * escape states one.
+ */
+const isHexDigit = (character: string): boolean =>
+  isDigit(character) ||
+  (character >= 'a' && character <= 'f') ||
+  (character >= 'A' && character <= 'F');
+
+/**
+ * Whether a character is a Unicode control character: U+0000 to U+001F,
+ * DEL, and the C1 range to U+009F. A string may hold none of them
+ * literally, which is stricter than JSON and the engine, both of which
+ * refuse only the first range; it is the behavior this layer has always
+ * had, kept on purpose, and the escaped spelling is accepted.
+ */
+const isControl = (character: string): boolean => {
+  const code = character.charCodeAt(0);
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+};
+
+/**
+ * The whole character at an offset, a surrogate pair together, so an
+ * error finds an astral character and never half of one. The text was
+ * decoded fatally, so a pair is the only way a high surrogate occurs;
+ * the low half is checked anyway rather than assumed.
+ */
+const characterAt = (text: string, offset: number, character: string): string => {
+  const code = character.charCodeAt(0);
+  const next = text.charCodeAt(offset + 1);
+  return code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
+    ? text.slice(offset, offset + 2)
+    : character;
+};
+
+/**
+ * A number begun by a digit: a bare zero is whole already, and any other
+ * digit may be followed by more.
+ */
+const numberBegun = (start: number, digit: string): Lexing => ({
+  kind: 'number',
+  start,
+  part: digit === '0' ? 'zero' : 'digits',
+});
+
+/**
+ * One character between tokens: whitespace dropped, punctuation judged
+ * at once, a string, number, or literal begun, and anything else invalid
+ * where it stands, so nothing is ever skipped silently. Whitespace is
+ * the four characters JSON names, never what a host language trims.
+ */
+const betweenStep = (text: string, lexer: Lexer, character: string, offset: number): Lexer => {
+  if (character === ' ' || character === '\t' || character === '\n' || character === '\r') {
+    return lexer;
+  }
+  if ('{}[]:,'.includes(character)) {
+    return emit(lexer, { kind: 'punctuation', raw: character, offset });
+  }
+  if (character === '"') {
+    return { ...lexer, lexing: { kind: 'string', start: offset, part: 'text' } };
+  }
+  if (character === '-') {
+    return { ...lexer, lexing: { kind: 'minus', start: offset } };
+  }
+  if (isDigit(character)) {
+    return { ...lexer, lexing: numberBegun(offset, character) };
+  }
+  if (character === 't' || character === 'f' || character === 'n') {
+    const word = character === 't' ? 'true' : character === 'f' ? 'false' : 'null';
+    return { ...lexer, lexing: { kind: 'literal', start: offset, word, matched: 1 } };
+  }
+  return invalidToken(lexer, characterAt(text, offset, character), offset);
+};
+
+/**
+ * One character of a string. Any fault inside one, a literal control
+ * character, an escape JSON does not have, a unicode escape short of
+ * four hexadecimal digits, is the opening quote invalid at its own
+ * offset: the string as written is no token, and naming where it began
+ * is what this layer has always done. Nothing is rescanned from inside
+ * it, so a file of escaped quotes costs one pass, where looking for the
+ * next token inside a refused string would cost one pass per quote.
+ */
+const stringStep = (
+  text: string,
+  lexer: Lexer,
+  lexing: Extract<Lexing, { readonly kind: 'string' | 'unicode-escape' }>,
+  character: string,
+  offset: number,
+): Lexer => {
+  if (lexing.kind === 'unicode-escape') {
+    if (!isHexDigit(character)) {
+      return invalidToken(lexer, '"', lexing.start);
+    }
+    return {
+      ...lexer,
+      lexing:
+        lexing.digits <= 1
+          ? { kind: 'string', start: lexing.start, part: 'text' }
+          : { ...lexing, digits: lexing.digits - 1 },
+    };
+  }
+  if (lexing.part === 'escape') {
+    if (character === 'u') {
+      return { ...lexer, lexing: { kind: 'unicode-escape', start: lexing.start, digits: 4 } };
+    }
+    return '"\\/bfnrt'.includes(character)
+      ? { ...lexer, lexing: { ...lexing, part: 'text' } }
+      : invalidToken(lexer, '"', lexing.start);
+  }
+  if (character === '"') {
+    return emit(lexer, {
+      kind: 'string',
+      raw: text.slice(lexing.start, offset + 1),
+      offset: lexing.start,
+    });
+  }
+  if (character === '\\') {
+    return { ...lexer, lexing: { ...lexing, part: 'escape' } };
+  }
+  return isControl(character) ? invalidToken(lexer, '"', lexing.start) : lexer;
+};
+
+/**
+ * A whole number judged, and the character that ended it read again
+ * between tokens, because it was never part of the number: `01` is two
+ * numbers, and `1true` a number and a literal.
+ */
+const numberEnded = (
+  text: string,
+  lexer: Lexer,
+  start: number,
+  character: string,
+  offset: number,
+): Lexer => {
+  const ended = emit(lexer, { kind: 'scalar', raw: text.slice(start, offset), offset: start });
+  return O.isSome(ended.scan.error) ? ended : betweenStep(text, ended, character, offset);
+};
+
+/**
+ * One character against a whole number: a digit, point, or exponent that
+ * continues it, or the character that ends it. A bare zero takes no
+ * further digit, a fraction no second point, and exponent digits no
+ * second exponent; each of those ends the number instead.
+ */
+const numberStep = (
+  text: string,
+  lexer: Lexer,
+  lexing: Extract<Lexing, { readonly kind: 'number' }>,
+  character: string,
+  offset: number,
+): Lexer => {
+  if (isDigit(character) && lexing.part !== 'zero') {
+    return lexer;
+  }
+  if (character === '.' && (lexing.part === 'zero' || lexing.part === 'digits')) {
+    return {
+      ...lexer,
+      lexing: { kind: 'number-suffix', start: lexing.start, proven: offset, part: 'point' },
+    };
+  }
+  if ((character === 'e' || character === 'E') && lexing.part !== 'exponent-digits') {
+    return {
+      ...lexer,
+      lexing: { kind: 'number-suffix', start: lexing.start, proven: offset, part: 'exponent' },
+    };
+  }
+  return numberEnded(text, lexer, lexing.start, character, offset);
+};
+
+/**
+ * An unproven suffix refused: the number before it judged as the value
+ * it always was, then the point or exponent letter invalid where it
+ * stands. The characters after that letter are never read, because the
+ * invalid token is the file's one error.
+ */
+const suffixRefused = (
+  text: string,
+  lexer: Lexer,
+  lexing: Extract<Lexing, { readonly kind: 'number-suffix' }>,
+): Lexer =>
+  invalidToken(
+    emit(lexer, {
+      kind: 'scalar',
+      raw: text.slice(lexing.start, lexing.proven),
+      offset: lexing.start,
+    }),
+    text.charAt(lexing.proven),
+    lexing.proven,
+  );
+
+/**
+ * One character against a point, an exponent letter, or an exponent sign
+ * no digit has proven yet. A digit proves the suffix and the number is
+ * whole again; an exponent may still take its sign; anything else
+ * refuses the suffix alone.
+ */
+const suffixStep = (
+  text: string,
+  lexer: Lexer,
+  lexing: Extract<Lexing, { readonly kind: 'number-suffix' }>,
+  character: string,
+): Lexer => {
+  if (isDigit(character)) {
+    return {
+      ...lexer,
+      lexing: {
+        kind: 'number',
+        start: lexing.start,
+        part: lexing.part === 'point' ? 'fraction' : 'exponent-digits',
+      },
+    };
+  }
+  if (lexing.part === 'exponent' && (character === '+' || character === '-')) {
+    return { ...lexer, lexing: { ...lexing, part: 'exponent-sign' } };
+  }
+  return suffixRefused(text, lexer, lexing);
+};
+
+/**
+ * One character of a document, by where the scanner stands, or nothing
+ * once an error stands: after the file's one error the rest cannot be
+ * located honestly, so it is not read at all, which is also what keeps
+ * a hostile file behind an early error cheap. A minus no digit follows
+ * and a literal that stops matching are each their first character
+ * invalid, the only token either could be read as.
+ */
+const lexStep = (text: string, lexer: Lexer, character: string, offset: number): Lexer => {
+  if (O.isSome(lexer.scan.error)) {
+    return lexer;
+  }
+  const lexing = lexer.lexing;
+  switch (lexing.kind) {
+    case 'between':
+      return betweenStep(text, lexer, character, offset);
+    case 'string':
+    case 'unicode-escape':
+      return stringStep(text, lexer, lexing, character, offset);
+    case 'minus':
+      return isDigit(character)
+        ? { ...lexer, lexing: numberBegun(lexing.start, character) }
+        : invalidToken(lexer, '-', lexing.start);
+    case 'number':
+      return numberStep(text, lexer, lexing, character, offset);
+    case 'number-suffix':
+      return suffixStep(text, lexer, lexing, character);
+    case 'literal': {
+      if (character !== lexing.word.charAt(lexing.matched)) {
+        return invalidToken(lexer, lexing.word.charAt(0), lexing.start);
+      }
+      return lexing.matched + 1 === lexing.word.length
+        ? emit(lexer, { kind: 'scalar', raw: lexing.word, offset: lexing.start })
+        : { ...lexer, lexing: { ...lexing, matched: lexing.matched + 1 } };
+    }
+  }
+};
+
+/**
+ * The scan a document ends with: a token the end of the input cut short
+ * judged as what it is, a whole number as its value, an unproven suffix
+ * refused alone, and a string, minus, or literal as its first character
+ * invalid, exactly as a following character would have judged each.
+ */
+const lexFinish = (text: string, lexer: Lexer): Scan => {
+  if (O.isSome(lexer.scan.error)) {
+    return lexer.scan;
+  }
+  const lexing = lexer.lexing;
+  switch (lexing.kind) {
+    case 'between':
+      return lexer.scan;
+    case 'string':
+    case 'unicode-escape':
+      return invalidToken(lexer, '"', lexing.start).scan;
+    case 'minus':
+      return invalidToken(lexer, '-', lexing.start).scan;
+    case 'number':
+      return emit(lexer, { kind: 'scalar', raw: text.slice(lexing.start), offset: lexing.start })
+        .scan;
+    case 'number-suffix':
+      return suffixRefused(text, lexer, lexing).scan;
+    case 'literal':
+      return invalidToken(lexer, lexing.word.charAt(0), lexing.start).scan;
+  }
+};
+
+/**
+ * A document scanned and judged in one fold over its code units, so an
+ * offset is the fold's own index. One pass, no token list, no recursion
+ * and no stack to exhaust however many tokens or brackets a 4 MiB file
+ * holds, and a character that changes nothing, string text, a further
+ * digit, whitespace, or anything behind the one error, returns the
+ * scanner as it stood. Hand-written rather than one quantified pattern
+ * over uncontrolled input, which `AGENTS.md` refuses as a parsing
+ * strategy: each state above says what it has proven, and no input is
+ * ever rescanned.
+ */
+const scanDocument = (text: string): Scan =>
+  lexFinish(
+    text,
+    text
+      .split('')
+      .reduce<Lexer>((lexer, character, offset) => lexStep(text, lexer, character, offset), {
+        lexing: BETWEEN,
+        scan: { stack: [], complete: 'awaiting', error: O.none },
+      }),
+  );
+
+/**
  * The error a scan ends with, absent for one complete value. Running out
  * of input inside a container names what that container still expected.
  */
@@ -393,8 +737,8 @@ export const isRecord = (value: unknown): value is Readonly<Record<string, unkno
  * duplicated key and its error text differs by engine; the value itself
  * is then built by `JSON.parse`, which is the fast and exact reader of a
  * document already proven. A UTF-8 byte order mark is accepted and
- * dropped, as editors write one. Offsets count characters of the decoded
- * text after that mark.
+ * dropped, as editors write one. Offsets count UTF-16 code units of the
+ * decoded text after that mark.
  *
  * Nothing here knows what a song is: a proven object goes to the
  * structural layer, and every failure is one syntax error, because after
@@ -423,11 +767,7 @@ export const parseJsonDocument = (
     return E.left([syntaxError('document', { kind: 'invalid-utf8' })]);
   }
   const text = decoded.value;
-  const scan = tokenize(text).reduce<Scan>(scanStep, {
-    stack: [],
-    complete: 'awaiting',
-    error: O.none,
-  });
+  const scan = scanDocument(text);
   const error = scanError(scan, text.length);
   if (O.isSome(error)) {
     return E.left([error.value]);

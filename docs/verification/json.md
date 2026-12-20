@@ -4,16 +4,17 @@ Overview and methods: [verification README](README.md).
 
 The JSON import parser exists: notation, syntax, structural and semantic
 layers, and expansion to placements, and so does the binary encoder and
-decoder and JSON export. The notation and JSON checks
-below use seed `20261219` and the binary checks `20261220`; the run
-counts are the ones in the tests. None of the fuzz checks asserts a
+decoder and JSON export. The notation and JSON checks below mostly use
+seed `20261219`, with `20261220` stated where a proposition uses it
+(F5, J11); the run counts are the ones in the tests. None of the fuzz checks asserts a
 per-input time or allocation bound: completing inside the ordinary suite
 is the only timing evidence, and "never throws" says nothing by itself
 about accepting exactly the right documents.
 
 ## Notation
 
-All in `packages/project-format/tests/notation-properties.test.ts`.
+F1 to F4 in `packages/project-format/tests/notation-properties.test.ts`;
+F5 in `packages/project-format/tests/note-notation-differential.test.ts`.
 
 ### F1
 
@@ -72,6 +73,42 @@ the one stated direction, not every illegal length
 **Where:** `notation-properties.test.ts`, "generated valid notation"
 
 
+### F5
+
+The pitched token — a chord of pitch names joined by `+`, with an
+optional `!` velocity — is decomposed structurally in production and
+agrees, exact notes and exact errors included, with the grammar stated
+a second time in the test: the retired pitched-token pattern, kept
+there and only there as a differential oracle over tokens bounded to
+128 code units, with its own pitch table and velocity spelling. A
+generated valid chord (one to eight distinct in-range spellings, a
+velocity of 1 to 127 or none) sounds exactly its pitches, velocity,
+and bar; grammar-shaped tokens past the valid edge (up to twelve
+pitches, duplicates, out-of-range pitches, and bad velocities,
+together as readily as alone), tokens with one to three edits from the
+notation alphabet and its near misses (a music sharp sign, fullwidth
+characters, a non-ASCII digit, a combining mark, an astral character),
+and arbitrary short tokens all agree with the oracle. The generators
+are judged in the test: single and eight-pitch chords, sharps and
+flats, stated and unstated velocities, each stated error kind, and
+the count and velocity errors together really occurred. Stated cases beside them
+refuse every listed near miss as that one invalid token, keep a
+velocity as written however many digits it states, and read long
+tokens by structure (5,000 pitches, 10,000 letters, 10,000 velocity
+digits) with the same exact errors. Limits: the harness is one token
+followed by `1n` in one bar of 4/4, so durations, ties, and bar
+arithmetic are F1 to F4 and the examples, not this differential; the
+oracle borrows production's duration spellings for the tokens that
+are durations, so only the pitched grammar is stated independently;
+arbitrary tokens have whitespace removed and stay short; and the long
+tokens never meet the bounded oracle, so they are stated cases, not
+differential ones. No timing is asserted
+
+**Method:** Differential property, 200 + 300 + 300 + 300 runs, seed
+`20261220`, and examples
+
+**Where:** `note-notation-differential.test.ts`
+
 The notation example tests beside the parsers
 (`note-notation.test.ts`, `drum-notation.test.ts`,
 `chord-notation.test.ts`, `musical-names.test.ts`, `json-errors.test.ts`)
@@ -113,17 +150,56 @@ re-derived for imported songs
 
 ### J3
 
-The hand-written syntax scanner agrees with the engine: a generated JSON
-object, stringified, parses to exactly what `JSON.parse` reads. Limits,
-stated plainly: one direction only (valid documents the generator can
-stringify; no claim that the scanner refuses everything `JSON.parse`
-refuses), at most eight keys of at most twelve characters, values to depth
-four, and no duplicate keys, byte order marks, or hand-spelled escapes or
-numbers, which are example-tested instead
+The hand-written syntax scanner agrees with the engine in both
+directions the contract allows. A generated JSON object, stringified,
+parses to exactly what `JSON.parse` reads, and so does a generated
+valid document spelled by hand — short and unicode escapes (lone
+surrogates and escaped controls included), astral text, number
+spellings stringifying a double would never produce (a bare zero,
+leading zeros in an exponent, both exponent signs), generated
+whitespace, and keys escaped by their first letter — with the
+generator judged so escapes, arrays, astral text, and whitespace
+really occurred. In the other direction, over JSON-alphabet text and
+valid documents with one character deleted, inserted, or replaced,
+the scanner never accepts what the engine refuses, and what it
+accepts is the engine's value; that generator is judged too, so both
+judges said yes and no and the scanner refused documents the engine
+accepted. The converse is not claimed, because duplicate keys,
+nesting depth, one-object documents, and the control category below
+are refusals the engine does not make. Beside the properties,
+characterization tables keep the errors the regular expression
+tokenizer before the scanner gave, read off it before it was replaced:
+exact offsets, expectations, and found text for numbers (a proven
+part is kept, so `1e+` is the value `1` and then an unexpected `e`),
+literals, strings (any fault inside one is the opening quote, at its
+offset), the four JSON whitespace characters, trailing content,
+duplicate keys and when they are judged, grammar and running out of
+input, the nesting boundary, and byte order marks and UTF-8. One
+preserved behavior is stricter than JSON: a literal control character
+in a string is refused over the whole Unicode control category, DEL
+and the C1 range (U+007F to U+009F) included, where JSON and the
+engine refuse only U+0000 to U+001F; the escaped spelling is
+accepted. That is the behavior authors already have, kept
+deliberately in the replacement, not claimed as the JSON grammar, and
+whether to relax it to JSON is a decision still pending. During the
+replacement a one-time differential over 60,000 inputs was also run
+outside the suite; it is not in the suite, so CI does not repeat it
+and no proposition here rests on it. Limits: the stringified
+generator holds at most eight keys of at most twelve characters and
+values to depth four, the hand-spelled one depth three with unique
+keys by construction, and neither generates duplicate keys or a byte
+order mark, which the tables state exactly instead; the refusal
+direction searches alphabet and one-edit text, not arbitrary strings
+(J1 fuzzes those for an answer at all, and a leading byte order mark
+is dropped before scanning, which no engine comparison on the
+unstripped text could state honestly)
 
-**Method:** Property, 200 runs
+**Method:** Property, 200 + 300 + 500 runs, seed `20261219`, and
+characterization examples
 
-**Where:** `json-fuzz.test.ts`; `json-syntax.test.ts` for the examples
+**Where:** `json-fuzz.test.ts`; `json-syntax-scanner.test.ts` for the
+hand-spelled and refusal properties and the tables;
+`json-syntax.test.ts` for the earlier examples
 
 ### J4
 
@@ -172,13 +248,31 @@ is not permuted
 Limits are judged before large data is built, as unit tests of the refusal:
 a file over 4 MiB refused before decoding, nesting deeper than 64 levels,
 and counts over the track, clip, notation-length, and override limits.
-Nothing is timed and no allocation is measured, so "fails fast" is the
-design and the error, not a measured bound; a value handed to the value
-entry point was already allocated by its caller
+Large and hostile syntax input answers with the exact value or error,
+without a stack to exhaust: a file at the 4 MiB limit exactly, one
+long string; about 256 KiB of unterminated escaped quotes, still the
+one invalid opening quote at its offset; 256 KiB of opening brackets,
+refused for depth at its own offset; 256 KiB of whitespace after a
+document; a token-dense array of 65,536 values; and an object of
+10,000 keys, with a stated duplicate after them named exactly.
+Nothing in the suite is timed and no allocation is measured, so these
+examples establish the answer and that the ordinary suite completes,
+not a time bound, and "fails fast" in the suite is the design and the
+error. Measured outside the suite, on a shared virtual machine, and
+stated here as measurement rather than as a claim CI checks: the
+regular expression tokenizer the scanner replaced was quadratic on
+unterminated escaped quotes (2.7 seconds at 64 KiB, rescanning from
+every quote), where the scanner makes one pass (about 190
+milliseconds at 4 MiB); a single long string or run of whitespace is
+slower than one native match was (about 130 to 260 milliseconds at
+4 MiB), and realistic and token-dense documents are faster. A value
+handed to the value entry point was already allocated by its caller
 
-**Method:** Examples
+**Method:** Examples; timing measured outside the suite, never
+asserted in it
 
-**Where:** `json-syntax.test.ts`, `json-song.test.ts`
+**Where:** `json-syntax.test.ts`, `json-syntax-scanner.test.ts`,
+`json-song.test.ts`
 
 
 ### J8
