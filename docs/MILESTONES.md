@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and any editing UI and the built-in demo song do not exist yet, so M2 is not done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - while the piano roll, preset editor, loop machine, and built-in demo song do not exist yet, so neither M2 nor M3 is done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
@@ -43,10 +43,22 @@ not been met or claimed.
 - 64 built-in factory presets in 256 editable slots ([factory-presets.md](factory-presets.md)), a draft for audition: names and slot order meant to last, numbers expected to move once heard. The CLI ships them as its catalog. A preset defines waveform, volume/pitch/duty envelopes, arpeggio, and vibrato. Open: the version 1 preset has no noise-mode field, so long or short LFSR mode is render-wide character for now; a per-preset mode is a format decision, not a field quietly added.
 - Two built-in drum kits on one of the eight tracks, selectable per project, 12 sounds each with the same sound layout, so switching kits never changes the pattern. **The synthesized electronic kit exists, and so does the sampled acoustic kit's code**: twelve asset names in `packages/audio-core/assets/acoustic-kit`, a strict contract (stereo 16-bit PCM at 48000 hertz, audible), a pure WAV decoder and assembly, and shells that read the files. The binaries are prepared and committed by the maintainer separately, provenance recorded per asset with them, and are not claimed here; no test reads them, a checkout without them refuses an acoustic render by name rather than playing a different kit quietly, and an asset-presence test lands with the binaries.
 - Mixer: volume, pan, mute, solo. Send delay and reverb; master limiter. Done in the offline renderer.
-- Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests, and `kvadrat render` exposes it headlessly at a fixed 48000 hertz with no options yet. No UI exposes it; it is the same engine playback will run, sample-exact in tests (A10), and the browser plays that engine live (A14).
+- Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests, and `kvadrat render` exposes it headlessly at a fixed 48000 hertz with no options yet. The arrange screen exposes it too (a synchronous render, stated on the screen); it is the same engine playback runs, sample-exact in tests (A10), and the browser plays that engine live (A14). The page's WAV download was not itself driven in the W8 browser check.
 - Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests. **Not met**: the page plays the example song in headless Chromium with a measured non-silent output (A14), but there is no built-in demo song yet, and audible sound, dropouts under load, latency, and Safari are unchecked on real hardware.
 
 ### M3 — Editing UI
+
+In progress. The arrange slice exists: the timeline with section and
+chord lanes, ruler seek and bar loop, free placement with bar, beat,
+or no snapping, move, trim either end, duplicate (button, keyboard,
+option drag), delete, a clip palette, mute and solo as project data,
+undo and redo, browser autosave (ADR 0018), and open, binary save,
+exact or explicitly lossy JSON export, and WAV export, checked once
+in headless Chromium over the static export (verification W1 to W8),
+with no committed browser smoke test yet. The piano roll, drum step
+sequencer, preset browser and editor, and keyboard audition do not
+exist, a song therefore cannot be written from an empty project in
+the page, and acceptance has not been met.
 
 - Arrange mode: 8-track timeline, section lane, chord lane, free clip placement at any tick with bar and beat snapping in the UI, move, trim either end, duplicate to repeat, loop range. No base-clip or override editing; those exist only in JSON.
 - Edit mode: piano roll for chip tracks; step sequencer for drums with accents, swing, and pattern switching for fills.

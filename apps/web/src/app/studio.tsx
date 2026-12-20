@@ -1,0 +1,1202 @@
+'use client';
+
+import type { LoopSetting } from '@kvadrat/audio-core/transport';
+import type { Command } from '@kvadrat/domain/commands';
+import { barTicks } from '@kvadrat/domain/music';
+import type { MixerState } from '@kvadrat/domain/preset';
+import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
+import { createEmptyProject } from '@kvadrat/domain/project';
+import { songBars, songTicks } from '@kvadrat/domain/timeline';
+import * as E from 'fp-ts/lib/Either.js';
+import * as O from 'fp-ts/lib/Option.js';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
+import {
+  chordLaneSlots,
+  clipLengthTicks,
+  DEFAULT_ARRANGE_ZOOM,
+  gridLines,
+  nearestTrackAtPixels,
+  pixelsPerBar,
+  pixelsPerBeat,
+  pixelsToTicks,
+  playheadPixels,
+  scaleAtZoomLevel,
+  sectionSpans,
+  snapStepTicks,
+  snapTick,
+  tickOfProven,
+  tickToPixels,
+  timelineWidthPixels,
+  zoomLevelIn,
+  zoomLevelOut,
+} from '../arrange/geometry';
+import type { GestureGrid, PlacementZone, TickRange } from '../arrange/gestures';
+import {
+  duplicatePlacementAfterCommand,
+  duplicatePlacementCommand,
+  loopRangeForBars,
+  loopRangeForPixelSelection,
+  movePlacementCommand,
+  placementZoneAtOffset,
+  seekTickAtPixels,
+  trimPlacementEndCommand,
+  trimPlacementStartCommand,
+} from '../arrange/gestures';
+import type { PlayerStatus } from '../audio/player';
+import { createPlayer, loadExampleSong, renderPlayerTransportError } from '../audio/player';
+import { downloadFile, exportWavFile, pickProjectFile } from '../files/browser-files';
+import {
+  binaryProjectFile,
+  jsonProjectFile,
+  openProjectBytes,
+  webFactoryCatalog,
+} from '../files/project-files';
+import { restoreAutosave, saveAutosave } from '../state/autosave';
+import { localAutosaveStorage } from '../state/browser-storage';
+import type { EditorState } from '../state/editor-state';
+import {
+  canRedo,
+  canUndo,
+  dispatchCommand,
+  editorStateOf,
+  freshIdentifier,
+  mixerStateCommand,
+  redo,
+  renderDomainError,
+  undo,
+} from '../state/editor-state';
+import styles from './studio.module.css';
+
+/**
+ * The arrange screen and the shell around it: one immutable project,
+ * gestures turned into the one domain command each means (ADR 0011),
+ * refusals shown in the domain's words, playback outside React, and
+ * autosave on every accepted change. What is musically legal is
+ * never decided here; the pure geometry and gesture modules read a
+ * pointer, and the domain judges the command. The playhead and the
+ * counter are written straight to the DOM per frame, never held in
+ * React state. Piano roll, preset editing, and the loop machine do
+ * not exist yet, so no control here implies them.
+ */
+
+/** The sticky track-header column, in pixels. */
+const HEADER_PIXELS = 220;
+
+/** One track row, in pixels. */
+const ROW_PIXELS = 56;
+
+/**
+ * How far a pointer travels before a press is a drag, in pixels.
+ * Below it a press is a click and no command is asked for, so
+ * clicking a block that stands off the grid never snaps it.
+ */
+const DRAG_THRESHOLD_PIXELS = 4;
+
+/** Pitch class names with sharps, for the key display. */
+const PITCH_NAMES: readonly string[] = [
+  'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B',
+];
+
+/** What the status line states: an outcome, or a refusal in words. */
+type Notice =
+  | { readonly kind: 'info'; readonly message: string }
+  | { readonly kind: 'error'; readonly message: string };
+
+/**
+ * A gesture in flight, or none. A placement drag remembers the block
+ * as it stood and where the pointer started, so the command is read
+ * in one step from the whole delta, never accumulated event by
+ * event; Escape simply drops it, and a cancelled gesture is a
+ * command never applied.
+ */
+type Drag =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'placement';
+      readonly placement: Placement;
+      readonly zone: PlacementZone;
+      readonly copy: 'copy' | 'move';
+      readonly startX: number;
+      readonly startY: number;
+      readonly currentX: number;
+      readonly currentY: number;
+    }
+  | {
+      readonly kind: 'ruler';
+      readonly anchorPixels: number;
+      readonly originX: number;
+      readonly currentPixels: number;
+    };
+
+/** Whether a drag has travelled far enough to mean a command. */
+const pastThreshold = (deltaX: number, deltaY: number): boolean =>
+  Math.hypot(deltaX, deltaY) >= DRAG_THRESHOLD_PIXELS;
+
+/** A track's name as shown: the stated name, or its identifier. */
+const trackName = (track: Track): string =>
+  O.isSome(track.name) ? track.name.value : track.id;
+
+/** A track's second line: role and preset, or the drum kit. */
+const trackDetail = (project: Project, track: Track): string => {
+  if (track.kind === 'drums') {
+    return `drums / ${project.drumKit}`;
+  }
+  const slot = project.presets[track.preset];
+  const preset =
+    slot?.kind === 'occupied'
+      ? slot.preset.name
+      : `slot ${String(track.preset)}`;
+  return `${track.role} / ${preset}`;
+};
+
+/** The key as shown, or a dash where the song states none. */
+const keyLabel = (project: Project): string =>
+  O.isSome(project.key)
+    ? `${PITCH_NAMES[project.key.value.root] ?? 'C'} ${project.key.value.mode}`
+    : 'no key';
+
+/** The clip a placement plays, where the project holds it. */
+const clipOf = (project: Project, placement: Placement): Clip | undefined =>
+  project.clips.find((clip) => clip.id === placement.clip);
+
+/**
+ * The one command a placement drag states, read by the pure gesture
+ * module: a move, a copy where Option was held, or a trim of the
+ * edge grabbed. Absent only where a trim names a clip the project
+ * does not hold, which a valid project prevents.
+ */
+const dragCommand = (
+  project: Project,
+  grid: GestureGrid,
+  drag: Extract<Drag, { readonly kind: 'placement' }>,
+): Command | undefined => {
+  const deltaX = drag.currentX - drag.startX;
+  const target = nearestTrackAtPixels(
+    ROW_PIXELS,
+    drag.placement.track * ROW_PIXELS + ROW_PIXELS / 2 + (drag.currentY - drag.startY),
+  );
+  switch (drag.zone) {
+    case 'body':
+      return drag.copy === 'copy'
+        ? duplicatePlacementCommand(
+            grid,
+            drag.placement,
+            freshIdentifier(project, drag.placement.clip),
+            deltaX,
+            target,
+          )
+        : movePlacementCommand(grid, drag.placement, deltaX, target);
+    case 'trim-start':
+      return trimPlacementStartCommand(grid, drag.placement, deltaX);
+    case 'trim-end': {
+      const clip = clipOf(project, drag.placement);
+      return clip === undefined
+        ? undefined
+        : trimPlacementEndCommand(
+            grid,
+            drag.placement,
+            clipLengthTicks(project.timeSignature, clip),
+            deltaX,
+          );
+    }
+  }
+};
+
+/**
+ * Where a drag preview stands, read from the command it would
+ * commit, so the ghost and the edit can never disagree.
+ */
+const previewSpan = (
+  drag: Extract<Drag, { readonly kind: 'placement' }>,
+  command: Command,
+): { readonly track: number; readonly start: number; readonly length: number } => {
+  if (command.kind === 'move-placement' || command.kind === 'duplicate-placement') {
+    return { track: command.track, start: command.start, length: drag.placement.length };
+  }
+  if (command.kind === 'set-placement-span') {
+    return { track: drag.placement.track, start: command.start, length: command.length };
+  }
+  return {
+    track: drag.placement.track,
+    start: drag.placement.start,
+    length: drag.placement.length,
+  };
+};
+
+/**
+ * The studio: header, transport, arrange timeline, and clip palette
+ * over one project.
+ *
+ * @returns The arrange screen.
+ */
+export const Studio = () => {
+  const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
+  const [player] = useState(() => createPlayer(setStatus));
+  const [editor, setEditor] = useState<EditorState | undefined>(undefined);
+  const [notice, setNotice] = useState<Notice | undefined>(undefined);
+  const [lossyOffer, setLossyOffer] = useState<'none' | 'offered'>('none');
+  const [snap, setSnap] = useState<SnapMode>('bar');
+  const [zoom, setZoom] = useState<ArrangeZoomLevel>(DEFAULT_ARRANGE_ZOOM);
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [paletteId, setPaletteId] = useState<string | undefined>(undefined);
+  const [loop, setLoop] = useState<LoopSetting>({ kind: 'off' });
+  const [rememberedLoop, setRememberedLoop] = useState<TickRange | undefined>(undefined);
+  const [drag, setDrag] = useState<Drag>({ kind: 'none' });
+  const counter = useRef<HTMLSpanElement>(null);
+  const playhead = useRef<HTMLDivElement>(null);
+
+  const project = editor?.project;
+  const scale = scaleAtZoomLevel(zoom);
+
+  /** Tells the player a project stands, stating a refusal if one comes. */
+  const tellPlayer = (song: Project): void => {
+    void player.setProject(song).then((done) => {
+      if (E.isLeft(done)) {
+        setNotice({ kind: 'error', message: done.left });
+      }
+    });
+  };
+
+  /**
+   * One accepted state, whole: shown, autosaved, and sent to the
+   * player whether it is playing or not, so an edit while playing
+   * takes effect at the engine's next block boundary. An autosave
+   * refusal is stated, never silent.
+   */
+  const commit = (next: EditorState): void => {
+    setEditor(next);
+    const saved = saveAutosave(localAutosaveStorage(), next.project);
+    if (E.isLeft(saved)) {
+      setNotice({ kind: 'error', message: saved.left });
+    }
+    tellPlayer(next.project);
+  };
+
+  /** Applies one command; a domain refusal is shown, nothing moves. */
+  const apply = (command: Command): void => {
+    if (editor === undefined) {
+      return;
+    }
+    const done = dispatchCommand(editor, command);
+    if (E.isLeft(done)) {
+      setNotice({ kind: 'error', message: done.left.message });
+      return;
+    }
+    setNotice(undefined);
+    setLossyOffer('none');
+    commit(done.right);
+  };
+
+  /** A different song, whole: fresh history, no selection, no loop. */
+  const openSong = (song: Project, message: string): void => {
+    setSelectedId(undefined);
+    setPaletteId(undefined);
+    setDrag({ kind: 'none' });
+    setLoop({ kind: 'off' });
+    setRememberedLoop(undefined);
+    setLossyOffer('none');
+    player.setLoop({ kind: 'off' });
+    setNotice({ kind: 'info', message });
+    commit(editorStateOf(song));
+  };
+
+  useEffect(() => {
+    /**
+     * Opening: the example song as fallback (an empty project where
+     * even that did not arrive), the autosave restored over it where
+     * one stands, a refused autosave stated beside the fallback.
+     * Nothing is autosaved here: a stored song stays untouched until
+     * the first accepted edit or load.
+     */
+    const open = async (): Promise<void> => {
+      const example = await loadExampleSong();
+      const empty = createEmptyProject('Untitled');
+      const fallback = E.isRight(example)
+        ? example.right
+        : E.isRight(empty)
+          ? empty.right
+          : undefined;
+      if (fallback === undefined) {
+        setNotice({ kind: 'error', message: 'No song could be opened.' });
+        return;
+      }
+      const stored = localAutosaveStorage().read();
+      const restore = restoreAutosave(E.isRight(stored) ? stored.right : O.none, fallback);
+      setEditor(editorStateOf(restore.project));
+      tellPlayer(restore.project);
+      if (restore.kind === 'refused') {
+        setNotice({
+          kind: 'error',
+          message: `${restore.message} Opened the example song; the stored autosave stays until you edit.`,
+        });
+      } else if (E.isLeft(stored)) {
+        setNotice({ kind: 'error', message: `Autosave storage: ${stored.left}` });
+      } else if (restore.kind === 'restored') {
+        setNotice({ kind: 'info', message: 'Autosave restored.' });
+      } else if (E.isLeft(example)) {
+        setNotice({ kind: 'error', message: `Example song: ${example.left}` });
+      }
+    };
+    void open();
+    // The player is made once; opening runs once with it.
+  }, [player]);
+
+  useEffect(
+    () => (counter.current === null ? undefined : player.bindPosition(counter.current)),
+    // Rebound when the screen replaces the loading line with the counter.
+    [player, project === undefined],
+  );
+
+  useEffect(() => {
+    const stopped = new AbortController();
+    /** One playhead write, straight to the DOM: never React state. */
+    const draw = (): void => {
+      if (stopped.signal.aborted) {
+        return;
+      }
+      if (playhead.current !== null && project !== undefined) {
+        const pixels =
+          HEADER_PIXELS + playheadPixels(scale, player.currentTick(), songTicks(project));
+        playhead.current.style.setProperty('transform', `translateX(${String(pixels)}px)`);
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+    return () => {
+      stopped.abort();
+    };
+  }, [player, project, scale.pixelsPerQuarter]);
+
+  /** Play, or pause where playing: the one transport toggle. */
+  const togglePlay = (): void => {
+    if (status.kind === 'playing') {
+      player.pause();
+    } else {
+      void player.play();
+    }
+  };
+
+  /** A loop setting, shown and sent; a transport refusal is stated. */
+  const applyLoop = (setting: LoopSetting): void => {
+    const done = player.setLoop(setting);
+    if (E.isLeft(done)) {
+      setNotice({ kind: 'error', message: renderPlayerTransportError(done.left) });
+      return;
+    }
+    setLoop(setting);
+    if (setting.kind === 'range') {
+      setRememberedLoop({ start: setting.start, end: setting.end });
+    }
+  };
+
+  const selected =
+    project === undefined || selectedId === undefined
+      ? undefined
+      : project.placements.find((placement) => placement.id === selectedId);
+  const paletteClip =
+    project === undefined || paletteId === undefined
+      ? undefined
+      : project.clips.find((clip) => clip.id === paletteId);
+
+  /** Repeats the selected block where it ends. */
+  const duplicateSelected = (): void => {
+    if (project !== undefined && selected !== undefined) {
+      apply(
+        duplicatePlacementAfterCommand(selected, freshIdentifier(project, selected.clip)),
+      );
+    }
+  };
+
+  /** Removes the selected block. */
+  const deleteSelected = (): void => {
+    if (selected !== undefined) {
+      setSelectedId(undefined);
+      apply({ kind: 'remove-placement', placement: selected.id });
+    }
+  };
+
+  useEffect(() => {
+    /**
+     * Keyboard operation: space plays or pauses (Enter still works
+     * every button), undo and redo, duplicate, delete, arrows nudge
+     * the selected block by the snap step or a row, Home cues the
+     * start, Escape cancels a gesture or a selection. Typing in a
+     * field is never intercepted.
+     */
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      const command = event.metaKey || event.ctrlKey;
+      if (event.key === ' ' && !command) {
+        event.preventDefault();
+        togglePlay();
+      } else if (command && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (editor !== undefined) {
+          commit(event.shiftKey ? redo(editor) : undo(editor));
+        }
+      } else if (command && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        if (editor !== undefined) {
+          commit(redo(editor));
+        }
+      } else if (command && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        duplicateSelected();
+      } else if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        deleteSelected();
+      } else if (event.key === 'Escape') {
+        setDrag({ kind: 'none' });
+        setPaletteId(undefined);
+        setSelectedId(undefined);
+      } else if (event.key === 'Home') {
+        player.seek(tickOfProven(0));
+      } else if (
+        project !== undefined &&
+        selected !== undefined &&
+        event.key.startsWith('Arrow')
+      ) {
+        event.preventDefault();
+        const step = event.shiftKey
+          ? barTicks(project.timeSignature)
+          : snapStepTicks(snap, project.timeSignature);
+        /** The row a delta of rows from the selected block lands on. */
+        const row = (delta: number) =>
+          nearestTrackAtPixels(ROW_PIXELS, (selected.track + delta) * ROW_PIXELS + 1);
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          apply({
+            kind: 'move-placement',
+            placement: selected.id,
+            track: selected.track,
+            start: tickOfProven(
+              Math.max(0, selected.start + (event.key === 'ArrowLeft' ? -step : step)),
+            ),
+          });
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          apply({
+            kind: 'move-placement',
+            placement: selected.id,
+            track: row(event.key === 'ArrowUp' ? -1 : 1),
+            start: selected.start,
+          });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  });
+
+
+  useEffect(() => {
+    if (drag.kind === 'none' || project === undefined) {
+      return undefined;
+    }
+    const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
+    /**
+     * A drag followed on the window, not the element: a captured
+     * pointer can be lost when the preview re-renders the row, and a
+     * block dragged across rows must not freeze at its own border.
+     * Nothing commits while moving.
+     */
+    const move = (event: PointerEvent): void => {
+      if (drag.kind === 'placement') {
+        setDrag({ ...drag, currentX: event.clientX, currentY: event.clientY });
+      } else {
+        setDrag({ ...drag, currentPixels: event.clientX - drag.originX });
+      }
+    };
+    /**
+     * A pointer released: one command where the press became a drag,
+     * a plain selection or a seek where it did not.
+     */
+    const up = (event: PointerEvent): void => {
+      setDrag({ kind: 'none' });
+      if (drag.kind === 'placement') {
+        const finished = { ...drag, currentX: event.clientX, currentY: event.clientY };
+        if (
+          pastThreshold(finished.currentX - finished.startX, finished.currentY - finished.startY)
+        ) {
+          const command = dragCommand(project, grid, finished);
+          if (command !== undefined) {
+            apply(command);
+          }
+        }
+        return;
+      }
+      const current = event.clientX - drag.originX;
+      if (Math.abs(current - drag.anchorPixels) < DRAG_THRESHOLD_PIXELS) {
+        const done = player.seek(seekTickAtPixels(grid, current, songTicks(project)));
+        if (E.isLeft(done)) {
+          setNotice({ kind: 'error', message: renderPlayerTransportError(done.left) });
+        }
+        return;
+      }
+      const range = loopRangeForPixelSelection(
+        scale,
+        project.timeSignature,
+        drag.anchorPixels,
+        current,
+        songBars(project),
+      );
+      if (O.isSome(range)) {
+        applyLoop({ kind: 'range', start: range.value.start, end: range.value.end });
+      }
+    };
+    /** A cancelled pointer: the gesture is dropped, never applied. */
+    const cancel = (): void => {
+      setDrag({ kind: 'none' });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  });
+
+  if (project === undefined || editor === undefined) {
+    return (
+      <main className={styles['shell']}>
+        <h1 className={styles['wordmark']}>Kvadrat</h1>
+        <p className={styles['notice']} role={notice?.kind === 'error' ? 'alert' : 'status'}>
+          {notice?.message ?? 'Loading.'}
+        </p>
+      </main>
+    );
+  }
+
+  const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
+  const bars = songBars(project);
+  const width = timelineWidthPixels(scale, project.timeSignature, bars);
+  const barPixels = pixelsPerBar(scale, project.timeSignature);
+  const beatPixels = pixelsPerBeat(scale, project.timeSignature);
+  const gridBackground =
+    `repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px ${String(barPixels)}px)` +
+    (beatPixels >= 10
+      ? `, repeating-linear-gradient(to right, var(--grid-beat) 0 1px, transparent 1px ${String(beatPixels)}px)`
+      : '');
+  const labelEvery = barPixels >= 40 ? 1 : barPixels >= 20 ? 2 : barPixels >= 10 ? 4 : 8;
+  const rulerDrag = drag.kind === 'ruler' ? drag : undefined;
+  const rulerRange =
+    rulerDrag !== undefined && Math.abs(rulerDrag.currentPixels - rulerDrag.anchorPixels) >= DRAG_THRESHOLD_PIXELS
+      ? loopRangeForPixelSelection(
+          scale,
+          project.timeSignature,
+          rulerDrag.anchorPixels,
+          rulerDrag.currentPixels,
+          bars,
+        )
+      : O.none;
+  const shownLoop: TickRange | undefined = O.isSome(rulerRange)
+    ? rulerRange.value
+    : loop.kind === 'range'
+      ? { start: loop.start, end: loop.end }
+      : undefined;
+  const placementDrag =
+    drag.kind === 'placement' &&
+    pastThreshold(drag.currentX - drag.startX, drag.currentY - drag.startY)
+      ? drag
+      : undefined;
+  const previewCommand =
+    placementDrag === undefined ? undefined : dragCommand(project, grid, placementDrag);
+  const preview =
+    placementDrag === undefined || previewCommand === undefined
+      ? undefined
+      : previewSpan(placementDrag, previewCommand);
+  /** The 1-based bar a tick stands in. */
+  const barOf = (tick: number): number => Math.floor(tick / barTicks(project.timeSignature)) + 1;
+
+  /** A pointer press on a block: select it, capture, remember the zone. */
+  const placementDown = (
+    placement: Placement,
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ): void => {
+    event.stopPropagation();
+    setSelectedId(placement.id);
+    const rect = event.currentTarget.getBoundingClientRect();
+    const zone = placementZoneAtOffset(rect.width, event.clientX - rect.left);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({
+      kind: 'placement',
+      placement,
+      zone: O.isSome(zone) ? zone.value : 'body',
+      copy: event.altKey ? 'copy' : 'move',
+      startX: event.clientX,
+      startY: event.clientY,
+      currentX: event.clientX,
+      currentY: event.clientY,
+    });
+  };
+
+
+  /** A press on empty track: place the palette clip, or deselect. A press, not a click, so a block drag ending on a row never places. */
+  const rowClick = (track: Track, event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (paletteClip === undefined) {
+      setSelectedId(undefined);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const start = snapTick(
+      snap,
+      project.timeSignature,
+      pixelsToTicks(scale, event.clientX - rect.left),
+    );
+    const id = freshIdentifier(project, paletteClip.id);
+    setSelectedId(id);
+    apply({
+      kind: 'place-clip',
+      placement: {
+        id,
+        track: track.index,
+        clip: paletteClip.id,
+        start,
+        offset: tickOfProven(0),
+        length: clipLengthTicks(project.timeSignature, paletteClip),
+      },
+    });
+  };
+
+  /** Mute or solo one track, as project data through a command. */
+  const mixer = (track: Track, wanted: MixerState): void => {
+    const command = mixerStateCommand(
+      project,
+      track.index,
+      track.mixer.state === wanted ? 'on' : wanted,
+    );
+    if (O.isSome(command)) {
+      apply(command.value);
+    }
+  };
+
+  /** Opens a picked file, judged by content; refusals stated whole. */
+  const openFile = async (): Promise<void> => {
+    const picked = await pickProjectFile();
+    if (O.isNone(picked)) {
+      return;
+    }
+    const catalog = webFactoryCatalog();
+    if (E.isLeft(catalog)) {
+      setNotice({ kind: 'error', message: catalog.left });
+      return;
+    }
+    const opened = openProjectBytes(catalog.right, picked.value.bytes);
+    if (E.isLeft(opened)) {
+      setNotice({ kind: 'error', message: `${picked.value.name}: ${opened.left.message}` });
+      return;
+    }
+    openSong(opened.right.project, `Opened ${picked.value.name} (${opened.right.format}).`);
+  };
+
+  /** JSON export: exact first; a refusal offers the explicit lossy one. */
+  const exportJson = (mode: 'exact' | 'lossy'): void => {
+    const catalog = webFactoryCatalog();
+    if (E.isLeft(catalog)) {
+      setNotice({ kind: 'error', message: catalog.left });
+      return;
+    }
+    const done = jsonProjectFile(catalog.right, project, mode);
+    if (E.isLeft(done)) {
+      setNotice({ kind: 'error', message: done.left.message });
+      setLossyOffer(mode === 'exact' ? 'offered' : 'none');
+      return;
+    }
+    downloadFile(done.right.file);
+    setLossyOffer('none');
+    setNotice({
+      kind: 'info',
+      message:
+        done.right.changes.length === 0
+          ? `Exported ${done.right.file.fileName}.`
+          : `Exported ${done.right.file.fileName} lossy: ${done.right.changes.join('; ')}`,
+    });
+  };
+
+  /** WAV export, stated before the synchronous render blocks the page. */
+  const exportWav = async (): Promise<void> => {
+    setNotice({ kind: 'info', message: 'Rendering WAV.' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    const done = await exportWavFile(project);
+    if (E.isLeft(done)) {
+      setNotice({ kind: 'error', message: done.left });
+      return;
+    }
+    downloadFile(done.right);
+    setNotice({ kind: 'info', message: `Exported ${done.right.fileName}.` });
+  };
+
+  /** A fresh empty project, after the user says so. */
+  const newSong = (): void => {
+    if (!window.confirm('Start an empty project? The autosave is replaced.')) {
+      return;
+    }
+    const empty = createEmptyProject('Untitled');
+    if (E.isLeft(empty)) {
+      setNotice({ kind: 'error', message: renderDomainError(empty.left) });
+      return;
+    }
+    openSong(empty.right, 'Empty project. Clips arrive with the piano roll; open a JSON song to arrange one now.');
+  };
+
+  /** The loop toggle: off, or the remembered range, or the first bars. */
+  const toggleLoop = (): void => {
+    if (loop.kind === 'range') {
+      applyLoop({ kind: 'off' });
+      return;
+    }
+    const opening = loopRangeForBars(project.timeSignature, 1, Math.min(4, bars), bars);
+    const range = rememberedLoop ?? (O.isSome(opening) ? opening.value : undefined);
+    if (range !== undefined) {
+      applyLoop({ kind: 'range', start: range.start, end: range.end });
+    }
+  };
+
+  const loopText =
+    loop.kind === 'range'
+      ? `bars ${String(barOf(loop.start))}-${String(barOf(loop.end - 1))}`
+      : 'off';
+
+  return (
+    <main className={styles['shell']}>
+      <header className={styles['header']}>
+        <span className={styles['square']} aria-hidden="true" />
+        <h1 className={styles['wordmark']}>Kvadrat</h1>
+        <span className={styles['songTitle']}>{project.title}</span>
+        <span className={styles['meta']}>
+          {String(project.tempo)} BPM / {String(project.timeSignature.numerator)}/
+          {String(project.timeSignature.denominator)} / {keyLabel(project)} / {project.drumKit} /{' '}
+          {String(bars)} bars
+        </span>
+        <span className={styles['counter']} ref={counter} aria-label="Position">
+          001.1
+        </span>
+      </header>
+
+      <div className={styles['bar']} role="toolbar" aria-label="Transport and editing">
+        <button
+          type="button"
+          className={styles['play']}
+          data-action="play"
+          onClick={togglePlay}
+        >
+          {status.kind === 'playing' ? 'Pause' : 'Play'}
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="stop"
+          onClick={() => {
+            player.stop();
+          }}
+        >
+          Stop
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="loop"
+          aria-pressed={loop.kind === 'range'}
+          onClick={toggleLoop}
+        >
+          Loop {loopText}
+        </button>
+        <span className={styles['divider']} aria-hidden="true" />
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="undo"
+          disabled={!canUndo(editor)}
+          onClick={() => {
+            commit(undo(editor));
+          }}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="redo"
+          disabled={!canRedo(editor)}
+          onClick={() => {
+            commit(redo(editor));
+          }}
+        >
+          Redo
+        </button>
+        <label className={styles['field']}>
+          Snap
+          <select
+            className={styles['select']}
+            value={snap}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setSnap(value === 'off' || value === 'beat' ? value : 'bar');
+            }}
+          >
+            <option value="bar">Bar</option>
+            <option value="beat">Beat</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className={styles['key']}
+          aria-label="Zoom out"
+          onClick={() => {
+            setZoom(zoomLevelOut(zoom));
+          }}
+        >
+          -
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          aria-label="Zoom in"
+          onClick={() => {
+            setZoom(zoomLevelIn(zoom));
+          }}
+        >
+          +
+        </button>
+        <span className={styles['divider']} aria-hidden="true" />
+        <button type="button" className={styles['key']} onClick={newSong}>
+          New
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          onClick={() => {
+            void openFile();
+          }}
+        >
+          Open
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          onClick={() => {
+            const done = binaryProjectFile(project);
+            if (E.isLeft(done)) {
+              setNotice({ kind: 'error', message: done.left.message });
+            } else {
+              downloadFile(done.right);
+              setNotice({ kind: 'info', message: `Saved ${done.right.fileName}.` });
+            }
+          }}
+        >
+          Save .kvadrat
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          onClick={() => {
+            exportJson('exact');
+          }}
+        >
+          Export JSON
+        </button>
+        {lossyOffer === 'offered' ? (
+          <button
+            type="button"
+            className={styles['keyWarn']}
+            data-action="export-lossy"
+            onClick={() => {
+              exportJson('lossy');
+            }}
+          >
+            Export lossy JSON
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={styles['key']}
+          onClick={() => {
+            void exportWav();
+          }}
+        >
+          Export WAV
+        </button>
+      </div>
+
+      <p
+        className={notice?.kind === 'error' || status.kind === 'failed' ? styles['noticeError'] : styles['notice']}
+        role={notice?.kind === 'error' || status.kind === 'failed' ? 'alert' : 'status'}
+        data-notice="true"
+      >
+        {status.kind === 'failed'
+          ? status.message
+          : (notice?.message ??
+            (paletteClip === undefined
+              ? 'Arrange'
+              : `Placing ${paletteClip.id}: click a track. Escape cancels.`))}
+      </p>
+
+      <div className={styles['work']}>
+        <section className={styles['scroller']} aria-label="Arrangement">
+          <div
+            className={styles['canvas']}
+            style={{ width: `${String(HEADER_PIXELS + width)}px` }}
+          >
+            {shownLoop === undefined ? null : (
+              <div
+                className={styles['loopColumn']}
+                aria-hidden="true"
+                style={{
+                  left: `${String(HEADER_PIXELS + tickToPixels(scale, shownLoop.start))}px`,
+                  width: `${String(tickToPixels(scale, shownLoop.end - shownLoop.start))}px`,
+                }}
+              />
+            )}
+            <div className={styles['playhead']} ref={playhead} aria-hidden="true" />
+
+            <div className={styles['lane']}>
+              <div className={styles['laneLabel']}>Sections</div>
+              <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
+                {sectionSpans(project, scale).map((span) => (
+                  <span
+                    key={span.index}
+                    className={styles['section']}
+                    style={{
+                      left: `${String(span.leftPixels)}px`,
+                      width: `${String(span.widthPixels)}px`,
+                    }}
+                  >
+                    {span.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className={styles['lane']}>
+              <div className={styles['laneLabel']}>Chords</div>
+              <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
+                {chordLaneSlots(project, scale)
+                  .filter((slot) => slot.presentation.kind === 'labeled')
+                  .map((slot) => (
+                    <span
+                      key={slot.startTick}
+                      className={styles['chord']}
+                      style={{ left: `${String(slot.leftPixels)}px` }}
+                    >
+                      {slot.presentation.kind === 'labeled' ? slot.presentation.label : ''}
+                    </span>
+                  ))}
+              </div>
+            </div>
+
+            <div className={styles['lane']}>
+              <div className={styles['laneLabel']}>Bars</div>
+              <div
+                className={styles['ruler']}
+                data-ruler="true"
+                aria-label="Ruler: click to seek, drag to loop bars"
+                style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
+                onPointerDown={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  setDrag({
+                    kind: 'ruler',
+                    anchorPixels: event.clientX - rect.left,
+                    originX: rect.left,
+                    currentPixels: event.clientX - rect.left,
+                  });
+                }}
+              >
+                {gridLines(scale, project.timeSignature, bars)
+                  .filter(
+                    (line) => line.kind === 'bar' && (line.bar - 1) % labelEvery === 0,
+                  )
+                  .map((line) => (
+                    <span
+                      key={line.tick}
+                      className={styles['barNumber']}
+                      aria-hidden="true"
+                      style={{ left: `${String(line.pixels)}px` }}
+                    >
+                      {line.kind === 'bar' ? String(line.bar) : ''}
+                    </span>
+                  ))}
+              </div>
+            </div>
+
+            {[...project.tracks]
+              .sort((first, second) => first.index - second.index)
+              .map((track) => (
+                <div key={track.id} className={styles['trackRow']} data-track={track.index}>
+                  <div className={styles['trackHeader']}>
+                    <span className={styles['trackSquare']} aria-hidden="true" />
+                    <span className={styles['trackNames']}>
+                      <span className={styles['trackName']}>
+                        {String(track.index + 1)} {trackName(track)}
+                      </span>
+                      <span className={styles['trackDetail']}>{trackDetail(project, track)}</span>
+                    </span>
+                    <span className={styles['mixerKeys']}>
+                      <button
+                        type="button"
+                        className={styles['mixerKey']}
+                        aria-label={`Mute ${trackName(track)}`}
+                        aria-pressed={track.mixer.state === 'muted'}
+                        onClick={() => {
+                          mixer(track, 'muted');
+                        }}
+                      >
+                        M
+                      </button>
+                      <button
+                        type="button"
+                        className={styles['mixerKey']}
+                        aria-label={`Solo ${trackName(track)}`}
+                        aria-pressed={track.mixer.state === 'solo'}
+                        onClick={() => {
+                          mixer(track, 'solo');
+                        }}
+                      >
+                        S
+                      </button>
+                    </span>
+                  </div>
+                  <div
+                    className={paletteClip === undefined ? styles['rowArea'] : styles['rowAreaPlacing']}
+                    data-row={track.index}
+                    style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
+                    onPointerDown={(event) => {
+                      rowClick(track, event);
+                    }}
+                  >
+                    {preview?.track !== track.index ? null : (
+                      <span
+                        className={styles['ghost']}
+                        aria-hidden="true"
+                        style={{
+                          left: `${String(tickToPixels(scale, preview.start))}px`,
+                          width: `${String(Math.max(6, tickToPixels(scale, preview.length)))}px`,
+                        }}
+                      />
+                    )}
+                    {project.placements
+                      .filter((placement) => placement.track === track.index)
+                      .map((placement) => (
+                        <button
+                          key={placement.id}
+                          type="button"
+                          className={
+                            placement.id === selectedId
+                              ? styles['placementSelected']
+                              : styles['placement']
+                          }
+                          data-placement={placement.id}
+                          data-clip={placement.clip}
+                          data-track-index={placement.track}
+                          data-start={placement.start}
+                          data-length={placement.length}
+                          aria-label={`${placement.clip}, track ${String(track.index + 1)} ${trackName(track)}, bar ${String(barOf(placement.start))}`}
+                          aria-pressed={placement.id === selectedId}
+                          style={{
+                            left: `${String(tickToPixels(scale, placement.start))}px`,
+                            width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
+                            opacity:
+                              placementDrag?.placement.id === placement.id &&
+                              placementDrag.copy === 'move'
+                                ? 0.35
+                                : 1,
+                          }}
+                          onPointerDown={(event) => {
+                            placementDown(placement, event);
+                          }}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedId(placement.id);
+                          }}
+                          onFocus={() => {
+                            setSelectedId(placement.id);
+                          }}
+                        >
+                          <span className={styles['placementLabel']}>{placement.clip}</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+
+        <aside className={styles['palette']} aria-label="Clips">
+          <h2 className={styles['paletteHeading']}>Clips</h2>
+          {project.clips.length === 0 ? (
+            <p className={styles['paletteEmpty']}>No clips yet.</p>
+          ) : (
+            <ul className={styles['clipList']}>
+              {project.clips.map((clip) => (
+                <li key={clip.id}>
+                  <button
+                    type="button"
+                    className={clip.id === paletteId ? styles['clipSelected'] : styles['clip']}
+                    data-clip-button={clip.id}
+                    aria-pressed={clip.id === paletteId}
+                    onClick={() => {
+                      setPaletteId(clip.id === paletteId ? undefined : clip.id);
+                    }}
+                  >
+                    <span>{clip.id}</span>
+                    <span className={styles['clipMeta']}>
+                      {clip.kind} / {String(clip.bars)} bar{clip.bars === 1 ? '' : 's'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h2 className={styles['paletteHeading']}>Block</h2>
+          {selected === undefined ? (
+            <p className={styles['paletteEmpty']}>None selected.</p>
+          ) : (
+            <div className={styles['inspector']}>
+              <p className={styles['inspectorText']}>
+                {selected.clip} / track {String(selected.track + 1)} / bar{' '}
+                {String(barOf(selected.start))}
+              </p>
+              <button
+                type="button"
+                className={styles['key']}
+                data-action="duplicate"
+                onClick={duplicateSelected}
+              >
+                Duplicate
+              </button>
+              <button
+                type="button"
+                className={styles['key']}
+                data-action="delete"
+                onClick={deleteSelected}
+              >
+                Delete
+              </button>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <footer className={styles['footer']}>
+        Arrange only for now: no piano roll, preset editor, or loop machine yet. Code MIT;
+        drum recordings CC0.{' '}
+        <a href="https://github.com/konsterna/kvadrat">GitHub</a>
+      </footer>
+    </main>
+  );
+};
