@@ -163,6 +163,14 @@ the current milestone before implementing it.
 
 ## License
 
-Code is licensed under the [MIT License](LICENSE). Bundled assets are
-CC0 in principle; where an asset is bundled, its provenance and license
-are recorded individually alongside it.
+Code is licensed under the [MIT License](LICENSE). The acoustic drum
+recordings in `packages/audio-core/assets/acoustic-kit/` are not MIT
+and are not relicensed: they are CC0 1.0 Universal (CC0-1.0) source
+recordings from Virtuosity Drums and the Versilian Community Sample
+Library (VCSL), trimmed, balanced, and in one case pitch-shifted as
+documented. CC0 requires no credit, including in music made with
+Kvadrat; courtesy credits, pinned source commits, per-sample
+provenance, processing, and checksums are in the
+[kit manifest](packages/audio-core/assets/acoustic-kit/README.md).
+Any future bundled asset follows the same rule: CC0 in principle,
+provenance and license recorded individually alongside it.

@@ -383,7 +383,14 @@ uncommitted.
   pinned by full SHA, exact dependency versions with a 7-day minimum
   release age.
 - **Licensing.** MIT code, CC0 assets in principle, provenance recorded
-  per asset, original demo content.
+  per asset, original demo content. The acoustic kit recordings are
+  CC0-1.0 (Virtuosity Drums and VCSL), not MIT, with the manifest in
+  `packages/audio-core/assets/acoustic-kit/README.md`. CC0 requires no
+  credit, but the v1.0.0 page still carries an about or credits
+  surface naming the code license, the sample sources and their CC0
+  dedication, and the modifications, so users of the static build -
+  who may never see the repository - can check what they may do with
+  the sounds in their own music.
 
 ## 11. Acceptance for v1.0.0
 
