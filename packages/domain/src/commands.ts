@@ -36,6 +36,12 @@ import type { TrackIndex } from './track-index.ts';
  *
  * - A clip is replaced whole, because a piano roll gesture already
  *   knows the clip it made, and editing a clip edits every use of it.
+ *   Renaming is its own command, because a clip's name is its
+ *   identifier: a replacement under a new identifier would leave every
+ *   placement and scene naming the old one, so the rename moves the
+ *   references with the clip, in the one gesture a person made.
+ *   Duplicating a clip needs no command of its own: the copy is a whole
+ *   clip under a fresh identifier, which is `add-clip`.
  * - A section and a scene are likewise replaced whole by their update
  *   commands, while placements have commands of their own, because
  *   those are the gestures the arrangement makes: place a clip whole,
@@ -81,6 +87,7 @@ export type Command =
   | { readonly kind: 'add-clip'; readonly clip: Clip }
   | { readonly kind: 'replace-clip'; readonly clip: Clip }
   | { readonly kind: 'remove-clip'; readonly clip: Identifier }
+  | { readonly kind: 'rename-clip'; readonly clip: Identifier; readonly id: Identifier }
   | { readonly kind: 'add-section'; readonly section: Section; readonly at: Option<number> }
   | { readonly kind: 'update-section'; readonly sectionIndex: number; readonly section: Section }
   | { readonly kind: 'remove-section'; readonly sectionIndex: number }
@@ -268,6 +275,25 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
         E.map(() => ({
           ...project,
           clips: project.clips.filter((clip) => clip.id !== command.clip),
+        })),
+      );
+    case 'rename-clip':
+      return pipe(
+        existingClip(project, command.clip),
+        E.map(() => ({
+          ...project,
+          clips: project.clips.map((clip) =>
+            clip.id === command.clip ? { ...clip, id: command.id } : clip,
+          ),
+          placements: project.placements.map((placement) =>
+            placement.clip === command.clip ? { ...placement, clip: command.id } : placement,
+          ),
+          scenes: project.scenes.map((scene) => ({
+            ...scene,
+            clips: scene.clips.map((assignment) =>
+              assignment.clip === command.clip ? { ...assignment, clip: command.id } : assignment,
+            ),
+          })),
         })),
       );
     case 'add-section':

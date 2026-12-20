@@ -8,7 +8,7 @@ import { build } from 'esbuild';
  * Prepares what the static page fetches, before Next.js starts
  * (ADR 0017): the AudioWorklet bundled from the same pure core the
  * tests run, because the Next.js build copies a worklet as raw
- * TypeScript, and the acoustic samples and example song copied from
+ * TypeScript, and the acoustic samples and demo songs copied from
  * their one committed home into `apps/web/public`, generated and
  * git-ignored, so no megabyte stands in git twice and no copy can
  * drift. A missing source fails the build by name: a checkout
@@ -19,9 +19,12 @@ import { build } from 'esbuild';
  * core, because this script runs under Node's own type stripping and
  * the packages import each other by the `.js` specifier Node does not
  * rewrite; the CLI's runner states that hook for the CLI, and buying
- * it again to read twelve names is the wrong trade. The cost is real
- * and named: a renamed sound must be renamed here too, and the build
- * refusing the missing file is what catches it.
+ * it again to read twelve names is the wrong trade. The demo files
+ * are stated here for the same reason, beside the catalog in
+ * `apps/web/src/state/demos.ts` that the tests hold against the
+ * `demos/` directory. The cost is real and named: a renamed sound
+ * or demo must be renamed here too, and the build refusing the
+ * missing file by name is what catches it.
  */
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = join(root, 'apps', 'web', 'public');
@@ -49,16 +52,16 @@ const COPIES: readonly Copy[] = [
     from: join(root, 'packages', 'audio-core', 'assets', 'acoustic-kit', `${sound}.wav`),
     to: join(publicDir, 'samples', 'acoustic-kit', `${sound}.wav`),
   })),
-  {
-    from: join(root, 'packages', 'project-format', 'fixtures', 'json', 'valid', 'neon-commute.json'),
-    to: join(publicDir, 'example', 'neon-commute.json'),
-  },
+  ...['soda-pop-heart.json', 'square-heart.json'].map((fileName) => ({
+    from: join(root, 'demos', fileName),
+    to: join(publicDir, 'demos', fileName),
+  })),
 ];
 
 const missing = COPIES.filter((copy) => !existsSync(copy.from));
 if (missing.length > 0) {
   throw new Error(
-    `prepare-web: missing ${missing.map((copy) => copy.from).join(', ')} - the sample binaries are committed by the maintainer, and the page does not build without them`,
+    `prepare-web: missing ${missing.map((copy) => copy.from).join(', ')} - the sample binaries are committed by the maintainer and the demos beside them, and the page does not build without every one`,
   );
 }
 COPIES.forEach((copy) => {

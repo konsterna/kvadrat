@@ -154,6 +154,42 @@ describe('clip commands', () => {
       E.left({ kind: 'wrong-clip-kind', track: 0, clip: 'lead-a' }),
     );
   });
+
+  it('renames a clip and every reference to it in one command', () => {
+    // A clip's name is its identifier, so a rename that left a
+    // placement or a scene naming the old one would be a project
+    // validation refuses; the command moves the references with it.
+    const project = projectOf({
+      ...emptyData(),
+      clips: [noteClip('lead-a', 2, [noteOf(0, 480)]), drumClip('drums-a', 1, [['kick', 0]])],
+      sections: [sectionOf('Verse', 4)],
+      placements: [placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR)],
+      scenes: [{ name: 'Verse', clips: [{ track: trackIndex(0), clip: id('lead-a') }] }],
+    });
+    const renamed = unwrap(
+      applyCommand(project, { kind: 'rename-clip', clip: id('lead-a'), id: id('hook') }),
+    );
+    expect(renamed.clips.map((clip) => clip.id)).toEqual(['hook', 'drums-a']);
+    expect(renamed.placements.map((placement) => placement.clip)).toEqual(['hook']);
+    expect(renamed.scenes[0]?.clips.map((assignment) => assignment.clip)).toEqual(['hook']);
+    // The material itself is untouched, and so is the project given.
+    expect(renamed.clips[0]).toMatchObject({ bars: 2, notes: [{ start: 0 }] });
+    expect(project.clips.map((clip) => clip.id)).toEqual(['lead-a', 'drums-a']);
+    // Renaming to the name a clip already has is that clip, unchanged.
+    expect(
+      unwrap(applyCommand(project, { kind: 'rename-clip', clip: id('lead-a'), id: id('lead-a') })),
+    ).toEqual(project);
+  });
+
+  it('rejects renaming a clip that is not there, or onto another clip', () => {
+    const project = starting();
+    expect(applyCommand(project, { kind: 'rename-clip', clip: id('ghost'), id: id('hook') })).toEqual(
+      E.left({ kind: 'not-found', field: 'clip', value: 'ghost' }),
+    );
+    expect(
+      applyCommand(project, { kind: 'rename-clip', clip: id('lead-a'), id: id('drums-a') }),
+    ).toEqual(E.left({ kind: 'duplicate', field: 'clip.id', value: 'drums-a' }));
+  });
 });
 
 describe('section commands', () => {

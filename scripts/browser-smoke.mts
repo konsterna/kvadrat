@@ -1,0 +1,663 @@
+/**
+ * The committed browser smoke test (ADR 0026): the static export,
+ * served as plain files on the loopback and driven in headless
+ * Chromium through the DevTools protocol, with Node's own HTTP
+ * server, child process, and WebSocket and no dependency at all.
+ *
+ * What it states, end to end and in order: the export serves and a
+ * first run opens on the demo song with its eight tracks; playing
+ * the arrangement is non-silent at an analyser tap and the counter
+ * moves; a real pointer edit (muting a track, project data through
+ * a domain command) stands, Control-Z takes it back, and redo
+ * reapplies it; the loop machine arms a scene, plays it
+ * non-silently, and lands a second scene launched while playing;
+ * and a reload restores the edit from the autosave. No console
+ * error, uncaught exception, browser log error, or unexpected
+ * dialog stands at the end, with no allowlist: an error this run
+ * learns to tolerate is an error nobody reads again.
+ *
+ * The analyser tap is injected by the protocol before any page
+ * script runs, wrapping `AudioNode.prototype.connect` so that
+ * whatever reaches the destination also reaches an analyser beside
+ * it. The page carries no test hook, in production or anywhere
+ * else, and the tap changes no sample the destination receives.
+ * Non-silent is a measured floor (peak root mean square over
+ * 50-millisecond windows), never a claim that anything was heard,
+ * that a switch is inaudible, or that a whole song plays without
+ * dropouts; those limits stand in docs/verification/web.md.
+ *
+ * Every wait polls a stated condition to a stated timeout; there is
+ * no fixed sleep to tune until a slow runner passes. Ports are
+ * chosen by the operating system and by Chromium (port zero both),
+ * the profile is a fresh temporary directory removed afterward, and
+ * the server binds 127.0.0.1 only - a secure context, so the
+ * AudioWorklet and storage stand as they do on real hosting, and
+ * nothing off the machine can reach it.
+ *
+ * Usage: `pnpm build && pnpm smoke:browser`, optionally with the
+ * export directory as the one argument. Chromium is found through
+ * `CHROMIUM_PATH`, `CHROME_PATH`, or `CHROME_BIN`, then `PATH`, then
+ * the usual installed places (see `browser-smoke-helpers.mts`); a
+ * stated path that does not exist is refused by name rather than
+ * quietly replaced by another browser. Exit codes: 0 where every
+ * check stood, 1 where a check or a wait failed, 2 where the run
+ * could not start (no export, no Chromium). A failure leaves a
+ * screenshot of the page as it stood, named in the output.
+ *
+ * This shell holds what a browser run is: a process, a socket, a
+ * pending-call table, and errors arriving unasked. Those handles
+ * are mutable by platform design, which is the marked lint
+ * exception ADR 0026 states for this one file; every reading that
+ * can be pure is pure beside it, and tested.
+ */
+import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import {
+  chromiumCandidates,
+  contentTypeFor,
+  devToolsUrlFrom,
+  fieldOf,
+  numberFieldOf,
+  pageErrorOf,
+  parseCdpMessage,
+  staticFileFor,
+  stringFieldOf,
+} from './browser-smoke-helpers.mts';
+
+/** One line of the run's own account of itself. */
+const say = (line: string): void => {
+  process.stdout.write(`${line}\n`);
+};
+
+/** A pause between two polls of a stated condition, never a wait in itself. */
+const pause = (milliseconds: number): Promise<void> =>
+  new Promise((done) => {
+    setTimeout(done, milliseconds);
+  });
+
+/**
+ * A run that cannot start - no export, or no browser - named apart
+ * from a failed check, so the exit code separates a broken page
+ * from a missing tool.
+ */
+const setupFailure = (words: string): Error => {
+  const failure = new Error(words);
+  failure.name = 'KvadratSmokeSetupFailure';
+  return failure;
+};
+
+/** Whether a thrown value is the setup failure above. */
+const isSetupFailure = (value: unknown): value is Error =>
+  value instanceof Error && value.name === 'KvadratSmokeSetupFailure';
+
+const root = resolve(process.argv[2] ?? join(import.meta.dirname, '..', 'apps', 'web', 'out'));
+const failures: string[] = [];
+const pageErrors: string[] = [];
+let checks = 0;
+
+/** One stated check: counted, printed either way, and kept where it failed. */
+const check = (name: string, stood: boolean, detail = ''): void => {
+  checks += 1;
+  if (stood) {
+    say(`  ok    ${name}${detail === '' ? '' : ` (${detail})`}`);
+  } else {
+    failures.push(detail === '' ? name : `${name}: ${detail}`);
+    say(`  FAIL  ${name}${detail === '' ? '' : ` (${detail})`}`);
+  }
+};
+
+/** The Chromium this run drives, or a refusal naming what was tried. */
+const findChromium = (): string => {
+  const stated = ['CHROMIUM_PATH', 'CHROME_PATH', 'CHROME_BIN']
+    .map((name) => ({ name, path: process.env[name] }))
+    .find((entry) => entry.path !== undefined && entry.path.trim() !== '');
+  if (stated?.path !== undefined && !existsSync(stated.path)) {
+    throw setupFailure(
+      `${stated.name} states ${stated.path}, which does not exist; refusing to drive a different browser than the one stated`,
+    );
+  }
+  const candidates = chromiumCandidates(process.env, process.platform);
+  const found = candidates.find((candidate) => existsSync(candidate));
+  if (found === undefined) {
+    throw setupFailure(
+      `no Chromium found. Install Chrome or Chromium, or state one with CHROMIUM_PATH. Tried: ${candidates.join(', ')}`,
+    );
+  }
+  return found;
+};
+
+/** One request answered from the export, or refused where it names nothing there. */
+const serve = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+  const file = staticFileFor(root, new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
+  const bytes =
+    file === undefined
+      ? undefined
+      : await readFile(file).catch(() => undefined);
+  if (file === undefined || bytes === undefined) {
+    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end('not in the static export\n');
+    return;
+  }
+  response.writeHead(200, { 'content-type': contentTypeFor(file), 'cache-control': 'no-store' });
+  response.end(bytes);
+};
+
+/**
+ * The analyser tap, injected before any page script: whatever
+ * connects to the destination also connects to an analyser beside
+ * it, sampled every 50 milliseconds into a peak and a count of
+ * windows above the silence floor. Plain page JavaScript, stated as
+ * text because the protocol takes text; the page itself knows
+ * nothing about it.
+ */
+const ANALYSER_TAP = `
+window.__kvadratSmoke = { peak: 0, windows: 0, nonSilent: 0, context: null };
+window.__kvadratSmokeReset = function () {
+  window.__kvadratSmoke.peak = 0;
+  window.__kvadratSmoke.windows = 0;
+  window.__kvadratSmoke.nonSilent = 0;
+};
+(function () {
+  var connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (destination) {
+    if (destination !== undefined && destination === this.context.destination) {
+      var context = this.context;
+      window.__kvadratSmoke.context = context;
+      if (context.__kvadratSmokeAnalyser === undefined) {
+        context.__kvadratSmokeAnalyser = context.createAnalyser();
+        context.__kvadratSmokeAnalyser.fftSize = 2048;
+      }
+      try { connect.call(this, context.__kvadratSmokeAnalyser); } catch (ignored) {}
+    }
+    return connect.apply(this, arguments);
+  };
+  setInterval(function () {
+    var smoke = window.__kvadratSmoke;
+    if (smoke.context === null || smoke.context.__kvadratSmokeAnalyser === undefined) { return; }
+    var analyser = smoke.context.__kvadratSmokeAnalyser;
+    var samples = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(samples);
+    var sum = 0;
+    samples.forEach(function (sample) { sum += sample * sample; });
+    var rms = Math.sqrt(sum / samples.length);
+    smoke.windows += 1;
+    if (rms > 0.002) { smoke.nonSilent += 1; }
+    if (rms > smoke.peak) { smoke.peak = rms; }
+  }, 50);
+})();
+`;
+
+/** How the measured audio stands, in words a failure can carry. */
+const audioWords = (audio: unknown): string =>
+  `peak RMS ${(numberFieldOf(audio, 'peak') ?? 0).toFixed(3)}, ` +
+  `${String(numberFieldOf(audio, 'nonSilent') ?? 0)} of ${String(numberFieldOf(audio, 'windows') ?? 0)} windows non-silent, ` +
+  `context ${stringFieldOf(audio, 'state') ?? 'absent'} at ${String(numberFieldOf(audio, 'rate') ?? 0)} hertz`;
+
+/** The whole run, against one browser and one served export. */
+const run = async (): Promise<void> => {
+  if (!existsSync(join(root, 'index.html'))) {
+    throw setupFailure(
+      `no static export at ${root} (index.html is missing); run pnpm build first, or state the export directory as the one argument`,
+    );
+  }
+  const chromium = findChromium();
+  const profile = await mkdtemp(join(tmpdir(), 'kvadrat-smoke-'));
+  const server = createServer((request, response) => {
+    void serve(request, response);
+  });
+  await new Promise<void>((done) => {
+    server.listen(0, '127.0.0.1', done);
+  });
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : undefined;
+  if (port === undefined) {
+    throw setupFailure('the smoke server stated no port');
+  }
+  const origin = `http://127.0.0.1:${String(port)}`;
+  say(`Browser smoke: ${root}`);
+  say(`  served at ${origin}/ and driven in ${chromium}`);
+
+  const browser: ChildProcess = spawn(
+    chromium,
+    [
+      '--headless',
+      // Hosted runners and containers commonly refuse the sandbox
+      // and the shared memory a desktop profile expects; the page
+      // under test is this repository's own export, on the loopback.
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+      // The run presses Play with a real pointer either way; this
+      // keeps a headless audio context from standing suspended for
+      // want of a gesture the protocol already delivered.
+      '--autoplay-policy=no-user-gesture-required',
+      '--remote-debugging-port=0',
+      '--remote-debugging-address=127.0.0.1',
+      `--user-data-dir=${profile}`,
+      '--window-size=1440,950',
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let browserNoise = '';
+  browser.stderr?.on('data', (chunk: Buffer) => {
+    browserNoise += chunk.toString('utf8');
+  });
+
+  let socket: WebSocket | undefined;
+  let session: string | undefined;
+  let capturePage: (() => Promise<string | undefined>) | undefined;
+  try {
+    /** The endpoint Chromium announces, waited for as a condition. */
+    const endpoint = await (async (): Promise<string> => {
+      const deadline = Date.now() + 30_000;
+      /** One look for the announcement, then another, until the deadline. */
+      const look = async (): Promise<string> => {
+        const url = devToolsUrlFrom(browserNoise);
+        if (url !== undefined) {
+          return url;
+        }
+        if (browser.exitCode !== null) {
+          throw setupFailure(
+            `Chromium (${chromium}) exited with code ${String(browser.exitCode)} before announcing a DevTools endpoint:\n${browserNoise.trim()}`,
+          );
+        }
+        if (Date.now() > deadline) {
+          throw setupFailure(
+            `Chromium (${chromium}) announced no DevTools endpoint within 30 seconds:\n${browserNoise.trim()}`,
+          );
+        }
+        await pause(50);
+        return look();
+      };
+      return look();
+    })();
+
+    socket = new WebSocket(endpoint);
+    const wire = socket;
+    await new Promise<void>((done, refuse) => {
+      wire.addEventListener('open', () => {
+        done();
+      });
+      wire.addEventListener('error', () => {
+        refuse(setupFailure(`the DevTools socket at ${endpoint} refused the connection`));
+      });
+    });
+
+    let nextId = 0;
+    const pending = new Map<
+      number,
+      { readonly answer: (result: unknown) => void; readonly refuse: (words: Error) => void }
+    >();
+    /** One protocol call, answered, refused in the protocol's words, or timed out by name. */
+    const call = (
+      method: string,
+      params: Readonly<Record<string, unknown>> = {},
+      inSession?: string,
+    ): Promise<unknown> =>
+      new Promise((answer, refuse) => {
+        nextId += 1;
+        const id = nextId;
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          refuse(new Error(`DevTools call ${method} stated nothing within 20 seconds`));
+        }, 20_000);
+        pending.set(id, {
+          answer: (result) => {
+            clearTimeout(timer);
+            answer(result);
+          },
+          refuse: (words) => {
+            clearTimeout(timer);
+            refuse(words);
+          },
+        });
+        wire.send(
+          JSON.stringify({
+            id,
+            method,
+            params,
+            ...(inSession === undefined ? {} : { sessionId: inSession }),
+          }),
+        );
+      });
+    wire.addEventListener('message', (event) => {
+      const data: unknown = event.data;
+      const message = parseCdpMessage(typeof data === 'string' ? data : '');
+      if (message.kind === 'response') {
+        pending.get(message.id)?.answer(message.result);
+        pending.delete(message.id);
+      } else if (message.kind === 'refused') {
+        pending.get(message.id)?.refuse(new Error(`DevTools refused a call: ${message.message}`));
+        pending.delete(message.id);
+      } else if (message.kind === 'event') {
+        const error = pageErrorOf(message.method, message.params);
+        if (error !== undefined) {
+          pageErrors.push(error);
+        }
+        if (message.method === 'Page.javascriptDialogOpening') {
+          pageErrors.push(
+            `unexpected dialog: ${stringFieldOf(message.params, 'message') ?? '(no words)'}`,
+          );
+          void call('Page.handleJavaScriptDialog', { accept: false }, session).catch(
+            () => undefined,
+          );
+        }
+      }
+    });
+
+    const target = stringFieldOf(
+      await call('Target.createTarget', { url: 'about:blank' }),
+      'targetId',
+    );
+    session = stringFieldOf(
+      await call('Target.attachToTarget', { targetId: target, flatten: true }),
+      'sessionId',
+    );
+    if (session === undefined) {
+      throw setupFailure('Chromium stated no session for the page it opened');
+    }
+    const inPage = session;
+    /** One protocol call inside the page's session. */
+    const page = (method: string, params: Readonly<Record<string, unknown>> = {}): Promise<unknown> =>
+      call(method, params, inPage);
+
+    await page('Page.enable');
+    await page('Runtime.enable');
+    await page('Log.enable');
+    await page('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 950,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await page('Page.addScriptToEvaluateOnNewDocument', { source: ANALYSER_TAP });
+    capturePage = async () =>
+      stringFieldOf(await page('Page.captureScreenshot', { format: 'png' }), 'data');
+
+    /** One expression read in the page; an exception there is this run's failure, in words. */
+    const read = async (expression: string): Promise<unknown> => {
+      const answered = await page('Runtime.evaluate', {
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      const details = fieldOf(answered, 'exceptionDetails');
+      if (details !== undefined) {
+        throw new Error(
+          `reading the page failed: ${stringFieldOf(fieldOf(details, 'exception'), 'description') ?? stringFieldOf(details, 'text') ?? expression}`,
+        );
+      }
+      return fieldOf(fieldOf(answered, 'result'), 'value');
+    };
+
+    /** A stated condition, polled until it stands or its timeout refuses it by name. */
+    const waitFor = async (name: string, expression: string, timeout = 20_000): Promise<void> => {
+      const deadline = Date.now() + timeout;
+      /** One poll, then another, until the condition or the deadline. */
+      const poll = async (): Promise<void> => {
+        if ((await read(`Boolean(${expression})`)) === true) {
+          return;
+        }
+        if (Date.now() > deadline) {
+          throw new Error(
+            `timed out after ${String(timeout)} milliseconds waiting for ${name}` +
+              (pageErrors.length === 0 ? '' : `; the page has stated: ${pageErrors.join(' | ')}`),
+          );
+        }
+        await pause(50);
+        return poll();
+      };
+      return poll();
+    };
+
+    /** A real pointer press at the middle of the one element a selector names. */
+    const press = async (name: string, selector: string): Promise<void> => {
+      await waitFor(`${name} to stand`, `document.querySelector(${JSON.stringify(selector)}) !== null`);
+      const at = await read(
+        `(() => { const e = document.querySelector(${JSON.stringify(selector)}); ` +
+          `e.scrollIntoView({ block: 'center', behavior: 'instant' }); ` +
+          `const b = e.getBoundingClientRect(); ` +
+          `return { x: b.left + b.width / 2, y: b.top + b.height / 2, width: b.width, height: b.height }; })()`,
+      );
+      const x = numberFieldOf(at, 'x');
+      const y = numberFieldOf(at, 'y');
+      if (x === undefined || y === undefined || (numberFieldOf(at, 'width') ?? 0) === 0) {
+        throw new Error(`${name} (${selector}) stands with no size to press`);
+      }
+      await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      await page('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x,
+        y,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      });
+      await page('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x,
+        y,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      });
+    };
+
+    /** Control-Z as real key events, the way a hand states it. */
+    const controlZ = async (): Promise<void> => {
+      const key = { key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 };
+      await page('Input.dispatchKeyEvent', { type: 'keyDown', ...key });
+      await page('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+    };
+
+    /** The measured audio since the tap was last reset. */
+    const audio = async (): Promise<unknown> =>
+      read(
+        `({ peak: window.__kvadratSmoke.peak, windows: window.__kvadratSmoke.windows, ` +
+          `nonSilent: window.__kvadratSmoke.nonSilent, ` +
+          `rate: window.__kvadratSmoke.context === null ? 0 : window.__kvadratSmoke.context.sampleRate, ` +
+          `state: window.__kvadratSmoke.context === null ? 'absent' : window.__kvadratSmoke.context.state })`,
+      );
+
+    /**
+     * Non-silence as a condition, not a duration: a peak well above
+     * the floor and at least half of a stated span of windows above
+     * it, so one click at a boundary cannot pass for a song.
+     */
+    const waitForSound = async (name: string): Promise<unknown> => {
+      await waitFor(
+        `${name} to sound`,
+        `window.__kvadratSmoke.windows >= 24 && window.__kvadratSmoke.peak > 0.02 && ` +
+          `window.__kvadratSmoke.nonSilent * 2 >= window.__kvadratSmoke.windows`,
+        30_000,
+      );
+      return audio();
+    };
+
+    // Text content, not inner text: the header is uppercased by CSS,
+    // and the song's title is what the project states, not its dress.
+    const titleStands = `document.querySelector('header') !== null && document.querySelector('header').textContent.includes('Soda Pop Heart')`;
+    const mute = '[data-track="1"] button[aria-label^="Mute"]';
+    const muted = `document.querySelector(${JSON.stringify(mute)})?.getAttribute('aria-pressed')`;
+
+    // The export serves, and a first run opens on the demo.
+    await page('Page.navigate', { url: `${origin}/` });
+    await waitFor('the demo song to open', titleStands);
+    await waitFor('the arrangement to stand', `document.querySelectorAll('[data-track]').length === 8`);
+    const opening = await read(
+      `({ placements: document.querySelectorAll('[data-placement]').length, ` +
+        `autosave: localStorage.getItem('kvadrat.autosave'), ` +
+        `header: [...document.querySelector('header').children].map((e) => e.textContent.trim()).filter((t) => t !== '').join(' | ') })`,
+    );
+    check('a first run opens on Soda Pop Heart', true, stringFieldOf(opening, 'header') ?? '');
+    check(
+      'eight tracks with the demo placed',
+      (numberFieldOf(opening, 'placements') ?? 0) > 40,
+      `${String(numberFieldOf(opening, 'placements') ?? 0)} placements`,
+    );
+    check('no autosave before the first edit', fieldOf(opening, 'autosave') === null);
+
+    // The arrangement plays, non-silently, and time moves.
+    await read('window.__kvadratSmokeReset()');
+    await press('Play', '[data-action="play"]');
+    await waitFor(
+      'the transport to play',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    const arrangement = await waitForSound('the arrangement');
+    check('the arrangement is non-silent', true, audioWords(arrangement));
+    await waitFor(
+      'the counter to move off the first beat',
+      `document.querySelector('[aria-label="Position"]').textContent.trim() !== '001.1'`,
+    );
+    check(
+      'the counter moves while playing',
+      true,
+      String(await read(`document.querySelector('[aria-label="Position"]').textContent.trim()`)),
+    );
+    await press('Stop', '[data-action="stop"]');
+    await waitFor(
+      'the transport to stop',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
+
+    // One real edit, taken back by the keyboard and reapplied.
+    await press('the second track mute', mute);
+    await waitFor('the mute to stand', `${muted} === 'true'`);
+    check(
+      'a pointer edit stands as project data',
+      (await read(`document.querySelector('[data-action="undo"]').disabled`)) === false &&
+        typeof (await read(`localStorage.getItem('kvadrat.autosave')`)) === 'string',
+      'track muted, undo offered, autosave written',
+    );
+    await controlZ();
+    await waitFor('Control-Z to take the edit back', `${muted} === 'false'`);
+    check('Control-Z undoes the edit', true);
+    await press('Redo', '[data-action="redo"]');
+    await waitFor('redo to reapply the edit', `${muted} === 'true'`);
+    check('redo reapplies it', true);
+
+    // The loop machine: a scene armed, played, and another landed.
+    await press('the loop machine mode', '[data-action="mode-loop"]');
+    await waitFor(
+      'the loop grid',
+      `document.querySelectorAll('[data-scene-launch]').length >= 2 && document.querySelector('[data-loop-bar]') !== null`,
+    );
+    const chorus = 'button[aria-label^="Launch scene chorus"]';
+    const verse = 'button[aria-label^="Launch scene verse"]';
+    /** The state one scene button states, as a page expression. */
+    const stateOf = (selector: string): string =>
+      `document.querySelector(${JSON.stringify(selector)})?.dataset.state`;
+    await press('the chorus scene', chorus);
+    await waitFor('the chorus to arm while stopped', `${stateOf(chorus)} === 'armed'`);
+    check('a scene arms while stopped, in words the grid states', true);
+    await read('window.__kvadratSmokeReset()');
+    await press('Play in the loop machine', '[data-action="play"]');
+    await waitFor('the chorus to play', `${stateOf(chorus)} === 'playing'`);
+    const looped = await waitForSound('the loop machine');
+    check('the launched scene plays non-silently', true, audioWords(looped));
+    await press('the verse scene, while playing', verse);
+    await waitFor(
+      'the verse to land on a bar and play',
+      `${stateOf(verse)} === 'playing'`,
+      30_000,
+    );
+    check(
+      'a scene launched while playing lands and plays',
+      (await read(`document.querySelector('[data-loop-bar]').dataset.transport`)) === 'playing',
+    );
+    await press('Stop in the loop machine', '[data-action="stop"]');
+
+    // A reload restores the edit; the performance is not saved.
+    await page('Page.reload');
+    await waitFor('the song to open again', titleStands);
+    await waitFor('the arrangement to stand again', `document.querySelectorAll('[data-track]').length === 8`);
+    await waitFor('the restored mute', `${muted} === 'true'`);
+    check('a reload restores the edit from the autosave', true);
+
+    check(
+      'no console, exception, log, or dialog error in the whole run',
+      pageErrors.length === 0,
+      pageErrors.join(' | '),
+    );
+  } catch (failure) {
+    if (capturePage !== undefined && !isSetupFailure(failure)) {
+      // The page as it stood, where the protocol still answers. A fresh
+      // mkdtemp directory (0700, unpredictable name) and an exclusive
+      // 0600 create, never a predictable path in the shared temp dir:
+      // a fixed name there could be pre-planted as a symlink. The
+      // directory is left standing on purpose, so the shot can be read
+      // after the run; the printed path is the only handle to it.
+      const captured = await capturePage().catch(() => undefined);
+      if (captured !== undefined) {
+        const directory = await mkdtemp(join(tmpdir(), 'kvadrat-smoke-failure-')).catch(
+          () => undefined,
+        );
+        if (directory !== undefined) {
+          const shot = join(directory, 'page.png');
+          const written = await writeFile(shot, Buffer.from(captured, 'base64'), {
+            flag: 'wx',
+            mode: 0o600,
+          }).then(
+            () => true,
+            () => false,
+          );
+          if (written) say(`  the page as it stood: ${shot}`);
+        }
+      }
+    }
+    throw failure;
+  } finally {
+    socket?.close();
+    browser.kill('SIGTERM');
+    await new Promise<void>((done) => {
+      const timer = setTimeout(() => {
+        browser.kill('SIGKILL');
+        done();
+      }, 5_000);
+      browser.once('exit', () => {
+        clearTimeout(timer);
+        done();
+      });
+      if (browser.exitCode !== null) {
+        clearTimeout(timer);
+        done();
+      }
+    });
+    server.close();
+    await rm(profile, { recursive: true, force: true }).catch(() => undefined);
+  }
+};
+
+const started = Date.now();
+try {
+  await run();
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  if (failures.length === 0) {
+    say(`Browser smoke passed: ${String(checks)} checks in ${seconds} seconds.`);
+  } else {
+    process.stderr.write(
+      `Browser smoke failed (${String(failures.length)} of ${String(checks)} checks, ${seconds} seconds):\n${failures.map((failure) => `  - ${failure}`).join('\n')}\n`,
+    );
+    process.exitCode = 1;
+  }
+} catch (failure) {
+  if (isSetupFailure(failure)) {
+    process.stderr.write(`Browser smoke could not start: ${failure.message}\n`);
+    process.exitCode = 2;
+  } else {
+    process.stderr.write(
+      `Browser smoke failed: ${failure instanceof Error ? failure.message : String(failure)}\n`,
+    );
+    process.exitCode = 1;
+  }
+}

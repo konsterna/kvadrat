@@ -36,11 +36,12 @@ import { checkAudioSupport, renderAudioSupportError } from './audio-support';
 import { AUDITION_GAIN, auditionSamples, drumAuditionChannels } from './audition';
 import type { LoopBarProgress } from '../loop/grid';
 import { formatLoopCounter, loopBarProgress } from '../loop/grid';
+import type { DemoSong } from '../state/demos';
 import { formatPosition } from './display';
 
 /**
  * The page side of the audio shell: one `AudioContext`, one worklet
- * node, the example song fetched as the JSON a composer would write
+ * node, a demo song fetched as the JSON a composer would write
  * and parsed by the same pure parser the CLI runs, the sampled kit
  * fetched and assembled by the core's own contract, and a plan
  * compiled at the context's rate and sent whole. It lives outside
@@ -131,7 +132,6 @@ export type LoopReport = {
  * command through {@link Player.loopCommand}, never project data.
  */
 export type Player = {
-  readonly load: () => Promise<void>;
   readonly setProject: (project: Project) => Promise<E.Either<string, ProjectRevision>>;
   readonly play: () => Promise<void>;
   readonly pause: () => void;
@@ -218,9 +218,9 @@ const fetchBytes = async (path: string): Promise<E.Either<string, Uint8Array>> =
   }
 };
 
-/** The example song, parsed through the public JSON format: a first run's fallback. */
-export const loadExampleSong = async (): Promise<E.Either<string, Project>> => {
-  const bytes = await fetchBytes('example/neon-commute.json');
+/** One built-in demo, parsed through the public JSON format like any song. */
+export const loadDemoSong = async (demo: DemoSong): Promise<E.Either<string, Project>> => {
+  const bytes = await fetchBytes(`demos/${demo.fileName}`);
   if (E.isLeft(bytes)) {
     return bytes;
   }
@@ -631,16 +631,6 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   };
 
   return {
-    load: async () => {
-      onStatus({ kind: 'loading' });
-      const song = await loadExampleSong();
-      if (E.isLeft(song)) {
-        onStatus({ kind: 'failed', message: song.left });
-        return;
-      }
-      project = song.right;
-      announce();
-    },
     setProject: async (song) => {
       project = song;
       revisionsAsked += 1;

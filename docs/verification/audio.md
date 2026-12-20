@@ -21,10 +21,10 @@ loop mode, all headless; the screen is W15 and W16 in [web.md](web.md).
 Randomized checks use seed
 `20261220`. What none of this establishes, stated first: that playback
 in a browser has no dropouts, that the tunings and the middle chip
-character sound good, or anything about the real acoustic samples,
-which no test reads: the binaries are committed by the maintainer
-separately, their provenance is recorded with them, and A9 states
-exactly what synthetic bytes do and do not prove.
+character sound good, or how the real acoustic samples sound: A20
+reads the committed binaries for presence, hashes, and the
+contract, and A9 states exactly what synthetic bytes do and do not
+prove.
 Those are listened to and measured separately; tests pin bounds,
 timing, and identity, not taste or an audio thread.
 
@@ -168,14 +168,12 @@ name where nobody supplied it. Every refusal is listed at once and
 names the file to fix: a missing sound, undecodable bytes with the
 decoder's own error inside, a wrong rate with both rates stated, mono,
 empty, and all silence. Limits, stated plainly because they are the
-point: **no bundled binary is read here or anywhere in the suite.**
-The samples are synthetic bursts, so this establishes the decoder,
-the contract, and the wiring, and nothing about the real assets -
-not their presence, not their provenance, not how they sound. The
-binaries are committed by the maintainer separately; their contract
-is judged at every render that sounds them, an asset-presence test is
-owed once they are in the repository (obligations), and a conditional
-test that passes by skipping was refused on purpose
+point: no bundled binary is read here. The samples are synthetic
+bursts, so this establishes the decoder, the contract, and the
+wiring, and nothing about the real assets - those are A20, the
+asset-presence test that landed with the binaries in the repository,
+and a conditional test that passes by skipping was refused on
+purpose
 
 **Method:** Examples, exhaustive over the twelve sounds
 
@@ -291,8 +289,8 @@ bundle compiles
 **Method:** Examples in Node, plus a stated headless browser check
 
 **Where:** `apps/web/tests/worklet-core.test.ts`; the browser check is
-stated here and is not yet a committed Playwright test, which is owed
-before it is claimed as a gate
+stated here; the committed smoke test (W19, ADR 0026) now repeats
+the worklet sounding in a browser, in CI once its workflow step lands
 
 ### A15
 
@@ -412,6 +410,28 @@ and Safari are unchecked. M4 is not done until it is listened to
 Node
 
 **Where:** `loop-engine.test.ts`, `apps/web/tests/worklet-loop.test.ts`
+
+### A20
+
+The committed acoustic samples themselves, read from their one home
+in the repository: exactly the twelve stated WAV files beside their
+manifest and nothing else, every file's SHA-256 as its manifest entry
+states it (the hashes read from the provenance document, so a sample
+changed without its entry changing in the same change is the drift
+caught), the twelve assembled whole through the one contract of A9,
+and each decoded to a sounding one-shot - stereo 16-bit PCM at 48000
+hertz, channels one length, past a tenth of a second, peaking audibly
+and below clipping. A clean clone with a missing, corrupt, or quietly
+replaced sample fails here rather than at a listener, in the ordinary
+suite CI runs, with no conditional skip. Limits: presence, identity,
+and the contract, not sound - that the kit is balanced, the derived
+mid tom convinces, or the clap's room sits with the kit is the
+maintainer's audition, and a CI render sounding the real kit through
+the CLI is still owed (obligations)
+
+**Method:** Examples over the real binaries, 4 tests
+
+**Where:** `packages/audio-core/tests/acoustic-assets.test.ts`
 
 Performance, measured rather than claimed: on the development VM a
 deliberately dense 130-second render (1533 chip notes three voices

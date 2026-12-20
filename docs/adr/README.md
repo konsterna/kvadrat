@@ -32,6 +32,8 @@ to say so.
 | [0022](0022-loop-machine-bar-quantized-performance.md) | The loop machine, a bar-quantized performance over the one kernel | Accepted | 2026-12-20 |
 | [0023](0023-stateful-testing-over-tla-plus-for-the-loop-scheduler.md) | Stateful testing over TLA+ for the loop scheduler | Accepted | 2026-12-20 |
 | [0024](0024-loop-screen-is-a-reading.md) | The loop screen is a reading, and the player holds the mode | Accepted | 2026-12-20 |
+| [0025](0025-demo-songs-and-what-a-load-replaces.md) | Demo songs are JSON, and a load replaces the autosave at once | Accepted | 2026-12-20 |
+| [0026](0026-browser-smoke-over-the-devtools-protocol.md) | The browser smoke test over the DevTools protocol, not Playwright | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

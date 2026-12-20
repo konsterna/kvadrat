@@ -48,3 +48,8 @@ jobs:
           node packages/cli/bin/kvadrat.mts validate "$RUNNER_TEMP/song.kvadrat"
           node packages/cli/bin/kvadrat.mts binary-to-json "$RUNNER_TEMP/song.kvadrat" "$RUNNER_TEMP/song.json"
           node packages/cli/bin/kvadrat.mts validate "$RUNNER_TEMP/song.json"
+      - name: Browser smoke test (static export in headless Chrome)
+        timeout-minutes: 5
+        run: |
+          google-chrome --version
+          CHROMIUM_PATH="$(command -v google-chrome)" pnpm smoke:browser
