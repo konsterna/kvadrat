@@ -591,12 +591,28 @@ const run = async (): Promise<void> => {
     );
   } catch (failure) {
     if (capturePage !== undefined && !isSetupFailure(failure)) {
-      // The page as it stood, where the protocol still answers.
-      const shot = join(tmpdir(), 'kvadrat-smoke-failure.png');
+      // The page as it stood, where the protocol still answers. A fresh
+      // mkdtemp directory (0700, unpredictable name) and an exclusive
+      // 0600 create, never a predictable path in the shared temp dir:
+      // a fixed name there could be pre-planted as a symlink. The
+      // directory is left standing on purpose, so the shot can be read
+      // after the run; the printed path is the only handle to it.
       const captured = await capturePage().catch(() => undefined);
       if (captured !== undefined) {
-        await writeFile(shot, Buffer.from(captured, 'base64')).catch(() => undefined);
-        say(`  the page as it stood: ${shot}`);
+        const directory = await mkdtemp(join(tmpdir(), 'kvadrat-smoke-failure-')).catch(
+          () => undefined,
+        );
+        if (directory !== undefined) {
+          const shot = join(directory, 'page.png');
+          const written = await writeFile(shot, Buffer.from(captured, 'base64'), {
+            flag: 'wx',
+            mode: 0o600,
+          }).then(
+            () => true,
+            () => false,
+          );
+          if (written) say(`  the page as it stood: ${shot}`);
+        }
       }
     }
     throw failure;
