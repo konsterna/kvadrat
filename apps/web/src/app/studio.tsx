@@ -16,7 +16,6 @@ import {
   Redo2,
   Repeat,
   Settings2,
-  SlidersHorizontal,
   Square,
   Undo2,
   ZoomIn,
@@ -115,11 +114,12 @@ import { InstanceInspector, SequenceBar } from './song-sequence';
 import { CreditsText, MixerPanel, SongPanel } from './song-settings';
 import { duplicateClipCommand, removeClipCommand, tempoCommand } from '../settings/settings';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
-import type { AppMode } from '../state/modes';
+import type { AppMode, DockedSongPanel } from '../state/modes';
 import {
   APP_MODES,
   breadcrumbOf,
   modeChangePlayback,
+  songPanelAfterModeChange,
   songTransportStanding,
   spaceActionOf,
 } from '../state/modes';
@@ -145,10 +145,13 @@ import styles from './studio.module.css';
  * Song alone, and leaving Song stops the song rather than sounding
  * a timeline nobody can see. The loop machine is not a v1 mode: its
  * screen, engine, and scenes stand reserved in the code and the
- * formats, unreached from here. Song and Mixer stay docked panels
- * in every mode - settings, not transport: a tempo in Song settings
- * is the project's, edited where the project is described, and a
- * mixer is as much a part's or a clip's question as the song's.
+ * formats, unreached from here. Song settings and Mixer are docked
+ * panels in Song alone, like the transport: they describe and
+ * balance the song whole, so no other level carries them. Their
+ * one entry is the Settings button in the Song screen itself,
+ * beside the sequence, opening Song settings and Mixer as a
+ * selection under it - not the global menu, not the control row -
+ * and leaving Song closes whichever stood open.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -261,7 +264,7 @@ export const Studio = () => {
   const [openSectionId, setOpenSectionId] = useState<string | undefined>(undefined);
   const [partLoop, setPartLoop] = useState<string | undefined>(undefined);
   const [standing, setStanding] = useState<ProjectStanding>({ kind: 'guarded' });
-  const [panel, setPanel] = useState<'none' | 'song' | 'mixer'>('none');
+  const [panel, setPanel] = useState<DockedSongPanel>('none');
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
   const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
   const counter = useRef<HTMLSpanElement>(null);
@@ -470,12 +473,14 @@ export const Studio = () => {
    * Leaving Song stops song playback, by the pure modes rule: no
    * invisible playback, because the transport, counter, and playhead
    * leave with the mode and nothing on the next screen could pause
-   * what still sounds.
+   * what still sounds; an open Song settings or Mixer panel closes
+   * the same way, by the same pure rule's sibling.
    */
   const enterMode = (wanted: AppMode): void => {
     if (modeChangePlayback(mode, wanted) === 'stop-song') {
       player.stop();
     }
+    setPanel((standing) => songPanelAfterModeChange(standing, wanted));
     setMode(wanted);
   };
 
@@ -951,11 +956,6 @@ export const Studio = () => {
     }
   };
 
-  /** One docked panel at a time, or none where it already stands. */
-  const togglePanel = (wanted: 'song' | 'mixer'): void => {
-    setPanel(panel === wanted ? 'none' : wanted);
-  };
-
   /** The loop toggle: off, or the remembered range, or the first bars. */
   const toggleLoop = (): void => {
     if (loop.kind === 'range') {
@@ -1380,21 +1380,6 @@ export const Studio = () => {
             </ShellMenu>
             <ShellMenu label="Song">
               <MenuToggle
-                label="Song settings"
-                checked={panel === 'song' ? 'checked' : 'unchecked'}
-                onSelect={() => {
-                  togglePanel('song');
-                }}
-              />
-              <MenuToggle
-                label="Mixer"
-                checked={panel === 'mixer' ? 'checked' : 'unchecked'}
-                onSelect={() => {
-                  togglePanel('mixer');
-                }}
-              />
-              <MenuRule />
-              <MenuToggle
                 label={`Loop range (${loopText})`}
                 checked={loop.kind === 'range' ? 'checked' : 'unchecked'}
                 standing={mode === 'song' ? 'enabled' : 'disabled'}
@@ -1594,28 +1579,6 @@ export const Studio = () => {
               </IconButton>
             </>
           )}
-          <span className={styles['barRight']}>
-            <IconButton
-              label="Song settings"
-              action="song-panel"
-              pressed={panel === 'song' ? 'pressed' : 'unpressed'}
-              onPress={() => {
-                togglePanel('song');
-              }}
-            >
-              <Settings2 size={16} aria-hidden="true" />
-            </IconButton>
-            <IconButton
-              label="Mixer"
-              action="mixer-panel"
-              pressed={panel === 'mixer' ? 'pressed' : 'unpressed'}
-              onPress={() => {
-                togglePanel('mixer');
-              }}
-            >
-              <SlidersHorizontal size={16} aria-hidden="true" />
-            </IconButton>
-          </span>
         </div>
       </header>
 
@@ -1654,29 +1617,6 @@ export const Studio = () => {
       </span>
         <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </div>
-
-      {panel === 'song' ? (
-        <SongPanel
-          project={project}
-          onCommand={apply}
-          onNotice={setNotice}
-          onSection={(sectionId) => {
-            setPanel('none');
-            openSection(sectionId);
-          }}
-          onChord={(sectionId, barIndex) => {
-            setArrangeDialog({
-              kind: 'chord',
-              sectionId,
-              barIndex,
-              target: { kind: 'whole-bar' },
-            });
-          }}
-          onNewSection={createSection}
-        />
-      ) : panel === 'mixer' ? (
-        <MixerPanel project={project} onCommand={apply} onNotice={setNotice} />
-      ) : null}
 
       {mode === 'sounds' ? (
         <PresetEditor
@@ -1785,7 +1725,57 @@ export const Studio = () => {
         clipLibrary('mode')
       ) : (
       <div className={styles['work']}>
-        <SequenceBar {...sequenceProps} />
+        <div className={styles['songTop']}>
+          <SequenceBar {...sequenceProps} />
+          <ToggleButton
+            label="Settings"
+            action="song-settings"
+            pressed={panel === 'none' ? 'unpressed' : 'pressed'}
+            onPress={() => {
+              setPanel(panel === 'none' ? 'song' : 'none');
+            }}
+          >
+            <Settings2 size={16} aria-hidden="true" /> Settings
+          </ToggleButton>
+        </div>
+        {panel === 'none' ? null : (
+          <div className={styles['songSettings']} data-song-settings="true">
+            <div className={styles['songSettingsBar']}>
+              <SegmentedControl
+                label="Song settings"
+                field="song-panel"
+                value={panel}
+                options={[
+                  { value: 'song', label: 'Song settings', action: 'song-panel' },
+                  { value: 'mixer', label: 'Mixer', action: 'mixer-panel' },
+                ]}
+                onValue={setPanel}
+              />
+            </div>
+            {panel === 'song' ? (
+        <SongPanel
+          project={project}
+          onCommand={apply}
+          onNotice={setNotice}
+          onSection={(sectionId) => {
+            setPanel('none');
+            openSection(sectionId);
+          }}
+          onChord={(sectionId, barIndex) => {
+            setArrangeDialog({
+              kind: 'chord',
+              sectionId,
+              barIndex,
+              target: { kind: 'whole-bar' },
+            });
+          }}
+          onNewSection={createSection}
+        />
+      ) : (
+        <MixerPanel project={project} onCommand={apply} onNotice={setNotice} />
+      )}
+          </div>
+        )}
         <section className={styles['scroller']} aria-label="Arrangement">
           <div
             className={styles['canvas']}

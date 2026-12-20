@@ -21,6 +21,7 @@ import {
   appModeOf,
   breadcrumbOf,
   modeChangePlayback,
+  songPanelAfterModeChange,
   songTransportStanding,
   spaceActionOf,
 } from '../src/state/modes';
@@ -108,6 +109,15 @@ describe('app modes', () => {
     expect(modeChangePlayback('song', 'song')).toBe('keep');
     expect(modeChangePlayback('clips', 'song')).toBe('keep');
     expect(modeChangePlayback('clips', 'sections')).toBe('keep');
+  });
+
+  it('closes an open song panel on leaving Song, and only then', () => {
+    expect(songPanelAfterModeChange('mixer', 'sounds')).toBe('none');
+    expect(songPanelAfterModeChange('song', 'clips')).toBe('none');
+    expect(songPanelAfterModeChange('mixer', 'sections')).toBe('none');
+    expect(songPanelAfterModeChange('mixer', 'song')).toBe('mixer');
+    expect(songPanelAfterModeChange('none', 'song')).toBe('none');
+    expect(songPanelAfterModeChange('none', 'sounds')).toBe('none');
   });
 
   it('gives Space the standing mode its own sound, never an invisible song', () => {

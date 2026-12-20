@@ -998,7 +998,15 @@ modes, where no song can be sounding to stop. Space gives the
 standing mode its own sound and never an invisible song: the song
 transport in Song, preset audition in Sounds, clip audition where a
 clip editor stands open and nothing where none does, part audition
-where a part stands open and nothing where none does. Limits,
+where a part stands open and nothing where none does. The Song
+settings and Mixer panels are Song's the same way (ADR 0030
+addendum): rendered by the Song screen alone behind its own Settings
+button, a selection under it, no global menu or control-row route,
+and an open panel closes on leaving Song for every destination,
+kept only in Song itself - that closing pure and unit-tested, the
+committed smoke pressing Settings, switching to Mixer, and reading
+neither transport nor settings in Clips and no panel on return.
+Limits,
 plainly: decisions as data, not sound. That the components render
 the transport only where the reading says, that leaving Song while
 actually playing silences the worklet rather than merely deciding

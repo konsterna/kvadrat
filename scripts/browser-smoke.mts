@@ -12,7 +12,9 @@
  * reapplies it; the shell stands as stated - four modes at the far
  * left of their row and no loop mode, the song transport in Song
  * alone, selections connected in a track with radio semantics,
- * toggles standing alone with an LED, leaving Song stopping the
+ * toggles standing alone with an LED, the Song screen's own
+ * Settings button opening Song settings and Mixer there and
+ * nowhere else, leaving Song stopping the
  * song, Space in a list starting nothing, and a clip auditioned
  * alone in Clips; and a reload restores the edit from the autosave. No console
  * error, uncaught exception, browser log error, or unexpected
@@ -595,7 +597,7 @@ const run = async (): Promise<void> => {
         `snapLed: snap !== null && snap.querySelector('[data-led]') !== null, ` +
         `muteLed: muteButton?.querySelector('[data-led]')?.dataset.led ?? '', ` +
         `mutePressed: muteButton?.getAttribute('aria-pressed') ?? '', ` +
-        `panelLed: document.querySelector('[data-action="mixer-panel"] [data-led]') !== null, ` +
+        `panelLed: document.querySelector('[data-action="song-settings"] [data-led]') !== null, ` +
         `undoLed: document.querySelector('[data-action="undo"] [data-led]') !== null }; })()`,
     );
     check(
@@ -628,6 +630,20 @@ const run = async (): Promise<void> => {
         fieldOf(shellInSong, 'undoLed') === false,
     );
 
+    // The Song screen owns its settings: one Settings button beside
+    // the sequence, Song settings and Mixer a selection under it.
+    await press('Settings, in Song', '[data-action="song-settings"]');
+    await waitFor('the song settings panel', `document.querySelector('[data-panel="song"]') !== null`);
+    await press('Mixer, under Settings', '[data-action="mixer-panel"]');
+    await waitFor('the mixer panel', `document.querySelector('[data-panel="mixer"]') !== null`);
+    check(
+      'Settings in Song opens Song settings and Mixer as a selection',
+      (await read(
+        `document.querySelector('[data-field="song-panel"]').getAttribute('role') === 'radiogroup' && ` +
+          `document.querySelector('[data-action="song-settings"]').getAttribute('aria-pressed') === 'true'`,
+      )) === true,
+    );
+
     // Leaving Song stops the song, and no transport follows the hand
     // into Clips: no play, stop, position, loop range, or song snap.
     await press('Play, before leaving Song', '[data-action="play"]');
@@ -639,12 +655,14 @@ const run = async (): Promise<void> => {
     await waitFor('the clip library', `document.querySelector('[data-clip-library]') !== null`);
     const shellInClips = await read(
       `({ transport: ['play', 'stop', 'loop'].some((a) => document.querySelector('[data-action="' + a + '"]') !== null) || document.querySelector('[data-stepper="transport-tempo"]') !== null || document.querySelector('[aria-label="Position"]') !== null || document.querySelector('[data-field="snap"]') !== null, ` +
+        `settings: document.querySelector('[data-action="song-settings"]') !== null || document.querySelector('[data-song-settings]') !== null, ` +
         `first: document.querySelector('[role="toolbar"] button')?.dataset.action ?? '', ` +
         `tabs: document.querySelectorAll('[role="tab"]').length })`,
     );
     check(
-      'no song transport stands in Clips, the modes still leftmost',
+      'no song transport or settings stands in Clips, the modes still leftmost',
       fieldOf(shellInClips, 'transport') === false &&
+        fieldOf(shellInClips, 'settings') === false &&
         stringFieldOf(shellInClips, 'first') === 'mode-sounds' &&
         numberFieldOf(shellInClips, 'tabs') === 4,
     );
@@ -658,9 +676,10 @@ const run = async (): Promise<void> => {
     await press('the song mode again', '[data-action="mode-song"]');
     await waitFor('the arrangement once more', `document.querySelectorAll('[data-track]').length === 8`);
     check(
-      'leaving Song stopped the song, and Space in a list started nothing',
+      'leaving Song stopped the song and closed its settings, Space in a list started nothing',
       (await read(
-        `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+        `document.querySelector('[data-action="play"]').textContent.includes('Pause') || ` +
+          `document.querySelector('[data-song-settings]') !== null`,
       )) === false,
     );
 

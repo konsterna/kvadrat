@@ -13,8 +13,10 @@ import type { Option } from 'fp-ts/lib/Option.js';
  * it, so a stale tab value cannot reach it. The song transport
  * belongs to Song alone - play, stop, position, tempo, the loop
  * range, and the timeline snap and zoom are that screen's, while
- * the other modes keep their own audition - and what a mode change
- * does to playback, and what Space means in a mode, are decided
+ * the other modes keep their own audition - and so do the Song
+ * settings and Mixer panels, the song's own description and balance
+ * - and what a mode change does to playback and to an open panel,
+ * and what Space means in a mode, are decided
  * here rather than restated in every handler.
  */
 
@@ -57,6 +59,24 @@ export type SongTransportStanding = 'shown' | 'hidden';
  */
 export const songTransportStanding = (mode: AppMode): SongTransportStanding =>
   mode === 'song' ? 'shown' : 'hidden';
+
+/** The docked song panel standing, or none. View state only. */
+export type DockedSongPanel = 'none' | 'song' | 'mixer';
+
+/**
+ * The Song settings and Mixer panels are rendered by the Song
+ * screen alone, behind its own Settings button - they describe and
+ * balance the song whole, and no other level needs them open to
+ * sound, an audition reading the project's tempo and mixer as they
+ * stand. An open panel after a mode change: closed wherever the hand
+ * lands outside Song, kept only in Song itself. The same rule the
+ * other levels already keep - leaving Clips closes its editor,
+ * leaving Song stops its playback - so no screen inherits a panel
+ * about a subject it cannot show, and returning to Song starts
+ * from the song, not from a panel remembered behind other work.
+ */
+export const songPanelAfterModeChange = (panel: DockedSongPanel, to: AppMode): DockedSongPanel =>
+  to === 'song' ? panel : 'none';
 
 /** What a mode change does to song playback. */
 export type ModeChangePlayback = 'stop-song' | 'keep';

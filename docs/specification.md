@@ -363,7 +363,7 @@ every verb (ADR 0027): a menubar (File, Edit, Song, View, Help) with
 shortcuts stated in its items, and a control row with mode selection
 at the far left, then that mode's controls: in Song the transport
 icon buttons with tooltips, position, tempo, and loop range, beside
-history, snap, zoom, and panel toggles where they apply. One visual
+history, snap, and zoom. Song settings and Mixer stand in Song alone, behind that screen's own Settings button beside the sequence, one selection under it; no global menu or control-row route carries them, and leaving Song closes them (ADR 0030 addendum). One visual
 language for state (ADR 0030): selection, one of many, is a connected
 segmented control in an inset track with the standing choice filled;
 a toggle, an independent on or off, is a standalone button with an

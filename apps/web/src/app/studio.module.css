@@ -224,6 +224,33 @@
   min-width: 0;
 }
 
+.songTop {
+  display: flex;
+  gap: 0.45rem;
+  align-items: stretch;
+  flex: none;
+  min-width: 0;
+}
+
+.songTop > [data-sequence] {
+  flex: 1;
+  min-width: 0;
+}
+
+.songSettings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  flex: none;
+  min-height: 0;
+}
+
+.songSettingsBar {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
 .scroller {
   flex: 1 1 0;
   min-width: 0;

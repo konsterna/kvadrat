@@ -464,7 +464,7 @@ stereo-linked master limiter, always on, ceiling 0.98, leaving a mix
 already under it untouched. Playback and WAV export run the same
 rendering code, effect tails included.
 
-**Mixer**, in the Song menu or the control row, opens the panel: every track's name, role,
+**Mixer**, under **Settings** in **Song** itself, is the panel: every track's name, role,
 volume, pan, delay and reverb sends, mute, and solo, and the delay
 (time as a note value, feedback, level) and reverb (size, level)
 they feed. A slider commits once, on release, so one drag is one
@@ -592,7 +592,7 @@ track's sound in **Sounds**, write clips in **Clips**, place them in
 the part in **Sections**, and sequence the part in **Song** - the
 hierarchy in the order the tabs stand.
 
-**Song settings**, in the Song menu or the control row, is where the song itself is set: title,
+**Song settings**, under **Settings** in **Song** itself (Song settings and Mixer are one selection there, and neither stands in another mode), is where the song itself is set: title,
 author, comment, tempo stepped (Song's **BPM** stepper is
 the same tempo, with -10 and +10 beside the single steps), meter
 stepped, key picked, and the sections, each a press into **Sections**

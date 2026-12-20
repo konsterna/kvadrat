@@ -98,6 +98,30 @@ playback, ever. What sounds is always owned by the screen standing,
 and a screen that cannot show the song cannot start it or keep it
 running behind another level's work.
 
+### The song's settings belong to Song (addendum, same day)
+
+The transport was not the only thing lying by presence. Song
+settings and Mixer first stayed docked in every mode, reachable from
+the global Song menu and the control row, on the argument that a
+tempo is the project's and a mixer is a part's question too. In use
+that only confused: a panel describing and balancing the song whole,
+standing over a preset, claims the song is the subject when the
+material in hand is. No other level needs them open to sound - a
+clip or part audition reads the project's tempo and mixer as they
+stand.
+
+So the Song screen owns them outright. Its one entry is a
+**Settings** button in the Song screen itself, beside the sequence;
+under it, Song settings and Mixer are a selection, exactly one
+standing. The global Song menu and the control row carry neither -
+a redundant global route to a mode's own surface is the confusion
+returning by another door. Leaving Song closes whichever stood
+open, the rule the other levels already keep (leaving Clips closes
+its editor, leaving Song stops its playback): returning starts from
+the song, not from a panel remembered behind other work. The cost
+is the same travel the transport already charges, and it is charged
+for the same reason.
+
 ### Selection versus toggle: one visual language
 
 Two kinds of state, two shapes, everywhere in the shell:
