@@ -45,6 +45,22 @@ pnpm verify
 pnpm build
 ```
 
+There is no JavaScript in the repository and no build step for the
+tooling: the ESLint config, the local lint rule, the scripts, and the
+CLI runner are TypeScript (`.mts`), run directly by Node's type
+stripping, and typechecked and linted under the same rules as the
+packages. Two things follow. Imports between those files state the
+`.mts` or `.ts` file that stands there, which the root `tsconfig.json`
+permits (`allowImportingTsExtensions`, there and not in
+`tsconfig.base.json`, so the web app's Bundler resolution is untouched);
+the packages keep stating `.js` specifiers, which the CLI runner
+rewrites. And lint must be run as `pnpm lint`: ESLint loads a TypeScript
+config through `jiti` by default, and this repository states ESLint's
+`unstable_native_nodejs_ts_config` flag in the script instead of buying
+a dependency to read one file, so a bare `eslint` run - or an editor
+extension started without that flag in its ESLint arguments - will ask
+for `jiti` and lint nothing.
+
 ## Making a change
 
 - Branch from `main`. One pull request is one verifiable change; if the

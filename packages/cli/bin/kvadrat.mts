@@ -4,8 +4,13 @@
 // The workspace packages publish TypeScript source (their exports point at
 // src/*.ts, and tsconfig.base.json states erasableSyntaxOnly), and Node 24
 // strips types natively, so no build step or dependency stands between a
-// clone and the CLI. One gap remains: sources import each other by the
-// .js specifier TypeScript's NodeNext resolution states, and Node does not
+// clone and the CLI. This runner is TypeScript for the same reason: the
+// one file that starts the typed sources is not itself untyped. Its own
+// import below states the .ts file that stands there, which Node runs as
+// written and the root tsconfig's allowImportingTsExtensions typechecks.
+//
+// One gap remains in the sources: they import each other by the .js
+// specifier TypeScript's NodeNext resolution states, and Node does not
 // rewrite that to the .ts file that stands there. The resolve hook below
 // states exactly that one rewrite, only where the .js file is absent and
 // the .ts file stands, so real JavaScript (fp-ts included) is untouched.

@@ -6,7 +6,7 @@
   "description": "Command line tools for Kvadrat project files.",
   "license": "MIT",
   "bin": {
-    "kvadrat": "./bin/kvadrat.mjs"
+    "kvadrat": "./bin/kvadrat.mts"
   },
   "exports": {
     "./cli": "./src/cli.ts"

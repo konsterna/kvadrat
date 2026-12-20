@@ -39,3 +39,23 @@ documentation, test names, fixtures, commit messages, and UI strings.
   original script. That is an accepted loss.
 - Demo songs, preset names, and fixtures are English too, which the
   guard enforces without exceptions to argue about.
+
+## Amendment, 2026-12-20: the guard is an allowlist
+
+The decision above is unchanged; how the guard enforces it is not, and
+the original text is left standing rather than rewritten. The first
+guard was a denylist of scripts - Japanese, Cyrillic, and Hangul - so
+Arabic, Hebrew, Greek, arrows, curly quotes, and invisible characters
+all passed it, which is the decision enforced only where someone had
+remembered a script. It now states what is permitted, whole: printable
+ASCII, tab, line feed, and the em dash (U+2014), which an audit of
+every checked file found to be the repository's only non-ASCII
+character, in prose. Everything else is refused with the file, line,
+column, character, and code point named; text that is not valid UTF-8
+is refused as itself, binary files are still skipped, and the path
+allowlist is still expected to stay empty. Non-English data a test
+needs - a WTF-8 string, an unpaired surrogate - was already spelled as
+a `\u` escape, which is ASCII, so nothing needed an exception. The
+cost is deliberate: a typographic character the repository has not used
+before, an arrow or a curly quote, is now a change to the allowlist
+with the use stated, not a character typed into a document.

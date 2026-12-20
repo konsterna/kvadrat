@@ -1,25 +1,30 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Vitest configuration for the pure packages.
+ * Vitest configuration for the pure packages and the pure script logic.
  *
- * Coverage is measured over package sources. The CLI process entry point
- * (`main.ts`) is the imperative shell that wires `process` into the tested
- * `runCli` function, so it is excluded here rather than tested through a
- * fake process.
+ * Coverage is measured over package sources and the English guard's pure
+ * module. The process entry points (the CLI's `main.ts` and
+ * `scripts/check-english.mts`) are the imperative shells that wire
+ * `process` into tested functions, so they are excluded here rather than
+ * tested through a fake process.
  */
 export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['packages/*/tests/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
+    include: [
+      'packages/*/tests/**/*.test.ts',
+      'packages/*/src/**/*.test.ts',
+      'scripts/tests/**/*.test.mts',
+    ],
     clearMocks: true,
     restoreMocks: true,
     coverage: {
       provider: 'v8',
       enabled: true,
       reporter: ['text', 'json-summary'],
-      include: ['packages/*/src/**/*.ts'],
+      include: ['packages/*/src/**/*.ts', 'scripts/english-guard.mts'],
       exclude: ['packages/*/src/**/*.test.ts', 'packages/cli/src/main.ts'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },

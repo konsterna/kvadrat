@@ -13,13 +13,13 @@
   "scripts": {
     "preinstall": "node -e \"if(!/pnpm/.test(process.env.npm_config_user_agent||'')){console.error('Use pnpm only');process.exit(1)}\"",
     "dev": "pnpm --filter @kvadrat/web dev",
-    "kvadrat": "node packages/cli/bin/kvadrat.mjs",
+    "kvadrat": "node packages/cli/bin/kvadrat.mts",
     "build": "pnpm --filter @kvadrat/web build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
-    "lint": "eslint .",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "guard:english": "node scripts/check-english.mjs",
+    "guard:english": "node scripts/check-english.mts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test:coverage && pnpm guard:english && pnpm build"
   },
   "devDependencies": {

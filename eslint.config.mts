@@ -1,8 +1,9 @@
 import eslint from '@eslint/js';
+import { defineConfig } from 'eslint/config';
 import functional from 'eslint-plugin-functional';
 import tseslint from 'typescript-eslint';
 
-import kvadrat from './tools/eslint-plugin-kvadrat.mjs';
+import kvadrat from './tools/eslint-plugin-kvadrat.mts';
 
 /**
  * Lint configuration: the conventions in AGENTS.md, enforced.
@@ -11,8 +12,24 @@ import kvadrat from './tools/eslint-plugin-kvadrat.mjs';
  * off because `assertNever` throws by design (it is the exhaustiveness
  * guard for programmer bugs). Expected errors are still data, returned
  * in `Either`; review, not this rule, keeps that line.
+ *
+ * This file is TypeScript, and it is linted and typechecked like the
+ * rest of the repository, the local documentation-comment rule over
+ * itself included. ESLint loads a TypeScript config through `jiti` by
+ * default, which would be a dependency bought to read one file; Node
+ * strips types itself, so the `lint` script states ESLint's
+ * `unstable_native_nodejs_ts_config` flag instead. The caveat is real
+ * and is the price of that: a bare `eslint` run, and an editor
+ * extension that starts ESLint without the flag, will ask for `jiti`
+ * and lint nothing. Run `pnpm lint`, or state the flag in the editor's
+ * ESLint arguments. When ESLint makes native TypeScript config the
+ * default, the flag and this paragraph go together.
+ *
+ * `defineConfig` is ESLint's own, which typescript-eslint now
+ * recommends over its deprecated `tseslint.config`; it is also what
+ * typechecks the blocks below, this repository's plugin included.
  */
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: [
       '**/node_modules/**',
@@ -20,9 +37,6 @@ export default tseslint.config(
       '**/.next/**',
       '**/out/**',
       'coverage/**',
-      'eslint.config.mjs',
-      'tools/**',
-      'scripts/**',
       'apps/web/next-env.d.ts',
     ],
   },
@@ -30,14 +44,11 @@ export default tseslint.config(
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
   {
-    // Plain JavaScript runners (the CLI bin) stand outside the TypeScript
-    // project, so type-aware rules have no types to judge them by. The
-    // untyped recommended rules still apply; behavior lives in typed code.
-    files: ['**/*.mjs'],
-    ...tseslint.configs.disableTypeChecked,
-  },
-  {
-    files: ['**/*.ts', '**/*.tsx'],
+    // `.mts` is stated beside `.ts` because `**/*.ts` does not match it:
+    // the config, the local rule, the scripts, and the CLI runner are
+    // `.mts`, and they stand under the same rules as the packages, with
+    // no block of their own and nothing ignored.
+    files: ['**/*.ts', '**/*.tsx', '**/*.mts'],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -106,7 +117,22 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.test.ts', '**/*.spec.ts'],
+    // The English guard's shell states its failure the way Node asks a
+    // process to: `process.exitCode`, so the violation list it just
+    // wrote is flushed rather than cut off by `process.exit`. That one
+    // accessor is the whole exception; the rule still judges the rest
+    // of the file, and the judgment itself is pure in
+    // `scripts/english-guard.mts`.
+    files: ['scripts/check-english.mts'],
+    rules: {
+      'functional/immutable-data': [
+        'error',
+        { ignoreImmediateMutation: true, ignoreAccessorPattern: 'process.exitCode' },
+      ],
+    },
+  },
+  {
+    files: ['**/*.test.ts', '**/*.spec.ts', '**/*.test.mts'],
     // Tests wire mutable in-memory sinks into ports; production code stays immutable.
     rules: { 'functional/immutable-data': 'off', 'functional/prefer-readonly-type': 'off' },
   },

@@ -37,7 +37,7 @@ unhandled site
 
 **Method:** Types, lint
 
-**Where:** `commands.ts`, `timeline.ts`, `eslint.config.mjs`
+**Where:** `commands.ts`, `timeline.ts`, `eslint.config.mts`
 
 ### T4
 
