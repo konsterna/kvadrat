@@ -72,7 +72,12 @@ import {
   FIRST_RUN_DEMO,
   openingStanding,
 } from '../state/demos';
-import { localAutosaveStorage } from '../state/browser-storage';
+import { localAutosaveStorage, readSettingsText, writeSettingsText } from '../state/browser-storage';
+import type { MidiStatus } from '../midi/web-midi';
+import { createMidiInput } from '../midi/web-midi';
+import type { AppSettings } from '../settings/app-settings';
+import { DEFAULT_APP_SETTINGS, serializeAppSettings, settingsFromStored } from '../settings/app-settings';
+import { AppSettingsScreen } from './app-settings';
 import type { EditorState } from '../state/editor-state';
 import {
   canRedo,
@@ -288,6 +293,36 @@ export const Studio = () => {
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
   const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
   const [soundTrack, setSoundTrack] = useState<TrackIndex | undefined>(undefined);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState<'open' | 'closed'>('closed');
+  const [midiStatus, setMidiStatus] = useState<MidiStatus>({ kind: 'not-requested' });
+  const [midi] = useState(() => createMidiInput(setMidiStatus));
+
+  useEffect(() => {
+    // The hand's settings, read once the browser stands; a torn or
+    // future file is the defaults, by the parser's own reading.
+    const stored = settingsFromStored(readSettingsText());
+    setSettings(stored);
+    midi.setDevice(stored.device);
+    midi.setEnabled(stored.midiInput);
+    if (stored.midiInput === 'on') {
+      midi.request();
+    }
+  }, [midi]);
+
+  /** Settings restated whole: shown, kept in the browser, told to the input. */
+  const restateSettings = (next: AppSettings): void => {
+    setSettings(next);
+    midi.setDevice(next.device);
+    midi.setEnabled(next.midiInput);
+    if (next.midiInput === 'on') {
+      midi.request();
+    }
+    const written = writeSettingsText(serializeAppSettings(next));
+    if (E.isLeft(written)) {
+      setNotice({ kind: 'error', message: `Settings storage: ${written.left}` });
+    }
+  };
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
   const playheadHandle = useRef<HTMLButtonElement>(null);
@@ -312,9 +347,14 @@ export const Studio = () => {
    */
   const commit = (next: EditorState): void => {
     setEditor(next);
-    const saved = saveAutosave(localAutosaveStorage(), next.project);
-    if (E.isLeft(saved)) {
-      setNotice({ kind: 'error', message: saved.left });
+    // The autosave switch is the hand's (ADR 0035): off, an edit is
+    // shown and played and stored nowhere, the stored song standing
+    // as it was until a load or the switch says otherwise.
+    if (settings.autosave === 'on') {
+      const saved = saveAutosave(localAutosaveStorage(), next.project);
+      if (E.isLeft(saved)) {
+        setNotice({ kind: 'error', message: saved.left });
+      }
     }
     tellPlayer(next.project);
   };
@@ -1646,6 +1686,14 @@ export const Studio = () => {
                 standing={blockStanding}
                 onSelect={newPattern}
               />
+              <MenuRule />
+              <MenuAction
+                label="Settings..."
+                mark="app-settings"
+                onSelect={() => {
+                  setSettingsOpen('open');
+                }}
+              />
             </ShellMenu>
             <ShellMenu label="Song">
               <MenuToggle
@@ -1886,10 +1934,24 @@ export const Studio = () => {
       </span>
       </div>
 
-      {mode === 'sounds' ? (
+      {settingsOpen === 'open' ? (
+        <AppSettingsScreen
+          settings={settings}
+          midi={midiStatus}
+          onSettings={restateSettings}
+          onRequestMidi={() => {
+            midi.request();
+          }}
+          onClose={() => {
+            setSettingsOpen('closed');
+          }}
+        />
+      ) : mode === 'sounds' ? (
         <PresetEditor
           project={project}
           player={player}
+          settings={settings}
+          midi={midi}
           onCommand={apply}
           onNotice={setNotice}
           onUndo={() => {
@@ -1991,6 +2053,8 @@ export const Studio = () => {
             track={editorTrack}
             session={session}
             player={player}
+            settings={settings}
+            midi={midi}
             auditionPreset={sound.preset}
             onCommand={apply}
             onNotice={setNotice}

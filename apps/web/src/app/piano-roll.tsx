@@ -3,7 +3,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
 import type { Identifier, Pitch, PresetSlot, Tick, Velocity } from '@kvadrat/domain/primitives';
-import { isVelocity, parseBarCount } from '@kvadrat/domain/primitives';
+import { isPitch, isVelocity, parseBarCount } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
@@ -100,7 +100,25 @@ import {
   pasteNotes,
   renderClipboardError,
 } from '../editing/clipboard';
+import type { MidiStepEffect, MidiStepState } from '../midi/split-step';
+import {
+  advancedCursor,
+  applyMidiStepNoteOff,
+  applyMidiStepNoteOn,
+  commitStepChord,
+  durationTicksOf,
+  initialMidiStep,
+  keyMapOf,
+  labelOfNoteValue,
+  NOTE_VALUES,
+  tieStepNotes,
+} from '../midi/split-step';
+import type { MidiInput } from '../midi/web-midi';
+import { pitchLabel as keyPitchLabel } from '../presets/panel';
+import type { AppSettings } from '../settings/app-settings';
+import { splitsOf } from '../settings/app-settings';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import { pressHeld, releaseHeld, useHeldNoteGuard } from './held-notes';
 import type { ContextItem } from './editing-shell';
 import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
@@ -219,6 +237,8 @@ export type PianoRollProps = {
   readonly track: ChipTrack;
   readonly session: PianoRollSession;
   readonly player: Player;
+  readonly settings: AppSettings;
+  readonly midi: MidiInput;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: EditorNotice) => void;
   readonly onSession: (session: PianoRollSession) => void;
@@ -259,6 +279,8 @@ export const PianoRoll = (props: PianoRollProps) => {
   const [step, setStep] = useState<StepInputState>(() =>
     initialStepInput(noteSnapStepTicks('sixteenth', signature), DEFAULT_VELOCITY),
   );
+  const [midiStep, setMidiStep] = useState<MidiStepState>(initialMidiStep);
+  useHeldNoteGuard(player);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -381,6 +403,9 @@ export const PianoRoll = (props: PianoRollProps) => {
 
   /** Sounds one pitch through the temporary preset, or says the slot is empty. */
   const audition = (pitch: Pitch, velocity: Velocity): void => {
+    if (props.settings.audition === 'off') {
+      return;
+    }
     const slot = project.presets[props.auditionPreset];
     const preset = slot?.kind === 'occupied' ? O.some(slot.preset) : O.none;
     if (O.isNone(preset)) {
@@ -416,6 +441,117 @@ export const PianoRoll = (props: PianoRollProps) => {
     }
     return commitEdit(edit.right);
   };
+
+  /** One press held through the temporary preset, an empty slot stated once a press. */
+  const press = (name: string, pitch: Pitch, velocity: Velocity): void => {
+    const slot = project.presets[props.auditionPreset];
+    if (props.settings.audition === 'off') {
+      return;
+    }
+    if (slot?.kind !== 'occupied') {
+      props.onNotice({
+        kind: 'error',
+        message: `Temporary slot ${String(props.auditionPreset)} is empty, so the clip is silent. Choose a preset.`,
+      });
+      return;
+    }
+    pressHeld(player, name, slot.preset, pitch, velocity, (message) => {
+      props.onNotice({ kind: 'error', message });
+    });
+  };
+
+  /**
+   * What a MIDI step key asked of the clip, through the same pure
+   * edits the mouse uses: a chord one command, a rest or a step back
+   * cursor only, a tie a resize, an erase the step before the cursor.
+   * The cursor is the roll's one step cursor, shared with the
+   * computer keyboard, so the two hands write one line.
+   */
+  const applyMidiEffect = (effect: MidiStepEffect): void => {
+    switch (effect.kind) {
+      case 'none':
+        return;
+      case 'commit': {
+        const written = commitStepChord(signature, clip, step.cursorTick, effect.notes, effect.duration);
+        if (E.isLeft(written)) {
+          props.onNotice({ kind: 'error', message: renderNoteEditError(written.left) });
+        } else if (commitEdit(written.right.edit) === 'accepted') {
+          setStep({ ...step, cursorTick: written.right.cursorTick, duration: effect.duration });
+        }
+        return;
+      }
+      case 'rest':
+        setStep({ ...step, cursorTick: advancedCursor(signature, clip, step.cursorTick, effect.duration) });
+        return;
+      case 'back':
+        setStep({ ...step, cursorTick: tickOfProven(Math.max(0, step.cursorTick - effect.duration)) });
+        return;
+      case 'erase': {
+        const taken = stepInputDeleteBefore(clip, { ...step, duration: effect.duration });
+        if (O.isNone(taken.edit) || commitEdit(taken.edit.value) === 'accepted') {
+          setStep(taken.state);
+        }
+        return;
+      }
+      case 'tie': {
+        const tied = tieStepNotes(signature, clip, step.cursorTick, effect.duration);
+        if (O.isNone(tied)) {
+          props.onNotice({ kind: 'error', message: 'No note ends at the step cursor to tie.' });
+        } else if (commitEdit(tied.value.edit) === 'accepted') {
+          setStep({ ...step, cursorTick: tied.value.cursorTick });
+        }
+        return;
+      }
+    }
+  };
+
+  useEffect(() => {
+    // A MIDI keyboard: in step input the layout standing in Settings
+    // writes - split, twenty-five keys, or plain - a chord committing
+    // when every pitch key is released; with step input off it simply
+    // plays the temporary preset, every key its pitch.
+    return props.midi.subscribe((message) => {
+      const splits = splitsOf(props.settings);
+      if (message.kind === 'control-change') {
+        if (message.controller === 120 || message.controller === 123) {
+          player.allNotesOff();
+          setMidiStep({ ...midiStep, held: [], gathered: [] });
+        }
+        return;
+      }
+      if (message.kind !== 'note-on' && message.kind !== 'note-off') {
+        return;
+      }
+      const name = `midi-${String(message.channel)}-${String(message.note)}`;
+      if (mode !== 'step') {
+        if (message.kind === 'note-on' && isPitch(message.note)) {
+          press(name, message.note, message.velocity);
+        } else if (message.kind === 'note-off') {
+          releaseHeld(player, name);
+        }
+        return;
+      }
+      if (message.kind === 'note-on') {
+        const reading = applyMidiStepNoteOn(
+          midiStep,
+          props.settings.layout,
+          splits,
+          message.note,
+          message.velocity,
+        );
+        setMidiStep(reading.state);
+        if (O.isSome(reading.audition)) {
+          press(name, reading.audition.value.pitch, reading.audition.value.velocity);
+        }
+        applyMidiEffect(reading.effect);
+      } else {
+        releaseHeld(player, name);
+        const reading = applyMidiStepNoteOff(midiStep, props.settings.layout, splits, message.note);
+        setMidiStep(reading.state);
+        applyMidiEffect(reading.effect);
+      }
+    });
+  });
 
   /** A pointer as clip pixels, and where on the canvas it stands. */
   const pointOf = (
@@ -815,9 +951,15 @@ export const PianoRoll = (props: PianoRollProps) => {
       }
       const command = event.metaKey || event.ctrlKey;
       const pitch = pitchForKeyCode(event.code, step.octave);
-      if (!command && !event.altKey && !event.repeat && O.isSome(pitch)) {
+      if (
+        !command &&
+        !event.altKey &&
+        !event.repeat &&
+        props.settings.computerKeyboard === 'on' &&
+        O.isSome(pitch)
+      ) {
         event.preventDefault();
-        audition(pitch.value, step.velocity);
+        press(`roll-key-${event.code}`, pitch.value, step.velocity);
         if (mode === 'step') {
           const written = stepInputNote(signature, clip, step, pitch.value);
           if (E.isLeft(written)) {
@@ -908,13 +1050,23 @@ export const PianoRoll = (props: PianoRollProps) => {
         applyEdit(moveSelectedNotes(signature, clip, held, delta));
       }
     };
+    /** A key let go ends its own press, wherever focus has gone since. */
+    const onKeyUp = (event: KeyboardEvent): void => {
+      releaseHeld(player, `roll-key-${event.code}`);
+    };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
     };
   });
 
   const bounds = selectedNotesBounds(clip, held);
+  const splits = splitsOf(props.settings);
+  const midiKeys = keyMapOf(props.settings.layout, splits, 12, 96).filter(
+    (key) => key.zone === 'function' || key.zone === 'velocity',
+  );
 
   return (
     <section
@@ -1107,6 +1259,68 @@ export const PianoRoll = (props: PianoRollProps) => {
           </>
         ) : null}
       </div>
+
+      {mode === 'step' ? (
+        <div
+          className={styles['midiStrip']}
+          data-midi-strip="true"
+          data-midi-layout={props.settings.layout}
+          data-midi-value={midiStep.value}
+          data-midi-modifier={midiStep.modifier}
+          data-midi-velocity={midiStep.velocity}
+          data-midi-ticks={durationTicksOf(midiStep.value, midiStep.modifier)}
+        >
+          <span className={styles['field']}>
+            MIDI {props.settings.layout === 'compressed' ? '25 keys' : props.settings.layout}
+          </span>
+          <SegmentedControl
+            label="MIDI step duration"
+            field="midi-duration"
+            value={midiStep.value}
+            options={NOTE_VALUES.map((value) => ({ value, label: labelOfNoteValue(value) }))}
+            onValue={(value) => {
+              setMidiStep({ ...midiStep, value, modifier: 'plain' });
+            }}
+          />
+          <ToggleButton
+            action="midi-dot"
+            pressed={midiStep.modifier === 'dotted' ? 'pressed' : 'unpressed'}
+            onPress={() => {
+              setMidiStep({
+                ...midiStep,
+                modifier: midiStep.modifier === 'dotted' ? 'plain' : 'dotted',
+              });
+            }}
+          >
+            Dot
+          </ToggleButton>
+          <ToggleButton
+            action="midi-triplet"
+            pressed={midiStep.modifier === 'triplet' ? 'pressed' : 'unpressed'}
+            onPress={() => {
+              setMidiStep({
+                ...midiStep,
+                modifier: midiStep.modifier === 'triplet' ? 'plain' : 'triplet',
+              });
+            }}
+          >
+            Triplet
+          </ToggleButton>
+          <span className={styles['readout']}>
+            vel {String(midiStep.velocity)}
+            {props.settings.layout === 'regular'
+              ? ' / touch velocity'
+              : ` / pitch from ${keyPitchLabel(splits.high)}`}
+          </span>
+          <span className={styles['midiMap']} aria-label="MIDI key map">
+            {midiKeys.map((key) => (
+              <span key={key.note} className={styles['midiKey']} data-zone={key.zone} data-mapped-key={key.note}>
+                {keyPitchLabel(key.note)} {key.label}
+              </span>
+            ))}
+          </span>
+        </div>
+      ) : null}
 
       <p className={styles['status']} data-roll-status="true">
         {clip.id} / {String(clip.notes.length)} notes / {String(held.indices.length)} selected

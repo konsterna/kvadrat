@@ -46,6 +46,8 @@ export default defineConfig({
         'apps/web/src/drums/*.ts',
         'apps/web/src/presets/*.ts',
         'apps/web/src/settings/*.ts',
+        'apps/web/src/midi/message.ts',
+        'apps/web/src/midi/split-step.ts',
       ],
       exclude: ['packages/*/src/**/*.test.ts', 'packages/cli/src/main.ts'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },

@@ -1,3 +1,11 @@
+import type { HeldAuditionState } from '@kvadrat/audio-core/audition';
+import {
+  heldAllNotesOff,
+  heldNoteOff,
+  heldNoteOn,
+  initialHeldAudition,
+  renderHeldAudition,
+} from '@kvadrat/audio-core/audition';
 import type { DrumKitDefinition } from '@kvadrat/audio-core/drums';
 import { electronicKit } from '@kvadrat/audio-core/drums';
 import type { EngineAssets, EngineState } from '@kvadrat/audio-core/engine';
@@ -40,7 +48,8 @@ export type SoundingEngine =
  * The audio thread's behavior with no browser in it: the engine the
  * core states, the kit that has loaded, which plan revision sounds
  * and which waits - for the next block in the arrangement, for the
- * next bar in loop mode - and how many frames have passed since a
+ * next bar in loop mode - the notes a hand holds beside either
+ * engine (ADR 0034), and how many frames have passed since a
  * position was reported. The processor class in `worklet.ts` is only
  * the platform's socket around this state, so everything a message or
  * a block means is tested in Node.
@@ -50,6 +59,7 @@ export type WorkletCoreState = {
   readonly acoustic: Option<DrumKitDefinition>;
   readonly revision: Option<PlanRevision>;
   readonly waiting: Option<PlanRevision>;
+  readonly held: HeldAuditionState;
   readonly framesSincePosition: number;
 };
 
@@ -79,6 +89,7 @@ export const initialWorkletCore = (): WorkletCoreState => ({
   acoustic: O.none,
   revision: O.none,
   waiting: O.none,
+  held: initialHeldAudition(),
   framesSincePosition: 0,
 });
 
@@ -315,6 +326,34 @@ export const handleWorkletCommand = (
       return O.isSome(state.sounding) && state.sounding.value.kind === 'loop'
         ? loopCommand(state, state.sounding.value.engine, command, contextFrame)
         : { state, events: [] };
+    case 'held-note-on':
+      // A hand beside either engine, at the rate the plan standing
+      // states - the one rate the context has. Before a plan there
+      // is no rate and no sound to state, so the press says nothing,
+      // as a transport command does; the page builds its graph, plan
+      // first, before it asks for a note.
+      return O.isNone(state.sounding)
+        ? { state, events: [] }
+        : {
+            state: {
+              ...state,
+              held: heldNoteOn(
+                state.held,
+                {
+                  id: command.id,
+                  preset: command.preset,
+                  pitch: command.pitch,
+                  velocity: command.velocity,
+                },
+                state.sounding.value.engine.plan.sampleRate,
+              ),
+            },
+            events: [],
+          };
+    case 'held-note-off':
+      return { state: { ...state, held: heldNoteOff(state.held, command.id) }, events: [] };
+    case 'held-all-notes-off':
+      return { state: { ...state, held: heldAllNotesOff(state.held) }, events: [] };
   }
 };
 
@@ -386,6 +425,13 @@ const renderSounding = (
  * position it stopped at, a bar entered is reported as it lands, and a
  * playing engine reports its position ten times a second, the frame
  * stated being the end of this block, where playback actually stands.
+ * The hand is added last, over whatever the engine rendered -
+ * stopped silence, a playing song, a tail - so a held note sounds
+ * in every mode and transport state, an edit or a stop never cuts
+ * it, and a block with no hand over it is the engine's samples
+ * untouched. A refused block silences the whole block and advances
+ * no held voice: the graph itself is in question there, and half a
+ * sound over it would only hide that.
  */
 export const renderWorkletBlock = (
   state: WorkletCoreState,
@@ -415,6 +461,7 @@ export const renderWorkletBlock = (
     (O.isSome(done.right.playing) && frames >= cadence);
   const next: WorkletCoreState = {
     ...state,
+    held: renderHeldAudition(state.held, left, right),
     sounding: O.some(done.right.sounding),
     revision,
     waiting: applied ? O.none : state.waiting,

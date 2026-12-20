@@ -122,6 +122,28 @@ export const startChipVoice = (
 };
 
 /**
+ * Starts one chip note with no written end: a key held by hand
+ * (ADR 0034), whose end is its release and nothing stated ahead.
+ * The length is infinite in the plain sense - every frame reading,
+ * fade, and block count in this module already means the right
+ * thing for it, the end fade standing at one until
+ * {@link releaseChipVoice} states a finite end - so a held note is
+ * the written voice itself, not a second synthesizer beside it.
+ * Envelopes therefore do exactly what the oscillator states: a
+ * loop loops, and a last value, zero included, holds for as long
+ * as the key stands.
+ */
+export const startHeldChipVoice = (
+  preset: Preset,
+  pitch: Pitch,
+  velocity: Velocity,
+  sampleRate: SampleRate,
+  character: DspCharacter,
+  seed: number,
+): ChipVoice =>
+  startChipVoice(preset, pitch, velocity, Number.POSITIVE_INFINITY, sampleRate, character, seed);
+
+/**
  * The next sample of a chip voice, advancing it by one: frame
  * parameters from the pure oscillator module at 60 Hz, phase and
  * noise state carried sample to sample, volume smoothed toward its
@@ -492,14 +514,73 @@ export type KernelVoice = ChipVoice | SynthDrumVoice | SampledVoice;
  * bar rings out past it, as the domain already decided.
  */
 export const releaseKernelVoice = (voice: KernelVoice): void => {
-  if (voice.kind !== 'chip') {
-    return;
+  if (voice.kind === 'chip') {
+    releaseChipVoice(voice, Math.round(0.003 * voice.sampleRate));
   }
-  const fade = Math.round(0.003 * voice.sampleRate);
+};
+
+/**
+ * Ends one chip voice over a stated fade in samples, from where it
+ * stands: the voice's own end fade, moved to here, so the last
+ * sample is a fade step from zero and the lowpass has followed it
+ * down. A voice already inside a shorter remaining life is left
+ * exactly as it was - a release never lengthens a note, and never
+ * restarts a fade already falling. This is the one release shape:
+ * a placement truncation, a loop switch, and a key let go differ
+ * only in the fade they state.
+ */
+export const releaseChipVoice = (voice: ChipVoice, fadeSamples: number): void => {
+  const fade = Math.max(1, Math.trunc(fadeSamples));
   if (voice.length - voice.position > fade) {
     voice.fadeSamples = fade;
     voice.length = voice.position + fade;
   }
+};
+
+/**
+ * Adds chip voices sounding by hand to a block an engine has
+ * already rendered (ADR 0034): every voice at one stated linear
+ * gain, centered, summed in the order stated, the sum through a
+ * limiter of its own - instant attack, an 80-millisecond release,
+ * the master limiter's shape over the audition bus alone - and
+ * added to both channels, the whole clamped at the edge. The bus
+ * limiter is what a chord needs and a written mix already has: one
+ * note under the ceiling is untouched sample for sample, sixteen
+ * squares in phase are ducked rather than hard-clipped, and the
+ * engine beside it is never ducked by a hand. The envelope crosses
+ * blocks as data and the next one is returned, so any block size
+ * renders the same samples. Voices share the one rate the plan
+ * standing states, which is where the limiter's release reads it;
+ * channels are one length, as the engine that rendered them
+ * already judged. Voices advance in place; a finished voice adds
+ * nothing and is the caller's to drop.
+ */
+export const mixChipVoicesInto = (
+  voices: readonly ChipVoice[],
+  gain: number,
+  ceiling: number,
+  envelope: number,
+  left: Float32Array,
+  right: Float32Array,
+): number => {
+  const first = voices[0];
+  if (first === undefined) {
+    return envelope;
+  }
+  const release = Math.exp(-1 / (first.sampleRate * 0.08));
+  let standing = envelope;
+  for (let i = 0; i < left.length; i += 1) {
+    let sum = 0;
+    for (const voice of voices) {
+      sum += voice.position < voice.length ? nextChipSample(voice) : 0;
+    }
+    const bus = sum * gain;
+    standing = Math.max(Math.abs(bus), standing * release);
+    const limited = standing > ceiling ? bus * (ceiling / standing) : bus;
+    left[i] = clampSample((left[i] ?? 0) + limited);
+    right[i] = clampSample((right[i] ?? 0) + limited);
+  }
+  return standing;
 };
 
 /**

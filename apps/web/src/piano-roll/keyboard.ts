@@ -28,11 +28,11 @@ import { noteIndexOfProven, selectionOf } from './geometry';
  * plainly: on a layout where those positions print other letters, the
  * shape is right and the letters in any fixed help text would not be.
  *
- * Audition sound is not here and does not exist in the player yet: the
- * worklet protocol carries plans and transport commands only, with no
- * one-shot note. This module states which pitch a key means; making it
- * sound is an engine and player slice, and no screen should fake it by
- * editing the project it is playing.
+ * Audition sound is not here: this module states which pitch a key
+ * means, and the screens hold it through the player's held voices
+ * (ADR 0034 and 0035), never by editing the project being played. A
+ * MIDI keyboard's split step input stands beside this in the midi
+ * modules, sharing the roll's one step cursor.
  */
 
 declare const keyboardOctaveBrand: unique symbol;

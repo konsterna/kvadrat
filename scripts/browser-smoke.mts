@@ -207,6 +207,30 @@ window.__kvadratSmokeReset = function () {
 })();
 `;
 
+/**
+ * One MIDI keyboard that is not there, injected the same way the tap
+ * is: `requestMIDIAccess` answered with a single input whose handler
+ * the run can call with real bytes. The page carries no test hook
+ * (ADR 0026 stands) - it asked the platform, and the platform here
+ * is the protocol's. What this can never establish is a real device:
+ * permission as a browser asks it, hot-plug as hardware does it,
+ * latency as a hand feels it.
+ */
+const FAKE_MIDI = `
+(function () {
+  var input = { id: 'smoke-keys', name: 'Smoke Keys', manufacturer: '', onmidimessage: null };
+  var access = { inputs: new Map([['smoke-keys', input]]), outputs: new Map(), onstatechange: null };
+  window.__kvadratSmokeMidi = function (bytes) {
+    if (input.onmidimessage !== null) { input.onmidimessage({ data: new Uint8Array(bytes) }); }
+    return input.onmidimessage !== null;
+  };
+  Object.defineProperty(navigator, 'requestMIDIAccess', {
+    value: function () { return Promise.resolve(access); },
+    configurable: true,
+  });
+})();
+`;
+
 /** How the measured audio stands, in words a failure can carry. */
 const audioWords = (audio: unknown): string =>
   `peak RMS ${(numberFieldOf(audio, 'peak') ?? 0).toFixed(3)}, ` +
@@ -395,6 +419,7 @@ const run = async (): Promise<void> => {
       mobile: false,
     });
     await page('Page.addScriptToEvaluateOnNewDocument', { source: ANALYSER_TAP });
+    await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE_MIDI });
     capturePage = async () =>
       stringFieldOf(await page('Page.captureScreenshot', { format: 'png' }), 'data');
 
@@ -607,6 +632,16 @@ const run = async (): Promise<void> => {
     const keyPress = async (key: string, code: string, modifiers = 0): Promise<void> => {
       await page('Input.dispatchKeyEvent', { type: 'keyDown', key, code, modifiers });
       await page('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers });
+    };
+
+    /** One key down, held: a held note sounds while it stands. */
+    const keyDown = async (key: string, code: string): Promise<void> => {
+      await page('Input.dispatchKeyEvent', { type: 'keyDown', key, code, modifiers: 0 });
+    };
+
+    /** The held key let go. */
+    const keyUp = async (key: string, code: string): Promise<void> => {
+      await page('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers: 0 });
     };
 
     /** The measured audio since the tap was last reset. */
@@ -917,8 +952,9 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-vibrato]')?.dataset.vibrato === ${JSON.stringify(vibratoBefore)}`,
     );
     await read('window.__kvadratSmokeReset()');
-    await keyPress('w', 'KeyW');
-    await waitFor('the computer keyboard to sound', `window.__kvadratSmoke.peak > 0.01`);
+    await keyDown('w', 'KeyW');
+    await waitFor('the held computer key to sound', `window.__kvadratSmoke.peak > 0.01`);
+    await keyUp('w', 'KeyW');
     check(
       'the computer keyboard auditions the preset alone',
       (await read(`document.querySelector('[data-last-note]')?.dataset.lastNote`)) === '62',
@@ -1355,6 +1391,86 @@ const run = async (): Promise<void> => {
     check('the piano roll answers a right-click with its own menu', true);
     await keyPress('Escape', 'Escape');
     await waitFor('the roll menu closed', `document.querySelector('[data-context-menu]') === null`);
+
+
+    // Settings and a MIDI keyboard (ADR 0035): the fake input the
+    // protocol injected, the split layout picked on the keyboard
+    // itself, then real bytes - a duration key, a velocity key, a
+    // chord gathered until every pitch key is released - writing one
+    // step in the roll. No real device stands anywhere in this.
+    await pressPoint(
+      'the Edit menu',
+      `(() => { const e = [...document.querySelectorAll('[role="menubar"] button')] ` +
+        `.find((b) => b.textContent.trim() === 'Edit'); ` +
+        `const b = e.getBoundingClientRect(); ` +
+        `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor('the settings item', `document.querySelector('[data-menu-item="app-settings"]') !== null`);
+    await press('Settings', '[data-menu-item="app-settings"]');
+    await waitFor('the settings screen', `document.querySelector('[data-app-settings]') !== null`);
+    check(
+      'settings state the MIDI device the platform gave',
+      (await read(
+        `document.querySelector('[data-app-settings]').dataset.midiStatus === 'ready' && ` +
+          `document.querySelector('[data-midi-words]').textContent.includes('1 input')`,
+      )) === true,
+    );
+    await press('the split layout', '[data-action="layout-split"]');
+    await waitFor(
+      'the split keyboard drawn',
+      `document.querySelector('[data-app-settings]').dataset.layout === 'split' && ` +
+        `document.querySelector('[data-mapped-key="36"]').dataset.zone === 'function' && ` +
+        `document.querySelector('[data-mapped-key="48"]').dataset.zone === 'velocity' && ` +
+        `document.querySelector('[data-mapped-key="60"]').dataset.zone === 'pitch' && ` +
+        `document.querySelector('[data-split-handle="high"]') !== null`,
+    );
+    check('the keyboard itself wears the split', true);
+    await read(`document.querySelector('[data-split-handle="high"]').focus(); true`);
+    await keyPress('ArrowRight', 'ArrowRight');
+    await waitFor(
+      'the pitch split walked one key',
+      `document.querySelector('[data-split-handle="high"]').dataset.splitNote === '61'`,
+    );
+    await keyPress('ArrowLeft', 'ArrowLeft');
+    await waitFor(
+      'the pitch split walked back',
+      `document.querySelector('[data-split-handle="high"]').dataset.splitNote === '60'`,
+    );
+    check('a split point moves on the keyboard and is kept', (await read(`localStorage.getItem('kvadrat.settings') !== null`)) === true);
+    await press('close settings', '[data-action="close-settings"]');
+    await waitFor('the piano roll again', `document.querySelector('[data-piano-roll]') !== null`);
+    await press('step input, on', '[data-action="step-input"]');
+    await waitFor('the MIDI strip', `document.querySelector('[data-midi-strip]') !== null`);
+    const midiNotesBefore = await read(`Number(document.querySelector('[data-piano-roll]').dataset.noteCount)`);
+    // Quarter note (38), the accent velocity (59), then C and E held
+    // together and released: one chord, one advance of 480 ticks.
+    await read(`window.__kvadratSmokeMidi([0x90, 38, 90])`);
+    await waitFor('the duration key read', `document.querySelector('[data-midi-strip]').dataset.midiValue === 'quarter'`);
+    await read(`window.__kvadratSmokeMidi([0x90, 59, 90])`);
+    await waitFor('the velocity key read', `document.querySelector('[data-midi-strip]').dataset.midiVelocity === '127'`);
+    await read(`window.__kvadratSmokeMidi([0x90, 60, 80])`);
+    await read(`window.__kvadratSmokeMidi([0x90, 64, 80])`);
+    await read(`window.__kvadratSmokeMidi([0x80, 60, 0])`);
+    check(
+      'a chord held partway writes nothing yet',
+      (await read(`Number(document.querySelector('[data-piano-roll]').dataset.noteCount)`)) === midiNotesBefore,
+    );
+    await read(`window.__kvadratSmokeMidi([0x90, 64, 0])`);
+    await waitUntil(
+      'the chord written on the last release',
+      async () =>
+        typeof midiNotesBefore === 'number' &&
+        (await read(`Number(document.querySelector('[data-piano-roll]').dataset.noteCount)`)) ===
+          midiNotesBefore + 2,
+    );
+    check(
+      'split MIDI step input writes a chord and advances one quarter',
+      (await read(`document.querySelector('[data-piano-roll]').dataset.stepCursor`)) === '480',
+      `${String(midiNotesBefore)} notes before, cursor ${String(await read(`document.querySelector('[data-piano-roll]').dataset.stepCursor`))}`,
+    );
+    await read(`window.__kvadratSmokeMidi([0x90, 44, 90])`);
+    await waitFor('a rest advancing the cursor', `document.querySelector('[data-piano-roll]').dataset.stepCursor === '960'`);
+    check('the rest key advances without writing', true);
 
     check(
       'no console, exception, log, or dialog error in the whole run',

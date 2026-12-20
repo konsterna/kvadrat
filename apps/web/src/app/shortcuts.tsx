@@ -59,7 +59,8 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     screen: 'Piano roll',
     shortcuts: [
-      { keys: 'Z-M row, Q-P row', does: 'Audition; write in step input' },
+      { keys: 'Z-M row, Q-P row', does: 'Hold a note; write in step input' },
+      { keys: 'MIDI keyboard', does: 'Play; in step input, write plain, split, or 25 keys - a chord commits on the last release (Edit, Settings)' },
       { keys: '[ and ]', does: 'Octave down, octave up' },
       { keys: 'Ctrl/Cmd+A', does: 'Select all notes' },
       { keys: 'Ctrl/Cmd+D', does: 'Duplicate the selection' },
@@ -74,7 +75,8 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     screen: 'Sounds',
     shortcuts: [
-      { keys: 'Z-M row, Q-P row', does: 'Play the preset alone, as the keyboard under the panel does' },
+      { keys: 'Z-M row, Q-P row', does: 'Hold the preset alone, as the keyboard under the panel does' },
+      { keys: 'MIDI keyboard', does: 'Play the standing preset, every key its pitch' },
       { keys: '[ and ]', does: 'Octave down, octave up' },
       { keys: 'Space', does: 'The last note again' },
       { keys: 'Arrows on a slider', does: 'One step, committed when the key is let go' },

@@ -154,11 +154,12 @@ listen through.
 - Real-time recording and capturing loop performance into the arrangement.
 - Tempo and time-signature changes inside a song.
 - Plug-ins, external MIDI output, collaboration, cloud storage.
-- MIDI keyboard input and MIDI file import/export (candidate for v1.1).
+- MIDI file import/export (candidate for v1.1). MIDI keyboard input
+  landed in v1 (ADR 0035), no real device tested yet.
 
 ## v1.1 — Candidate
 
-- MIDI keyboard input and MIDI file import/export.
+- MIDI file import/export. (MIDI keyboard input landed in v1, ADR 0035.)
 - Additional factory drum kits and presets, if the two v1 kits prove limiting.
 
 ## v2.0.0 — Imported samples and the performance axis
