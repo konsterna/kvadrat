@@ -37,6 +37,10 @@ of internal structures.
 - Limits are explicit and enforced before allocation: file size, chunk
   count and length, note and clip counts, string lengths, nesting. A
   hostile or truncated file must fail fast, not hang or exhaust memory.
+- Regular expressions are a last resort (AGENTS.md): scanners, split
+  and trim operations, and explicit character checks first. A pattern
+  stays only for a genuinely regular, bounded spelling of the format's
+  own grammar, never quantified over uncontrolled input.
 
 ## Binary format
 

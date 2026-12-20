@@ -549,9 +549,25 @@ describe('render', () => {
   it('states the asset directory as the shell gives it, trailing slash or not', () => {
     const world = worldOf(
       { 'song.json': bytesOf(RENDER_SONG), ...syntheticAssets() },
-      { acousticKitDirectory: 'assets/acoustic-kit/' },
+      { acousticKitDirectory: 'assets/acoustic-kit///' },
     );
     expect(world.run(['render', 'song.json', 'song.wav']).code).toBe(0);
+    const rootAssets = Object.fromEntries(
+      ACOUSTIC_KIT_ASSETS.map((asset) => [`/${asset.fileName}`, syntheticSample(48000)]),
+    );
+    const root = worldOf(
+      { 'song.json': bytesOf(RENDER_SONG), ...rootAssets },
+      { acousticKitDirectory: '///' },
+    );
+    expect(root.run(['render', 'song.json', 'song.wav']).code).toBe(0);
+    const missing = worldOf(
+      { 'song.json': bytesOf(RENDER_SONG) },
+      { acousticKitDirectory: '/' },
+    );
+    const refusal = missing.run(['render', 'song.json', 'song.wav']);
+    expect(refusal.code).toBe(2);
+    expect(refusal.err).toContain('could not be read from "/"');
+    expect(refusal.err).toContain('cannot read "/kick.wav"');
   });
 
   it('an invalid song is exit 1 and a corrupt binary is exit 1, neither writes', () => {

@@ -48,12 +48,17 @@ export const parseChordBar = (
   context: ChordBarContext,
   text: string,
 ): ParseResult<NotationError, readonly ChordSlot[]> => {
-  if (text === '' || text.startsWith(' ') || text.endsWith(' ') || /[^\S ]/.test(text)) {
+  // Code units, deliberately: every whitespace character is one code
+  // unit, so nothing is gained by decomposing the text further.
+  const otherWhitespace = Array.from({ length: text.length }, (_, index) =>
+    text.charAt(index),
+  ).some((character) => character !== ' ' && character.trim() === '');
+  if (text === '' || text.startsWith(' ') || text.endsWith(' ') || otherWhitespace) {
     return E.left([
       notationError(context.path, { kind: 'invalid-chord-slot', token: text, slotIndex: 0 }),
     ]);
   }
-  const tokens = text.split(/ +/);
+  const tokens = text.split(' ').filter((token) => token !== '');
   const read = tokens.map((token) => slotOf(context.path, token));
   const slotErrors = tokens.flatMap((token, slotIndex) =>
     O.isNone(read[slotIndex] ?? O.none)

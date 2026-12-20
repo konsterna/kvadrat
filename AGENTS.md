@@ -227,6 +227,21 @@ systems through the codebase. Readability for contributors and AI agents
 comes first; a plain named function beats a clever combinator chain.
 See [ADR 0005](docs/adr/0005-fp-ts-practical-subset.md).
 
+### Regular expressions are a last resort
+
+Casual pattern matching is not a parsing strategy. Prefer ready-made
+functions first (standard library string operations, URL and path
+parsers, number and date parsers), then decomposing the structure
+yourself: scanners, small parsers, split and trim operations, explicit
+character checks. A regular expression is allowed only when the pattern
+is genuinely regular, bounded, and clearer than the alternatives, with
+the reason evident where it stands. Anchored, bounded spellings of a
+format's own grammar (an identifier, a pitch name, a time signature)
+can meet that bar; trimming, splitting, path handling, and anything
+quantified over uncontrolled input do not, because a quantified pattern
+over hostile text is a denial-of-service shape as well as a readability
+one. When a pattern stays, state what bounds its input.
+
 ### Documentation comments
 
 Required, and enforced by ESLint, for:

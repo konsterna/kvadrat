@@ -596,6 +596,27 @@ const finishRender = (
 };
 
 /**
+ * A directory as stated, without trailing slashes, found in one linear
+ * scan rather than by pattern: the shell's path is uncontrolled text,
+ * and a quantified pattern over it is a denial-of-service shape. A
+ * directory of slashes alone is the root and stays `/`, never empty,
+ * so refusals name where the samples were actually sought.
+ */
+const withoutTrailingSlashes = (directory: string): string => {
+  const end = directory
+    .split('')
+    .reduce((last, character, index) => (character === '/' ? last : index + 1), 0);
+  return end === 0 && directory.startsWith('/') ? '/' : directory.slice(0, end);
+};
+
+/**
+ * One file inside a directory already stripped of trailing slashes.
+ * The root keeps its one slash, so joining never doubles it.
+ */
+const inDirectory = (directory: string, fileName: string): string =>
+  directory === '/' ? `/${fileName}` : `${directory}/${fileName}`;
+
+/**
  * The acoustic kit from the shell's directory, or every reason it is
  * not there: each unreadable file with the system's reason, or each
  * sample the pure assembly refused, in its words. Exit 2 territory -
@@ -605,11 +626,11 @@ const finishRender = (
 const loadAcousticKit = (
   environment: CliEnvironment,
 ): Either<string, DrumKitDefinition> => {
-  const directory = environment.acousticKitDirectory.replace(/\/+$/, '');
+  const directory = withoutTrailingSlashes(environment.acousticKitDirectory);
   const read = ACOUSTIC_KIT_ASSETS.map((asset) => ({
     asset,
-    path: `${directory}/${asset.fileName}`,
-    bytes: environment.files.read(`${directory}/${asset.fileName}`),
+    path: inDirectory(directory, asset.fileName),
+    bytes: environment.files.read(inDirectory(directory, asset.fileName)),
   }));
   const unreadable = read.flatMap((entry) =>
     E.isLeft(entry.bytes) ? [{ path: entry.path, reason: entry.bytes.left.reason }] : [],
