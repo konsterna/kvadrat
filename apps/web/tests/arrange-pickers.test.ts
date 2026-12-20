@@ -23,7 +23,7 @@ import {
   setChordSlotCommand,
   stepped,
 } from '../src/arrange/pickers';
-import { laneProject, pitchClassOf, placementOf, trackOf, unwrap } from './arrange-fixtures';
+import { idOf, laneProject, pitchClassOf, placementOf, trackOf, unwrap } from './arrange-fixtures';
 
 /** Applies a command a picker stated, failing loudly where it refuses. */
 const applied = (project: Project, command: Either<string, Command>): Project =>
@@ -107,7 +107,7 @@ describe('setting one chord slot from a picker', () => {
   it('sets a whole bar, slash bass included, in one command', () => {
     const next = applied(
       laneProject(),
-      setChordSlotCommand(laneProject(), 0, 0, { kind: 'whole-bar' }, chord(6, 'm7', 1)),
+      setChordSlotCommand(laneProject(), idOf('section-1'), 0, { kind: 'whole-bar' }, chord(6, 'm7', 1)),
     );
     const section = next.sections[0];
     expect(section !== undefined && O.isSome(section.chords) ? section.chords.value[0] : []).toEqual([
@@ -118,7 +118,7 @@ describe('setting one chord slot from a picker', () => {
   it('sets one beat, expanding the bar and keeping the other beats', () => {
     const next = applied(
       laneProject(),
-      setChordSlotCommand(laneProject(), 0, 0, { kind: 'beat', beat: 2 }, chord(7, '7')),
+      setChordSlotCommand(laneProject(), idOf('section-1'), 0, { kind: 'beat', beat: 2 }, chord(7, '7')),
     );
     const section = next.sections[0];
     expect(section !== undefined && O.isSome(section.chords) ? section.chords.value[0] : []).toEqual([
@@ -132,11 +132,11 @@ describe('setting one chord slot from a picker', () => {
   it('folds a bar back to one slot where every later beat continues', () => {
     const split = applied(
       laneProject(),
-      setChordSlotCommand(laneProject(), 0, 0, { kind: 'beat', beat: 2 }, chord(7, '7')),
+      setChordSlotCommand(laneProject(), idOf('section-1'), 0, { kind: 'beat', beat: 2 }, chord(7, '7')),
     );
     const next = applied(
       split,
-      setChordSlotCommand(split, 0, 0, { kind: 'beat', beat: 2 }, { kind: 'continuation' }),
+      setChordSlotCommand(split, idOf('section-1'), 0, { kind: 'beat', beat: 2 }, { kind: 'continuation' }),
     );
     const section = next.sections[0];
     expect(section !== undefined && O.isSome(section.chords) ? section.chords.value[0] : []).toEqual([
@@ -147,7 +147,7 @@ describe('setting one chord slot from a picker', () => {
   it('states an unstated section around the picked bar, the rest no chord', () => {
     const next = applied(
       empty(),
-      setChordSlotCommand(empty(), 0, 1, { kind: 'whole-bar' }, chord(9, 'm7')),
+      setChordSlotCommand(empty(), idOf('section-1'), 1, { kind: 'whole-bar' }, chord(9, 'm7')),
     );
     const section = next.sections[0];
     expect(section !== undefined && O.isSome(section.chords) ? section.chords.value : []).toEqual([
@@ -161,21 +161,21 @@ describe('setting one chord slot from a picker', () => {
   it('sets no chord and continuation as states, not as missing data', () => {
     const silenced = applied(
       laneProject(),
-      setChordSlotCommand(laneProject(), 0, 0, { kind: 'whole-bar' }, { kind: 'no-chord' }),
+      setChordSlotCommand(laneProject(), idOf('section-1'), 0, { kind: 'whole-bar' }, { kind: 'no-chord' }),
     );
-    expect(chordSlotAt(silenced, 0, 0, { kind: 'whole-bar' })).toEqual(O.some({ kind: 'no-chord' }));
-    expect(chordSlotAt(laneProject(), 0, 2, { kind: 'whole-bar' })).toEqual(
+    expect(chordSlotAt(silenced, idOf('section-1'), 0, { kind: 'whole-bar' })).toEqual(O.some({ kind: 'no-chord' }));
+    expect(chordSlotAt(laneProject(), idOf('section-1'), 2, { kind: 'whole-bar' })).toEqual(
       O.some({ kind: 'continuation' }),
     );
-    expect(chordSlotAt(laneProject(), 0, 1, { kind: 'beat', beat: 2 })).toEqual(O.some(chord(9, 'm7')));
-    expect(chordSlotAt(laneProject(), 1, 0, { kind: 'whole-bar' })).toEqual(O.none);
+    expect(chordSlotAt(laneProject(), idOf('section-1'), 1, { kind: 'beat', beat: 2 })).toEqual(O.some(chord(9, 'm7')));
+    expect(chordSlotAt(laneProject(), idOf('section-2'), 0, { kind: 'whole-bar' })).toEqual(O.none);
   });
 
   it('refuses a section, bar, or beat that is not there, in words', () => {
-    expect(E.isLeft(setChordSlotCommand(laneProject(), 9, 0, { kind: 'whole-bar' }, chord(0, 'major')))).toBe(true);
-    expect(E.isLeft(setChordSlotCommand(laneProject(), 0, 9, { kind: 'whole-bar' }, chord(0, 'major')))).toBe(true);
+    expect(E.isLeft(setChordSlotCommand(laneProject(), idOf('missing'), 0, { kind: 'whole-bar' }, chord(0, 'major')))).toBe(true);
+    expect(E.isLeft(setChordSlotCommand(laneProject(), idOf('section-1'), 9, { kind: 'whole-bar' }, chord(0, 'major')))).toBe(true);
     expect(
-      setChordSlotCommand(laneProject(), 0, 0, { kind: 'beat', beat: 4 }, chord(0, 'major')),
+      setChordSlotCommand(laneProject(), idOf('section-1'), 0, { kind: 'beat', beat: 4 }, chord(0, 'major')),
     ).toEqual(E.left('"Intro" bar 1 holds no beat 5; the meter states 4.'));
   });
 });

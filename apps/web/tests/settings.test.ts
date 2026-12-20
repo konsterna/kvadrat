@@ -53,6 +53,9 @@ const some = <T>(option: Option<T>): T => {
   return option.value;
 };
 
+/** One identifier, through the parser. */
+const idOf = (value: string) => unwrap(parseIdentifier(value));
+
 /** An empty song: 4/4, 120 BPM, one four-bar section, no clips. */
 const empty = (): Project => unwrap(createEmptyProject('Untitled'));
 
@@ -81,9 +84,9 @@ const triad = (root: 0 | 5 | 7 | 9): ChordSlot => ({
 /** A stated song whose first bar is stated a beat at a time: C . F G. */
 const perBeatSong = (): Project => {
   const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-  const whole = read(stated, setChordSlotCommand(stated, 0, 0, { kind: 'whole-bar' }, triad(0)));
-  const third = read(whole, setChordSlotCommand(whole, 0, 0, { kind: 'beat', beat: 2 }, triad(5)));
-  return read(third, setChordSlotCommand(third, 0, 0, { kind: 'beat', beat: 3 }, triad(7)));
+  const whole = read(stated, setChordSlotCommand(stated, idOf('section-1'), 0, { kind: 'whole-bar' }, triad(0)));
+  const third = read(whole, setChordSlotCommand(whole, idOf('section-1'), 0, { kind: 'beat', beat: 2 }, triad(5)));
+  return read(third, setChordSlotCommand(third, idOf('section-1'), 0, { kind: 'beat', beat: 3 }, triad(7)));
 };
 
 describe('song fields', () => {
@@ -170,7 +173,7 @@ describe('sections and chords', () => {
 
   it('resizes a section, the stated chords truncated or carried, never invented', () => {
     const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-    const written = read(stated, setChordSlotCommand(stated, 0, 0, { kind: 'whole-bar' }, triad(9)));
+    const written = read(stated, setChordSlotCommand(stated, idOf('section-1'), 0, { kind: 'whole-bar' }, triad(9)));
     const longer = read(written, resizeSectionCommand(written, 0, '6'));
     expect(longer.sections[0]?.bars).toBe(6);
     // The two bars the song gained continue the state before them.

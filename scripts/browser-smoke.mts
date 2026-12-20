@@ -546,6 +546,30 @@ const run = async (): Promise<void> => {
     await waitFor('redo to reapply the edit', `${muted} === 'true'`);
     check('redo reapplies it', true);
 
+    // The sequence, one instance's exceptions, and the part itself:
+    // selection only, so the autosaved mute below is still the edit.
+    await waitFor(
+      'the song sequence',
+      `document.querySelectorAll('[data-sequence] [data-instance]').length >= 2`,
+    );
+    await press('the first instance', '[data-sequence] [data-instance]');
+    await waitFor(
+      'the instance inspector',
+      `document.querySelector('[data-instance-inspector]') !== null && document.querySelectorAll('[data-silence-track]').length === 8`,
+    );
+    check('an instance selects into its exceptions', true);
+    await press('the sections mode', '[data-action="mode-sections"]');
+    await waitFor('the parts', `document.querySelectorAll('[data-section-open]').length >= 2`);
+    await press('the first part', '[data-section-open]');
+    await waitFor(
+      'the part editor',
+      `document.querySelector('[data-section-editor]') !== null && document.querySelectorAll('[data-section-track]').length === 8`,
+    );
+    check('a part opens on its relative timeline', true);
+    await press('all sections', '[data-action="close-section-editor"]');
+    await press('the song mode', '[data-action="mode-song"]');
+    await waitFor('the arrangement again', `document.querySelectorAll('[data-track]').length === 8`);
+
     // The loop machine: a scene armed, played, and another landed.
     await press('the loop machine mode', '[data-action="mode-loop"]');
     await waitFor(

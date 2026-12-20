@@ -16,7 +16,8 @@ import type { RenderPlan } from '@kvadrat/audio-core/plan';
 import { compilePlan, defaultPlanOptions } from '@kvadrat/audio-core/plan';
 import type { PlanRevision, WorkletCommand, WorkletEvent } from '@kvadrat/audio-core/protocol';
 import { parsePlanRevision } from '@kvadrat/audio-core/protocol';
-import { sampleToTicks } from '@kvadrat/audio-core/timing';
+import { defaultRenderOptions, renderProject } from '@kvadrat/audio-core/render';
+import { sampleToTicks, tickToSample } from '@kvadrat/audio-core/timing';
 import type { LoopSetting, Transport, TransportError } from '@kvadrat/audio-core/transport';
 import type { DrumSound } from '@kvadrat/domain/music';
 import { barTicks, beatTicks } from '@kvadrat/domain/music';
@@ -34,6 +35,7 @@ import type { Option } from 'fp-ts/lib/Option.js';
 import type { AudioEnvironment } from './audio-support';
 import { checkAudioSupport, renderAudioSupportError } from './audio-support';
 import { AUDITION_GAIN, auditionSamples, drumAuditionChannels } from './audition';
+import type { ClipAudition } from './clip-audition';
 import type { LoopBarProgress } from '../loop/grid';
 import { formatLoopCounter, loopBarProgress } from '../loop/grid';
 import type { DemoSong } from '../state/demos';
@@ -159,6 +161,9 @@ export type Player = {
     sound: DrumSound,
     velocity: Velocity,
   ) => Promise<E.Either<string, 'sounding'>>;
+  readonly playClipAudition: (audition: ClipAudition) => Promise<E.Either<string, 'sounding'>>;
+  readonly stopClipAudition: () => void;
+  readonly clipAuditionTick: () => Option<number>;
 };
 
 /** A transport refusal in words a screen can show. */
@@ -300,6 +305,11 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   let loop: LoopSetting = { kind: 'off' };
   let mode: StudioMode = 'arrange';
   let loopReport: LoopReport | undefined;
+  let clipSource: AudioBufferSourceNode | undefined;
+  let clipStartedAt = 0;
+  let clipAsked = 0;
+  let clipTicks = 0;
+  let clipTempo: Project['tempo'] | undefined;
   const listeners = new Set<(report: PositionReport) => void>();
   const loopListeners = new Set<(report: LoopReport) => void>();
   const refusalListeners = new Set<(message: string) => void>();
@@ -630,6 +640,15 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
     return E.right(mode);
   };
 
+  /** A clip audition stopped whole; the transport was never part of it. */
+  const stopClipAudition = (): void => {
+    clipAsked += 1;
+    clipSource?.stop();
+    clipSource = undefined;
+    clipTicks = 0;
+    clipTempo = undefined;
+  };
+
   return {
     setProject: async (song) => {
       project = song;
@@ -779,6 +798,88 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       return E.right(
         soundBuffer(standing.right, drumAuditionChannels(kit.right, sound, velocity, rate.right)),
       );
+    },
+    playClipAudition: async (audition) => {
+      // The throwaway two-pass project rendered by the core's own
+      // offline renderer - the same engine playback runs - and looped
+      // over its second pass as one buffer beside the worklet, so
+      // tails cross the join, an unplaced clip sounds whole, and the
+      // song, its plan, and its transport are never rewritten to fake
+      // a preview. A new audition replaces the one standing, which is
+      // how an edit made while previewing is heard.
+      clipAsked += 1;
+      const asked = clipAsked;
+      const standing = await auditionContext();
+      if (E.isLeft(standing)) {
+        return E.left(standing.left);
+      }
+      const rate = parseSampleRate(standing.right.sampleRate);
+      if (E.isLeft(rate)) {
+        return E.left(`sample rate ${String(standing.right.sampleRate)}: ${rate.left.kind}`);
+      }
+      const sampled =
+        audition.project.drumKit === 'acoustic' ? await loadAcousticKit() : undefined;
+      if (sampled !== undefined && E.isLeft(sampled)) {
+        return E.left(sampled.left);
+      }
+      if (asked !== clipAsked) {
+        // A newer preview, or a stop, was asked for while the kit
+        // travelled; this one never sounds over it.
+        return E.right('sounding' as const);
+      }
+      const rendered = renderProject(audition.project, {
+        ...defaultRenderOptions(rate.right),
+        kits: {
+          acoustic: sampled === undefined ? O.none : O.some(sampled.right),
+          electronic: O.some(electronicKit()),
+        },
+      });
+      if (E.isLeft(rendered)) {
+        return E.left(`clip audition: ${rendered.left.kind}`);
+      }
+      stopClipAudition();
+      const buffer = standing.right.createBuffer(
+        2,
+        rendered.right.songSamples,
+        standing.right.sampleRate,
+      );
+      buffer.getChannelData(0).set(rendered.right.left.subarray(0, rendered.right.songSamples));
+      buffer.getChannelData(1).set(rendered.right.right.subarray(0, rendered.right.songSamples));
+      const source = standing.right.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const pass =
+        tickToSample(audition.clipTicks, audition.project.tempo, rate.right) /
+        standing.right.sampleRate;
+      source.loopStart = pass;
+      source.loopEnd = rendered.right.songSamples / standing.right.sampleRate;
+      source.connect(standing.right.destination);
+      clipSource = source;
+      clipTicks = audition.clipTicks;
+      clipTempo = audition.project.tempo;
+      clipStartedAt = standing.right.currentTime;
+      source.start(0, pass);
+      return E.right('sounding' as const);
+    },
+    stopClipAudition,
+    clipAuditionTick: () => {
+      // The preview playhead, fractional ticks inside the clip, read
+      // off the context clock per frame and never React state.
+      const rate = context === undefined ? undefined : parseSampleRate(context.sampleRate);
+      return clipSource === undefined ||
+        context === undefined ||
+        clipTempo === undefined ||
+        clipTicks === 0 ||
+        rate === undefined ||
+        E.isLeft(rate)
+        ? O.none
+        : O.some(
+            sampleToTicks(
+              (context.currentTime - clipStartedAt) * context.sampleRate,
+              clipTempo,
+              rate.right,
+            ) % clipTicks,
+          );
     },
     currentTick,
     currentTransport: () => (report === undefined ? O.none : O.some(report.transport)),

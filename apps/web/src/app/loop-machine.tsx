@@ -483,7 +483,7 @@ export const LoopMachine = (props: LoopMachineProps) => {
           <div className={styles['bare']} data-no-scenes="true">
             <p className={styles['bareText']}>
               {project.clips.length === 0
-                ? 'No scenes, and no clips yet. Write clips in Arrange, then add a scene here.'
+                ? 'No scenes, and no clips yet. Write clips in Clips, then add a scene here.'
                 : 'No scenes. Add one and assign the clips it launches.'}
             </p>
             <button type="button" className={styles['key']} data-action="add-first-scene" onClick={addScene}>

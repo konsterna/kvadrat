@@ -3,6 +3,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import type { ChordQuality, ChordSlot, PitchClass } from '@kvadrat/domain/music';
 import { barTicks } from '@kvadrat/domain/music';
+import type { Identifier } from '@kvadrat/domain/primitives';
 import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
 import { MAX_CLIP_BARS } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
@@ -29,12 +30,12 @@ import {
 import {
   addSectionCommand,
   chordBarText,
-  clearChordsCommand,
   clipUse,
   duplicateClipCommand,
   removeClipCommand,
   renameClipCommand,
 } from '../settings/settings';
+import { clearSectionChordsCommand } from '../sections/parts';
 import { freshIdentifier } from '../state/editor-state';
 import styles from './arrange-dialogs.module.css';
 import { ShellDialog } from './shell';
@@ -278,7 +279,7 @@ const chordDraftOf = (draft: ChordDraft): Extract<ChordDraft, { readonly kind: '
 /** What the chord dialog is handed: the bar, the slot pressed, the routes. */
 export type ChordDialogProps = {
   readonly project: Project;
-  readonly sectionIndex: number;
+  readonly sectionId: Identifier;
   readonly barIndex: number;
   readonly initialTarget: ChordSlotTarget;
   readonly onCommand: DialogCommand;
@@ -299,11 +300,11 @@ export type ChordDialogProps = {
  * @returns The chord dialog.
  */
 export const ChordDialog = (props: ChordDialogProps) => {
-  const { project, sectionIndex, barIndex } = props;
-  const section = project.sections[sectionIndex];
+  const { project, sectionId, barIndex } = props;
+  const section = project.sectionDefinitions.find((candidate) => candidate.id === sectionId);
   const [target, setTarget] = useState<ChordSlotTarget>(props.initialTarget);
   const [draft, setDraft] = useState<ChordDraft>(() =>
-    draftOf(chordSlotAt(project, sectionIndex, barIndex, props.initialTarget)),
+    draftOf(chordSlotAt(project, sectionId, barIndex, props.initialTarget)),
   );
   const [picked, setPicked] = useState<'standing' | 'picked'>('standing');
   const refusal = useRefusal();
@@ -315,19 +316,19 @@ export const ChordDialog = (props: ChordDialogProps) => {
   if (section === undefined) {
     return null;
   }
-  const bar = sectionStartBar(project, sectionIndex) + barIndex;
+  const bar = barIndex + 1;
   const beats = project.timeSignature.numerator;
   const chord = chordDraftOf(draft);
   /** Another slot of the bar: the picker restated from what stands there. */
   const chooseTarget = (next: ChordSlotTarget): void => {
     setTarget(next);
-    setDraft(draftOf(chordSlotAt(project, sectionIndex, barIndex, next)));
+    setDraft(draftOf(chordSlotAt(project, sectionId, barIndex, next)));
     setPicked('standing');
     refusal.clear();
   };
   /** What stands at a target, for its segment: a label, or nothing stated. */
   const standingLabel = (wanted: ChordSlotTarget): string => {
-    const slot = chordSlotAt(project, sectionIndex, barIndex, wanted);
+    const slot = chordSlotAt(project, sectionId, barIndex, wanted);
     return O.isNone(slot) ? '-' : chordBarText([slot.value]);
   };
   /** The committing press: one command, and back to the arrangement. */
@@ -335,7 +336,7 @@ export const ChordDialog = (props: ChordDialogProps) => {
     const done = refusal.judge(
       outcomeOf(
         props.onCommand,
-        setChordSlotCommand(project, sectionIndex, barIndex, target, slotOf(draft)),
+        setChordSlotCommand(project, sectionId, barIndex, target, slotOf(draft)),
       ),
     );
     if (done === 'accepted') {
@@ -355,7 +356,7 @@ export const ChordDialog = (props: ChordDialogProps) => {
     const done = refusal.judge(
       outcomeOf(
         props.onCommand,
-        setChordSlotCommand(project, sectionIndex, barIndex, target, slotOf(draft)),
+        setChordSlotCommand(project, sectionId, barIndex, target, slotOf(draft)),
       ),
     );
     if (done === 'accepted') {
@@ -364,8 +365,8 @@ export const ChordDialog = (props: ChordDialogProps) => {
   };
   return (
     <ShellDialog
-      title={`Chord - bar ${String(bar)}`}
-      description={`Pick the chord for bar ${String(bar)} of ${section.name}, whole or a beat at a time.`}
+      title={`Chord - ${section.name} bar ${String(bar)}`}
+      description={`Pick the chord for bar ${String(bar)} of the part ${section.name}, whole or a beat at a time. Every instance follows.`}
       standing="open"
       onStanding={(standing) => {
         if (standing === 'closed') {
@@ -584,10 +585,10 @@ export const ChordDialog = (props: ChordDialogProps) => {
               className={styles['danger']}
               data-action="chord-clear-section"
               onClick={() => {
-                const command = clearChordsCommand(project, sectionIndex);
+                const command = clearSectionChordsCommand(project, sectionId);
                 if (
-                  O.isSome(command) &&
-                  refusal.judge(props.onCommand(command.value)) === 'accepted'
+                  command !== undefined &&
+                  refusal.judge(props.onCommand(command)) === 'accepted'
                 ) {
                   props.onClose();
                 }
@@ -932,7 +933,7 @@ export const ClipDialog = (props: ClipDialogProps) => {
               data-action="clip-place"
               onClick={props.onPlace}
             >
-              Place on track
+              Place in a section
             </button>
             <button
               type="button"
@@ -951,8 +952,8 @@ export const ClipDialog = (props: ClipDialogProps) => {
 
 /**
  * What a new-clip dialog asks the studio to make: the kind, a name or
- * none, the bars, the track whose first free gap takes it (or no
- * placement at all), and whether its editor opens on it.
+ * none, the bars, the track its editor is heard through (a new clip
+ * is never placed for you), and whether its editor opens on it.
  */
 export type NewClipRequest = {
   readonly kind: 'note' | 'drum';
@@ -972,7 +973,8 @@ export type NewClipDialogProps = {
 
 /**
  * A new clip, described before it exists: name, bars stepped or
- * picked, the track it is placed on, and whether the editor opens.
+ * picked, the track it is heard through, and whether the editor opens.
+ * It stands unplaced; a section is where clips are placed.
  * The old gesture guessed two bars, a generated name, and the first
  * track with room; every one of those is a choice here, with the old
  * guess as the standing answer.
@@ -1061,7 +1063,7 @@ export const NewClipDialog = (props: NewClipDialogProps) => {
         </div>
         <div className={styles['row']}>
           <label className={styles['field']}>
-            Place on
+            Hear through
             <select
               className={styles['select']}
               data-field="new-clip-track"
@@ -1072,10 +1074,10 @@ export const NewClipDialog = (props: NewClipDialogProps) => {
             >
               {tracks.map((candidate) => (
                 <option key={candidate.id} value={candidate.index}>
-                  {trackLabel(candidate)} - first free gap
+                  {trackLabel(candidate)}
                 </option>
               ))}
-              <option value="unplaced">Not placed yet</option>
+              <option value="unplaced">First fitting track</option>
             </select>
           </label>
           <label className={styles['check']}>
@@ -1091,8 +1093,9 @@ export const NewClipDialog = (props: NewClipDialogProps) => {
           </label>
         </div>
         <p className={styles['note']}>
-          No name takes the first fresh one. A track with no bar-aligned gap for the whole clip
-          leaves it unplaced and says so; another track is never substituted.
+          No name takes the first fresh one. A new clip stands unplaced: clips hold no sound
+          and no place until a section places one. The track above only states what its editor
+          is heard through.
         </p>
         <Refusal error={refusal.error} />
         <div className={styles['footer']}>

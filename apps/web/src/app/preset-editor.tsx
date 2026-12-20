@@ -22,7 +22,6 @@ import {
   clearPresetCommand,
   defaultEnvelope,
   deleteFrame,
-  duplicatePreset,
   envelopeKindsFor,
   envelopeOf,
   envelopeRange,
@@ -45,6 +44,7 @@ import {
   withVibrato,
   withVoiceKind,
 } from '../presets/presets';
+import { savePresetAs, trackSoundRows } from '../presets/sounds';
 import { renderDomainError } from '../state/editor-state';
 import type { EditorNotice } from './piano-roll';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
@@ -113,7 +113,6 @@ export type PresetEditorProps = {
   readonly player: Player;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: EditorNotice) => void;
-  readonly onClose: () => void;
   readonly onTogglePlay: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
@@ -613,7 +612,9 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const [pitch, setPitch] = useState(60);
   const [trackIndex, setTrackIndex] = useState<number | undefined>(undefined);
   const [clearAsked, setClearAsked] = useState<'none' | 'asked'>('none');
+  const [saveAs, setSaveAs] = useState<'none' | 'asked'>('none');
   const nameField = useRef<HTMLInputElement>(null);
+  const saveAsField = useRef<HTMLInputElement>(null);
 
   const views = presetSlotViews(project, FACTORY_PRESET_ENTRIES);
   const shown = filterPresetSlots(views, query, filter);
@@ -668,6 +669,7 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const show = (next: number): void => {
     setSlotNumber(next);
     setClearAsked('none');
+    setSaveAs('none');
   };
 
   /** One pure edit landed: a domain refusal in its words, or one command. */
@@ -694,22 +696,31 @@ export const PresetEditor = (props: PresetEditorProps) => {
     });
   };
 
-  /** The standing preset copied into the first empty slot, and shown. */
-  const duplicate = (): void => {
-    const done = duplicatePreset(project, slot);
+  /**
+   * The standing preset saved under the stated name, and shown where
+   * it landed. Edits to a slot save the moment they are made, as
+   * every command does; this is the explicit copy that leaves the
+   * source - and every track naming it - exactly as it stood.
+   */
+  const saveCopy = (): void => {
+    const done = savePresetAs(project, slot, saveAsField.current?.value.trim() ?? '');
     if (E.isLeft(done)) {
       props.onNotice({
         kind: 'error',
         message:
           done.left.kind === 'no-empty-slot'
-            ? 'No empty slot stands to copy into.'
-            : `Slot ${slotText(done.left.slot)} is empty.`,
+            ? 'No empty slot stands to save into.'
+            : done.left.kind === 'empty-slot'
+              ? `Slot ${slotText(done.left.slot)} is empty.`
+              : done.left.kind === 'name-taken'
+                ? `Another slot already holds ${done.left.name}.`
+                : renderDomainError(done.left.error),
       });
       return;
     }
     if (props.onCommand(done.right.command) === 'accepted') {
       show(done.right.slot);
-      props.onNotice({ kind: 'info', message: `Copied to slot ${slotText(done.right.slot)}.` });
+      props.onNotice({ kind: 'info', message: `Saved as slot ${slotText(done.right.slot)}.` });
     }
   };
 
@@ -730,17 +741,55 @@ export const PresetEditor = (props: PresetEditorProps) => {
   return (
     <div className={styles['editor']} data-preset-editor="true">
       <div className={styles['bar']}>
-        <button type="button" className={styles['key']} data-action="back" onClick={props.onClose}>
-          Arrange
-        </button>
+        <h2 className={styles['title']}>Sounds</h2>
         <span className={styles['readout']}>
-          Presets / {String(views.filter((entry) => entry.state.kind === 'occupied').length)} of 256
-          slots held
+          {String(views.filter((entry) => entry.state.kind === 'occupied').length)} of 256 slots
+        </span>
+        <span className={styles['saved']} data-saved="immediate">
+          Edits save immediately
         </span>
         <span className={styles['help']}>
-          Slots are editable, factory slots included. Preview: preset alone,{' '}
-          {String(AUDITION_SECONDS)} s, no mixer, sends, or limiter.
+          Preview: preset alone, {String(AUDITION_SECONDS)} s
         </span>
+      </div>
+      <div className={styles['tracks']} role="group" aria-label="Track sounds">
+        {trackSoundRows(project).map((row) =>
+          row.kind === 'drums' ? (
+            <div
+              key={row.track.index}
+              className={styles['trackDrums']}
+              data-track-sound={row.track.index}
+            >
+              <span className={styles['trackNumber']}>{String(row.track.index + 1)}</span>
+              <span className={styles['trackName']}>
+                {O.isSome(row.track.name) ? row.track.name.value : row.track.id}
+              </span>
+              <span className={styles['trackPreset']}>{row.kit} kit</span>
+            </div>
+          ) : (
+            <button
+              key={row.track.index}
+              type="button"
+              className={styles['track']}
+              data-track-sound={row.track.index}
+              aria-pressed={target?.index === row.track.index}
+              aria-label={`Track ${String(row.track.index + 1)} ${O.isSome(row.track.name) ? row.track.name.value : row.track.id}, slot ${slotText(row.preset)} ${O.isSome(row.presetName) ? row.presetName.value : 'empty'}`}
+              onClick={() => {
+                setTrackIndex(row.track.index);
+                show(row.preset);
+              }}
+            >
+              <span className={styles['trackNumber']}>{String(row.track.index + 1)}</span>
+              <span className={styles['trackName']}>
+                {O.isSome(row.track.name) ? row.track.name.value : row.track.id}
+              </span>
+              <span className={styles['trackPreset']}>
+                {slotText(row.preset)}{' '}
+                {O.isSome(row.presetName) ? row.presetName.value : 'empty'}
+              </span>
+            </button>
+          ),
+        )}
       </div>
       <div className={styles['work']}>
         <section className={styles['browser']} aria-label="Preset slots">
@@ -862,7 +911,7 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 }
               }}
             >
-              Assign to track
+              {`Assign slot ${slotText(slot)} to track`}
             </button>
           </div>
           {preset === undefined ? (
@@ -971,8 +1020,16 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 <button type="button" className={styles['play']} data-action="audition-preset" onClick={audition}>
                   Audition
                 </button>
-                <button type="button" className={styles['key']} data-action="duplicate-preset" onClick={duplicate}>
-                  Duplicate
+                <button
+                  type="button"
+                  className={styles['key']}
+                  data-action="save-preset-as"
+                  aria-pressed={saveAs === 'asked'}
+                  onClick={() => {
+                    setSaveAs(saveAs === 'asked' ? 'none' : 'asked');
+                  }}
+                >
+                  Save as...
                 </button>
                 <button
                   type="button"
@@ -983,6 +1040,38 @@ export const PresetEditor = (props: PresetEditorProps) => {
                   {clearAsked === 'asked' ? 'Clear anyway' : 'Clear slot'}
                 </button>
               </div>
+              {saveAs === 'asked' ? (
+                <div className={styles['row']} role="group" aria-label="Save preset as">
+                  <label className={styles['field']}>
+                    New name
+                    <input
+                      key={`${String(slot)}-${preset.name}-copy`}
+                      ref={saveAsField}
+                      className={styles['name']}
+                      type="text"
+                      defaultValue={freshPresetName(project, `${preset.name}-copy`)}
+                      data-field="save-as-name"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={styles['play']}
+                    data-action="save-preset-copy"
+                    onClick={saveCopy}
+                  >
+                    Save copy
+                  </button>
+                  <button
+                    type="button"
+                    className={styles['key']}
+                    onClick={() => {
+                      setSaveAs('none');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : null}
               <div className={styles['row']} role="group" aria-label="Envelope">
                 {kinds.map((entry) => (
                   <button

@@ -171,9 +171,9 @@ const foldedChordBar = (bar: readonly ChordSlot[]): readonly ChordSlot[] => {
 };
 
 /** The stated bars of a section, an unstated one reading as no chord throughout. */
-const statedBars = (project: Project, sectionIndex: number): Option<readonly (readonly ChordSlot[])[]> =>
+const statedBars = (project: Project, sectionId: Identifier): Option<readonly (readonly ChordSlot[])[]> =>
   pipe(
-    O.fromNullable(project.sections[sectionIndex]),
+    O.fromNullable(project.sectionDefinitions.find((candidate) => candidate.id === sectionId)),
     O.map((section) =>
       O.isSome(section.chords)
         ? section.chords.value
@@ -188,11 +188,11 @@ const statedBars = (project: Project, sectionIndex: number): Option<readonly (re
  */
 export const chordSlotAt = (
   project: Project,
-  sectionIndex: number,
+  sectionId: Identifier,
   barIndex: number,
   target: ChordSlotTarget,
 ): Option<ChordSlot> => {
-  const section = project.sections[sectionIndex];
+  const section = project.sectionDefinitions.find((candidate) => candidate.id === sectionId);
   if (section === undefined || O.isNone(section.chords)) {
     return O.none;
   }
@@ -208,7 +208,8 @@ export const chordSlotAt = (
 };
 
 /**
- * One picked chord slot as the one command it means: the section
+ * One picked chord slot as the one command it means: the part,
+ * addressed by its definition identifier so every instance follows,
  * replaced whole, the other bars as they stood. An unstated section
  * is stated around the pick, every other bar no chord, because a
  * person who pressed a bar and picked a chord has already said they
@@ -217,16 +218,16 @@ export const chordSlotAt = (
  */
 export const setChordSlotCommand = (
   project: Project,
-  sectionIndex: number,
+  sectionId: Identifier,
   barIndex: number,
   target: ChordSlotTarget,
   slot: ChordSlot,
 ): Either<string, Command> => {
-  const section = project.sections[sectionIndex];
+  const section = project.sectionDefinitions.find((candidate) => candidate.id === sectionId);
   if (section === undefined) {
-    return E.left(`There is no section ${String(sectionIndex + 1)}.`);
+    return E.left(`There is no section "${sectionId}".`);
   }
-  const bars = statedBars(project, sectionIndex);
+  const bars = statedBars(project, sectionId);
   const current = O.isSome(bars) ? bars.value[barIndex] : undefined;
   if (O.isNone(bars) || current === undefined) {
     return E.left(`"${section.name}" holds no bar ${String(barIndex + 1)}.`);
@@ -247,8 +248,7 @@ export const setChordSlotCommand = (
           ),
         );
   return E.right({
-    kind: 'update-section',
-    sectionIndex,
+    kind: 'update-section-definition',
     section: {
       ...section,
       chords: O.some(bars.value.map((standing, index) => (index === barIndex ? next : standing))),
@@ -297,6 +297,11 @@ export const newClipFromDialog = (
     ...project.tracks.map((track) => track.id),
     ...project.clips.map((clip) => clip.id),
     ...project.placements.map((placement) => placement.id),
+    ...project.sectionDefinitions.map((section) => section.id),
+    ...project.sectionDefinitions.flatMap((section) =>
+      section.placements.map((placement) => placement.id),
+    ),
+    ...project.sequence.map((instance) => instance.id),
   ]);
   return pipe(
     parseBarCount(choice.bars),

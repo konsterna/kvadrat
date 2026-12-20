@@ -347,14 +347,14 @@
 }
 
 /* Okabe-Ito, lightened for the dark panel. Labels carry the meaning too. */
-.trackRow[data-track="0"], .clipRow[data-clip-track="0"] { --track: #e69f00; }
-.trackRow[data-track="1"], .clipRow[data-clip-track="1"] { --track: #56b4e9; }
-.trackRow[data-track="2"], .clipRow[data-clip-track="2"] { --track: #1dbb8e; }
-.trackRow[data-track="3"], .clipRow[data-clip-track="3"] { --track: #f0e442; }
-.trackRow[data-track="4"], .clipRow[data-clip-track="4"] { --track: #4d9fd8; }
-.trackRow[data-track="5"], .clipRow[data-clip-track="5"] { --track: #e8762b; }
-.trackRow[data-track="6"], .clipRow[data-clip-track="6"] { --track: #cc79a7; }
-.trackRow[data-track="7"], .clipRow[data-clip-track="7"] { --track: #b9b0a0; }
+.trackRow[data-track="0"] { --track: #e69f00; }
+.trackRow[data-track="1"] { --track: #56b4e9; }
+.trackRow[data-track="2"] { --track: #1dbb8e; }
+.trackRow[data-track="3"] { --track: #f0e442; }
+.trackRow[data-track="4"] { --track: #4d9fd8; }
+.trackRow[data-track="5"] { --track: #e8762b; }
+.trackRow[data-track="6"] { --track: #cc79a7; }
+.trackRow[data-track="7"] { --track: #b9b0a0; }
 
 .trackHeader {
   display: flex;
@@ -434,7 +434,7 @@
   text-align: left;
   padding: 0.2rem 0.45rem;
   overflow: hidden;
-  cursor: grab;
+  cursor: pointer;
   touch-action: none;
   user-select: none;
   background: color-mix(in srgb, var(--track) 30%, var(--ink));
@@ -467,49 +467,10 @@
   pointer-events: none;
 }
 
-/* The clip dock: one bar of verbs and the filter, then the clips as
-   one-line rows read down a column and into the next. It stands as
-   tall as its clips need, to a share of the work area, and scrolls
-   inside itself past that - the timeline keeps the rest of the
-   window either way. */
-.palette {
-  flex: 0 1 auto;
-  min-height: 0;
-  max-height: min(17.5rem, 42%);
-  display: flex;
-  flex-direction: column;
-  background: var(--ink);
-  border: 1px solid var(--line);
-  border-top: 0.3rem solid var(--red);
-}
-
-.paletteBar {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-  flex: none;
-  padding: 0.3rem 0.6rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel-raised);
-}
-
-.paletteHeading {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin: 0;
-}
-
-.paletteCount {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  color: var(--cream-dim);
-  white-space: nowrap;
-}
-
-.paletteKey {
+/* The block in hand, at the end of the dock's bar: it stands only
+   while a block is selected, so the dock is clips the rest of the
+   time. */
+.inspectorKey {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   letter-spacing: 0.05em;
@@ -523,131 +484,6 @@
   white-space: nowrap;
 }
 
-.paletteKey:hover {
-  border-color: var(--cream-dim);
-}
-
-.paletteFilter {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--cream-dim);
-}
-
-.paletteFilter input {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  width: 9.5rem;
-  min-height: 1.9rem;
-  background: var(--ink);
-  color: var(--cream);
-  border: 1px solid var(--line);
-  padding: 0.2rem 0.5rem;
-}
-
-.clipScroll {
-  overflow-y: auto;
-  min-height: 0;
-  padding: 0.35rem 0.6rem 0.45rem;
-}
-
-.paletteEmpty {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--cream-dim);
-  margin: 0.2rem 0;
-}
-
-/* Columns, not a grid of cards: a name stands where the alphabet
-   puts it, down one column and into the next, and the column width
-   is a whole one-line row - chip, name, bars, uses, ellipsis. */
-.clipList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  columns: 15.5rem;
-  column-gap: 1.1rem;
-}
-
-.clipRow {
-  display: flex;
-  align-items: stretch;
-  break-inside: avoid;
-  border-bottom: 1px solid var(--grid-beat);
-}
-
-.clip,
-.clipSelected {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  height: 1.68rem;
-  padding: 0 0.3rem;
-  cursor: pointer;
-  border: 0;
-  background: transparent;
-  color: var(--cream);
-  white-space: nowrap;
-}
-
-.clip:hover {
-  background: var(--panel-raised);
-}
-
-/* Placing stands red, like every other armed thing on the panel. */
-.clipSelected {
-  background: var(--red);
-}
-
-/* The earliest placement's track color; a square for notes, a disc
-   for drums, dim where nothing places the clip yet. */
-.clipChip {
-  width: 0.62rem;
-  height: 0.62rem;
-  flex: none;
-  background: var(--track, var(--cream-dim));
-}
-
-.clipChip[data-kind="drum"] {
-  border-radius: 50%;
-}
-
-.clipName {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.clipMeta,
-.clipUses {
-  flex: none;
-  font-size: 0.68rem;
-  color: var(--cream-dim);
-}
-
-.clipSelected .clipMeta,
-.clipSelected .clipUses {
-  color: var(--cream);
-}
-
-.clipUses {
-  min-width: 1.6rem;
-  text-align: right;
-}
-
-/* The block in hand, at the end of the dock's bar: it stands only
-   while a block is selected, so the dock is clips the rest of the
-   time. */
 .inspector {
   display: flex;
   align-items: center;
@@ -760,3 +596,45 @@ button.chord { z-index: 1; }
 .laneSections { top: 0; }
 .laneChords { top: 27px; }
 .laneBars { top: 54px; }
+
+/* The expanded song is a reading: the instance in hand stands out,
+   and a block an exception shaped carries its badge. */
+button.sectionSelected {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  background: var(--red);
+  color: var(--cream);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.45rem;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  border-right: 2px solid var(--ink);
+  text-align: left;
+  outline: 2px solid var(--cream);
+  outline-offset: -2px;
+}
+
+.laneBadge {
+  background: var(--ink);
+  color: var(--cream);
+  padding: 0.02rem 0.35rem;
+  margin-left: 0.4rem;
+  font-size: 0.64rem;
+}
+
+.blockBadge {
+  background: var(--red);
+  color: var(--cream);
+  padding: 0.02rem 0.3rem;
+  margin-left: 0.4rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  white-space: nowrap;
+}

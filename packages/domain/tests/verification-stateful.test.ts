@@ -105,6 +105,8 @@ const ACTIONS = [
   'set-instance-override',
   'clear-instance-override',
   'set-instance-silence',
+  'set-instance-label',
+  'clear-instance-exceptions',
   'add-scene',
   'update-scene',
   'remove-scene',
@@ -625,6 +627,17 @@ const commandOf = (project: Project, step: number, spec: CommandSpec): Command =
         instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
         track: trackIndex(spec.second % 8),
         state: spec.third % 2 === 0 ? 'silenced' : 'sounding',
+      };
+    case 'set-instance-label':
+      return {
+        kind: 'set-instance-label',
+        instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
+        name: spec.second % 3 === 0 ? O.none : O.some(spec.third % 13 === 0 ? '' : `Part ${String(step)}`),
+      };
+    case 'clear-instance-exceptions':
+      return {
+        kind: 'clear-instance-exceptions',
+        instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
       };
     case 'add-scene':
       return { kind: 'add-scene', scene: statedScene(project, `Scene ${String(step)}`, spec) };

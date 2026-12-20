@@ -6,9 +6,11 @@ that AI agents can compose for it through a validated JSON format.
 The name comes from the Russian word for a square, after the square wave
 at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
-Seven chip tracks and one drum track, one project, one static page: an
-arrangement timeline, a piano roll, a drum step sequencer, a preset
-editor, and a loop machine that launches the same clips. No account, no
+Seven chip tracks and one drum track, one project, one static page,
+five modes in hierarchy order: **Sounds, Clips, Sections, Song, Loop**
+(ADR 0029) - the sounds tracks own, clips with no sound of their own,
+reusable section parts, the song as a sequence of instances with
+exceptions, and a loop machine that launches the same clips. No account, no
 server, no upload. No vocal or audio-recording track, at any version.
 
 ## Status: pre-release. It plays; nobody has listened to it yet
@@ -31,15 +33,15 @@ version 1 and is not frozen by a release until v1.0.0.
 
 What exists, stated against its evidence:
 
-- **The page.** Arrange, piano roll, drum step sequencer, preset browser
-  and editor, and loop machine over one immutable project, with undo and
+- **The page.** Sounds, Clips (piano roll and drum step sequencer in a
+  clip frame), Sections, Song, and Loop over one immutable project, with undo and
   redo, browser autosave, and open, binary save, exact or explicitly
   lossy JSON export, and WAV export. Each screen was driven in headless
   Chromium over the static export, and a committed smoke test
   (`pnpm smoke:browser`, ADR 0026, verification W19) drives the export
   over the DevTools protocol with Node built-ins only - the demo opening,
-  the arrangement sounding, an edit with undo and redo, the loop machine
-  landing a scene, the autosave over a reload, no page error. It runs
+  the song sounding, an edit with undo and redo, an instance's
+  exceptions, a part open, the loop machine landing a scene, the autosave over a reload, no page error. It runs
   after a build, not inside `pnpm verify`, and its CI step is still owed
   to the workflow, so CI may not yet be claimed to repeat it. Headless is
   headless either way.
@@ -68,15 +70,16 @@ What exists, stated against its evidence:
   replacing edited or stored work (ADR 0025).
 
 The **Song** and **Mixer** panels state the song itself - title,
-author, comment, tempo (also in the transport), meter, key, sections,
-the chord lane in the JSON notation, track names, roles, volume, pan,
-sends, and the send delay and reverb - clips duplicate, rename, and
-delete beside the palette, **Open** asks before replacing edited or
-stored work, and **Credits** names the licenses and sample sources.
-Sections are reusable parts sequenced into the song (ADR 0028); the
-timeline still draws the expanded song, with the parts interface the
-next slice, and a meter change under music written to the old bar line
-is refused whole. WAV
+author, comment, tempo (also in the transport), meter, key, the parts
+and their chord bars as presses into a picker, track names, roles,
+volume, pan, sends, and the send delay and reverb - clips duplicate,
+rename, and delete in their library, **Open** asks before replacing
+edited or stored work, and **Credits** names the licenses and sample
+sources. Sections are reusable parts sequenced into the song
+(ADR 0028), edited as parts in **Sections** and as appearances with
+exceptions in **Song**, whose expanded timeline displays only
+(ADR 0029); a meter change under music written to the old bar line is
+refused whole. WAV
 export blocks the page while it renders. A subpath deployment does not
 work as the export stands. [docs/user-guide.md](docs/user-guide.md) states
 the limits whole.
@@ -97,7 +100,7 @@ pnpm build          # the static export, in apps/web/out
 pnpm smoke:browser  # after a build: the export in headless Chromium
 ```
 
-`pnpm dev` opens the arrange screen on Soda Pop Heart, or on the browser
+`pnpm dev` opens the Song mode on Soda Pop Heart, or on the browser
 autosave where one stands; Square Heart is in the demo picker. Press
 **Play**, or the space bar.
 
@@ -118,21 +121,27 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
 
 ## Features
 
-- **Arrange** — an 8-track timeline with a per-beat chord lane over
-  reusable section parts: a chorus defined once, sequenced with
-  per-appearance overrides and silenced tracks, never copied, clips
-  placed at any tick inside a part and trimmed at either end
-  (ADR 0028). The dedicated parts and sequence modes are the next
-  slice; the timeline draws the expanded song today.
+- **Sections and Song** — a chorus defined once as a part (chords
+  picked per beat, clips placed at any tick inside it, moved, trimmed
+  at either end, its usage stated, the part looped alone), sequenced
+  in Song with labels, badges, per-bar overrides, and dropped tracks,
+  never copied (ADR 0028, ADR 0029). The expanded song timeline is a
+  display reading: seek, bar loop, mute and solo, provenance badges,
+  a double-click into the part. Blocks do not drag there.
+- **Clips** — the library whole, and one clip's editor stating a
+  temporary track and preset, not saved, because a clip holds no
+  sound; the clip loops alone, placed or not.
 - **Piano roll** — one note clip on Canvas: draw and select, marquee,
   move, resize, duplicate, delete, quantize, a velocity lane,
   computer-keyboard audition by physical key position, and step input.
 - **Drum step sequencer** — twelve sounds as real buttons, sixteenths or
   thirty-seconds, normal, accent, and ghost painted by drag, the song's
   swing, and hits off the stated grid kept and listed rather than lost.
-- **Presets** — 256 editable slots, 64 factory presets among them,
-  stepped envelopes over the exact 1/60-second frames the project stores,
-  arpeggio and vibrato, and audition through the core's own chip voice.
+- **Sounds** — the eight tracks and the sound each owns over 256
+  editable slots, 64 factory presets among them, track assignment,
+  save-as a named copy, stepped envelopes over the exact 1/60-second
+  frames the project stores, arpeggio and vibrato, and audition
+  through the core's own chip voice alone.
 - **Loop machine** — eight tracks by scenes, clip and scene launching
   quantized to the bar, performance mute and solo never written to the
   project, and scene editing as the grid's other face. One project model,
@@ -142,16 +151,15 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   layouts, so switching kits never changes the pattern.
 - **Mixer and effects in the engine** — volume, pan, mute, solo, and sends
   per track; send delay and reverb; a stereo-linked master limiter. The
-  page exposes mute, solo, swing, and kit today; the rest is song data set
-  in JSON.
+  Mixer panel states them all; swing and kit stand with the drums.
 - **Three formats** — a custom chunked binary project (`.kvadrat`),
   canonical and exact; JSON with a public JSON Schema, import, export, and
   validation; and WAV rendered from the same DSP as playback.
 - **AI composition** — an agent, or a person, writes a song as JSON,
   validates it with actionable error messages naming the path, the
   difference, and the fix, corrects it, renders a WAV, and imports it.
-  JSON states an arrangement as section base clips with per-bar overrides,
-  which import expands into ordinary placements; export refuses what JSON
+  JSON defines each part once (base clips and per-bar overrides as
+  shorthand inside it) and sequences the parts by name; export refuses what JSON
   cannot say rather than losing it silently, and lossy export is an
   explicit choice that reports every change.
 
@@ -191,7 +199,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: core, worklet, kits, presets, render, and both demos exist and are headless-checked; real-hardware listening owed |
-| M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | In progress: arrange, piano roll, drum sequencer, and preset editor exist, headless-checked, with a committed smoke test whose CI step is owed |
+| M3 | Editing UI: the five modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test whose CI step is owed |
 | M4 | Loop machine: quantized clip and scene launching | In progress: core and screen exist, headless-checked; no switch listened to on real hardware |
 | M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress: demos and guides exist; deployment, audit, and acceptance owed |
 | v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |

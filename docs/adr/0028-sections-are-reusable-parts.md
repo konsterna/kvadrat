@@ -119,6 +119,9 @@ Four shapes were weighed:
   and edits honestly through the shims, but it does not yet explain
   propagation, edit overrides, or offer parts and sequence modes.
   That interface is the next pull request, deliberately not this one.
+  It landed as the five modes of
+  [ADR 0029](0029-five-modes-in-hierarchy-order.md); the paragraph
+  above is this record's moment, not the standing screen.
 - The demo songs were rewritten as parts plus sequences and render
   byte-identically (SHA-256 of the 48 kHz WAV, before and after), as
   does the Neon Commute example, which needed no rewrite.

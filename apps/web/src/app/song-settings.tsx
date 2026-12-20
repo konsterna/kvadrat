@@ -3,6 +3,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import type { KeyMode } from '@kvadrat/domain/music';
 import type { MixerState } from '@kvadrat/domain/preset';
+import type { Identifier } from '@kvadrat/domain/primitives';
 import type { Project, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -11,7 +12,6 @@ import { useState } from 'react';
 
 import type { EffectsField, MixerField } from '../settings/settings';
 import {
-  addSectionCommand,
   authorCommand,
   CHIP_ROLES,
   chipRoleOf,
@@ -219,23 +219,18 @@ const SliderField = (props: SliderFieldProps) => (
   <SliderFieldStanding key={props.value} {...props} />
 );
 
-/** The bar a section starts at, 1-based, derived from the tiling. */
-const sectionStartBar = (project: Project, sectionIndex: number): number =>
-  project.sections
-    .slice(0, sectionIndex)
-    .reduce((total, section) => total + section.bars, 1);
-
 /** What the song panel adds: the way into a section and a chord bar. */
 export type SongPanelProps = SettingsProps & {
-  readonly onSection: (sectionIndex: number) => void;
-  readonly onChord: (sectionIndex: number, barIndex: number) => void;
+  readonly onSection: (sectionId: Identifier) => void;
+  readonly onChord: (sectionId: Identifier, barIndex: number) => void;
+  readonly onNewSection: () => void;
 };
 
 /**
  * The song panel: title, author, comment, the tempo and meter
  * stepped at the domain's own bounds, the key picked, and the
- * sections with their chord bars as presses into the arrange
- * dialogs. Nothing musical is typed here; a name is the only text.
+ * section parts with their chord bars as presses into the sections
+ * editor and the chord picker, by definition. Nothing musical is typed here; a name is the only text.
  * Sections are parts (ADR 0028), so an edit changes every appearance,
  * and a shrink past a placement is the domain's refusal.
  *
@@ -365,31 +360,25 @@ export const SongPanel = (props: SongPanelProps) => {
           type="button"
           className={styles['key']}
           data-action="add-section"
-          onClick={() => {
-            if (props.onCommand(addSectionCommand(project, O.none)) === 'accepted') {
-              props.onSection(project.sections.length);
-            }
-          }}
+          onClick={props.onNewSection}
         >
-          Add section...
+          New section...
         </button>
       </div>
       <div className={styles['sections']}>
-        {project.sections.map((section, sectionIndex) => {
-          const start = sectionStartBar(project, sectionIndex);
+        {project.sectionDefinitions.map((section) => {
+          const uses = project.sequence.filter((instance) => instance.section === section.id).length;
           return (
-            <div key={sectionIndex} className={styles['section']} data-section={sectionIndex}>
+            <div key={section.id} className={styles['section']} data-section={section.id}>
               <div className={styles['row']}>
-                <span className={styles['barSpan']}>
-                  {String(start)}-{String(start + section.bars - 1)}
-                </span>
+                <span className={styles['barSpan']}>{uses === 0 ? 'unused' : `x${String(uses)}`}</span>
                 <button
                   type="button"
                   className={styles['sectionName']}
-                  data-section-button={sectionIndex}
+                  data-section-button={section.id}
                   aria-label={`Edit section ${section.name}`}
                   onClick={() => {
-                    props.onSection(sectionIndex);
+                    props.onSection(section.id);
                   }}
                 >
                   {section.name}
@@ -405,13 +394,13 @@ export const SongPanel = (props: SongPanelProps) => {
                     key={barIndex}
                     type="button"
                     className={styles['barChip']}
-                    data-chord-bar={`${String(sectionIndex)}-${String(barIndex)}`}
-                    aria-label={`Chord for bar ${String(start + barIndex)} of ${section.name}`}
+                    data-chord-bar={`${section.id}-${String(barIndex)}`}
+                    aria-label={`Chord for bar ${String(barIndex + 1)} of ${section.name}`}
                     onClick={() => {
-                      props.onChord(sectionIndex, barIndex);
+                      props.onChord(section.id, barIndex);
                     }}
                   >
-                    {String(start + barIndex)}
+                    {String(barIndex + 1)}
                     <span className={styles['barChipValue']}>
                       {O.isSome(section.chords)
                         ? chordBarText(section.chords.value[barIndex] ?? [])

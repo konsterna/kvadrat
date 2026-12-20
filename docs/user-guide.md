@@ -1,9 +1,11 @@
 # Kvadrat user guide
 
 Kvadrat is an 8-track DAW for 8-bit chiptune pop that runs as one
-static web page: seven chip tracks, one drum track, an arrangement
-timeline, a piano roll, a drum step sequencer, a preset editor, and
-a loop machine, over one project. There is no account, no server,
+static web page: seven chip tracks, one drum track, and five modes
+in hierarchy order - **Sounds, Clips, Sections, Song, Loop** - over
+one project. Tracks own sound; clips hold notes or steps; sections
+are reusable parts; the song sequences them; the loop machine
+performs the same clips. There is no account, no server,
 and no upload. Your song stays in your browser and in the files you
 save.
 
@@ -85,139 +87,96 @@ are ordinary Kvadrat JSON in
 [`demos/`](../demos/README.md), MIT licensed like the code: read
 them, remix them, ship the remix.
 
-A good first ten minutes: play Soda Pop Heart, drag across a few
-bars of the ruler to loop the chorus, mute tracks with **M** to hear
-the parts, double-click a lead block to open the piano roll, go back
-with **Arrange**, then press the **Loop** tab and launch scenes with
-the digit keys `1` to `5`.
+A good first ten minutes: play Soda Pop Heart in **Song**, drag
+across a few bars of the ruler to loop the chorus, mute tracks with
+**M** to hear the parts, click the chorus instance to see its one
+exception, double-click it to open the part in **Sections**, then
+press the **Loop** tab and launch scenes with the digit keys `1` to
+`5`.
 
-## The screens at a glance
+## The five modes at a glance
 
 The menubar and the transport are always there. **File** holds **New**,
 **Open...**, the **Demo songs**, **Save .kvadrat**, **Export JSON**, and
-**Export WAV**; **Edit** holds undo, redo, and the selected block's
-verbs; **Song** the song settings, mixer, presets, and loop range;
-**View** the mode, snap, and zoom; **Help** the keyboard shortcuts and
-credits. Under it, the transport: play or pause, stop, the position,
-the tempo, the arrangement loop toggle, the **Arrange** and **Loop**
-tabs, undo and redo, **Snap** and zoom in arrange mode, and the presets,
-song, and mixer toggles. Every icon states its name and shortcut in a
-tooltip. A status line under the transport states what happened,
-or a refusal in words. Read it: Kvadrat refuses illegal edits by
-name instead of silently doing something else.
+**Export WAV**; **Edit** holds undo, redo, the selected instance's
+verbs, and new clips; **Song** the song settings, mixer, and loop
+range; **View** the mode, snap, and zoom; **Help** the keyboard
+shortcuts and credits. Under it, the transport: play or pause, stop,
+the position, the tempo, the song loop toggle in **Song**, the five
+mode tabs, undo and redo, **Snap** and zoom where they apply, and the
+song and mixer toggles. Every icon states its name and shortcut in a
+tooltip. A status line under the transport states where you stand
+(`Sections / chorus`), what happened, or a refusal in words. Read it:
+Kvadrat refuses illegal edits by name instead of silently doing
+something else.
 
-One editor stands at a time. Opening a clip, a pattern, or the
-presets replaces the timeline; **Arrange** in the editor brings it
-back. Switching between **Arrange** and **Loop** stops
-playback and closes editors.
+The tabs stand in hierarchy order, small material first:
 
-Every accepted edit is one undoable command and is autosaved. A drag
-is one command, committed on release, however far it traveled;
-Escape during a drag discards it whole.
+- **Sounds** - the sound each track owns, and the 256 preset slots.
+- **Clips** - every note clip and drum pattern. A clip holds no sound.
+- **Sections** - reusable parts: chords and clip placements, relative
+  to the part. Editing a part changes every appearance.
+- **Song** - the sequence of instances, one instance's exceptions,
+  and the expanded timeline, displayed.
+- **Loop** - scenes over the same clips, launched at the bar.
 
-## Arrange
-
-Sections are reusable parts and the song is a sequence of them
-(ADR 0028). The dedicated parts and sequence modes do not exist yet:
-the timeline draws the expanded song, editing a repeated block edits
-its part everywhere, a block shaped by a per-appearance override is
-refused rather than rewritten, and inserting or deleting a section
-shifts what follows whole. The timeline shows, top to bottom: the
-**Sections** lane (appearances such as `intro`, `verse`, `chorus`), the **Chords** lane (the chord
-on each beat, labeled where it fits), the **Bars** ruler, and the
-eight track rows. Each track header states its number, name, and
-detail (preset or kit), with **M** (mute) and **S** (solo) buttons.
-Both lanes are presses, not labels. Click a section marker for its
-dialog: name, bars stepped or picked (2, 4, 8, 16), a section
-inserted before or after it, deletion, and its chord bars. Click any
-beat of the **Chords** lane for the chord picker: the **Whole bar**
-or one **Beat**, a root of twelve (the flat name stands beside the
-sharp), every quality the song format holds, an optional **Slash
-bass**, **N.C.**, and **Continue .**, with the symbol you are
-assembling stated large before you set it. The arrows beside it move
-to the bar before or after, setting a chord you picked on the way,
-so a progression is written in a run. Nothing musical is typed;
-a name is the only text in these dialogs, and a refusal - a section
-shrunk past a block, a continuation with nothing before it - is
-stated in the dialog itself. While a dialog stands the transport
-cannot be pressed, though a playing song keeps playing and the edit
-lands in it like any other.
-
-### Blocks
-
-A block is one clip placed on one track. The same clip can be placed
-many times; editing the clip changes every block of it. Placements
-are free: any position, trimmed at either end, no looping inside a
-block, and no overlap on a track. The domain allows any tick;
-**Snap** is a screen behavior over that, with **Bar**, **Beat**, and
-**Off**.
-
-- **Select** a block by clicking it. A click never snaps a block that
-  stands off the grid; only a drag moves it. The **Block** panel on
-  the right states the selection and offers **Edit**, **Duplicate**,
-  and **Delete**.
-- **Move** by dragging the body of a block, across tracks too. A drum
-  clip only fits the drum track, and a note clip only a chip track;
-  an illegal drop is refused in words.
-- **Trim** by dragging either end of a block. Trimming changes which
-  part of the clip sounds, never the clip. A note sounds if it starts
-  inside the block's window, and is cut at the block's end; a drum
-  hit inside the window rings out past it; a note that started before
-  the window stays silent.
-- **Duplicate** with the **Duplicate** button or Ctrl/Cmd+D, which
-  repeats the block where it ends, or by dragging with Alt/Option
-  held, which copies instead of moving.
-- **Delete** with the **Delete** button, Delete, or Backspace. The
-  clip itself stays in the **Clips** list.
-- **Open** a block's clip by double-clicking it, or with **Edit**: a
-  note clip opens in the piano roll, a drum pattern in the step
-  sequencer.
-- **Zoom** with the **-** and **+** buttons.
-
-### The clip dock
+One project under all five, and edits save immediately: every accepted
+edit is one undoable command, autosaved, so no editor offers a save
+button that would save nothing. A drag is one command, committed on
+release, however far it traveled; Escape during a drag discards it
+whole. Entering **Loop** stops playback and builds its audio graph,
+which is why arrowing across the tabs only moves focus.
 
 Kvadrat fills the window, and the page itself never scrolls: the
-menubar, transport, and status line stand, the timeline and the
-**Clips** dock under it share the height that is left, and each
-scrolls inside itself where a song holds more than the window shows.
-The section, chord, and bar lanes stand while the tracks scroll
-under them, as the track headers stand while the bars scroll past.
-An editor, the loop machine, and the Song and Mixer panels take the
-same height on the same terms.
+menubar, transport, and status line stand, and every work area takes
+the height that is left and scrolls inside itself where a song holds
+more than the window shows.
 
-The dock lists every clip, placed or not, by name in columns of
-one-line rows: a chip in the color of the track its first block
-stands on (a square for notes, a disc for drums, dim where nothing
-places it), the name, its bars, and how many placements and scenes
-use it. A demo song's clips stand whole in an ordinary window, with
-nothing to scroll. **Filter** narrows the dock by a piece of a name,
-or by `drum` and `note`.
+## Song
 
-- Click a clip, then click a track row to place it there. The clip
-  stands red and the status line states that you are placing it;
-  clicking it again, or Escape, cancels.
-- Double-click a clip to edit it - the piano roll for notes, the
-  step sequencer for drums - placed or not. Enter on a focused clip
-  does the same, and either way placing is put down first, so the
-  editor never opens over a placing gesture left standing.
-- **...** at the end of a row is that clip's whole menu, and the only
-  button beside its name: **Place on track**, its editor,
-  **Duplicate** as the variation to edit next, **Rename...** (its
-  dialog: what uses it, the name, placements and scenes following),
-  and **Delete clip**, refused in words by its uses where anything
-  uses it.
-- **New note clip...** and **New drum pattern...** ask first: a name
-  (or none, for the first fresh one), bars stepped or picked, the
-  track whose first free bar-aligned gap takes it - or **Not placed
-  yet** - and whether the editor opens. Placed, that is two commands,
-  so two undo steps, and the status line says so. A track with no gap
-  for the whole clip leaves it unplaced and says so; another track is
-  never substituted.
-- A selected block's verbs stand at the end of the dock's bar while
-  it is selected; **Block...** moves it between tracks and steps its
-  start and length by whole bars without a drag, keeping the place
-  inside the bar it already stands at; dragging stays the fine
-  gesture.
+The song is a sequence of instances of parts, never copies
+(ADR 0028, ADR 0029). The strip at the top states the appearances in
+order - number, label, start bar, bars, and a red badge where an
+appearance differs (`1 override`, dropped tracks) - scrolling
+sideways inside itself where the song is long. **Add** sequences a
+part **After this** instance, or **At end** where none stands
+selected. A click selects an instance; a double-click, on the chip,
+the section lane, a chord, or a block, opens the part itself in
+**Sections**. Left and Right walk the sequence; they never move an
+instance by accident.
+
+Under the strip, the expanded timeline displays what sounds: the
+**Sections** lane, the **Chords** lane, the **Bars** ruler, and the
+eight track rows, each header stating number, name, and preset or kit
+with **M** and **S**. A block that differs says why - **override** for
+a per-bar replacement, **cut** where an override cut the part's
+material out of its bar. Blocks do not drag here, on purpose: an
+expanded block is derived, and a drag would have to guess whether you
+meant the part, the appearance, or an exception. The mode you stand
+in answers that instead. **Snap** in Song governs the ruler seek only.
+
+### One instance's exceptions
+
+The inspector under the timeline states the selected appearance: its
+part, bars, and badges, a **Label** (**Set label**; empty text clears
+it, and the part's name stands again), move earlier and later,
+**Duplicate** (exceptions and all), **Edit section**, and **Remove**.
+
+- **Drop tracks**: press a track to silence it for this appearance
+  whole, press it again to bring it back. The dropped chorus is a
+  duplicate and a few presses, no copy. Silencing a track clears its
+  overrides first, so a drop is one press, not an ordering puzzle.
+- **Bar exception**: a **Track**, a **Bar** of the part, and what
+  **Plays** there - a fitting clip in full, or **Silence, this bar** -
+  then **Set exception**. The part's material is cut out of that bar
+  and resumes at the offset it would have reached.
+- **Exceptions** lists each one with its own clear, and **Clear all
+  exceptions** takes the lot in one command.
+
+Legality is the domain's, refused in words: an override past the
+part, overlapping another override on the track, or naming a silenced
+track. There is no per-instance chord override; a final chorus whose
+last bar reharmonizes is its own part.
 
 ### Loop range, seek, mute, and solo
 
@@ -232,22 +191,117 @@ or by `drum` and `note`.
   on. (The loop machine has its own performance mute and solo, which
   are never saved; see below.)
 
+## Sections
+
+The parts, each a row: name, bars, placements, and where it returns
+(`x3: #4 "chorus" at bar 17, #7 "chorus-2" at bar 37, ...`), with
+**Add to song**, duplicate, and delete beside it, and **New section**
+over the list. An unused part is allowed; deleting a sequenced one is
+refused naming its uses. A duplicate is a real second part, fresh
+identifiers and all - the one honest copy, asked for by name.
+
+Click a part to open it on its own relative timeline, bars numbered
+from 1. **All sections** and the close at the end of the bar bring the
+list back. The bar states the **Name** and **Rename**, **Bars**
+stepped, **Loop part** (the part alone, through the tracks' real
+sounds; the song is not rewritten), **Snap**, zoom, **Add to song**,
+**Duplicate**, and **Delete**. Under it, the usage in words: edits here
+change every instance; exceptions live in Song. Shrinking a part past
+a placement is refused rather than the placement being cut quietly.
+
+### Chords
+
+A part's chord lane is self-contained: its first stated slot is never
+a continuation, so a part means the same music wherever it is
+sequenced. Click any beat for the chord picker: the **Whole bar** or
+one **Beat**, a root of twelve (the flat name stands beside the
+sharp), every quality the song format holds, an optional **Slash
+bass**, **N.C.**, and **Continue .**, with the symbol you are
+assembling stated large before you set it. The arrows beside it move
+to the bar before or after, inside the same part, setting a chord you
+picked on the way, so a progression is written in a run. Nothing
+musical is typed; a refusal is stated in the dialog itself. While a
+dialog stands the transport cannot be pressed, though a playing song
+keeps playing and the edit lands in it like any other, and a chord
+cannot be auditioned from inside its picker.
+
+### Blocks in a part
+
+A block is one clip placed on one track, closed inside the part: a
+placement never crosses a section boundary, though drum ring-out,
+envelope release, and effect tails sound past it. The same clip can
+be placed many times; editing the clip changes every block of it.
+Placements are free inside the part - any tick, trimmed at either
+end, no looping inside a block, no overlap on a track. **Snap**
+(**Bar**, **Beat**, **Off**) is a screen behavior over that.
+
+- The clips stand under the timeline: pick one, then click a track to
+  place it there. Pick it again to put it down.
+- **Select** a block by clicking it; its **Edit clip**, **Duplicate**,
+  and **Delete** stand under the clips while it stands selected.
+- **Move** by dragging the body, across tracks too. A drum clip only
+  fits the drum track, and a note clip only a chip track; an illegal
+  drop is refused in words.
+- **Trim** by dragging either end. Trimming changes which part of the
+  clip sounds, never the clip. A note sounds if it starts inside the
+  block's window, and is cut at the block's end; a drum hit inside
+  the window rings out past it; a note that started before the window
+  stays silent.
+- **Duplicate** where the block ends, or drag with Alt/Option held to
+  copy instead of moving. Ctrl/Cmd+D and Delete answer on the focused
+  block. Deleting a block leaves the clip in the library.
+- **Open** a block's clip by double-clicking it, or with **Edit clip**.
+
+## Clips
+
+The library whole in its mode: every clip, placed or not, by name in
+columns of one-line rows - a chip in the color of the track its first
+block stands on (a square for notes, a disc for drums, dim where
+nothing places it), the name, its bars, and how many placements and
+scenes use it. **Filter** narrows it by a piece of a name, or by `drum`
+and `note`.
+
+- Double-click a clip to edit it, placed or not; Enter on a focused
+  clip does the same.
+- **...** at the end of a row is that clip's whole menu: its editor,
+  **Place in a section** (Sections, the clip in hand), **Duplicate**
+  as the variation to edit next, **Rename...** (what uses it, the
+  name, placements and scenes following), and **Delete clip**, refused
+  in words by its uses where anything uses it.
+- **New note clip...** and **New drum pattern...** ask first: a name
+  (or none, for the first fresh one), bars stepped or picked, the
+  track to **Hear through**, and whether the editor opens. A new clip
+  stands unplaced: a clip holds no sound and no place until a section
+  places one.
+
+### The clip editor frame
+
+One clip's editor stands in a frame that says where you are and how to
+leave: **Clips** / the clip's name, **Edits save immediately**, and a
+large **Close** - the breadcrumb, the close, and Escape all leave, and
+none of them can lose work, because every edit already landed.
+
+Because a clip holds no sound, the frame states a **Temporary sound,
+not saved**: a **Track** and a **Preset** for a note clip, screen state
+only, never written to the clip and never assigned to the track. An
+empty temporary slot is named silent before you press play. A
+pattern's sound is the project kit, stated rather than offered as a
+choice no clip owns. **Play clip** loops the clip alone through that
+sound, placed or not, unmuted in the audition copy only; **Stop clip**
+and Space in the editor do the same work. To hear a clip in context,
+loop its part in **Sections** or its bars in **Song**.
+
 ## Piano roll
 
 One note clip on a canvas, pitch up the side, time across, a velocity
-lane under it. The toolbars state the **Clip** (switch clips here),
-**New clip**, the **Track** the clip is heard on, that track's
-**Preset** over all 256 slots (empty slots are stated as `(empty)`),
-the clip's **Bars** (1, 2, 4, 8, 16, 32, or its current count), and
-**Loop clip** or **Place clip**. Shortening a clip under its notes is
-refused rather than deleting them quietly.
-
-**Loop clip** loops a placement of the clip through the one
-transport, so you hear it in the song, with the other tracks; a
-trimmed placement loops its window, and dimmed notes outside the
-window do not sound. An unplaced clip is offered **Place clip**
-instead of a shadow project. Closing the editor restores the loop
-that stood before it opened.
+lane under it, inside the clip frame above: the temporary track and
+preset, **Play clip**, and **Close** stand over it. Its own toolbars
+state the **Clip** (switch clips here), **New clip**, and the clip's
+**Bars** (1, 2, 4, 8, 16, 32, or its current count). Shortening a clip
+under its notes is refused rather than deleting them quietly. Where
+the editor was opened from a trimmed block, notes outside that window
+stand dimmed; the clip alone still plays whole, because the window is
+the block's, not the clip's.
 
 ### Tools and mouse
 
@@ -288,7 +342,7 @@ it. **Rest** advances without writing, **Back** steps back, and
 Backspace steps back and deletes what starts in that step. The left
 and right arrows walk the step cursor in step mode.
 
-Audition is the core's own chip voice for that track's preset,
+Audition is the core's own chip voice for the temporary preset,
 rendered as a short buffer. It is the preset, not the mix.
 
 ## Drum step sequencer
@@ -297,10 +351,10 @@ One pattern as twelve rows of real buttons, in the layout both kits
 share: Kick, Snare, Clap, Rim, Hat, Open hat, Tom high, Tom mid, Tom
 low, Crash, Ride, Shaker. Switching kits never changes the pattern.
 
-The toolbars state the **Pattern**, **New pattern**, **Bars**,
-**Loop pattern** or **Place pattern**, the **Kit** (**Acoustic** or
-**Electronic**), the brush, the resolution, paging, and
-**Swing (song)**.
+It stands in the same clip frame, the project kit stated as its
+sound. The toolbars state the **Pattern**, **New pattern**, **Bars**,
+the **Kit** (**Acoustic** or **Electronic**), the brush, the
+resolution, paging, and **Swing (song)**.
 
 - Brushes: **Normal** (velocity 100), **Accent** (127), **Ghost**
   (55), and **Erase** - the JSON step characters' own numbers, so a
@@ -325,13 +379,16 @@ step they fall in and listed under the grid (`n off the 1/16 grid,
 kept:`), deletable one at a time; a custom velocity shows its number
 on the cell; a stack of hits shows its count. A trimmed placement
 dims the steps outside its window and says they do not sound in this
-placement; an unplaced pattern auditions, and the song does not play
-it yet.
+placement; an unplaced pattern plays alone from the frame, and the
+song does not play it yet.
 
-## Presets
+## Sounds
 
-**Presets** opens all 256 slots as real buttons, 000 to 255, with the
-count of slots held. A new project and an imported JSON song carry
+The eight tracks stand across the top, each with the sound it owns -
+a preset slot for a chip track, the kit for the drums, where no slot
+can stand. Under them, all 256 slots as real buttons, 000 to 255, with
+the count of slots held, and **Edits save immediately** beside the
+heading: an envelope drag is a command, not a draft. A new project and an imported JSON song carry
 the 64 factory presets in slots 0 to 63 ([factory-presets.md](factory-presets.md));
 the rest are empty, and an empty slot is silence. Slots are editable,
 factory slots included, and the edit is in your project, not in the
@@ -346,9 +403,13 @@ factory set.
 - An empty slot offers **New preset**. An occupied one offers **Name**
   and **Rename**, **Waveform** (**Pulse**, **Triangle**, **Noise**),
   **Base duty** for pulse (12.5, 25, 50, or 75 percent),
-  **Duplicate** (into an empty slot), **Clear slot**, and
-  **Track** plus **Assign to track**. Clearing a slot a track names
-  warns first, naming the track, because it leaves silence there.
+  **Clear slot**, **Track** plus **Assign slot to track**, and
+  **Save as...**: a name, then **Save copy** into the first empty
+  slot, the source untouched - the way to keep a factory preset and
+  edit your own beside it. A taken or unparsable name is refused in
+  words. Clearing a slot a track names warns first, naming the track,
+  because it leaves silence there. Assignment is the only press here
+  that changes a track; picking a slot to look at changes nothing.
 - **Audition** sounds the preset alone for 0.7 seconds at a chosen
   **Pitch** (C2 to C6): no mixer, no sends, no limiter, and the
   screen says so. A preset that sounds right alone may still need its
@@ -388,7 +449,7 @@ decision.
 
 ## Loop machine
 
-**Loop machine** is the other face of the same project: eight tracks
+**Loop** is the performance face of the same project: eight tracks
 by scenes, the same clips, no second project to synchronize. A scene
 holds at most one clip per track. The demos carry five scenes each; a
 song with none offers **Add scene**.
@@ -422,7 +483,7 @@ does not promise it.
   pretending it already has.
 
 A performance is not project data and is never saved. Capturing one
-into the arrangement is out of v1.
+into the song is out of v1.
 
 **Edit scenes** turns the grid to its other face: scene names are
 fields, each cell is a clip picker (**None** included), **Remove**
@@ -566,24 +627,25 @@ Autosave is a safety net, not storage. Save `.kvadrat` files.
 section, acoustic kit, seven chip tracks (lead, harmony, arp, bass,
 pad, noise, other) and drums, the factory presets in the first 64
 slots, and every chip track naming slot 0, `square-lead`. Set each
-track's preset in the piano roll's **Preset** menu or with **Assign
-to track** in the presets, then write with **New note clip...** and
-**New drum pattern...**.
+track's sound in **Sounds**, write clips in **Clips**, place them in
+the part in **Sections**, and sequence the part in **Song** - the
+hierarchy in the order the tabs stand.
 
 **Song settings**, in the Song menu or the transport, is where the song itself is set: title,
 author, comment, tempo stepped (the transport's **BPM** stepper is
 the same tempo, with -10 and +10 beside the single steps), meter
-stepped, key picked, and the sections, each a press into its dialog
-with its chord bars as presses into the picker. Setting a chord in a
+stepped, key picked, and the sections, each a press into **Sections**
+with its chord bars as presses into the picker, and **New section...**
+beside them. Setting a chord in a
 section that states none states the section around it, the other
 bars `N.C.`. The JSON chord notation (`Am . F G7`) is the agents'
 composition language and stays in JSON; the page picks. Sections are
-parts: adding or deleting an appearance shifts what follows whole,
+parts: adding or removing an instance shifts what follows whole,
 editing a part changes every appearance, and shrinking a part past a
 placement, or changing the meter under clips and chord
 slots written to the old bar line, is refused in words rather than
 the music being re-read - so set the meter before writing, or start
-that song in JSON. A clip in the dock duplicates whole as the
+that song in JSON. A clip in the library duplicates whole as the
 variation to edit next, renames with its placements and scenes
 following (a clip name is an identifier: lowercase, digits, dash),
 and deletes where nothing uses it, its uses stated either way.
@@ -606,26 +668,32 @@ page. Undo and the other shortcuts still work from a button.
 
 | Key | What it does |
 | --- | --- |
-| Space | Play or pause, from the page itself |
+| Space | Play or pause, from the page itself; in a clip editor, play or stop the clip |
 | Ctrl/Cmd+Z | Undo |
 | Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y | Redo |
-| Escape | Discard a drag in flight |
+| Escape | Discard a drag or selection; close a clip editor, menu, or dialog |
 
-### Arrange
+### Song
 
 | Key | What it does |
 | --- | --- |
-| Ctrl/Cmd+D | Duplicate the selected block where it ends |
-| Delete, Backspace | Delete the selected block |
-| Left, Right | Move the selected block by the snap step |
-| Shift+Left, Shift+Right | Move it by a bar |
-| Up, Down | Move it one track row |
+| Ctrl/Cmd+D | Duplicate the selected instance, exceptions and all |
+| Delete, Backspace | Remove the selected instance |
+| Left, Right | Select the instance beside this one |
 | Home | Cue the start |
-| Escape | Cancel a gesture, a placement, or the selection |
-| Alt/Option+drag | Copy a block instead of moving it |
+| Double-click | Open the part itself in Sections |
 
-In loop mode, Space and history still work; block keys do not,
-because no block stands selected.
+### Sections
+
+| Key | What it does |
+| --- | --- |
+| Ctrl/Cmd+D | Duplicate the focused block where it ends |
+| Delete, Backspace | Delete the focused block |
+| Alt/Option+drag | Copy a block instead of moving it |
+| Double-click | Open the clip a block plays |
+
+In Loop, Space and history still work; instance and block keys do
+not, because neither stands selected there.
 
 ### Piano roll
 
@@ -658,9 +726,9 @@ slider keeps its own arrows.
 | Delete, Backspace | Erase the step |
 | Right-drag | Erase |
 
-### Presets
+### Sounds
 
-Tab reaches the whole screen; every envelope edit a drag can do, the
+Tab reaches the whole mode; every envelope edit a drag can do, the
 numeric fields can do. Space, undo, redo, and Escape during an
 envelope drag are the keys.
 
@@ -689,14 +757,17 @@ released and its acceptance is not claimed.
 **Settings, with their walls stated.** The **Song** and **Mixer**
 panels state title, author, comment, tempo, meter, key, sections,
 the chord lane, track names and roles, volume, pan, sends, and the
-delay and reverb, and the clip dock duplicates, renames, and deletes
-clips. One meter and one tempo a song still: a meter change under
-music written to the old bar line is refused whole, sections never
-shift placements (no ripple editing in v1), a chord cannot be
+delay and reverb, and the clip library duplicates, renames, and
+deletes clips. The song timeline displays only: a block is moved in
+its part or excepted on its instance, never dragged in the expanded
+song, and there is no per-instance chord override and no ripple
+editing. One meter and one tempo a song still: a meter change under
+music written to the old bar line is refused whole, a chord cannot be
 auditioned from inside its picker (the dialog holds the keyboard and
 the transport; a playing song keeps playing and takes the edit), the
-chord lane is a tab stop a beat, and there is no master
-volume, metronome, or count-in.
+chord lanes are a tab stop a beat, clip and part audition are the
+material alone rather than the mix, and there is no master volume,
+metronome, or count-in.
 
 **Files and safety.** **Open** asks before replacing edited or
 stored work, and a confirmed open is final for the song it replaced.

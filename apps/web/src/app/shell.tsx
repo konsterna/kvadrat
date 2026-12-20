@@ -7,7 +7,10 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { Check, ChevronRight, Ellipsis, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import type { StudioMode } from '../audio/player';
+import * as O from 'fp-ts/lib/Option.js';
+
+import type { AppMode } from '../state/modes';
+import { APP_MODES, appModeOf } from '../state/modes';
 import styles from './shell.module.css';
 
 /**
@@ -234,22 +237,25 @@ export const OverflowMenu = (props: OverflowMenuProps) => (
 /** A rule between families of menu items. */
 export const MenuRule = () => <Menubar.Separator className={styles['menuRule']} />;
 
-/** What the mode tabs state: the mode standing, and the way to the other. */
+/** What the mode tabs state: the mode standing, and the way to another. */
 type ModeTabsProps = {
-  readonly mode: StudioMode;
-  readonly onMode: (mode: StudioMode) => void;
+  readonly mode: AppMode;
+  readonly onMode: (mode: AppMode) => void;
 };
 
 /**
- * Arrange and the loop machine as tabs. The value is controlled by
- * the studio, so a switch the player refuses leaves the tab where it
- * stood rather than claiming a mode that never arrived, and
- * activation is manual: arrowing across the tabs only moves focus,
- * because entering the loop machine stops playback and builds an
- * audio graph, which a passing arrow key must not do. The panels
- * these tabs govern are the whole work area below, editors included,
- * so no tab panel element wraps them; that gap in the tab pattern is
- * stated here rather than dressed over with an empty panel.
+ * Sounds, Clips, Sections, Song, and Loop as tabs, in the hierarchy
+ * order the pure modes module states - small material first, the
+ * performance last - so where a thing is edited is visible before
+ * it is pressed. The value is controlled by the studio, so a switch
+ * the player refuses leaves the tab where it stood rather than
+ * claiming a mode that never arrived, and activation is manual:
+ * arrowing across the tabs only moves focus, because entering the
+ * loop machine stops playback and builds an audio graph, which a
+ * passing arrow key must not do. The panels these tabs govern are
+ * the whole work area below, editors included, so no tab panel
+ * element wraps them; that gap in the tab pattern is stated here
+ * rather than dressed over with an empty panel.
  *
  * @returns The tab list.
  */
@@ -258,16 +264,23 @@ export const ModeTabs = (props: ModeTabsProps) => (
     value={props.mode}
     activationMode="manual"
     onValueChange={(value) => {
-      props.onMode(value === 'loop' ? 'loop' : 'arrange');
+      const mode = appModeOf(value);
+      if (O.isSome(mode)) {
+        props.onMode(mode.value);
+      }
     }}
   >
     <Tabs.List className={styles['tabs']} aria-label="Mode">
-      <Tabs.Trigger className={styles['tab']} value="arrange" data-action="mode-arrange">
-        Arrange
-      </Tabs.Trigger>
-      <Tabs.Trigger className={styles['tab']} value="loop" data-action="mode-loop">
-        Loop
-      </Tabs.Trigger>
+      {APP_MODES.map((entry) => (
+        <Tabs.Trigger
+          key={entry.mode}
+          className={styles['tab']}
+          value={entry.mode}
+          data-action={`mode-${entry.mode}`}
+        >
+          {entry.label}
+        </Tabs.Trigger>
+      ))}
     </Tabs.List>
   </Tabs.Root>
 );

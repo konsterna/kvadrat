@@ -303,3 +303,36 @@ describe('section parts and the sequence (ADR 0028)', () => {
     );
   });
 });
+
+describe('instance label and clearing every exception', () => {
+  it('sets and clears a label, refusing an instance that is not there', () => {
+    const labeled = unwrap(
+      applyCommand(song(), { kind: 'set-instance-label', instance: id('i-1'), name: O.some('Final chorus') }),
+    );
+    expect(labeled.sequence[0]?.name).toEqual(O.some('Final chorus'));
+    expect(labeled.sections[0]?.name).toBe('Final chorus');
+    expect(labeled.sectionDefinitions[0]?.name).toBe('Chorus');
+    const cleared = unwrap(
+      applyCommand(labeled, { kind: 'set-instance-label', instance: id('i-1'), name: O.none }),
+    );
+    expect(cleared.sequence[0]?.name).toEqual(O.none);
+    expect(
+      applyCommand(song(), { kind: 'set-instance-label', instance: id('missing'), name: O.none }),
+    ).toEqual(E.left({ kind: 'not-found', field: 'instance', value: 'missing' }));
+  });
+
+  it('clears overrides and silences of one instance in one command, label standing', () => {
+    const dropped = unwrap(
+      applyCommand(song(), { kind: 'set-instance-silence', instance: id('i-2'), track: trackIndex(1), state: 'silenced' }),
+    );
+    const cleared = unwrap(
+      applyCommand(dropped, { kind: 'clear-instance-exceptions', instance: id('i-2') }),
+    );
+    expect(cleared.sequence[1]).toMatchObject({ name: O.some('Chorus 2'), overrides: [], silencedTracks: [] });
+    // The other instances keep their exceptions whole.
+    expect(cleared.sequence[2]?.silencedTracks).toEqual([0, 7]);
+    expect(applyCommand(song(), { kind: 'clear-instance-exceptions', instance: id('missing') })).toEqual(
+      E.left({ kind: 'not-found', field: 'instance', value: 'missing' }),
+    );
+  });
+});

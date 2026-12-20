@@ -11,7 +11,7 @@ contract and assembly, and a CLI `render` command. The acoustic
 sample binaries are committed by the maintainer separately from the
 code that reads them and are not claimed here. The pure block engine a worklet will drive exists too
 (ADR 0016) with its AudioWorklet shell and a page playing the example
-song (ADR 0017, headless-verified). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). The drum step sequencer exists too: a pattern opens from the arrangement as twelve rows of real buttons - sixteenths or thirty-seconds, two bars a page, normal, accent, and ghost painted or erased by drag as one command a gesture, hits off the stated grid kept, marked, and listed rather than lost, the kit switched per project with the sampled kit refused by name where a sample did not arrive, the song's swing, a sound auditioned through the core's own hit, a new pattern added and placed from an empty project, and a placed pattern looped through the one transport (ADR 0020, verification W11 and W12). The preset browser and editor exist too: all 256 slots as real buttons - search, factory categories only while a slot holds a factory preset whole, custom and empty filings, stepped SVG envelopes over the domain's exact 1/60-second frames painted by drag as one command a gesture with a numeric route to the same frames, loop starts, waveform and base duty, arpeggio and vibrato, duplicate, rename, a referenced clear warned about, track assignment, and audition through the core's own chip voice alone (ADR 0021, verification W13 and W14). The loop machine exists too: a pure bar-quantized scheduler, a grid plan over the scenes' clips, an engine that lands launches, scenes, and edits on the exact boundary sample with performance mute as a ramped gain stage, the worklet in loop mode (ADR 0022 and 0023, verification A16 to A19), and the screen - eight tracks by scenes as real buttons, queued, armed, and playing stated in words, scene launch by button or digit, performance mute and solo never written to the project, a waiting edit stated while it waits, and scene editing as domain commands on the grid's other face - driven in headless Chromium (ADR 0024, verification W15 and W16). The two built-in demo songs exist too: original Kvadrat JSON in `demos/` - Soda Pop Heart (acoustic drums, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), MIT like the code - picked from the File menu, switching freely while untouched and asking before replacing edited or stored work, a load replacing the autosave at once (ADR 0025, verification W17 and W18). What does not exist yet is real-hardware listening: no demo, switch, or edit has been heard outside headless checks, so M3 is not done and M4 is not either. M2 is not done
+song (ADR 0017, headless-verified). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). The drum step sequencer exists too: a pattern opens from the arrangement as twelve rows of real buttons - sixteenths or thirty-seconds, two bars a page, normal, accent, and ghost painted or erased by drag as one command a gesture, hits off the stated grid kept, marked, and listed rather than lost, the kit switched per project with the sampled kit refused by name where a sample did not arrive, the song's swing, a sound auditioned through the core's own hit, a new pattern added and placed from an empty project, and a placed pattern looped through the one transport (ADR 0020, verification W11 and W12). The preset browser and editor exist too: all 256 slots as real buttons - search, factory categories only while a slot holds a factory preset whole, custom and empty filings, stepped SVG envelopes over the domain's exact 1/60-second frames painted by drag as one command a gesture with a numeric route to the same frames, loop starts, waveform and base duty, arpeggio and vibrato, duplicate, rename, a referenced clear warned about, track assignment, and audition through the core's own chip voice alone (ADR 0021, verification W13 and W14). The loop machine exists too: a pure bar-quantized scheduler, a grid plan over the scenes' clips, an engine that lands launches, scenes, and edits on the exact boundary sample with performance mute as a ramped gain stage, the worklet in loop mode (ADR 0022 and 0023, verification A16 to A19), and the screen - eight tracks by scenes as real buttons, queued, armed, and playing stated in words, scene launch by button or digit, performance mute and solo never written to the project, a waiting edit stated while it waits, and scene editing as domain commands on the grid's other face - driven in headless Chromium (ADR 0024, verification W15 and W16). The two built-in demo songs exist too: original Kvadrat JSON in `demos/` - Soda Pop Heart (acoustic drums, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), MIT like the code - picked from the File menu, switching freely while untouched and asking before replacing edited or stored work, a load replacing the autosave at once (ADR 0025, verification W17 and W18). The five modes exist (ADR 0029, verification W25 and W26): Sounds with track assignment and save-as, Clips with a temporary unsaved sound and clip-only playback, Sections as parts on relative timelines with usage and part loop, Song as the sequence with instance exceptions over a display-only expanded timeline, and Loop unchanged; the arrange block gestures and clip dock are retired. What does not exist yet is real-hardware listening: no demo, switch, or edit has been heard outside headless checks, so M3 is not done and M4 is not either. M2 is not done
 either.** This
 specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
@@ -49,7 +49,7 @@ specific artist or song.
 
 ### In scope
 
-- Arrange, Edit, and Loop modes over one project model.
+- Sounds, Clips, Sections, Song, and Loop modes over one project model (ADR 0029).
 - 8 tracks, drums on one of them; sections, chord progression, tempo,
   time signature, key, swing.
 - Chip DSP: pulse, stepped triangle, LFSR noise, 4-bit volume
@@ -259,29 +259,54 @@ specific artist or song.
 
 ## 7. Modes
 
-### Arrange
+Five modes in hierarchy order, small material first and the
+performance last (ADR 0029), over one project and one transport,
+edits saved immediately as commands. Built and headless-checked
+(verification W25 and W26); no person has worked in them yet, and
+nothing has been listened to on real hardware.
 
-8-track timeline, section lane, chord lane, and free clip placement:
-place a clip at any tick, move it, trim either end, duplicate it to
-repeat it, and set a loop range. Gestures snap to bars and beats in
-the UI; the domain itself allows any tick, and there is no base-clip
-or override editing, because those exist only in JSON. Dropping a
-track for a bar or bringing a part in mid-section is one drag, not an
-encoding. The whole song's structure is visible and editable without
-opening clips.
+### Sounds
 
-### Edit
+The eight tracks and the sound each owns over the 256 preset slots:
+browser and graphical envelope editor, a slot assigned to a track by
+a stated press, save-as a named copy in an empty slot, preview of the
+preset alone. The drum kit stands where no slot can.
 
-Piano roll for chip tracks on Canvas; step sequencer for drums; preset
-browser and editor. Mouse editing plus computer-keyboard audition and
-step input. One gesture is one undoable command.
+### Clips
+
+The clip library whole, and one clip's editor - piano roll on Canvas
+for notes, step sequencer for drums - in a frame stating a temporary
+track and preset, not saved, because a clip holds no sound. The clip
+loops alone, placed or not. Mouse editing plus computer-keyboard
+audition and step input. One gesture is one undoable command.
+
+### Sections
+
+Reusable parts, each with its usage, and one part open on its relative
+timeline: per-beat chords picked, clips placed at any tick inside the
+part, moved, trimmed either end, duplicated, deleted, snap and zoom in
+the UI where the domain allows any tick, the part looped alone. A
+placement never crosses a section boundary; tails ring past it.
+Editing a part changes every instance, and the screen says so.
+
+### Song
+
+The sequence of instances with labels and badges, and one instance's
+exceptions: dropped tracks, per-bar replacements and silences, each
+clearing alone. The expanded timeline displays only - section and
+chord lanes, ruler seek and bar loop, mute and solo, provenance
+badges, a double-click into the part. Blocks do not drag there: an
+expanded block is derived, and no gesture may guess which level it
+edits. No per-instance chord override; a reharmonized final chorus is
+its own part. The whole song's structure is visible without opening
+clips, and editable at the level it belongs to.
 
 ### Loop
 
 8 tracks by scenes, clip launching quantized to the bar, scene launch,
 mute and solo, while playing, with no audible glitch on switch. Loop
-mode uses the same clips as Arrange mode. Capturing a loop performance
-into the arrangement is out of v1. Built, headless-checked, and not yet
+mode uses the same clips as every other mode. Capturing a loop performance
+into the song is out of v1. Built, headless-checked, and not yet
 listened to on real hardware (ADR 0022 to 0024, verification A16 to A19
 and W15 and W16): a performance is not project data and is never
 saved; the last command before a boundary wins, a scene launch stops a
@@ -311,10 +336,10 @@ and black; readability first; minimal explanatory text, because the UI
 expresses its own state. The shell is an application, not a toolbar of
 every verb (ADR 0027): a menubar (File, Edit, Song, View, Help) with
 shortcuts stated in its items, a transport row of icon buttons with
-tooltips, the position, tempo, loop range, mode tabs, history, snap,
+tooltips, the position, tempo, loop range, the five mode tabs, history, snap,
 zoom, and panel toggles. Editing is docked and keeps the transport
-reachable while the song plays; modal dialogs are for reading, credits
-and shortcuts. Radix unstyled primitives and Lucide icons supply the
+reachable while the song plays; modal is for reading and for one short
+question about one thing (ADR 0027). Radix unstyled primitives and Lucide icons supply the
 behavior, the design tokens the whole appearance; no styled library,
 no utility CSS, no state-management library.
 
@@ -385,7 +410,7 @@ and sample consistency with the offline render are tested
 ([verification/audio.md](verification/audio.md), A7), the decoder that
 reads kit samples is A8, and the CLI surface a user can reach today is
 `kvadrat render` ([cli.md](cli.md), C5): fixed 48000 hertz, default
-character, seed, and tail, no options yet. The arrange screen exports
+character, seed, and tail, no options yet. The page exports
 the same WAV through the same renderer, synchronously and stated on
 the screen; its download was not driven in the W8 browser check.
 

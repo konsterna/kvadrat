@@ -44,7 +44,7 @@ claimed.
 - 64 built-in factory presets in 256 editable slots ([factory-presets.md](factory-presets.md)), a draft for audition: names and slot order meant to last, numbers expected to move once heard. The CLI ships them as its catalog. A preset defines waveform, volume/pitch/duty envelopes, arpeggio, and vibrato. Open: the version 1 preset has no noise-mode field, so long or short LFSR mode is render-wide character for now; a per-preset mode is a format decision, not a field quietly added.
 - Two built-in drum kits on one of the eight tracks, selectable per project, 12 sounds each with the same sound layout, so switching kits never changes the pattern. **The synthesized electronic kit exists, and so does the sampled acoustic kit's code**: twelve asset names in `packages/audio-core/assets/acoustic-kit`, a strict contract (stereo 16-bit PCM at 48000 hertz, audible), a pure WAV decoder and assembly, and shells that read the files. The binaries are prepared and committed by the maintainer separately, provenance recorded per asset with them, and are not claimed here; no test reads them, a checkout without them refuses an acoustic render by name rather than playing a different kit quietly, and an asset-presence test lands with the binaries.
 - Mixer: volume, pan, mute, solo. Send delay and reverb; master limiter. Done in the offline renderer.
-- Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests, and `kvadrat render` exposes it headlessly at a fixed 48000 hertz with no options yet. The arrange screen exposes it too (a synchronous render, stated on the screen); it is the same engine playback runs, sample-exact in tests (A10), and the browser plays that engine live (A14). The page's WAV download was not itself driven in the W8 browser check.
+- Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests, and `kvadrat render` exposes it headlessly at a fixed 48000 hertz with no options yet. The page exposes it too (a synchronous render, stated on the screen); it is the same engine playback runs, sample-exact in tests (A10), and the browser plays that engine live (A14). The page's WAV download was not itself driven in the W8 browser check.
 - Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests. **Not met**: both demo songs now exist and played non-silently over their opening bars in headless Chromium (W18, after the example song in A14), and WAV export is the same kernel playback runs, sample-exact in tests (A10) - but no demo has been listened to whole, in a real browser or anywhere else, and audible sound, dropouts under load, latency, and Safari are unchecked on real hardware. Headless non-silence is not this acceptance.
 
 ### M3 — Editing UI
@@ -84,9 +84,9 @@ W14). Acceptance has not been met: no committed browser smoke test
 repeats the headless checks, and real-hardware listening stands
 open.
 
-- Arrange mode: 8-track timeline, section lane, chord lane, free clip placement at any tick with bar and beat snapping in the UI, move, trim either end, duplicate to repeat, loop range. No base-clip or override editing; those exist only in JSON.
-- Edit mode: piano roll for chip tracks; step sequencer for drums with accents, swing, and pattern switching for fills.
-- Preset browser and editor with graphical envelope editing.
+- Sections and Song: reusable parts on relative timelines (per-beat chords, free clip placement at any tick inside a part with bar and beat snapping in the UI, move, trim either end, duplicate, part loop), sequenced as instances with labels, dropped tracks, and per-bar overrides over a display-only expanded timeline with ruler seek and bar loop (ADR 0028, ADR 0029). Base clips are JSON shorthand inside a part, never domain or UI data.
+- Clips: the library, piano roll for notes and step sequencer for drums in a frame stating a temporary unsaved sound, the clip looped alone placed or not; accents and swing with the drums.
+- Sounds: the tracks' sounds, preset browser and editor with graphical envelope editing, track assignment, and save-as.
 - Mouse editing plus computer-keyboard audition and step input.
 - Undo/redo and browser autosave.
 - Acceptance: a song can be written from an empty project, saved as binary, reloaded identically, and exported to JSON and WAV.
@@ -106,7 +106,7 @@ hardware: whether a switch is inaudible, dropouts under load, latency,
 and Safari are unchecked, so acceptance has not been met or claimed.
 
 - Loop mode: 8 tracks by scenes, clip launching quantized to the bar, scene launch, mute and solo.
-- Loop mode shares the same clips as Arrange mode; there is one project model, not two.
+- Loop shares the same clips as every other mode; there is one project model, not two.
 - Acceptance: clips and scenes launch in time while playing, with no audible glitch on switch.
 
 ### M5 — v1.0.0 release

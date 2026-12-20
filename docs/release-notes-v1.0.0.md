@@ -64,8 +64,8 @@ exists, and by that rule M2, M3, and M4 are not done.
    asking before replacing edited or stored work, the credits
    surface, and the asset-presence test (verification W20, W21, A20),
    headless-checked and not yet listened to. What remains to accept:
-   WAV export blocks the page while it renders, sections never shift
-   placements, a meter change under written music is refused whole,
+   WAV export blocks the page while it renders, the song timeline
+   displays only and there is no per-instance chord override, a meter change under written music is refused whole,
    and there is no master volume, metronome, or count-in. v1.0.0
    either closes these or ships them as stated limits. Silence about
    them is the one option this project does not take.
@@ -114,30 +114,34 @@ decisions are in [adr/](adr/README.md).
 
 ## Editing
 
-- **Arrange.** Sections and a per-beat chord lane over eight tracks,
-  free clip placement at any tick with bar, beat, or no snapping,
-  move, trim either end, duplicate by button, key, or Alt-drag,
-  delete, a clip palette, ruler seek and bar loop, zoom, mute and solo
-  as project data. Sections are reusable parts sequenced with
-  per-appearance overrides and silences (ADR 0028); the dedicated
-  parts interface is still owed before these notes are final.
+- **Five modes, one project** (ADR 0029): Sounds, Clips, Sections,
+  Song, Loop, in hierarchy order, edits saved immediately.
+- **Sections and Song.** A chorus defined once as a part - per-beat
+  chords picked, clips placed at any tick inside it, moved, trimmed
+  either end, duplicated, deleted, usage stated, the part looped
+  alone - sequenced with labels, badges, dropped tracks, and per-bar
+  overrides and silences, never copied (ADR 0028). The expanded song
+  timeline displays only: ruler seek and bar loop, mute and solo as
+  project data, provenance badges, a double-click into the part.
+- **Clips.** The library whole, and one clip's editor stating a
+  temporary track and preset, not saved, because a clip holds no
+  sound; the clip loops alone, placed or not, and closing cannot lose
+  work.
 - **Piano roll.** One note clip on Canvas: draw and select tools,
   marquee, move, resize, duplicate, delete, quantize, snap without
   triplets, zoom, a velocity lane, computer-keyboard audition by
-  physical key position, step input, track preset selection over all
-  256 slots, and a placed clip looped through the one transport
-  (ADR 0019).
+  physical key position, and step input (ADR 0019).
 - **Drum step sequencer.** Twelve rows of real buttons, sixteenths or
   thirty-seconds, two bars a page, normal, accent, and ghost painted
   or erased by drag as one command a gesture, the kit switched per
   project, the song's swing, and hits off the stated grid kept, marked,
   and listed rather than lost (ADR 0020).
-- **Preset browser and editor.** All 256 slots searched and filed,
-  stepped SVG envelopes over the exact frames painted by drag with a
-  numeric route to the same frames, loop starts, waveform and duty,
-  arpeggio and vibrato, duplicate, rename, a referenced clear warned
-  about, track assignment, and audition through the core's own chip
-  voice alone (ADR 0021).
+- **Sounds.** The eight tracks and the sound each owns over all 256
+  slots, searched and filed, stepped SVG envelopes over the exact
+  frames painted by drag with a numeric route to the same frames, loop
+  starts, waveform and duty, arpeggio and vibrato, save-as a named
+  copy, rename, a referenced clear warned about, track assignment, and
+  audition through the core's own chip voice alone (ADR 0021).
 - **Loop machine.** Eight tracks by scenes as real buttons, clip and
   scene launching quantized to the bar, queued, armed, and playing
   stated in words, scene launch by button or digit, performance mute
@@ -197,11 +201,11 @@ what was actually run before it is published.
 
 ## Known limits, as drafted
 
-- The parts and sequence modes interface does not exist yet: the
-  timeline draws the expanded song through shims, a meter change under music written
-  to the old bar line is refused whole, a chord cannot be auditioned
-  from inside its picker, and there is no master volume, metronome, or
-  count-in.
+- The song timeline displays only, by decision (ADR 0029): a block is
+  moved in its part or excepted on its instance. No per-instance chord
+  override, a meter change under music written to the old bar line is
+  refused whole, a chord cannot be auditioned from inside its picker,
+  and there is no master volume, metronome, or count-in.
 - **Open** asks before replacing edited or stored work; a confirmed
   open is final for the song it replaced. Autosave is one song, one
   browser origin, no history.

@@ -36,6 +36,7 @@ to say so.
 | [0026](0026-browser-smoke-over-the-devtools-protocol.md) | The browser smoke test over the DevTools protocol, not Playwright | Accepted | 2026-12-20 |
 | [0027](0027-radix-primitives-and-lucide-icons.md) | Radix unstyled primitives and Lucide icons, not a component library whole | Accepted | 2026-12-20 |
 | [0028](0028-sections-are-reusable-parts.md) | Sections are reusable parts, and the song is a sequence | Accepted | 2026-12-20 |
+| [0029](0029-five-modes-in-hierarchy-order.md) | Five modes in hierarchy order, and the song timeline displays | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

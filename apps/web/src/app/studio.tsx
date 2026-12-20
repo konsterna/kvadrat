@@ -5,12 +5,12 @@ import type { LoopSetting } from '@kvadrat/audio-core/transport';
 import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
 import type { MixerState } from '@kvadrat/domain/preset';
+import type { Identifier } from '@kvadrat/domain/primitives';
 import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
 import { songBars, songTicks } from '@kvadrat/domain/timeline';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import {
-  AudioWaveform,
   Pause,
   Play,
   Redo2,
@@ -22,44 +22,35 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
 import {
   chordLaneSlots,
   chordSymbolLabel,
-  clipLengthTicks,
   DEFAULT_ARRANGE_ZOOM,
   gridLines,
-  nearestTrackAtPixels,
   pixelsPerBar,
   pixelsPerBeat,
   pixelsToTicks,
   playheadPixels,
   scaleAtZoomLevel,
-  sectionSpans,
-  snapStepTicks,
-  snapTick,
   tickOfProven,
   tickToPixels,
   timelineWidthPixels,
   zoomLevelIn,
   zoomLevelOut,
 } from '../arrange/geometry';
-import type { GestureGrid, PlacementZone, TickRange } from '../arrange/gestures';
+import type { GestureGrid, TickRange } from '../arrange/gestures';
 import {
-  duplicatePlacementAfterCommand,
-  duplicatePlacementCommand,
   loopRangeForBars,
   loopRangeForPixelSelection,
-  movePlacementCommand,
-  placementZoneAtOffset,
   seekTickAtPixels,
-  trimPlacementEndCommand,
-  trimPlacementStartCommand,
 } from '../arrange/gestures';
-import type { PlayerStatus, StudioMode } from '../audio/player';
+import type { TemporarySound } from '../audio/clip-audition';
+import { clipAuditionProject, defaultTemporarySound } from '../audio/clip-audition';
+import type { PlayerStatus } from '../audio/player';
 import { createPlayer, loadDemoSong, renderPlayerTransportError } from '../audio/player';
 import { downloadFile, exportWavFile, pickProjectFile } from '../files/browser-files';
 import {
@@ -87,7 +78,6 @@ import {
   canUndo,
   dispatchCommand,
   editorStateOf,
-  freshIdentifier,
   mixerStateCommand,
   redo,
   renderDomainError,
@@ -102,13 +92,11 @@ import { PianoRoll } from './piano-roll';
 import { PresetEditor } from './preset-editor';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import {
-  DockedFrame,
   IconButton,
   MenuAction,
   MenuRule,
   MenuToggle,
   ModeTabs,
-  OverflowMenu,
   ShellDialog,
   ShellMenu,
   ShellMenubar,
@@ -116,26 +104,27 @@ import {
   ShellTooltips,
 } from './shell';
 import { ShortcutsTable } from './shortcuts';
-import { barLocationAt, freePlacementOnTrack, newClipFromDialog } from '../arrange/pickers';
+import { newClipFromDialog } from '../arrange/pickers';
 import type { ChordSlotTarget } from '../arrange/pickers';
 import type { CommandOutcome, NewClipRequest } from './arrange-dialogs';
-import {
-  BlockDialog,
-  ChordDialog,
-  ClipDialog,
-  NewClipDialog,
-  SectionDialog,
-  Stepper,
-} from './arrange-dialogs';
+import { ChordDialog, ClipDialog, NewClipDialog, Stepper } from './arrange-dialogs';
+import { newSectionDefinition, partAuditionProject } from '../sections/parts';
+import { duplicateInstance, instanceRows, placementBadge, removeInstanceCommand } from '../sections/sequence';
+import { InstanceInspector, SequenceBar } from './song-sequence';
 import { CreditsText, MixerPanel, SongPanel } from './song-settings';
 import { duplicateClipCommand, removeClipCommand, tempoCommand } from '../settings/settings';
-import { clipPaletteRows } from '../arrange/clip-palette';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import type { AppMode } from '../state/modes';
+import { APP_MODES, breadcrumbOf, engineModeOf } from '../state/modes';
+import { ClipEditorFrame, ClipLibrary } from './clips-mode';
+import { SectionsMode } from './sections-mode';
 import styles from './studio.module.css';
 
 /**
- * The arrange screen and the shell around it: one immutable project,
- * gestures turned into the one domain command each means (ADR 0011),
+ * The studio shell around the five modes: one immutable project,
+ * gestures turned into the one domain command each means - a part's
+ * blocks in Sections, an instance's exceptions in Song, whose
+ * expanded timeline is display only (ADR 0028) -
  * refusals shown in the domain's words, playback outside React, and
  * autosave on every accepted change. What is musically legal is
  * never decided here; the pure geometry and gesture modules read a
@@ -152,9 +141,6 @@ import styles from './studio.module.css';
 
 /** The sticky track-header column, in pixels. */
 const HEADER_PIXELS = 220;
-
-/** One track row, in pixels. */
-const ROW_PIXELS = 48;
 
 /**
  * How far a pointer travels before a press is a drag, in pixels.
@@ -175,53 +161,36 @@ type Notice =
 
 /**
  * The arrange dialog standing, or none: one short question at a
- * time, naming the section, bar, clip, or block it is about by
- * position or identifier, so it is restated from the project after
+ * time, naming the part, bar, or clip it is about by identifier, so
+ * it is restated from the project after
  * every command rather than holding a copy of it (ADR 0027,
  * addendum).
  */
 type ArrangeDialog =
   | { readonly kind: 'none' }
-  | { readonly kind: 'section'; readonly sectionIndex: number }
   | {
       readonly kind: 'chord';
-      readonly sectionIndex: number;
+      readonly sectionId: Identifier;
       readonly barIndex: number;
       readonly target: ChordSlotTarget;
     }
   | { readonly kind: 'clip'; readonly clip: string }
-  | { readonly kind: 'new-clip'; readonly clipKind: 'note' | 'drum' }
-  | { readonly kind: 'block'; readonly placement: string };
+  | { readonly kind: 'new-clip'; readonly clipKind: 'note' | 'drum' };
 
 /**
- * A gesture in flight, or none. A placement drag remembers the block
- * as it stood and where the pointer started, so the command is read
- * in one step from the whole delta, never accumulated event by
- * event; Escape simply drops it, and a cancelled gesture is a
- * command never applied.
+ * A gesture in flight, or none: only the ruler drags in Song mode,
+ * because the expanded timeline is a display reading (ADR 0028) and
+ * blocks are edited in the part they belong to. Escape simply drops
+ * it, and a cancelled gesture is a command never applied.
  */
 type Drag =
   | { readonly kind: 'none' }
-  | {
-      readonly kind: 'placement';
-      readonly placement: Placement;
-      readonly zone: PlacementZone;
-      readonly copy: 'copy' | 'move';
-      readonly startX: number;
-      readonly startY: number;
-      readonly currentX: number;
-      readonly currentY: number;
-    }
   | {
       readonly kind: 'ruler';
       readonly anchorPixels: number;
       readonly originX: number;
       readonly currentPixels: number;
     };
-
-/** Whether a drag has travelled far enough to mean a command. */
-const pastThreshold = (deltaX: number, deltaY: number): boolean =>
-  Math.hypot(deltaX, deltaY) >= DRAG_THRESHOLD_PIXELS;
 
 /** A track's name as shown: the stated name, or its identifier. */
 const trackName = (track: Track): string =>
@@ -251,70 +220,6 @@ const clipOf = (project: Project, placement: Placement): Clip | undefined =>
   project.clips.find((clip) => clip.id === placement.clip);
 
 /**
- * The one command a placement drag states, read by the pure gesture
- * module: a move, a copy where Option was held, or a trim of the
- * edge grabbed. Absent only where a trim names a clip the project
- * does not hold, which a valid project prevents.
- */
-const dragCommand = (
-  project: Project,
-  grid: GestureGrid,
-  drag: Extract<Drag, { readonly kind: 'placement' }>,
-): Command | undefined => {
-  const deltaX = drag.currentX - drag.startX;
-  const target = nearestTrackAtPixels(
-    ROW_PIXELS,
-    drag.placement.track * ROW_PIXELS + ROW_PIXELS / 2 + (drag.currentY - drag.startY),
-  );
-  switch (drag.zone) {
-    case 'body':
-      return drag.copy === 'copy'
-        ? duplicatePlacementCommand(
-            grid,
-            drag.placement,
-            freshIdentifier(project, drag.placement.clip),
-            deltaX,
-            target,
-          )
-        : movePlacementCommand(grid, drag.placement, deltaX, target);
-    case 'trim-start':
-      return trimPlacementStartCommand(grid, drag.placement, deltaX);
-    case 'trim-end': {
-      const clip = clipOf(project, drag.placement);
-      return clip === undefined
-        ? undefined
-        : trimPlacementEndCommand(
-            grid,
-            drag.placement,
-            clipLengthTicks(project.timeSignature, clip),
-            deltaX,
-          );
-    }
-  }
-};
-
-/**
- * Where a drag preview stands, read from the command it would
- * commit, so the ghost and the edit can never disagree.
- */
-const previewSpan = (
-  drag: Extract<Drag, { readonly kind: 'placement' }>,
-  command: Command,
-): { readonly track: number; readonly start: number; readonly length: number } => {
-  if (command.kind === 'move-placement' || command.kind === 'duplicate-placement') {
-    return { track: command.track, start: command.start, length: drag.placement.length };
-  }
-  if (command.kind === 'set-placement-span') {
-    return { track: drag.placement.track, start: command.start, length: command.length };
-  }
-  return {
-    track: drag.placement.track,
-    start: drag.placement.start,
-    length: drag.placement.length,
-  };
-};
-
-/**
  * The studio: header, transport, arrange timeline, and clip palette
  * over one project.
  *
@@ -336,13 +241,17 @@ export const Studio = () => {
   const [drag, setDrag] = useState<Drag>({ kind: 'none' });
   const [session, setSession] = useState<PianoRollSession | undefined>(undefined);
   const [drumSession, setDrumSession] = useState<DrumSession | undefined>(undefined);
-  const [presetScreen, setPresetScreen] = useState<'closed' | 'open'>('closed');
-  const [mode, setMode] = useState<StudioMode>('arrange');
+  const [mode, setMode] = useState<AppMode>('song');
+  const [sound, setSound] = useState<TemporarySound | undefined>(undefined);
+  const [audition, setAudition] = useState<'playing' | 'stopped'>('stopped');
+  const [returnMode, setReturnMode] = useState<Exclude<AppMode, 'loop'>>('clips');
+  const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
+  const [openSectionId, setOpenSectionId] = useState<string | undefined>(undefined);
+  const [partLoop, setPartLoop] = useState<string | undefined>(undefined);
   const [standing, setStanding] = useState<ProjectStanding>({ kind: 'guarded' });
   const [panel, setPanel] = useState<'none' | 'song' | 'mixer'>('none');
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
   const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
-  const [loopBeforeEditor, setLoopBeforeEditor] = useState<LoopSetting | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
 
@@ -397,6 +306,39 @@ export const Studio = () => {
   const apply = (command: Command): 'accepted' | 'refused' => applyOutcome(command).kind;
 
   /**
+   * A short stated sequence of commands - silencing a track clears
+   * its overrides first - folded over the editor so each sees the
+   * one before it. That many undo steps, honestly; a refusal stops
+   * the sequence there, with what stood before it committed and the
+   * refusal shown.
+   */
+  const applyCommands = (commands: readonly Command[]): CommandOutcome => {
+    if (editor === undefined) {
+      return { kind: 'refused', message: 'No song stands yet.' };
+    }
+    /** One command of the sequence, or the refusal that stopped it. */
+    const step = (
+      state: EditorState,
+      rest: readonly Command[],
+    ): { readonly state: EditorState; readonly outcome: CommandOutcome } => {
+      const [first, ...later] = rest;
+      if (first === undefined) {
+        return { state, outcome: { kind: 'accepted' } };
+      }
+      const done = dispatchCommand(state, first);
+      return E.isLeft(done)
+        ? { state, outcome: { kind: 'refused', message: done.left.message } }
+        : step(done.right, later);
+    };
+    const done = step(editor, commands);
+    commit(done.state);
+    setNotice(
+      done.outcome.kind === 'refused' ? { kind: 'error', message: done.outcome.message } : undefined,
+    );
+    return done.outcome;
+  };
+
+  /**
    * A different song, whole: fresh history, no selection, no loop,
    * and the autosave replaced at once by the commit, so a reload
    * shows the song that was chosen (ADR 0025). Its standing says
@@ -409,9 +351,12 @@ export const Studio = () => {
     setDrag({ kind: 'none' });
     setSession(undefined);
     setDrumSession(undefined);
-    setPresetScreen('closed');
+    setSound(undefined);
+    setAudition('stopped');
+    setLibraryId(undefined);
+    setOpenSectionId(undefined);
+    setPartLoop(undefined);
     setArrangeDialog({ kind: 'none' });
-    setLoopBeforeEditor(undefined);
     setLoop({ kind: 'off' });
     setRememberedLoop(undefined);
     setLossyOffer('none');
@@ -496,6 +441,8 @@ export const Studio = () => {
 
   /** Play, or pause where playing: the one transport toggle. */
   const togglePlay = (): void => {
+    setAudition('stopped');
+    setPartLoop(undefined);
     if (status.kind === 'playing') {
       player.pause();
     } else {
@@ -504,29 +451,91 @@ export const Studio = () => {
   };
 
   /**
-   * The other mode, stopped: editors closed, the current project
-   * compiled for it by the player, and a refusal stated with the mode
-   * that stood still standing. Entering loop mode builds the audio
-   * graph where none stands, because the press was a gesture and a
-   * grid with no engine behind it could arm nothing.
+   * Another mode. Sounds, Clips, Sections, and Song share the
+   * arrangement engine, so moving among them stops nothing and
+   * rebuilds nothing; only crossing to or from Loop switches the
+   * player, stopped, a refusal stated with the mode that stood still
+   * standing. Leaving Clips closes a clip editor and its preview,
+   * because the editor is that mode's subject, not a panel over the
+   * others.
    */
-  const switchMode = async (wanted: StudioMode): Promise<void> => {
+  const switchMode = async (wanted: AppMode): Promise<void> => {
     if (wanted === mode) {
       return;
     }
     setDrag({ kind: 'none' });
-    setSession(undefined);
-    setDrumSession(undefined);
-    setPresetScreen('closed');
-    setLoopBeforeEditor(undefined);
-    const done = wanted === 'loop' ? await player.enterLoop() : await player.exitLoop();
-    if (E.isLeft(done)) {
-      setNotice({ kind: 'error', message: done.left });
-      return;
+    if (wanted !== 'sections') {
+      setPartLoop(undefined);
+    }
+    if (wanted !== 'clips') {
+      setSession(undefined);
+      setDrumSession(undefined);
+      setSound(undefined);
+      setAudition('stopped');
+    }
+    if (engineModeOf(wanted) !== engineModeOf(mode)) {
+      const done = wanted === 'loop' ? await player.enterLoop() : await player.exitLoop();
+      if (E.isLeft(done)) {
+        setNotice({ kind: 'error', message: done.left });
+        return;
+      }
     }
     setNotice(undefined);
     setMode(wanted);
   };
+
+  useEffect(() => {
+    // The clip preview, whole: stopped unless a clip stands open
+    // through a temporary sound and the preview was asked for, then
+    // the throwaway project rendered and looped by the player. An
+    // edit, a new clip, or a new temporary sound restates it, so what
+    // sounds is the clip as it stands, never the clip as it was.
+    if (partLoop !== undefined && project !== undefined) {
+      const definition = project.sectionDefinitions.find((candidate) => candidate.id === partLoop);
+      const made = definition === undefined ? undefined : partAuditionProject(project, definition.id);
+      if (made === undefined || E.isLeft(made)) {
+        setPartLoop(undefined);
+        if (made !== undefined && E.isLeft(made)) {
+          setNotice({ kind: 'error', message: made.left });
+        }
+        player.stopClipAudition();
+        return;
+      }
+      player.stop();
+      void player.playClipAudition(made.right).then((done) => {
+        if (E.isLeft(done)) {
+          setPartLoop(undefined);
+          setNotice({ kind: 'error', message: done.left });
+        }
+      });
+      return;
+    }
+    const clipId = session?.clip ?? drumSession?.clip;
+    const clip = project?.clips.find((candidate) => candidate.id === clipId);
+    if (audition === 'stopped' || project === undefined || clip === undefined || sound === undefined) {
+      player.stopClipAudition();
+      return;
+    }
+    const made = clipAuditionProject(project, clip, sound);
+    if (E.isLeft(made)) {
+      setAudition('stopped');
+      setNotice({
+        kind: 'error',
+        message:
+          made.left.kind === 'track-mismatch'
+            ? `${clip.id} does not play on that track.`
+            : renderDomainError(made.left.error),
+      });
+      return;
+    }
+    player.stop();
+    void player.playClipAudition(made.right).then((done) => {
+      if (E.isLeft(done)) {
+        setAudition('stopped');
+        setNotice({ kind: 'error', message: done.left });
+      }
+    });
+  }, [audition, editor, sound, session, drumSession, player, project, partLoop]);
 
   /** A loop setting, shown and sent; a transport refusal is stated. */
   const applyLoop = (setting: LoopSetting): void => {
@@ -544,41 +553,48 @@ export const Studio = () => {
   const selected =
     project === undefined || selectedId === undefined
       ? undefined
-      : project.placements.find((placement) => placement.id === selectedId);
+      : instanceRows(project).find((row) => row.instance.id === selectedId);
   const paletteClip =
     project === undefined || paletteId === undefined
       ? undefined
       : project.clips.find((clip) => clip.id === paletteId);
 
-  /** Repeats the selected block where it ends. */
+  /** The selected appearance again, right after itself, the copy in hand. */
   const duplicateSelected = (): void => {
     if (project !== undefined && selected !== undefined) {
-      apply(
-        duplicatePlacementAfterCommand(selected, freshIdentifier(project, selected.clip)),
-      );
+      const made = duplicateInstance(project, selected.instance.id);
+      if (E.isLeft(made)) {
+        setNotice({ kind: 'error', message: made.left });
+      } else if (apply(made.right.command) === 'accepted') {
+        setSelectedId(made.right.instance.id);
+      }
     }
   };
 
-  /** Removes the selected block. */
+  /** Removes the selected appearance, where the song keeps another. */
   const deleteSelected = (): void => {
-    if (selected !== undefined) {
-      setSelectedId(undefined);
-      apply({ kind: 'remove-placement', placement: selected.id });
+    if (project !== undefined && selected !== undefined) {
+      const command = removeInstanceCommand(project, selected.instance.id);
+      if (E.isLeft(command)) {
+        setNotice({ kind: 'error', message: command.left });
+      } else if (apply(command.right) === 'accepted') {
+        setSelectedId(undefined);
+      }
     }
   };
 
   useEffect(() => {
     /**
      * Keyboard operation: space plays or pauses (Enter still works
-     * every button), undo and redo, duplicate, delete, arrows nudge
-     * the selected block by the snap step or a row, Home cues the
+     * every button), undo and redo, duplicate and delete the instance
+     * in hand, arrows walk the sequence, Home cues the
      * start, Escape cancels a gesture or a selection. Typing in a
      * field is never intercepted, an open menu or dialog owns the
      * keyboard whole, and Space plays only from the page itself: a
      * focused button, tab, or menu item keeps Space (ADR 0027).
      */
     const onKey = (event: KeyboardEvent): void => {
-      if (session !== undefined || drumSession !== undefined || presetScreen === 'open') {
+      if (session !== undefined || drumSession !== undefined || mode === 'sounds') {
         // An editor holds the keyboard while it stands.
         return;
       }
@@ -601,9 +617,10 @@ export const Studio = () => {
         if (editor !== undefined) {
           commit(redo(editor));
         }
-      } else if (mode === 'loop') {
+      } else if (mode !== 'song') {
         // Space and history above; launching is the loop screen's own
-        // keys, and no block stands selected to nudge or delete.
+        // keys, a part's blocks answer on their own buttons, and
+        // outside the song no instance stands in hand.
         return;
       } else if (command && event.key.toLowerCase() === 'd') {
         event.preventDefault();
@@ -620,31 +637,15 @@ export const Studio = () => {
       } else if (
         project !== undefined &&
         selected !== undefined &&
-        event.key.startsWith('Arrow')
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
       ) {
+        // Arrows walk the sequence; moving an instance is the
+        // inspector's stated press, never a nudge by accident.
         event.preventDefault();
-        const step = event.shiftKey
-          ? barTicks(project.timeSignature)
-          : snapStepTicks(snap, project.timeSignature);
-        /** The row a delta of rows from the selected block lands on. */
-        const row = (delta: number) =>
-          nearestTrackAtPixels(ROW_PIXELS, (selected.track + delta) * ROW_PIXELS + 1);
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          apply({
-            kind: 'move-placement',
-            placement: selected.id,
-            track: selected.track,
-            start: tickOfProven(
-              Math.max(0, selected.start + (event.key === 'ArrowLeft' ? -step : step)),
-            ),
-          });
-        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-          apply({
-            kind: 'move-placement',
-            placement: selected.id,
-            track: row(event.key === 'ArrowUp' ? -1 : 1),
-            start: selected.start,
-          });
+        const rows = instanceRows(project);
+        const next = rows[selected.index + (event.key === 'ArrowLeft' ? -1 : 1)];
+        if (next !== undefined) {
+          setSelectedId(next.instance.id);
         }
       }
     };
@@ -661,36 +662,19 @@ export const Studio = () => {
     }
     const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
     /**
-     * A drag followed on the window, not the element: a captured
-     * pointer can be lost when the preview re-renders the row, and a
-     * block dragged across rows must not freeze at its own border.
-     * Nothing commits while moving.
+     * The ruler drag followed on the window, not the element, so a
+     * pointer leaving the lane still states its range. Nothing
+     * commits while moving.
      */
     const move = (event: PointerEvent): void => {
-      if (drag.kind === 'placement') {
-        setDrag({ ...drag, currentX: event.clientX, currentY: event.clientY });
-      } else {
-        setDrag({ ...drag, currentPixels: event.clientX - drag.originX });
-      }
+      setDrag({ ...drag, currentPixels: event.clientX - drag.originX });
     };
     /**
-     * A pointer released: one command where the press became a drag,
-     * a plain selection or a seek where it did not.
+     * A pointer released: a loop range where the press became a
+     * drag, a seek where it did not.
      */
     const up = (event: PointerEvent): void => {
       setDrag({ kind: 'none' });
-      if (drag.kind === 'placement') {
-        const finished = { ...drag, currentX: event.clientX, currentY: event.clientY };
-        if (
-          pastThreshold(finished.currentX - finished.startX, finished.currentY - finished.startY)
-        ) {
-          const command = dragCommand(project, grid, finished);
-          if (command !== undefined) {
-            apply(command);
-          }
-        }
-        return;
-      }
       const current = event.clientX - drag.originX;
       if (Math.abs(current - drag.anchorPixels) < DRAG_THRESHOLD_PIXELS) {
         const done = player.seek(seekTickAtPixels(grid, current, songTicks(project)));
@@ -735,7 +719,6 @@ export const Studio = () => {
     );
   }
 
-  const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
   const bars = songBars(project);
   const width = timelineWidthPixels(scale, project.timeSignature, bars);
   const barPixels = pixelsPerBar(scale, project.timeSignature);
@@ -762,68 +745,34 @@ export const Studio = () => {
     : loop.kind === 'range'
       ? { start: loop.start, end: loop.end }
       : undefined;
-  const placementDrag =
-    drag.kind === 'placement' &&
-    pastThreshold(drag.currentX - drag.startX, drag.currentY - drag.startY)
-      ? drag
-      : undefined;
-  const previewCommand =
-    placementDrag === undefined ? undefined : dragCommand(project, grid, placementDrag);
-  const preview =
-    placementDrag === undefined || previewCommand === undefined
-      ? undefined
-      : previewSpan(placementDrag, previewCommand);
   /** The 1-based bar a tick stands in. */
   const barOf = (tick: number): number => Math.floor(tick / barTicks(project.timeSignature)) + 1;
+  const rows = instanceRows(project);
 
-  /** A pointer press on a block: select it, capture, remember the zone. */
-  const placementDown = (
-    placement: Placement,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ): void => {
-    event.stopPropagation();
-    setSelectedId(placement.id);
-    const rect = event.currentTarget.getBoundingClientRect();
-    const zone = placementZoneAtOffset(rect.width, event.clientX - rect.left);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({
-      kind: 'placement',
-      placement,
-      zone: O.isSome(zone) ? zone.value : 'body',
-      copy: event.altKey ? 'copy' : 'move',
-      startX: event.clientX,
-      startY: event.clientY,
-      currentX: event.clientX,
-      currentY: event.clientY,
-    });
+  /** One part open in Sections, playback of the song standing. */
+  const openSection = (id: Identifier): void => {
+    setOpenSectionId(id);
+    setMode('sections');
   };
 
-
-  /** A press on empty track: place the palette clip, or deselect. A press, not a click, so a block drag ending on a row never places. */
-  const rowClick = (track: Track, event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (paletteClip === undefined) {
-      setSelectedId(undefined);
-      return;
-    }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const start = snapTick(
-      snap,
-      project.timeSignature,
-      pixelsToTicks(scale, event.clientX - rect.left),
+  /** The appearance a tick stands in, from the tiling. */
+  const instanceAtTick = (tick: number) =>
+    rows.find(
+      (row) =>
+        tick >= row.startTick &&
+        tick < row.startTick + row.definition.bars * barTicks(project.timeSignature),
     );
-    const id = freshIdentifier(project, paletteClip.id);
-    setSelectedId(id);
-    apply({
-      kind: 'place-clip',
-      placement: {
-        id,
-        track: track.index,
-        clip: paletteClip.id,
-        start,
-        offset: tickOfProven(0),
-        length: clipLengthTicks(project.timeSignature, paletteClip),
-      },
-    });
+
+  /**
+   * A press on empty track selects the appearance under it. The
+   * expanded timeline edits nothing: a block belongs to a part, an
+   * exception to an instance, and neither is the derived `x-<n>`
+   * block under the pointer (ADR 0028).
+   */
+  const rowClick = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const row = instanceAtTick(pixelsToTicks(scale, event.clientX - rect.left));
+    setSelectedId(row?.instance.id);
   };
 
   /** Mute or solo one track, as project data through a command. */
@@ -992,27 +941,47 @@ export const Studio = () => {
 
 
   /**
-   * Opens a note clip in the piano roll, remembering the loop that
-   * stood so closing can restore it. One editor stands at a time.
+   * A clip editor, in Clips mode wherever it was asked for: the mode
+   * the hand came from remembered for the close, the temporary sound
+   * stated from the track it opens through, no preview sounding yet.
+   * One editor stands at a time.
    */
-  const openEditor = (next: PianoRollSession): void => {
-    if (session === undefined && drumSession === undefined) {
-      setLoopBeforeEditor(loop);
+  const enterClipEditor = (next: TemporarySound | undefined): void => {
+    if (session === undefined && drumSession === undefined && mode !== 'loop') {
+      setReturnMode(mode);
     }
     setDrag({ kind: 'none' });
+    setAudition('stopped');
+    setPartLoop(undefined);
+    setSound(next);
+    setMode('clips');
+  };
+
+  /** Opens a note clip in the piano roll, heard through its track first. */
+  const openEditor = (next: PianoRollSession): void => {
+    // A clip just created stands in the committed project, not this
+    // reading of it, so the track states the sound where the clip
+    // cannot be found here yet; the reading is the same either way.
+    const clip = project.clips.find((candidate) => candidate.id === next.clip);
+    const track = chipTracks(project).find((candidate) => candidate.index === next.track);
+    const stated =
+      clip === undefined ? O.none : defaultTemporarySound(project, clip, O.some(next.track));
+    enterClipEditor(
+      O.isSome(stated)
+        ? stated.value
+        : track === undefined
+          ? undefined
+          : { kind: 'chip', track: track.index, preset: track.preset },
+    );
     setDrumSession(undefined);
-    setPresetScreen('closed');
     setSession(next);
   };
 
-  /** Opens a drum pattern in the step sequencer, the loop remembered alike. */
+  /** Opens a drum pattern in the step sequencer, through the kit. */
   const openDrums = (next: DrumSession): void => {
-    if (session === undefined && drumSession === undefined) {
-      setLoopBeforeEditor(loop);
-    }
-    setDrag({ kind: 'none' });
+    const drums = project.tracks.find((candidate) => candidate.kind === 'drums');
+    enterClipEditor(drums === undefined ? undefined : { kind: 'drums', track: drums.index });
     setSession(undefined);
-    setPresetScreen('closed');
     setDrumSession(next);
   };
 
@@ -1096,27 +1065,31 @@ export const Studio = () => {
     }
   };
 
-  /** Back to the arrangement, the loop that stood before the editor restored. */
+  /**
+   * The clip editor closed, back to the mode it was opened from.
+   * Nothing is asked: every edit already saved as a command, and the
+   * temporary sound is simply dropped, as temporary means.
+   */
   const closeEditor = (): void => {
     setSession(undefined);
     setDrumSession(undefined);
-    setPresetScreen('closed');
-    if (loopBeforeEditor !== undefined) {
-      applyLoop(loopBeforeEditor);
-      setLoopBeforeEditor(undefined);
+    setSound(undefined);
+    setAudition('stopped');
+    setMode(returnMode);
+  };
+
+  /** The temporary sound restated; a note clip's editor follows its track. */
+  const restateSound = (next: TemporarySound): void => {
+    setSound(next);
+    if (session !== undefined && next.kind === 'chip') {
+      setSession({ ...session, track: next.track });
     }
   };
 
-  /** The preset browser, or back to the arrangement where it stands. */
-  const togglePresets = (): void => {
-    if (presetScreen === 'open') {
-      closeEditor();
-    } else {
-      setDrag({ kind: 'none' });
-      setSession(undefined);
-      setDrumSession(undefined);
-      setPresetScreen('open');
-    }
+  /** The clip preview, on or off; the effect above sounds it whole. */
+  const toggleAudition = (): void => {
+    setPartLoop(undefined);
+    setAudition(audition === 'playing' ? 'stopped' : 'playing');
   };
 
   /** The new-note-clip dialog: name, bars, and track picked first. */
@@ -1130,11 +1103,10 @@ export const Studio = () => {
   };
 
   /**
-   * The clip a dialog described, made: added, placed in the first
-   * free bar-aligned gap of the track picked where one stands, and
-   * opened where that was asked for. Two domain commands where it is
-   * placed, so two undo steps, stated rather than hidden; a track
-   * with no gap leaves it unplaced and says so, never substituted.
+   * The clip a dialog described, made unplaced in one command: a clip
+   * holds no sound and no place until a section places it (ADR 0028),
+   * so no gap is searched and no track substituted. The track picked
+   * states only what its editor is heard through.
    */
   const createClip = (request: NewClipRequest): CommandOutcome => {
     const made = newClipFromDialog(project, request);
@@ -1146,26 +1118,10 @@ export const Studio = () => {
       return { kind: 'refused', message: added.left.message };
     }
     const clip = made.right.clip;
-    const found = O.isSome(request.track)
-      ? freePlacementOnTrack(
-          added.right.project,
-          clip,
-          request.track.value,
-          freshIdentifier(added.right.project, clip.id),
-        )
-      : O.none;
-    const placed = O.isSome(found)
-      ? dispatchCommand(added.right, { kind: 'place-clip', placement: found.value })
-      : undefined;
-    const landed = placed !== undefined && E.isRight(placed) && O.isSome(found);
-    commit(placed !== undefined && E.isRight(placed) ? placed.right : added.right);
+    commit(added.right);
     setNotice({
       kind: 'info',
-      message: landed && O.isSome(found)
-        ? `${clip.id} added and placed on track ${String(found.value.track + 1)}: two undo steps.`
-        : O.isNone(request.track)
-          ? `${clip.id} added unplaced.`
-          : `${clip.id} added unplaced: that track holds it whole at no bar line.`,
+      message: `${clip.id} added unplaced. Place it in a section.`,
     });
     setArrangeDialog({ kind: 'none' });
     if (request.opening === 'stay') {
@@ -1173,45 +1129,35 @@ export const Studio = () => {
       return { kind: 'accepted' };
     }
     if (clip.kind === 'drum') {
-      openDrums({ clip: clip.id, placement: landed && O.isSome(found) ? O.some(found.value.id) : O.none });
+      openDrums({ clip: clip.id, placement: O.none });
       return { kind: 'accepted' };
     }
-    const first = chipTracks(project)[0];
-    const track =
-      landed && O.isSome(found)
-        ? found.value.track
-        : O.isSome(request.track)
-          ? request.track.value
-          : first?.index;
+    const track = O.isSome(request.track) ? request.track.value : chipTracks(project)[0]?.index;
     if (track !== undefined) {
-      openEditor({
-        clip: clip.id,
-        track,
-        placement: landed && O.isSome(found) ? O.some(found.value.id) : O.none,
-      });
+      openEditor({ clip: clip.id, track, placement: O.none });
     }
     return { kind: 'accepted' };
   };
 
-  /** The 1-based bar a section bar stands at in the song. */
-  const absoluteBar = (sectionIndex: number, barIndex: number): number =>
-    project.sections
-      .slice(0, sectionIndex)
-      .reduce((total, section) => total + section.bars, 1) + barIndex;
-
   /**
-   * The chord dialog on the bar beside the one standing, whole:
-   * absent past either end of the song, where the dialog stays.
+   * The chord dialog on the bar beside the one standing, inside the
+   * same part: a progression is the part's, self-contained, so the
+   * run stops at its ends rather than walking into another part.
    */
-  const chordBarBeside = (sectionIndex: number, barIndex: number, delta: number): void => {
-    const location = barLocationAt(project, absoluteBar(sectionIndex, barIndex) + delta);
-    if (O.isSome(location)) {
-      setArrangeDialog({
-        kind: 'chord',
-        sectionIndex: location.value.sectionIndex,
-        barIndex: location.value.barIndex,
-        target: { kind: 'whole-bar' },
-      });
+  const chordBarBeside = (sectionId: Identifier, barIndex: number, delta: number): void => {
+    const definition = project.sectionDefinitions.find((candidate) => candidate.id === sectionId);
+    const next = barIndex + delta;
+    if (definition !== undefined && next >= 0 && next < definition.bars) {
+      setArrangeDialog({ kind: 'chord', sectionId, barIndex: next, target: { kind: 'whole-bar' } });
+    }
+  };
+
+  /** A fresh part from the Song panel, opened in Sections at once. */
+  const createSection = (): void => {
+    const made = newSectionDefinition(project);
+    if (apply(made.command) === 'accepted') {
+      setPanel('none');
+      openSection(made.definition.id);
     }
   };
 
@@ -1233,15 +1179,78 @@ export const Studio = () => {
       ? `bars ${String(barOf(loop.start))}-${String(barOf(loop.end - 1))}`
       : 'off';
 
-  const paletteRows = clipPaletteRows(project, clipFilter);
   const blockStanding =
-    mode === 'loop' || session !== undefined || drumSession !== undefined || presetScreen === 'open'
+    mode === 'loop' || session !== undefined || drumSession !== undefined
       ? ('disabled' as const)
       : ('enabled' as const);
   const selectedStanding =
-    blockStanding === 'disabled' || selected === undefined
+    mode !== 'song' || blockStanding === 'disabled' || selected === undefined
       ? ('disabled' as const)
       : ('enabled' as const);
+  const openClipId = editorClip?.id ?? drumClip?.id;
+  const openSectionName = project.sectionDefinitions.find(
+    (candidate) => candidate.id === openSectionId,
+  )?.name;
+  const crumbs = breadcrumbOf(
+    mode,
+    openClipId !== undefined
+      ? O.some(openClipId)
+      : mode === 'sections' && openSectionName !== undefined
+        ? O.some(openSectionName)
+        : O.none,
+  ).join(' / ');
+
+  /**
+   * The clip library in either standing, verbs stated once: a dock
+   * click picks a clip up for placing, a mode click selects it, and
+   * placing walks to Sections with the clip in hand, where clips stand.
+   */
+  const clipLibrary = (
+    standing: 'mode' | 'dock',
+    children?: ReactNode,
+  ) => (
+    <ClipLibrary
+      project={project}
+      standing={standing}
+      filter={clipFilter}
+      selected={standing === 'dock' ? paletteId : libraryId}
+      onFilter={setClipFilter}
+      onPick={(clip) => {
+        if (standing === 'dock') {
+          setPaletteId(clip.id === paletteId ? undefined : clip.id);
+        } else {
+          setLibraryId(clip.id);
+        }
+      }}
+      onEdit={editPaletteClip}
+      onPlace={(clip) => {
+        setPaletteId(clip.id);
+        setMode('sections');
+      }}
+      onDuplicate={duplicatePaletteClip}
+      onRename={(clip) => {
+        setArrangeDialog({ kind: 'clip', clip: clip.id });
+      }}
+      onDelete={deletePaletteClip}
+      onNewClip={newClip}
+      onNewPattern={newPattern}
+    >
+      {children}
+    </ClipLibrary>
+  );
+
+  /** The sequence surfaces' standing and routes, stated once. */
+  const sequenceProps = {
+    project,
+    selectedId,
+    onSelect: setSelectedId,
+    onCommand: applyOutcome,
+    onCommands: applyCommands,
+    onNotice: (message: string) => {
+      setNotice({ kind: 'error', message });
+    },
+    onOpenSection: openSection,
+  };
 
   return (
     <ShellTooltips>
@@ -1311,31 +1320,22 @@ export const Studio = () => {
               />
               <MenuRule />
               <MenuAction
-                label="Edit selected block"
+                label="Edit selected section"
                 standing={selectedStanding}
                 onSelect={() => {
                   if (selected !== undefined) {
-                    openPlacement(selected);
+                    openSection(selected.definition.id);
                   }
                 }}
               />
               <MenuAction
-                label="Block settings..."
-                standing={selectedStanding}
-                onSelect={() => {
-                  if (selected !== undefined) {
-                    setArrangeDialog({ kind: 'block', placement: selected.id });
-                  }
-                }}
-              />
-              <MenuAction
-                label="Duplicate block"
+                label="Duplicate instance"
                 shortcut="Ctrl/Cmd+D"
                 standing={selectedStanding}
                 onSelect={duplicateSelected}
               />
               <MenuAction
-                label="Delete block"
+                label="Remove instance"
                 shortcut="Delete"
                 standing={selectedStanding}
                 onSelect={deleteSelected}
@@ -1363,34 +1363,25 @@ export const Studio = () => {
                   togglePanel('mixer');
                 }}
               />
-              <MenuToggle
-                label="Presets"
-                checked={presetScreen === 'open' ? 'checked' : 'unchecked'}
-                onSelect={togglePresets}
-              />
               <MenuRule />
               <MenuToggle
                 label={`Loop range (${loopText})`}
                 checked={loop.kind === 'range' ? 'checked' : 'unchecked'}
-                standing={mode === 'loop' ? 'disabled' : 'enabled'}
+                standing={mode === 'song' ? 'enabled' : 'disabled'}
                 onSelect={toggleLoop}
               />
             </ShellMenu>
             <ShellMenu label="View">
-              <MenuToggle
-                label="Arrange"
-                checked={mode === 'arrange' ? 'checked' : 'unchecked'}
-                onSelect={() => {
-                  void switchMode('arrange');
-                }}
-              />
-              <MenuToggle
-                label="Loop machine"
-                checked={mode === 'loop' ? 'checked' : 'unchecked'}
-                onSelect={() => {
-                  void switchMode('loop');
-                }}
-              />
+              {APP_MODES.map((entry) => (
+                <MenuToggle
+                  key={entry.mode}
+                  label={entry.label}
+                  checked={mode === entry.mode ? 'checked' : 'unchecked'}
+                  onSelect={() => {
+                    void switchMode(entry.mode);
+                  }}
+                />
+              ))}
               <MenuRule />
               <ShellSubmenu label="Snap">
                 <MenuToggle
@@ -1417,14 +1408,14 @@ export const Studio = () => {
               </ShellSubmenu>
               <MenuAction
                 label="Zoom in"
-                standing={mode === 'loop' ? 'disabled' : 'enabled'}
+                standing={mode === 'song' ? 'enabled' : 'disabled'}
                 onSelect={() => {
                   setZoom(zoomLevelIn(zoom));
                 }}
               />
               <MenuAction
                 label="Zoom out"
-                standing={mode === 'loop' ? 'disabled' : 'enabled'}
+                standing={mode === 'song' ? 'enabled' : 'disabled'}
                 onSelect={() => {
                   setZoom(zoomLevelOut(zoom));
                 }}
@@ -1474,6 +1465,7 @@ export const Studio = () => {
             label="Stop"
             action="stop"
             onPress={() => {
+              setAudition('stopped');
               player.stop();
             }}
           >
@@ -1499,7 +1491,7 @@ export const Studio = () => {
               }
             }}
           />
-          {mode === 'loop' ? null : (
+          {mode !== 'song' ? null : (
             <IconButton
               label={`Loop ${loopText}`}
               action="loop"
@@ -1540,7 +1532,7 @@ export const Studio = () => {
           >
             <Redo2 size={16} aria-hidden="true" />
           </IconButton>
-          {mode === 'loop' ? null : (
+          {mode !== 'song' ? null : (
             <>
               <label className={styles['field']}>
                 Snap
@@ -1576,14 +1568,6 @@ export const Studio = () => {
             </>
           )}
           <span className={styles['barRight']}>
-            <IconButton
-              label="Presets"
-              action="presets"
-              pressed={presetScreen === 'open' ? 'pressed' : 'unpressed'}
-              onPress={togglePresets}
-            >
-              <AudioWaveform size={16} aria-hidden="true" />
-            </IconButton>
             <IconButton
               label="Song settings"
               action="song-panel"
@@ -1632,17 +1616,9 @@ export const Studio = () => {
         {status.kind === 'failed'
           ? status.message
           : (notice?.message ??
-            (paletteClip === undefined
-              ? presetScreen === 'open'
-                ? 'Presets'
-                : drumSession !== undefined
-                ? 'Drums'
-                : session === undefined
-                  ? mode === 'loop'
-                    ? 'Loop machine'
-                    : 'Arrange'
-                  : 'Piano roll'
-              : `Placing ${paletteClip.id}: click a track. Escape cancels.`))}
+            (paletteClip === undefined || mode !== 'sections'
+              ? crumbs
+              : `Placing ${paletteClip.id} in a section: click a track.`))}
       </p>
       <span className={styles['meta']}>
         {String(project.timeSignature.numerator)}/
@@ -1657,30 +1633,32 @@ export const Studio = () => {
           project={project}
           onCommand={apply}
           onNotice={setNotice}
-          onSection={(sectionIndex) => {
-            setArrangeDialog({ kind: 'section', sectionIndex });
+          onSection={(sectionId) => {
+            setPanel('none');
+            openSection(sectionId);
           }}
-          onChord={(sectionIndex, barIndex) => {
+          onChord={(sectionId, barIndex) => {
             setArrangeDialog({
               kind: 'chord',
-              sectionIndex,
+              sectionId,
               barIndex,
               target: { kind: 'whole-bar' },
             });
           }}
+          onNewSection={createSection}
         />
       ) : panel === 'mixer' ? (
         <MixerPanel project={project} onCommand={apply} onNotice={setNotice} />
       ) : null}
 
-      {presetScreen === 'open' ? (
-        <DockedFrame title="Presets" closeLabel="Close presets" onClose={closeEditor}>
+      {mode === 'loop' ? (
+        <LoopMachine project={project} player={player} onCommand={apply} onNotice={setNotice} />
+      ) : mode === 'sounds' ? (
         <PresetEditor
           project={project}
           player={player}
           onCommand={apply}
           onNotice={setNotice}
-          onClose={closeEditor}
           onTogglePlay={togglePlay}
           onUndo={() => {
             commit(undo(editor));
@@ -1689,68 +1667,101 @@ export const Studio = () => {
             commit(redo(editor));
           }}
         />
-        </DockedFrame>
-      ) : drumSession !== undefined && drumClip !== undefined ? (
-        <DockedFrame
-          title="Drums"
-          detail={drumClip.id}
-          closeLabel="Close drums"
-          onClose={closeEditor}
-        >
-        <DrumSequencer
-          key={drumClip.id}
+      ) : mode === 'sections' ? (
+        <SectionsMode
+          project={project}
+          openId={openSectionId}
+          paletteId={paletteId}
+          audition={partLoop === undefined ? 'stopped' : 'playing'}
+          onOpen={(id) => {
+            setPartLoop(undefined);
+            setOpenSectionId(id);
+          }}
+          onPalette={setPaletteId}
+          onCommand={applyOutcome}
+          onNotice={(message) => {
+            setNotice({ kind: 'error', message });
+          }}
+          onEditPlacement={openPlacement}
+          onChord={(sectionId, barIndex, target) => {
+            setArrangeDialog({ kind: 'chord', sectionId, barIndex, target });
+          }}
+          onToggleAudition={(id) => {
+            setAudition('stopped');
+            setPartLoop(partLoop === id ? undefined : id);
+          }}
+        />
+      ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound !== undefined ? (
+        <ClipEditorFrame
           project={project}
           clip={drumClip}
-          session={drumSession}
-          player={player}
-          onCommand={apply}
-          onNotice={setNotice}
-          onSession={setDrumSession}
-          onClose={closeEditor}
-          onNewClip={newPattern}
-          onLoop={applyLoop}
-          onTogglePlay={togglePlay}
-          onUndo={() => {
-            commit(undo(editor));
-          }}
-          onRedo={() => {
-            commit(redo(editor));
-          }}
-        />
-        </DockedFrame>
-      ) : session !== undefined && editorClip !== undefined && editorTrack !== undefined ? (
-        <DockedFrame
-          title="Piano roll"
-          detail={editorClip.id}
-          closeLabel="Close piano roll"
+          sound={sound}
+          audition={audition}
+          onSound={restateSound}
+          onToggleAudition={toggleAudition}
           onClose={closeEditor}
         >
-        <PianoRoll
-          key={editorClip.id}
+          <DrumSequencer
+            key={drumClip.id}
+            project={project}
+            clip={drumClip}
+            session={drumSession}
+            player={player}
+            onCommand={apply}
+            onNotice={setNotice}
+            onSession={setDrumSession}
+            onClose={closeEditor}
+            onNewClip={newPattern}
+            onTogglePlay={toggleAudition}
+            onUndo={() => {
+              commit(undo(editor));
+            }}
+            onRedo={() => {
+              commit(redo(editor));
+            }}
+          />
+        </ClipEditorFrame>
+      ) : mode === 'clips' &&
+        session !== undefined &&
+        editorClip !== undefined &&
+        editorTrack !== undefined &&
+        sound?.kind === 'chip' ? (
+        <ClipEditorFrame
           project={project}
           clip={editorClip}
-          track={editorTrack}
-          session={session}
-          player={player}
-          onCommand={apply}
-          onNotice={setNotice}
-          onSession={setSession}
+          sound={sound}
+          audition={audition}
+          onSound={restateSound}
+          onToggleAudition={toggleAudition}
           onClose={closeEditor}
-          onNewClip={newClip}
-          onLoop={applyLoop}
-          onTogglePlay={togglePlay}
-          onUndo={() => {
-            commit(undo(editor));
-          }}
-          onRedo={() => {
-            commit(redo(editor));
-          }}
-        />
-        </DockedFrame>
-      ) : mode === 'loop' ? (
-        <LoopMachine project={project} player={player} onCommand={apply} onNotice={setNotice} />
+        >
+          <PianoRoll
+            key={editorClip.id}
+            project={project}
+            clip={editorClip}
+            track={editorTrack}
+            session={session}
+            player={player}
+            auditionPreset={sound.preset}
+            onCommand={apply}
+            onNotice={setNotice}
+            onSession={setSession}
+            onClose={closeEditor}
+            onNewClip={newClip}
+            onTogglePlay={toggleAudition}
+            onUndo={() => {
+              commit(undo(editor));
+            }}
+            onRedo={() => {
+              commit(redo(editor));
+            }}
+          />
+        </ClipEditorFrame>
+      ) : mode === 'clips' ? (
+        clipLibrary('mode')
       ) : (
       <div className={styles['work']}>
+        <SequenceBar {...sequenceProps} />
         <section className={styles['scroller']} aria-label="Arrangement">
           <div
             className={styles['canvas']}
@@ -1771,22 +1782,30 @@ export const Studio = () => {
             <div className={styles['laneSections']}>
               <div className={styles['laneLabel']}>Sections</div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
-                {sectionSpans(project, scale).map((span) => (
+                {rows.map((row) => (
                   <button
-                    key={span.index}
+                    key={row.instance.id}
                     type="button"
-                    className={styles['section']}
-                    data-section-lane={span.index}
-                    aria-label={`Section ${span.name}, bars ${String(span.startBar)} to ${String(span.startBar + span.bars - 1)}. Edit section`}
+                    className={row.instance.id === selectedId ? styles['sectionSelected'] : styles['section']}
+                    data-section-lane={row.index}
+                    data-instance-lane={row.instance.id}
+                    aria-pressed={row.instance.id === selectedId}
+                    aria-label={`Instance ${String(row.index + 1)}, ${row.label}, bars ${String(row.startBar)} to ${String(row.startBar + row.definition.bars - 1)}${row.badges.length === 0 ? '' : `, ${row.badges.join(', ')}`}. Click for its exceptions, double-click to edit the part`}
                     style={{
-                      left: `${String(span.leftPixels)}px`,
-                      width: `${String(span.widthPixels)}px`,
+                      left: `${String(tickToPixels(scale, row.startTick))}px`,
+                      width: `${String(tickToPixels(scale, row.definition.bars * barTicks(project.timeSignature)))}px`,
                     }}
                     onClick={() => {
-                      setArrangeDialog({ kind: 'section', sectionIndex: span.index });
+                      setSelectedId(row.instance.id);
+                    }}
+                    onDoubleClick={() => {
+                      openSection(row.definition.id);
                     }}
                   >
-                    {span.name}
+                    {row.label}
+                    {row.badges.map((badge) => (
+                      <span key={badge} className={styles['laneBadge']}>{badge}</span>
+                    ))}
                   </button>
                 ))}
               </div>
@@ -1796,7 +1815,7 @@ export const Studio = () => {
               <div className={styles['laneLabel']}>Chords</div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
                 {chordLaneSlots(project, scale).map((slot) => {
-                  const location = barLocationAt(project, slot.bar);
+                  const row = rows.find((candidate) => slot.bar >= candidate.startBar && slot.bar < candidate.startBar + candidate.definition.bars);
                   const state =
                     slot.state.kind === 'chord'
                       ? chordSymbolLabel(slot.state.chord)
@@ -1813,22 +1832,17 @@ export const Studio = () => {
                           : styles['chordQuiet']
                       }
                       data-chord-lane={`${String(slot.bar)}-${String(slot.beat)}`}
-                      aria-label={`Chord bar ${String(slot.bar)} beat ${String(slot.beat)}: ${state}. Pick a chord`}
+                      aria-label={`Chord bar ${String(slot.bar)} beat ${String(slot.beat)}: ${state}. Chords edit in the section`}
                       style={{
                         left: `${String(slot.leftPixels)}px`,
                         width: `${String(slot.widthPixels)}px`,
                       }}
                       onClick={() => {
-                        if (O.isSome(location)) {
-                          setArrangeDialog({
-                            kind: 'chord',
-                            sectionIndex: location.value.sectionIndex,
-                            barIndex: location.value.barIndex,
-                            target:
-                              slot.state.kind === 'unstated'
-                                ? { kind: 'whole-bar' }
-                                : { kind: 'beat', beat: slot.beat - 1 },
-                          });
+                        setSelectedId(row?.instance.id);
+                      }}
+                      onDoubleClick={() => {
+                        if (row !== undefined) {
+                          openSection(row.definition.id);
                         }
                       }}
                     >
@@ -1912,31 +1926,24 @@ export const Studio = () => {
                     </span>
                   </div>
                   <div
-                    className={paletteClip === undefined ? styles['rowArea'] : styles['rowAreaPlacing']}
+                    className={styles['rowArea']}
                     data-row={track.index}
                     style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
                     onPointerDown={(event) => {
-                      rowClick(track, event);
+                      rowClick(event);
                     }}
                   >
-                    {preview?.track !== track.index ? null : (
-                      <span
-                        className={styles['ghost']}
-                        aria-hidden="true"
-                        style={{
-                          left: `${String(tickToPixels(scale, preview.start))}px`,
-                          width: `${String(Math.max(6, tickToPixels(scale, preview.length)))}px`,
-                        }}
-                      />
-                    )}
                     {project.placements
                       .filter((placement) => placement.track === track.index)
-                      .map((placement) => (
+                      .map((placement) => {
+                        const badge = placementBadge(placement);
+                        const row = rows.find((candidate) => candidate.instance.id === placement.instance);
+                        return (
                         <button
                           key={placement.id}
                           type="button"
                           className={
-                            placement.id === selectedId
+                            placement.instance === selectedId
                               ? styles['placementSelected']
                               : styles['placement']
                           }
@@ -1945,241 +1952,52 @@ export const Studio = () => {
                           data-track-index={placement.track}
                           data-start={placement.start}
                           data-length={placement.length}
-                          aria-label={`${placement.clip}, track ${String(track.index + 1)} ${trackName(track)}, bar ${String(barOf(placement.start))}`}
-                          aria-pressed={placement.id === selectedId}
+                          data-instance={placement.instance}
+                          data-origin={placement.origin}
+                          data-source={O.isSome(placement.source) ? placement.source.value : undefined}
+                          aria-label={`${placement.clip}, track ${String(track.index + 1)} ${trackName(track)}, bar ${String(barOf(placement.start))}${badge === undefined ? '' : `, ${badge}`}${row === undefined ? '' : `, in ${row.label}`}. Double-click to edit the part`}
+                          aria-pressed={placement.instance === selectedId}
                           style={{
                             left: `${String(tickToPixels(scale, placement.start))}px`,
                             width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
-                            opacity:
-                              placementDrag?.placement.id === placement.id &&
-                              placementDrag.copy === 'move'
-                                ? 0.35
-                                : 1,
                           }}
                           onPointerDown={(event) => {
-                            placementDown(placement, event);
+                            event.stopPropagation();
+                            setSelectedId(placement.instance);
                           }}
                           onClick={(event) => {
                             event.stopPropagation();
-                            setSelectedId(placement.id);
-                          }}
-                          onFocus={() => {
-                            setSelectedId(placement.id);
+                            setSelectedId(placement.instance);
                           }}
                           onDoubleClick={() => {
-                            openPlacement(placement);
+                            if (row !== undefined) {
+                              openSection(row.definition.id);
+                            }
                           }}
                         >
                           <span className={styles['placementLabel']}>{placement.clip}</span>
+                          {badge === undefined ? null : (
+                            <span className={styles['blockBadge']} data-placement-badge={badge}>{badge}</span>
+                          )}
                         </button>
-                      ))}
+                        );
+                      })}
                   </div>
                 </div>
               ))}
           </div>
         </section>
 
-        <aside className={styles['palette']} aria-label="Clips">
-          <div className={styles['paletteBar']}>
-            <h2 className={styles['paletteHeading']}>Clips</h2>
-            <span className={styles['paletteCount']}>
-              {clipFilter.trim() === ''
-                ? String(project.clips.length)
-                : `${String(paletteRows.length)} / ${String(project.clips.length)}`}
-            </span>
-            <button
-              type="button"
-              className={styles['paletteKey']}
-              data-action="new-note-clip"
-              onClick={newClip}
-            >
-              New note clip...
-            </button>
-            <button
-              type="button"
-              className={styles['paletteKey']}
-              data-action="new-drum-clip"
-              onClick={newPattern}
-            >
-              New drum pattern...
-            </button>
-            <label className={styles['paletteFilter']}>
-              Filter
-              <input
-                type="search"
-                data-field="clip-filter"
-                value={clipFilter}
-                placeholder="lead, drum"
-                onChange={(event) => {
-                  setClipFilter(event.currentTarget.value);
-                }}
-              />
-            </label>
-            {selected === undefined ? null : (
-              <div className={styles['inspector']} role="group" aria-label="Block">
-                <span className={styles['inspectorText']} title={selected.clip}>
-                  {selected.clip} / track {String(selected.track + 1)} / bar{' '}
-                  {String(barOf(selected.start))}
-                </span>
-                <button
-                  type="button"
-                  className={styles['paletteKey']}
-                  data-action="edit-notes"
-                  onClick={() => {
-                    openPlacement(selected);
-                  }}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className={styles['paletteKey']}
-                  data-action="block-dialog"
-                  onClick={() => {
-                    setArrangeDialog({ kind: 'block', placement: selected.id });
-                  }}
-                >
-                  Block...
-                </button>
-                <button
-                  type="button"
-                  className={styles['paletteKey']}
-                  data-action="duplicate"
-                  onClick={duplicateSelected}
-                >
-                  Duplicate
-                </button>
-                <button
-                  type="button"
-                  className={styles['paletteKey']}
-                  data-action="delete"
-                  onClick={deleteSelected}
-                >
-                  Delete
-                </button>
-              </div>
-            )}
-          </div>
-          <div className={styles['clipScroll']}>
-            {project.clips.length === 0 ? (
-              <p className={styles['paletteEmpty']}>No clips yet.</p>
-            ) : paletteRows.length === 0 ? (
-              <p className={styles['paletteEmpty']}>No clips match.</p>
-            ) : (
-              <ul className={styles['clipList']}>
-                {paletteRows.map((row) => {
-                  const clip = row.clip;
-                  const facts = `${clip.id}, ${clip.kind === 'drum' ? 'drum pattern' : 'note clip'}, ${String(clip.bars)} bar${clip.bars === 1 ? '' : 's'}, ${String(row.use.placements)} placement${row.use.placements === 1 ? '' : 's'}, ${String(row.use.scenes)} scene${row.use.scenes === 1 ? '' : 's'}`;
-                  return (
-                    <li
-                      key={clip.id}
-                      className={styles['clipRow']}
-                      data-clip-track={O.isSome(row.track) ? String(row.track.value) : undefined}
-                    >
-                      <button
-                        type="button"
-                        className={clip.id === paletteId ? styles['clipSelected'] : styles['clip']}
-                        data-clip-button={clip.id}
-                        aria-pressed={clip.id === paletteId}
-                        aria-label={`${facts}. Click to place it, double-click or Enter to edit it`}
-                        title={facts}
-                        onClick={() => {
-                          setPaletteId(clip.id === paletteId ? undefined : clip.id);
-                        }}
-                        onDoubleClick={() => {
-                          editPaletteClip(clip);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            editPaletteClip(clip);
-                          }
-                        }}
-                      >
-                        <span
-                          className={styles['clipChip']}
-                          data-kind={clip.kind}
-                          aria-hidden="true"
-                        />
-                        <span className={styles['clipName']}>{clip.id}</span>
-                        <span className={styles['clipMeta']}>
-                          {String(clip.bars)} bar{clip.bars === 1 ? '' : 's'}
-                        </span>
-                        <span className={styles['clipUses']}>
-                          x{String(row.use.placements + row.use.scenes)}
-                        </span>
-                      </button>
-                      <OverflowMenu label={`Clip menu for ${clip.id}`} mark={clip.id}>
-                        <MenuAction
-                          label={clip.id === paletteId ? 'Stop placing' : 'Place on track'}
-                          onSelect={() => {
-                            setPaletteId(clip.id === paletteId ? undefined : clip.id);
-                          }}
-                        />
-                        <MenuAction
-                          label={clip.kind === 'drum' ? 'Edit pattern' : 'Edit notes'}
-                          shortcut="Enter"
-                          onSelect={() => {
-                            editPaletteClip(clip);
-                          }}
-                        />
-                        <MenuRule />
-                        <MenuAction
-                          label="Duplicate"
-                          onSelect={() => {
-                            duplicatePaletteClip(clip);
-                          }}
-                        />
-                        <MenuAction
-                          label="Rename..."
-                          onSelect={() => {
-                            setArrangeDialog({ kind: 'clip', clip: clip.id });
-                          }}
-                        />
-                        <MenuAction
-                          label="Delete clip"
-                          onSelect={() => {
-                            deletePaletteClip(clip);
-                          }}
-                        />
-                      </OverflowMenu>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </aside>
+        <InstanceInspector {...sequenceProps} />
       </div>
       )}
 
 
-      {arrangeDialog.kind === 'section' ? (
-        <SectionDialog
-          key={arrangeDialog.sectionIndex}
-          project={project}
-          sectionIndex={arrangeDialog.sectionIndex}
-          onCommand={applyOutcome}
-          onClose={() => {
-            setArrangeDialog({ kind: 'none' });
-          }}
-          onOpenSection={(sectionIndex) => {
-            setArrangeDialog({ kind: 'section', sectionIndex });
-          }}
-          onOpenChord={(sectionIndex, barIndex) => {
-            setArrangeDialog({
-              kind: 'chord',
-              sectionIndex,
-              barIndex,
-              target: { kind: 'whole-bar' },
-            });
-          }}
-        />
-      ) : arrangeDialog.kind === 'chord' ? (
+      {arrangeDialog.kind === 'chord' ? (
         <ChordDialog
-          key={`${String(arrangeDialog.sectionIndex)}-${String(arrangeDialog.barIndex)}`}
+          key={`${arrangeDialog.sectionId}-${String(arrangeDialog.barIndex)}`}
           project={project}
-          sectionIndex={arrangeDialog.sectionIndex}
+          sectionId={arrangeDialog.sectionId}
           barIndex={arrangeDialog.barIndex}
           initialTarget={arrangeDialog.target}
           onCommand={applyOutcome}
@@ -2187,7 +2005,7 @@ export const Studio = () => {
             setArrangeDialog({ kind: 'none' });
           }}
           onBar={(delta) => {
-            chordBarBeside(arrangeDialog.sectionIndex, arrangeDialog.barIndex, delta);
+            chordBarBeside(arrangeDialog.sectionId, arrangeDialog.barIndex, delta);
           }}
         />
       ) : arrangeDialog.kind === 'new-clip' ? (
@@ -2228,30 +2046,11 @@ export const Studio = () => {
                 onPlace={() => {
                   setArrangeDialog({ kind: 'none' });
                   setPaletteId(clip.id);
+                  setMode('sections');
                 }}
               />
             ))
         : null}
-      {arrangeDialog.kind === 'block'
-        ? project.placements
-            .filter((placement) => placement.id === arrangeDialog.placement)
-            .map((placement) => (
-              <BlockDialog
-                key={placement.id}
-                project={project}
-                placement={placement}
-                onCommand={applyOutcome}
-                onClose={() => {
-                  setArrangeDialog({ kind: 'none' });
-                }}
-                onEdit={() => {
-                  setArrangeDialog({ kind: 'none' });
-                  openPlacement(placement);
-                }}
-              />
-            ))
-        : null}
-
       <ShellDialog
         title="Credits"
         description="The code license, the sample sources, and the modifications."

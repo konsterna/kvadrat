@@ -1,0 +1,349 @@
+/* Clips: the library, docked under the song or whole in its mode,
+   and the frame a clip editor stands in. */
+
+.clipRow[data-clip-track="0"] { --track: #e69f00; }
+.clipRow[data-clip-track="1"] { --track: #56b4e9; }
+.clipRow[data-clip-track="2"] { --track: #1dbb8e; }
+.clipRow[data-clip-track="3"] { --track: #f0e442; }
+.clipRow[data-clip-track="4"] { --track: #4d9fd8; }
+.clipRow[data-clip-track="5"] { --track: #e8762b; }
+.clipRow[data-clip-track="6"] { --track: #cc79a7; }
+.clipRow[data-clip-track="7"] { --track: #b9b0a0; }
+
+/* The clip dock: one bar of verbs and the filter, then the clips as
+   one-line rows read down a column and into the next. It stands as
+   tall as its clips need, to a share of the work area, and scrolls
+   inside itself past that - the timeline keeps the rest of the
+   window either way. */
+.palette {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(17.5rem, 42%);
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 0.3rem solid var(--red);
+}
+
+.paletteBar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  flex: none;
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-raised);
+}
+
+.paletteHeading {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.paletteCount {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--cream-dim);
+  white-space: nowrap;
+}
+
+.paletteKey {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.6rem;
+  min-height: 1.9rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+.paletteKey:hover {
+  border-color: var(--cream-dim);
+}
+
+.paletteFilter {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.paletteFilter input {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  width: 9.5rem;
+  min-height: 1.9rem;
+  background: var(--ink);
+  color: var(--cream);
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.5rem;
+}
+
+.clipScroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0.35rem 0.6rem 0.45rem;
+}
+
+.paletteEmpty {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--cream-dim);
+  margin: 0.2rem 0;
+}
+
+/* Columns, not a grid of cards: a name stands where the alphabet
+   puts it, down one column and into the next, and the column width
+   is a whole one-line row - chip, name, bars, uses, ellipsis. */
+.clipList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 15.5rem;
+  column-gap: 1.1rem;
+}
+
+.clipRow {
+  display: flex;
+  align-items: stretch;
+  break-inside: avoid;
+  border-bottom: 1px solid var(--grid-beat);
+}
+
+.clip,
+.clipSelected {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  height: 1.68rem;
+  padding: 0 0.3rem;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+.clip:hover {
+  background: var(--panel-raised);
+}
+
+/* Placing stands red, like every other armed thing on the panel. */
+.clipSelected {
+  background: var(--red);
+}
+
+/* The earliest placement's track color; a square for notes, a disc
+   for drums, dim where nothing places the clip yet. */
+.clipChip {
+  width: 0.62rem;
+  height: 0.62rem;
+  flex: none;
+  background: var(--track, var(--cream-dim));
+}
+
+.clipChip[data-kind="drum"] {
+  border-radius: 50%;
+}
+
+.clipName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clipMeta,
+.clipUses {
+  flex: none;
+  font-size: 0.68rem;
+  color: var(--cream-dim);
+}
+
+.clipSelected .clipMeta,
+.clipSelected .clipUses {
+  color: var(--cream);
+}
+
+.clipUses {
+  min-width: 1.6rem;
+  text-align: right;
+}
+
+
+/* The library as a mode: the whole work area, wider columns, rows
+   with room for the hand. The dock under the song keeps its share. */
+.library {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 0.3rem solid var(--red);
+}
+
+.library .clipList {
+  columns: 19rem;
+}
+
+.library .clip,
+.library .clipSelected {
+  height: 2.1rem;
+  font-size: 0.86rem;
+}
+
+/* A clip editor's chrome: where the hand is, that edits already
+   saved, the temporary sound, and a close that cannot be missed. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-top: 0.3rem solid var(--red);
+  background: var(--ink);
+}
+
+.frameHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  flex: none;
+  padding: 0.35rem 0.6rem 0.35rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-raised);
+}
+
+.crumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.crumbBack {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--cream-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 0.2rem 0;
+}
+
+.crumbBack:hover {
+  color: var(--cream);
+}
+
+.crumbSep {
+  color: var(--red);
+}
+
+.frameTitle {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+
+.saved {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.5rem;
+  color: var(--cream-dim);
+  white-space: nowrap;
+}
+
+.audition {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.select {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  min-height: 2.2rem;
+  max-width: 13rem;
+  background: var(--ink);
+  color: var(--cream);
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.4rem;
+}
+
+.playKey,
+.closeKey {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.8rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.playKey {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.closeKey:hover,
+.playKey:hover {
+  border-color: var(--cream);
+}
+
+.frame button:focus-visible,
+.frame select:focus-visible,
+.library button:focus-visible,
+.palette button:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
