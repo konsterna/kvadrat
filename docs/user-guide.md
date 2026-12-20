@@ -11,10 +11,14 @@ and no upload. Your song stays in your browser and in the files you
 save.
 
 **Status, plainly:** Kvadrat is pre-release. v1.0.0 has not been
-released, and its acceptance has not been claimed: the page has been
-driven in headless Chromium and the sound engine is tested
-sample-exactly, but real-hardware listening, Safari, and a public
-deployment are still owed (see [MILESTONES.md](MILESTONES.md)). This
+released, and its acceptance has not been claimed. A preview site
+stands at <https://kvadrat-5fo.pages.dev> - a preview address whose
+URL will change when a custom domain or subdomain is put in place, and
+whose browser autosaves will not follow a song there. The maintainer
+has confirmed playback in Chrome on a Mac, auditioned both demos, made
+one complete song end to end, and verified that preview in a real
+browser; Safari, dropouts under load, latency, and a real MIDI device
+are still unverified (see [MILESTONES.md](MILESTONES.md)). This
 guide describes the page as it is built today, including the things
 it cannot do yet, which are collected under
 [Known limits](#known-limits) at the end. Save `.kvadrat` files of
@@ -852,12 +856,15 @@ Honest, and current as of this build. Planned scope and what is out
 of v1 by decision are in [specification.md](specification.md) and
 [MILESTONES.md](MILESTONES.md).
 
-**Not yet verified.** No demo or edit has been listened to
-on real hardware. Headless Chromium checks and sample-exact engine
-tests exist; audible sound, dropouts under load, latency, Safari,
-touch, and a public deployment are unchecked, and a headless smoke
-test, however often CI repeats it, is still headless. v1.0.0 is not
-released and its acceptance is not claimed.
+**Not yet verified.** The real-hardware evidence is one person on one
+machine: playback in Chrome on a Mac, both demos auditioned, one
+complete song made end to end, and the preview site
+(<https://kvadrat-5fo.pages.dev>, whose URL will change) verified in a
+real browser, beside headless Chromium checks and sample-exact engine
+tests. Dropouts under load, latency, Safari, touch, and a real MIDI
+device are unchecked, and a headless smoke test, however often CI
+repeats it, is still headless. v1.0.0 is not released and its
+acceptance is not claimed.
 
 **Settings, with their walls stated.** The **Song** and **Mixer**
 panels state title, author, comment, tempo, meter, key, sections,

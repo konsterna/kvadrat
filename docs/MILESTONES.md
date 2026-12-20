@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), and the drum step sequencer exists and was driven in headless Chromium (W12), the preset browser and editor exist and were driven in headless Chromium (W14), the loop machine's core exists and its screen was built and headless-checked, then taken out of the v1 interface (ADR 0022 to 0024, ADR 0030: four modes, scenes reserved, M4 deferred to v2) and the two built-in demo songs exist ahead of M5 (original JSON in `demos/`, Soda Pop Heart the first run and Square Heart beside it, ADR 0025, W17 and W18, headless-checked) while nothing has been listened to on real hardware, so neither M2 nor M3 is done, and M4 is deferred to v2 rather than done or claimed. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), and the drum step sequencer exists and was driven in headless Chromium (W12), the preset browser and editor exist and were driven in headless Chromium (W14), the loop machine's core exists and its screen was built and headless-checked, then taken out of the v1 interface (ADR 0022 to 0024, ADR 0030: four modes, scenes reserved, M4 deferred to v2) and the two built-in demo songs exist ahead of M5 (original JSON in `demos/`, Soda Pop Heart the first run and Square Heart beside it, ADR 0025, W17 and W18, headless-checked) while the maintainer has confirmed playback in Chrome on a Mac, auditioned both demos, made one complete song end to end, and verified a preview deployment (<https://kvadrat-5fo.pages.dev>, a preview address whose URL will change when a custom domain or subdomain is put in place) in a real browser; Safari, dropouts under load, latency, and a real MIDI device are still unverified, so neither M2 nor M3 is claimed done on that evidence alone, and M4 is deferred to v2 rather than done or claimed. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
@@ -42,16 +42,16 @@ surface exist and are tested headlessly
 (verification A1 to A13, C4, and C5, the ADR 0016 block engine
 included), the worklet shell plays on the page (ADR 0017, A14), and
 the two demo songs it now opens on exist (ADR 0025, W17 and W18);
-the sample binaries in a given checkout and real-hardware
-listening are what remain, and acceptance has not been met or
-claimed.
+the maintainer has confirmed playback in Chrome on a Mac and
+auditioned both demos; dropouts under load, latency, and Safari
+are still unverified, and acceptance has not been met or claimed.
 
-- Chip DSP as pure functions: pulse with 12.5/25/50/75% duty, stepped triangle, LFSR noise, 4-bit volume quantization, in the adopted middle character (ADR 0015), with character as typed render data and one default. **Done in the pure core, and played through an AudioWorklet** — live blocks ([ADR 0016](adr/0016-audioworklet-block-engine.md): one block kernel for playback and export, sample-exact at any block size, no `SharedArrayBuffer`, edits at a block boundary) and the shell around them ([ADR 0017](adr/0017-audioworklet-shell-and-esbuild-prebundle.md)), verified in headless Chromium (A14), not yet listened to on real hardware.
+- Chip DSP as pure functions: pulse with 12.5/25/50/75% duty, stepped triangle, LFSR noise, 4-bit volume quantization, in the adopted middle character (ADR 0015), with character as typed render data and one default. **Done in the pure core, and played through an AudioWorklet** — live blocks ([ADR 0016](adr/0016-audioworklet-block-engine.md): one block kernel for playback and export, sample-exact at any block size, no `SharedArrayBuffer`, edits at a block boundary) and the shell around them ([ADR 0017](adr/0017-audioworklet-shell-and-esbuild-prebundle.md)), verified in headless Chromium (A14) and since heard in Chrome on the maintainer's Mac, with dropouts under load and latency still unchecked.
 - 64 built-in factory presets in 256 editable slots ([factory-presets.md](factory-presets.md)), a draft for audition: names and slot order meant to last, numbers expected to move once heard. The CLI ships them as its catalog. A preset defines waveform, volume/pitch/duty envelopes, arpeggio, and vibrato. Open: the version 1 preset has no noise-mode field, so long or short LFSR mode is render-wide character for now; a per-preset mode is a format decision, not a field quietly added.
 - Two built-in drum kits on one of the eight tracks, selectable per project, 12 sounds each with the same sound layout, so switching kits never changes the pattern. **The synthesized electronic kit exists, and so does the sampled acoustic kit's code**: twelve asset names in `packages/audio-core/assets/acoustic-kit`, a strict contract (stereo 16-bit PCM at 48000 hertz, audible), a pure WAV decoder and assembly, and shells that read the files. The binaries are prepared and committed by the maintainer separately, provenance recorded per asset with them, and are not claimed here; no test reads them, a checkout without them refuses an acoustic render by name rather than playing a different kit quietly, and an asset-presence test lands with the binaries.
 - Mixer: volume, pan, mute, solo. Send delay and reverb; master limiter. Done in the offline renderer.
 - Offline WAV export from the same DSP: the pure core renders a project and encodes 16-bit PCM WAV, sample-consistent in tests, and `kvadrat render` exposes it headlessly at a fixed 48000 hertz with no options yet. The page exposes it too (a synchronous render, stated on the screen); it is the same engine playback runs, sample-exact in tests (A10), and the browser plays that engine live (A14). The page's WAV download was not itself driven in the W8 browser check.
-- Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests. **Not met**: both demo songs now exist and played non-silently over their opening bars in headless Chromium (W18, after the example song in A14), and WAV export is the same kernel playback runs, sample-exact in tests (A10) - but no demo has been listened to whole, in a real browser or anywhere else, and audible sound, dropouts under load, latency, and Safari are unchecked on real hardware. Headless non-silence is not this acceptance.
+- Acceptance: the demo song plays in the browser without dropouts, and its WAV export is sample-consistent with the offline render tests. **Not met**: both demo songs now exist and played non-silently over their opening bars in headless Chromium (W18, after the example song in A14), and WAV export is the same kernel playback runs, sample-exact in tests (A10) - and the maintainer has confirmed playback in Chrome on a Mac and auditioned both demos - but that is one person on one machine, and dropouts under load, latency, and Safari are unchecked, so this acceptance is not claimed on it alone.
 
 ### M3 — Editing UI
 
@@ -88,9 +88,11 @@ same frames, waveform, duty, arpeggio, and vibrato, duplicate,
 rename, a referenced clear warned about, and
 audition alone (ADR 0021; assignment moved to the track header in
 Song, ADR 0031), checked once in headless Chromium (W13,
-W14). Acceptance has not been met: no committed browser smoke test
-repeats the headless checks, and real-hardware listening stands
-open.
+W14). A committed browser smoke test now repeats headless checks in
+CI, and the maintainer has made one complete song end to end and
+verified the preview deployment in a real browser. Acceptance is
+still not claimed whole: Safari, dropouts under load, latency, and a
+real MIDI device are unverified.
 
 - Sections and Song: reusable parts on relative timelines (per-beat chords, free clip placement at any tick inside a part with bar and beat snapping in the UI, move, trim either end, duplicate, part loop), sequenced as instances with labels, dropped tracks, and per-bar overrides over a display-only expanded timeline with ruler seek and bar loop (ADR 0028, ADR 0029). Base clips are JSON shorthand inside a part, never domain or UI data.
 - Clips: the library, piano roll for notes and step sequencer for drums in a frame stating a temporary unsaved sound, the clip looped alone placed or not; accents and swing with the drums.
@@ -126,9 +128,9 @@ use, and a part looped alone in Sections covers checking a
 combination, the composition question it was being reached for. Scenes stay in the project model and in binary and
 JSON as reserved data - the demos keep theirs, files round-trip
 unchanged - so a later performance view is an interface, not a
-format break. Acceptance is not claimed and cannot be: nothing has
-been listened to on real hardware, and there is no v1 surface to
-listen through.
+format break. Acceptance is not claimed and cannot be: there is no v1 surface to
+listen through, whatever the composition modes have established on
+real hardware.
 
 - Scope, in v2: 8 tracks by scenes, clip launching quantized
   to the bar, scene launch, mute and solo, over the same clips and
@@ -142,9 +144,9 @@ listen through.
 
 ### M5 — v1.0.0 release
 
-- Two original built-in demo songs that show the intended technopop direction, one per drum kit. **Done ahead of M5**: Soda Pop Heart (acoustic, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), ordinary Kvadrat JSON in `demos/` with provenance and an MIT license beside them, a toolbar picker that asks before replacing edited or stored work (ADR 0025, verification W17 and W18). Hearing one whole on real hardware is still M2's acceptance and this milestone's, not established by their existing.
+- Two original built-in demo songs that show the intended technopop direction, one per drum kit. **Done ahead of M5**: Soda Pop Heart (acoustic, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), ordinary Kvadrat JSON in `demos/` with provenance and an MIT license beside them, a toolbar picker that asks before replacing edited or stored work (ADR 0025, verification W17 and W18). Both demos have since been auditioned by the maintainer in Chrome on a Mac; dropouts under load, latency, and Safari remain M2's open evidence.
 - Documentation: README, user guide, JSON composition guide for AI agents, binary format specification, ADRs.
-- Static deployment, release notes, and a build-completion audit (versions current, docs consistent, dependency and code-scanning alerts clean).
+- Static deployment, release notes, and a build-completion audit (versions current, docs consistent, dependency and code-scanning alerts clean). A preview deployment stands at <https://kvadrat-5fo.pages.dev>, a direct upload verified by the maintainer in a real browser; the URL will change when a custom domain or subdomain is put in place, and the Git-connected host build is unchecked.
 - Acceptance: one complete song made properly end to end with the four composition modes alone (ADR 0030) - open the static page, hear the demo song, set sounds, write clips, build parts, sequence the song with its exceptions, save and reload a binary project identically, import an AI-written JSON song, and export JSON and WAV. CI is green. Launching loops is not in it: performance is v2, beside imported samples.
 
 ## Explicitly out of v1.0.0

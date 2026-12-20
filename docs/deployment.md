@@ -4,16 +4,24 @@ Kvadrat is a static page: no server, no API routes, no database, no
 accounts, no environment secrets. Deployment is building one
 directory and serving it over HTTPS.
 
-**Status, plainly:** no public deployment exists yet, and none of the
-hosting below has been carried out or verified in production. What is
-verified is the build itself - a Next.js static export, driven in
-headless Chromium, with the files and URLs described here read from
-the code and from a real export. Cloudflare Pages is the intended
-primary host ([ADR 0007](adr/0007-static-first-electron-later-via-ports.md));
-the settings below are what that build needs, stated so a first
-deployment can be checked against them, not a record of one that
-worked. Where a host's own interface is concerned, confirm the field
+**Status, plainly:** a preview deployment exists at
+<https://kvadrat-5fo.pages.dev>, verified by the maintainer in a real
+browser. **It is a preview address and the URL will change** when a
+custom domain or subdomain is put in place; do not treat it as a
+permanent link, and remember that browser autosaves belong to an
+origin and will not follow a song to the final address. The preview
+was a direct upload of a locally built `apps/web/out` to Cloudflare
+Pages, so what it establishes is that the finished directory serves
+and plays at a real HTTPS root. It does not establish the
+Git-connected build: whether Cloudflare's build host reaches the
+stated registry and provides the stated Node and pnpm is still
+unchecked, and the settings below remain what that build needs rather
+than a record of one that worked. Cloudflare Pages is the intended
+primary host ([ADR 0007](adr/0007-static-first-electron-later-via-ports.md)).
+Where a host's own interface is concerned, confirm the field
 names and versions in its current documentation and in the build log.
+Safari, dropouts under load, latency, and a real MIDI device are
+still unverified, on the preview or anywhere else.
 
 ## What the build produces
 
@@ -238,7 +246,13 @@ browser, on the real URL:
 8. Repeat in Safari and in a second Chromium-family browser, and on
    real hardware rather than a headless one.
 
-Items 2 and 8 are the M2 and M5 acceptance that is still owed (M4,
-the loop machine, is deferred to v2, ADR 0030)
-([MILESTONES.md](MILESTONES.md)). Until they are done, a deployed page
+The maintainer has verified the preview site
+(<https://kvadrat-5fo.pages.dev>, a preview address whose URL will
+change) in a real browser, on top of Chrome playback on a Mac, both
+demos auditioned, and one complete song made end to end. That is one
+person on one machine, not this list whole: item 8 in particular -
+Safari, a second browser - and dropouts under load, latency, and a
+real MIDI device are still unverified, so M2 and M5 acceptance is not
+claimed (M4, the loop machine, is deferred to v2, ADR 0030)
+([MILESTONES.md](MILESTONES.md)). Until then, a deployed page
 is a pre-release page, and it should be described as one.

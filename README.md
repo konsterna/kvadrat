@@ -13,17 +13,29 @@ their own, reusable section parts, and the song as a sequence of
 instances with exceptions. No account, no
 server, no upload. No vocal or audio-recording track, at any version.
 
-## Status: pre-release. It plays; nobody has listened to it yet
+## Preview
 
-**v1.0.0 has not been released, has no date, and has no public
-deployment.** The screens, the sound engine, the formats, the CLI, and
-two demo songs exist and are tested, and the page has been driven in
-headless Chromium. What has not happened is real-hardware listening: no
-demo or edit has been heard outside headless checks, and
-audible sound, dropouts under load, latency, Safari, and a deployed URL
-are unchecked. A milestone here is done when its acceptance passes in CI
+**Preview site: <https://kvadrat-5fo.pages.dev>**
+
+This is a preview address, not the final home. **The URL will
+change** when a custom domain or subdomain is put in place, so do not
+treat it as a permanent link. Browser autosaves belong to an origin:
+a song autosaved on this preview will not follow you to the final
+address. Save `.kvadrat` files of anything you care about.
+
+## Status: pre-release, played on real hardware
+
+**v1.0.0 has not been released and has no date.** The screens, the
+sound engine, the formats, the CLI, and two demo songs exist and are
+tested, and the page has been driven in headless Chromium. Beyond
+headless checks, the maintainer has confirmed playback in Chrome on a
+Mac, auditioned both demo songs, made one complete song end to end,
+and verified the preview site above in a real browser. That is the
+whole of the real-hardware evidence, from one person on one machine:
+Safari, dropouts under load, latency, and a real MIDI device are still
+unverified. A milestone here is done when its acceptance passes in CI
 and in the real browser, not when its code exists, so M2 and M3 are
-not done and their acceptance is not claimed. M4, the loop machine, is
+not claimed done on this evidence alone. M4, the loop machine, is
 v2 work, the performance axis beside imported samples (ADR 0030):
 its domain and audio code exist and are
 tested, scenes stay reserved in the model and formats, and no Loop
@@ -229,10 +241,10 @@ pass in CI and in the real browser, not when its code merely exists.
 | --- | --- | --- |
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | Done |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
-| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: core, worklet, kits, presets, render, and both demos exist and are headless-checked; real-hardware listening owed |
-| M3 | Editing UI: the four modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test CI repeats |
+| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: core, worklet, kits, presets, render, and both demos exist and are headless-checked; dropouts under load, latency, and Safari unverified |
+| M3 | Editing UI: the four modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test CI repeats; one song made end to end by the maintainer |
 | M4 | Loop machine: quantized clip and scene launching | v2, the performance axis (ADR 0030): domain and audio code exist and are tested, scenes reserved in the formats, not shipped in the v1 interface, acceptance not claimed |
-| M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress: demos and guides exist; deployment, audit, and acceptance owed |
+| M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress: demos, guides, and a maintainer-verified preview deployment exist; final domain, audit, and acceptance owed |
 | v1.1 | Candidate: MIDI file import/export (MIDI keyboard input landed in v1, ADR 0035) | Candidate |
 | v2.0.0 | User-imported samples embedded in the project file, and the performance axis (Loop, compose versus perform) | Planned |
 
