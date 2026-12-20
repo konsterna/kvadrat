@@ -162,3 +162,50 @@ read, not a wait to dress up.
   remain true of the runs they describe and no longer describe the
   interface, and [web.md](../verification/web.md) says so where they
   stand.
+
+## Addendum, 2026-12-20: the pattern editor's kit is temporary, and used sounds stand first
+
+The one pre-existing route this record named rather than hid - the
+drum pattern editor in Clips switching the project kit - was put to
+the maintainer the same day, and the answer was neither keeping the
+convenience as project data nor removing the control: the kit in the
+pattern editor is the clip's temporary sound, exactly as a note
+clip's temporary preset already was. The exception is gone; what
+stands in its place was never an exception at all.
+
+A pattern opens through the project kit, so it sounds as the song
+plays it, and the editor states **Temporary kit, not saved** beside
+the switch, under the frame's own temporary-sound line. Switching it
+states no command: the project, its undo history, and its autosave
+stand untouched, and undo after a switch takes back the edit before
+it, never a kit step. Hit audition and clip-only playback both
+follow the temporary kit, because the kit rides in the one temporary
+sound the frame already holds and the throwaway audition copy states
+it - so an electronic song previewed acoustic fetches and judges the
+samples by the core's contract and is refused by name where one did
+not arrive, never quietly electronic. Picking another pattern
+stands the temporary kit at the project kit again, a different song
+drops the temporary sound whole, and the project kit changing under
+an open editor - an undo, say - leaves the temporary kit standing,
+because it was never the project's. The project's kit changes only
+on the drum track, in Song, as one undoable command. Swing is
+untouched by this: it stays the song's, labeled so, a project
+command in the editor as ADR 0020 stated it.
+
+Beside it, the track sound dialog now says which sounds the song
+already plays. A chip track's slots stand under **Used in this
+song** first - each stating the tracks naming it, this track's own
+marked current, an empty slot a track still names included because
+silence is what it plays - and **Not used** under it, slot order
+inside a group. The grouping is a pure reading over what the search
+and the filing leave standing, so both hold under it and a group
+holding nothing states no heading. The drum dialog marks the kit in
+use the same way, on the choice itself. Reading up the stack is
+still information, not a second control: nothing is committed by
+looking, and the one committing press is unchanged.
+
+Verification W32 states the readings and the browser paths, with
+their limits. W12's kit switched and restored from autosave, and
+W25's pattern defaulting to the project kit with nothing to switch,
+remain true of the runs they describe and no longer describe the
+editor; [web.md](../verification/web.md) says so where W32 stands.

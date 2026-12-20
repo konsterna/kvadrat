@@ -213,10 +213,17 @@ last bar reharmonizes is its own part.
 Press a track's name and sound in its header. A chip track picks a
 preset slot - **Search**, **Occupied**, **Empty**, or **All 256**, the
 current slot marked, an empty slot allowed because silence is a stated
-choice - and **Audition C4** sounds the selection alone, no mixer or
+choice. The sounds the song already plays stand first, under **Used
+in this song**, each stating the tracks naming it (`/ tracks 1, 3`,
+this track's own `/ current` - an empty slot a track still names is
+used, because silence is what it plays), and the rest under **Not
+used**; the grouping holds under the search and the filing, and a
+group with nothing in it is not shown. **Audition C4** sounds the
+selection alone, no mixer or
 effects, before **Use this sound** commits it as one undoable command.
 Confirming the sound already standing commits nothing. The drum track
-picks **Acoustic** or **Electronic**, with **Kick**, **Snare**, and
+picks **Acoustic** or **Electronic**, the kit in use marked **(in
+use)**, with **Kick**, **Snare**, and
 **Hat** heard from the kit stated; the dialog says what the model
 holds, one kit for the whole project, not a kit a track. Sounds are
 made in **Sounds**; this is where a track is given one.
@@ -316,8 +323,11 @@ Because a clip holds no sound, the frame states a **Temporary sound,
 not saved**: a **Track** and a **Preset** for a note clip, screen state
 only, never written to the clip and never assigned to the track. An
 empty temporary slot is named silent before you press play. A
-pattern's sound is the project kit, stated rather than offered as a
-choice no clip owns. **Play clip** loops the clip alone through that
+pattern's temporary sound is a kit: it opens at the project kit and
+its editor switches it as **Temporary kit, not saved**, so trying the
+other kit changes neither the song nor its history - the project's
+kit changes only on the drum track, in **Song**. **Play clip** loops
+the clip alone through that
 sound, placed or not, unmuted in the audition copy only; **Stop clip**
 and Space in the editor do the same work. To hear a clip in context,
 loop its part in **Sections** or its bars in **Song**.
@@ -382,10 +392,10 @@ One pattern as twelve rows of real buttons, in the layout both kits
 share: Kick, Snare, Clap, Rim, Hat, Open hat, Tom high, Tom mid, Tom
 low, Crash, Ride, Shaker. Switching kits never changes the pattern.
 
-It stands in the same clip frame, the project kit stated as its
+It stands in the same clip frame, its temporary kit stated as its
 sound. The toolbars state the **Pattern**, **New pattern**, **Bars**,
-the **Kit** (**Acoustic** or **Electronic**), the brush, the
-resolution, paging, and **Swing (song)**.
+the **Temporary kit, not saved** (**Acoustic** or **Electronic**),
+the brush, the resolution, paging, and **Swing (song)**.
 
 - Brushes: **Normal** (velocity 100), **Accent** (127), **Ghost**
   (55), and **Erase** - the JSON step characters' own numbers, so a
@@ -395,9 +405,14 @@ resolution, paging, and **Swing (song)**.
 - **1/16** or **1/32**, two bars a page, with the previous- and
   next-bars buttons beside the page readout.
 - Click a sound's name to audition it through the core's own hit.
-- **Kit** is project data, one undoable command. The acoustic kit's
-  samples are fetched and judged; a sample that did not arrive is
-  refused by name, never replaced with the electronic kit quietly.
+- The kit here is temporary, never project data: a pattern opens at
+  the project kit, picking another pattern stands it there again,
+  and switching it saves nothing - no undo step, no autosave - while
+  hit audition and **Play clip** follow it. The project's kit changes
+  only on the drum track, in **Song**. The acoustic kit's samples are
+  fetched and judged even in an electronic song; a sample that did
+  not arrive is refused by name, never replaced with the electronic
+  kit quietly.
 - **Swing (song)** is the song's swing, 0 to 100, not the pattern's:
   it delays every odd sixteenth on every track, in playback and in
   WAV export alike, and touches nothing else. At 100 the odd

@@ -1129,3 +1129,59 @@ static export, DevTools protocol, real pointer and key events, an
 analyser tap, no page error
 
 **Where:** `scripts/browser-smoke.mts`
+
+### W32
+
+The ADR 0031 addendum, purely and in the committed smoke run: the
+pattern editor's kit temporary, and used sounds first. W12's kit
+switched in the editor and restored from autosave, and W25's pattern
+defaulting to the drum track and the project kit with nothing to
+switch, remain true of the runs they describe; they no longer
+describe the editor. The pure readings, seen failing first (four
+tests): a pattern's temporary sound defaults to the project kit -
+electronic stated, so the acoustic default cannot pass it by
+accident - and the two-pass audition copy holds the temporary kit
+either way, an electronic song previewed acoustic and an acoustic
+song previewed electronic, the song itself untouched and a note
+clip's copy keeping the song's kit. That copy is the loading case by
+construction: the player's clip playback fetches the samples where
+the copy states acoustic, and its drum audition takes the kit stated,
+so a temporary acoustic kit in an electronic song is fetched, judged,
+and refused by name on the same routes the project kit always was.
+The grouping: used first in slot order, the empty slot the other chip
+tracks still name counted used, each slot's tracks carried on its
+view, 256 slots whole across both groups; under a search landing on
+either side alone and under the empty filing, no empty group stated,
+and no match stating no group.
+
+The browser paths, in the committed smoke run, 36 checks where 30
+stood. The first track's dialog stands **Used in this song** before
+**Not used** - seven sounds in use in the demo, every one stating its
+tracks, no unused slot stating any, exactly one current, in the used
+group, stating its track - and the drum dialog marks acoustic, and
+only acoustic, **(in use)**. A drum pattern in Clips opens at the
+project kit labeled **Temporary kit, not saved**; switching to
+electronic leaves the autosave text identical whole and the undo and
+redo standings as they were, undo then takes back the track sound
+edited before it with the temporary kit still electronic, and redo
+restores the autosave text exactly - the switch was never an undo
+step, judged by the stored bytes rather than a button's word. A kick
+through the temporary kit is non-silent (peak RMS about 0.12), the
+clip loop through it non-silent (about 0.29), the drum header in Song
+still states acoustic, and a reload restores it acoustic beside the
+real edits. Limits, plainly: non-silence does not identify a kit -
+which kit the buffer holds is the pure copy above and the one
+temporary sound both routes read, not a measurement; the temporary
+acoustic kit in an electronic song, a refused sample, picking
+another pattern resetting the kit, and a search typed into the dialog
+are the pure readings and construction, not browser presses; one
+demo, one window size, one headless Chromium, so the grouped list at
+a phone size, focus order with a screen reader, Safari, Firefox, and
+whether a person reads "temporary" as it is meant are unchecked.
+
+**Method:** Unit tests over the pure audition and sound modules, seen
+failing first; the committed smoke run, grown - headless Chromium
+over the static export, DevTools protocol, real pointer and key
+events, an analyser tap, the autosave compared whole, no page error
+
+**Where:** `apps/web/tests/modes.test.ts`, `scripts/browser-smoke.mts`

@@ -9,6 +9,7 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
+import type { PresetSlotView } from './presets';
 import { presetCommand } from './presets';
 
 /**
@@ -55,6 +56,36 @@ export const trackSoundCommand = (
         : O.none;
   }
 };
+
+/**
+ * The slots a track picks from, under one heading: the sounds the
+ * song already plays - a chip track names the slot, an empty slot a
+ * track still names included, because silence is what it plays - or
+ * the sounds nobody names. Slot order stands inside a group, and a
+ * group holding nothing is not stated at all, so a search landing on
+ * one side shows that side alone rather than a heading over nothing.
+ */
+export type PresetUseGroup = {
+  readonly use: 'used-in-song' | 'not-used';
+  readonly slots: readonly PresetSlotView[];
+};
+
+/**
+ * Slot views grouped by use in the song, used first. It groups what
+ * it is handed and filters nothing, so a search and a filing state
+ * themselves first (`filterPresetSlots`) and the grouping holds
+ * under both; which tracks name a slot rides on each view already,
+ * for the screen to state beside the sound.
+ */
+export const presetSlotsByUse = (
+  views: readonly PresetSlotView[],
+): readonly PresetUseGroup[] =>
+  (
+    [
+      { use: 'used-in-song', slots: views.filter((view) => view.usedBy.length > 0) },
+      { use: 'not-used', slots: views.filter((view) => view.usedBy.length === 0) },
+    ] as const
+  ).filter((group) => group.slots.length > 0);
 
 /**
  * Why a save-as was refused: the source slot is empty, no empty slot

@@ -1,4 +1,5 @@
 import type { DomainError } from '@kvadrat/domain/errors';
+import type { DrumKit } from '@kvadrat/domain/music';
 import type { Identifier, PresetSlot, Tick } from '@kvadrat/domain/primitives';
 import type { Clip, Project, Track } from '@kvadrat/domain/project';
 import { createProject } from '@kvadrat/domain/project';
@@ -15,12 +16,15 @@ import { freshIdentifier } from '../state/editor-state';
 /**
  * One clip heard alone, purely. A clip holds no sound (ADR 0028), so
  * hearing one outside a placement takes a temporary assignment - a
- * track and, for notes, a preset slot - that is screen state only:
+ * track and, for notes, a preset slot, for a pattern, a kit - that is
+ * screen state only:
  * never a command, never saved in the clip, never written to the
  * track. This module states that assignment and builds the throwaway
  * project the shell renders and loops: the song's tempo, meter,
- * swing, kit, effects, presets, and tracks, one part holding only
- * this clip whole on the temporary track, sequenced twice so the
+ * swing, effects, presets, and tracks, one part holding only
+ * this clip whole on the temporary track (a pattern through its
+ * temporary kit, never the song's by the back door), sequenced twice
+ * so the
  * second pass carries the first pass's tails and a loop of it does
  * not chop a cymbal or a reverb at the join. The domain judges the
  * copy whole through `createProject`, so an audition can never state
@@ -32,12 +36,15 @@ import { freshIdentifier } from '../state/editor-state';
 /**
  * The temporary sound a clip is heard through: a chip track and a
  * preset slot for notes (the slot may differ from the track's own,
- * which is the point of trying sounds), or the drum track and the
- * project kit for a pattern. View state; no command states it.
+ * which is the point of trying sounds), or the drum track and a kit
+ * for a pattern (the kit may differ from the project's the same way;
+ * the project's own changes only on the drum track, in Song, ADR
+ * 0031). View state; no command states it, so trying a sound is
+ * never an edit, an undo step, or an autosave.
  */
 export type TemporarySound =
   | { readonly kind: 'chip'; readonly track: TrackIndex; readonly preset: PresetSlot }
-  | { readonly kind: 'drums'; readonly track: TrackIndex };
+  | { readonly kind: 'drums'; readonly track: TrackIndex; readonly kit: DrumKit };
 
 /**
  * Why a clip audition was refused: the temporary track is the wrong
@@ -60,8 +67,10 @@ export type ClipAudition = {
 /**
  * The temporary sound a clip opens with: the preferred track where
  * its kind fits - the track it was opened from, usually - with that
- * track's own preset slot, else the first track of the fitting kind.
- * Absent only where the song holds no track of that kind at all.
+ * track's own preset slot, else the first track of the fitting kind;
+ * a pattern opens through the project kit, so it sounds as the song
+ * plays it until a hand tries the other one. Absent only where the
+ * song holds no track of that kind at all.
  */
 export const defaultTemporarySound = (
   project: Project,
@@ -70,7 +79,7 @@ export const defaultTemporarySound = (
 ): Option<TemporarySound> => {
   if (clip.kind === 'drum') {
     const drums = project.tracks.find((track) => track.kind === 'drums');
-    return drums === undefined ? O.none : O.some({ kind: 'drums', track: drums.index });
+    return drums === undefined ? O.none : O.some({ kind: 'drums', track: drums.index, kit: project.drumKit });
   }
   const tracks = chipTracks(project);
   const chosen =
@@ -138,7 +147,7 @@ export const clipAuditionProject = (
     timeSignature: project.timeSignature,
     key: project.key,
     swing: project.swing,
-    drumKit: project.drumKit,
+    drumKit: sound.kind === 'drums' ? sound.kit : project.drumKit,
     tracks: project.tracks.map((candidate) => auditionTrack(candidate, sound)),
     clips: [clip],
     sectionDefinitions: [

@@ -49,6 +49,26 @@
   padding: 0.35rem;
 }
 
+.soundGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+
+.groupHeading {
+  margin: 0.45rem 0 0.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.soundGroup:first-child .groupHeading {
+  margin-top: 0.1rem;
+}
+
 .slot,
 .slotEmpty {
   display: grid;

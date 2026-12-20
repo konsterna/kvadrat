@@ -110,8 +110,11 @@ rule is in the wrong place.
   over TRACK over SOUND. Sounds makes sounds and assigns nothing
   (used-by is information, never a control there); a track header in
   Song, beside mute and solo, opens that track's sound - a slot
-  searched and auditioned before one committing press, or the
-  project's one drum kit stated as such. Enabling a loop range brings
+  searched and auditioned before one committing press, the sounds in
+  use grouped first with their tracks, or the
+  project's one drum kit stated as such, the one in use marked. The
+  drum pattern editor's kit is the clip's temporary sound, never a
+  command (ADR 0031 addendum); the project kit changes in Song alone. Enabling a loop range brings
   a playhead outside it to its start by the pure entry reading; never
   fix that affordance in the engine, which rightly never loops an
   explicit seek past the end.

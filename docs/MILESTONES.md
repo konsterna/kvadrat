@@ -75,7 +75,8 @@ exists beside them: a pattern as twelve rows of DOM buttons,
 sixteenths or thirty-seconds two bars a page, normal, accent, and
 ghost painted or erased by drag as one command a gesture, off-grid,
 custom, and stacked hits kept and stated (ADR 0020), pattern
-switching by clip, the kit switched per project with the sampled
+switching by clip, the kit switched per project then (temporary in
+the editor now, ADR 0031 addendum) with the sampled
 kit refused by name, the song's swing, audition through the core's
 own hit, a new pattern added and placed from an empty project, and
 a placed pattern looped through the one transport, checked once in
@@ -93,7 +94,7 @@ open.
 
 - Sections and Song: reusable parts on relative timelines (per-beat chords, free clip placement at any tick inside a part with bar and beat snapping in the UI, move, trim either end, duplicate, part loop), sequenced as instances with labels, dropped tracks, and per-bar overrides over a display-only expanded timeline with ruler seek and bar loop (ADR 0028, ADR 0029). Base clips are JSON shorthand inside a part, never domain or UI data.
 - Clips: the library, piano roll for notes and step sequencer for drums in a frame stating a temporary unsaved sound, the clip looped alone placed or not; accents and swing with the drums.
-- Sounds: preset browser and editor with graphical envelope editing and save-as, making sounds alone; a track's sound is chosen on its header in Song, and enabling a loop range enters it (ADR 0031, verification W30 and W31).
+- Sounds: preset browser and editor with graphical envelope editing and save-as, making sounds alone; a track's sound is chosen on its header in Song, and enabling a loop range enters it (ADR 0031, verification W30 to W32; the pattern editor's kit is temporary, and the dialog groups the sounds in use first).
 - Four modes only, mode selection at the far left, the song transport
   (play, stop, position, BPM) in Song only and leaving Song stopping
   song playback, each other level auditioning alone; selection as a

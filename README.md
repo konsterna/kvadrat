@@ -138,7 +138,8 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   display reading: seek, bar loop, mute and solo, provenance badges,
   a double-click into the part. Blocks do not drag there.
 - **Clips** — the library whole, and one clip's editor stating a
-  temporary track and preset, not saved, because a clip holds no
+  temporary sound, not saved - a track and preset for notes, a kit
+  for a pattern - because a clip holds no
   sound; the clip loops alone, placed or not.
 - **Piano roll** — one note clip on Canvas: draw and select, marquee,
   move, resize, duplicate, delete, quantize, a velocity lane,
@@ -152,7 +153,8 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   and audition through the core's own chip voice alone. It assigns
   nothing: SONG over SECTION over CLIP, and SONG over TRACK over SOUND,
   so a track's sound is chosen on its header in Song — a slot searched
-  and auditioned, or the project's one drum kit (ADR 0031). Enabling a
+  and auditioned, the sounds in use grouped first with their tracks,
+  or the project's one drum kit (ADR 0031). Enabling a
   loop range brings a playhead outside it to its start.
 - **One control language** — selection (one of many) is a connected
   segmented control with the standing choice filled; a toggle (an
@@ -163,7 +165,8 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   layouts, so switching kits never changes the pattern.
 - **Mixer and effects in the engine** — volume, pan, mute, solo, and sends
   per track; send delay and reverb; a stereo-linked master limiter. The
-  Mixer panel states them all; swing and kit stand with the drums.
+  Mixer panel states them all; swing stands with the drums, the
+  project kit on the drum track in Song.
 - **Three formats** — a custom chunked binary project (`.kvadrat`),
   canonical and exact; JSON with a public JSON Schema, import, export, and
   validation; and WAV rendered from the same DSP as playback.

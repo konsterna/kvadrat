@@ -18,8 +18,11 @@
  * song, Space in a list starting nothing, and a clip auditioned
  * alone in Clips; one route to the source, in the Help menu alone;
  * a loop range enabled from past its end bringing the playhead to
- * its start; a track's sound chosen on its header in Song and no
- * assignment standing in Sounds (ADR 0031); and a reload restores
+ * its start; a track's sound chosen on its header in Song - the sounds the
+ * song already plays grouped first, the kit in use marked - and no
+ * assignment standing in Sounds (ADR 0031); a drum pattern's kit
+ * switched in Clips as a temporary sound alone, the project, its
+ * history, and its autosave untouched; and a reload restores
  * the edits from the autosave. No console
  * error, uncaught exception, browser log error, or unexpected
  * dialog stands at the end, with no allowlist: an error this run
@@ -648,6 +651,32 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-track-sound-dialog="0"]') !== null && ` +
         `document.querySelectorAll('[data-track-sound-slot]').length > 1`,
     );
+    const soundGroups = await read(
+      `(() => { const groups = [...document.querySelectorAll('[data-sound-group]')]; ` +
+        `const slots = (g) => [...g.querySelectorAll('[data-track-sound-slot]')]; ` +
+        `const meta = (e) => e.children[2].textContent; ` +
+        `return { order: groups.map((g) => g.dataset.soundGroup).join(','), ` +
+        `headings: groups.map((g) => g.querySelector('p').textContent.trim()).join(','), ` +
+        `used: groups.length > 0 ? slots(groups[0]).length : 0, ` +
+        `current: document.querySelectorAll('[data-current-sound]').length, ` +
+        `currentUsed: groups.length > 0 && groups[0].querySelector('[data-current-sound]') !== null, ` +
+        `currentWords: document.querySelector('[data-current-sound]')?.children[2].textContent ?? '', ` +
+        `usedStateTracks: groups.length > 0 && slots(groups[0]).every((e) => meta(e).includes('/ track')), ` +
+        `unusedStateNone: groups.length > 1 && slots(groups[1]).every((e) => !meta(e).includes('/ track')) }; })()`,
+    );
+    check(
+      'the sounds in use stand first, with their tracks, the current marked',
+      stringFieldOf(soundGroups, 'order') === 'used-in-song,not-used' &&
+        stringFieldOf(soundGroups, 'headings') === 'Used in this song,Not used' &&
+        (numberFieldOf(soundGroups, 'used') ?? 0) > 1 &&
+        numberFieldOf(soundGroups, 'current') === 1 &&
+        fieldOf(soundGroups, 'currentUsed') === true &&
+        (stringFieldOf(soundGroups, 'currentWords') ?? '').includes('/ track') &&
+        (stringFieldOf(soundGroups, 'currentWords') ?? '').includes('/ current') &&
+        fieldOf(soundGroups, 'usedStateTracks') === true &&
+        fieldOf(soundGroups, 'unusedStateNone') === true,
+      `${String(numberFieldOf(soundGroups, 'used') ?? 0)} in use, current ${stringFieldOf(soundGroups, 'currentWords') ?? ''}`,
+    );
     const chosenSound = await read(
       `(() => { const e = [...document.querySelectorAll('[data-track-sound-slot]')] ` +
         `.find((row) => row.getAttribute('aria-checked') !== 'true'); ` +
@@ -688,10 +717,13 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-track-sound-dialog="7"]') !== null`,
     );
     check(
-      'the drum dialog states one kit for the whole project',
+      'the drum dialog states one kit for the whole project, the one in use marked',
       (await read(
         `document.querySelector('[data-kit-scope="project"]') !== null && ` +
           `document.querySelectorAll('[data-field="track-sound-kit"] [role="radio"]').length === 2 && ` +
+          `[...document.querySelectorAll('[data-field="track-sound-kit"] [role="radio"]')]` +
+          `.filter((e) => e.textContent.includes('(in use)')).length === 1 && ` +
+          `document.querySelector('[data-field="track-sound-kit"] [data-value="acoustic"]').textContent.includes('(in use)') && ` +
           `document.querySelector('[data-action="audition-drum-kick"]') !== null`,
       )) === true,
     );
@@ -875,6 +907,59 @@ const run = async (): Promise<void> => {
           `document.querySelector('[data-action="play"]') === null`,
       )) === true,
     );
+    // The pattern's kit, temporary alone (ADR 0031 addendum): it
+    // opens at the project kit, labeled not saved; switching it
+    // leaves the autosave text and the history exactly as they stood,
+    // and undo then takes back the edit before it - the track sound
+    // above - never a kit step, redo restoring the autosave whole.
+    // Hit audition and the clip loop below then sound through the
+    // temporary electronic kit; which kit a buffer holds is the pure
+    // audition copy's proposition, non-silence this run's.
+    await waitFor(
+      'the drum editor at the project kit',
+      `document.querySelector('[data-temporary-kit="acoustic"]') !== null`,
+    );
+    const beforeKit = await read(
+      `({ autosave: localStorage.getItem('kvadrat.autosave'), ` +
+        `undo: document.querySelector('[data-action="undo"]').disabled, ` +
+        `redo: document.querySelector('[data-action="redo"]').disabled, ` +
+        `labeled: document.querySelector('[data-drum-sequencer]').textContent.includes('Temporary kit, not saved') })`,
+    );
+    const autosaveBeforeKit = stringFieldOf(beforeKit, 'autosave') ?? '';
+    check(
+      'a pattern opens at the project kit, labeled temporary and not saved',
+      autosaveBeforeKit !== '' && fieldOf(beforeKit, 'labeled') === true,
+    );
+    await press('the temporary electronic kit', '[data-action="kit-electronic"]');
+    await waitFor(
+      'the temporary kit switched',
+      `document.querySelector('[data-temporary-kit="electronic"]') !== null && ` +
+        `document.querySelector('[data-clip-editor]').textContent.includes('electronic kit')`,
+    );
+    check(
+      'switching the temporary kit writes no autosave and no history',
+      (await read(`localStorage.getItem('kvadrat.autosave')`)) === autosaveBeforeKit &&
+        (await read(`document.querySelector('[data-action="undo"]').disabled`)) ===
+          fieldOf(beforeKit, 'undo') &&
+        (await read(`document.querySelector('[data-action="redo"]').disabled`)) ===
+          fieldOf(beforeKit, 'redo'),
+    );
+    await press('Undo, after the kit switch', '[data-action="undo"]');
+    await waitFor(
+      'undo taking back the edit before the kit, the temporary kit standing',
+      `localStorage.getItem('kvadrat.autosave') !== ${JSON.stringify(autosaveBeforeKit)} && ` +
+        `document.querySelector('[data-temporary-kit="electronic"]') !== null`,
+    );
+    await press('Redo, after the kit switch', '[data-action="redo"]');
+    await waitFor(
+      'redo restoring the song whole',
+      `localStorage.getItem('kvadrat.autosave') === ${JSON.stringify(autosaveBeforeKit)}`,
+    );
+    check('the kit switch was never an undo step', true);
+    await read('window.__kvadratSmokeReset()');
+    await press('the kick, through the temporary kit', '[data-audition="kick"]');
+    await waitFor('the temporary kick to sound', `window.__kvadratSmoke.peak > 0.01`);
+    check('a hit auditions through the temporary kit', true, audioWords(await audio()));
     await read('window.__kvadratSmokeReset()');
     await press('Play clip', '[data-action="audition-clip"]');
     await waitFor(
@@ -882,10 +967,16 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-action="audition-clip"]').getAttribute('aria-pressed') === 'true'`,
     );
     const clipSound = await waitForSound('the clip alone');
-    check('the clip alone is non-silent', true, audioWords(clipSound));
+    check('the clip alone is non-silent, through the temporary kit', true, audioWords(clipSound));
     await press('Stop clip', '[data-action="audition-clip"]');
     await press('the song mode, last', '[data-action="mode-song"]');
     await waitFor('the arrangement, last', `document.querySelectorAll('[data-track]').length === 8`);
+    check(
+      'the project kit stands acoustic in Song, where alone it changes',
+      (await read(
+        `document.querySelector('[data-track-sound="7"]').textContent.includes('drums / acoustic')`,
+      )) === true,
+    );
 
     // A reload restores the edit; no audition is saved.
     await page('Page.reload');
@@ -893,8 +984,9 @@ const run = async (): Promise<void> => {
     await waitFor('the arrangement to stand again', `document.querySelectorAll('[data-track]').length === 8`);
     await waitFor('the restored mute', `${muted} === 'true'`);
     await waitFor(
-      'the restored track sound',
-      `document.querySelector('[data-track-sound="0"]').textContent.includes(${JSON.stringify(chosenName)})`,
+      'the restored track sound, the project kit never switched in Clips',
+      `document.querySelector('[data-track-sound="0"]').textContent.includes(${JSON.stringify(chosenName)}) && ` +
+        `document.querySelector('[data-track-sound="7"]').textContent.includes('drums / acoustic')`,
     );
     check('a reload restores the edits from the autosave', true, chosenName);
 

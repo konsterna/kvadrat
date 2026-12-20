@@ -1062,11 +1062,36 @@ export const Studio = () => {
     setSession(next);
   };
 
-  /** Opens a drum pattern in the step sequencer, through the kit. */
+  /**
+   * Opens a drum pattern in the step sequencer, through the project
+   * kit as its temporary sound: it sounds as the song plays it until
+   * a hand tries the other kit there, which saves nothing (ADR 0031).
+   */
   const openDrums = (next: DrumSession): void => {
     const drums = project.tracks.find((candidate) => candidate.kind === 'drums');
-    enterClipEditor(drums === undefined ? undefined : { kind: 'drums', track: drums.index });
+    enterClipEditor(
+      drums === undefined
+        ? undefined
+        : { kind: 'drums', track: drums.index, kit: project.drumKit },
+    );
     setSession(undefined);
+    setDrumSession(next);
+  };
+
+  /**
+   * Another pattern, picked inside the editor: the temporary kit
+   * stands at the project kit again, as a pattern opened anywhere
+   * does, and a preview sounding restates over the new pattern
+   * rather than stopping under the hand. A different song drops the
+   * temporary sound whole (`openSong`); the project kit changing
+   * under an open editor - an undo, say - leaves the temporary kit
+   * standing, because it was never the project's.
+   */
+  const switchDrumSession = (next: DrumSession): void => {
+    const drums = project.tracks.find((candidate) => candidate.kind === 'drums');
+    if (drums !== undefined) {
+      setSound({ kind: 'drums', track: drums.index, kit: project.drumKit });
+    }
     setDrumSession(next);
   };
 
@@ -1709,7 +1734,7 @@ export const Studio = () => {
             setPartLoop(partLoop === id ? undefined : id);
           }}
         />
-      ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound !== undefined ? (
+      ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound?.kind === 'drums' ? (
         <ClipEditorFrame
           project={project}
           clip={drumClip}
@@ -1725,9 +1750,13 @@ export const Studio = () => {
             clip={drumClip}
             session={drumSession}
             player={player}
+            temporaryKit={sound.kit}
+            onTemporaryKit={(kit) => {
+              restateSound({ kind: 'drums', track: sound.track, kit });
+            }}
             onCommand={apply}
             onNotice={setNotice}
-            onSession={setDrumSession}
+            onSession={switchDrumSession}
             onClose={closeEditor}
             onNewClip={newPattern}
             onTogglePlay={toggleAudition}

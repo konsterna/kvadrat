@@ -2,6 +2,9 @@
 
 Status: Accepted
 Date: 2026-12-20
+Amended: [ADR 0031](0031-two-hierarchies-and-entering-a-loop.md)
+addendum (the editor's kit is the clip's temporary sound, not the
+`set-drum-kit` command below; the grid, swing, and audition stand)
 
 ## Context
 

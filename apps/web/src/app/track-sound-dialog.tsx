@@ -12,7 +12,7 @@ import { useState } from 'react';
 import type { Player } from '../audio/player';
 import { filterPresetSlots, presetSlotViews, voiceLabel } from '../presets/presets';
 import type { TrackSoundChoice } from '../presets/sounds';
-import { trackSoundCommand } from '../presets/sounds';
+import { presetSlotsByUse, trackSoundCommand } from '../presets/sounds';
 import type { DialogCommand } from './arrange-dialogs';
 import { SegmentedControl, ShellDialog } from './shell';
 import styles from './track-sound-dialog.module.css';
@@ -23,9 +23,13 @@ import styles from './track-sound-dialog.module.css';
  * a track header in Song - the track already pointed at, one short
  * question about it - and Sounds, where sounds are made, assigns
  * nothing. A chip track picks a preset slot, empty included because
- * silence is a stated choice in the model; the drum track picks the
- * kit, which the project holds once, and the dialog says so where
- * the hand is rather than letting a track header imply otherwise.
+ * silence is a stated choice in the model, the sounds the song
+ * already plays first - each stating the tracks naming it, this
+ * track's own marked current - and the rest under their own heading,
+ * the grouping holding under the search and the filing; the drum
+ * track picks the kit, which the project holds once, the kit in use
+ * marked so, and the dialog says so where the hand is rather than
+ * letting a track header imply otherwise.
  *
  * Nothing is committed by looking: a selection is view state, an
  * audition sounds the selection alone through the player's own
@@ -155,8 +159,14 @@ export const TrackSoundDialog = (props: TrackSoundDialogProps) => {
               field="track-sound-kit"
               value={kit}
               options={[
-                { value: 'acoustic', label: 'Acoustic' },
-                { value: 'electronic', label: 'Electronic' },
+                {
+                  value: 'acoustic',
+                  label: project.drumKit === 'acoustic' ? 'Acoustic (in use)' : 'Acoustic',
+                },
+                {
+                  value: 'electronic',
+                  label: project.drumKit === 'electronic' ? 'Electronic (in use)' : 'Electronic',
+                },
               ]}
               onValue={setKit}
             />
@@ -209,30 +219,47 @@ export const TrackSoundDialog = (props: TrackSoundDialogProps) => {
               aria-label="Preset slot"
               data-slot-count={shown.length}
             >
-              {shown.map((view) => (
-                <button
-                  key={view.slot}
-                  type="button"
-                  role="radio"
-                  className={view.state.kind === 'empty' ? styles['slotEmpty'] : styles['slot']}
-                  aria-checked={view.slot === slot}
-                  data-track-sound-slot={view.slot}
-                  onClick={() => {
-                    setSlot(view.slot);
-                    setError(undefined);
-                  }}
+              {presetSlotsByUse(shown).map((group) => (
+                <div
+                  key={group.use}
+                  className={styles['soundGroup']}
+                  role="group"
+                  aria-label={group.use === 'used-in-song' ? 'Used in this song' : 'Not used'}
+                  data-sound-group={group.use}
                 >
-                  <span>{slotText(view.slot)}</span>
-                  <span className={styles['slotName']}>
-                    {view.state.kind === 'occupied' ? view.state.preset.name : 'empty'}
-                  </span>
-                  <span className={styles['slotMeta']}>
-                    {view.state.kind === 'occupied'
-                      ? `${voiceLabel(view.state.preset)}${O.isSome(view.category) ? ` / ${view.category.value}` : ' / custom'}`
-                      : 'silence'}
-                    {view.slot === track.preset ? ' / current' : ''}
-                  </span>
-                </button>
+                  <p className={styles['groupHeading']}>
+                    {group.use === 'used-in-song' ? 'Used in this song' : 'Not used'}
+                  </p>
+                  {group.slots.map((view) => (
+                    <button
+                      key={view.slot}
+                      type="button"
+                      role="radio"
+                      className={view.state.kind === 'empty' ? styles['slotEmpty'] : styles['slot']}
+                      aria-checked={view.slot === slot}
+                      data-track-sound-slot={view.slot}
+                      data-current-sound={view.slot === track.preset ? 'true' : undefined}
+                      onClick={() => {
+                        setSlot(view.slot);
+                        setError(undefined);
+                      }}
+                    >
+                      <span>{slotText(view.slot)}</span>
+                      <span className={styles['slotName']}>
+                        {view.state.kind === 'occupied' ? view.state.preset.name : 'empty'}
+                      </span>
+                      <span className={styles['slotMeta']}>
+                        {view.state.kind === 'occupied'
+                          ? `${voiceLabel(view.state.preset)}${O.isSome(view.category) ? ` / ${view.category.value}` : ' / custom'}`
+                          : 'silence'}
+                        {view.usedBy.length > 0
+                          ? ` / track${view.usedBy.length === 1 ? '' : 's'} ${view.usedBy.map((used) => String(used + 1)).join(', ')}`
+                          : ''}
+                        {view.slot === track.preset ? ' / current' : ''}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               ))}
               {shown.length === 0 ? (
                 <p className={styles['readout']}>No slot matches.</p>
