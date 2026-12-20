@@ -148,9 +148,12 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   thirty-seconds, normal, accent, and ghost painted by drag, the song's
   swing, and hits off the stated grid kept and listed rather than lost.
 - **Sounds** — 256 editable slots where sounds are made, 64 factory
-  presets among them, save-as a named copy, stepped envelopes over the
-  exact 1/60-second frames the project stores, arpeggio and vibrato,
-  and audition through the core's own chip voice alone. It assigns
+  presets among them, a synth panel of modules - oscillator drawn at
+  its duty, stepped envelopes against their axes over the exact
+  1/60-second frames the project stores, arpeggio and vibrato on
+  sliders at the domain's bounds - duplicate and save-as, and a
+  two-octave keyboard, on screen and on the computer keyboard,
+  auditioning the core's own chip voice alone (ADR 0033). It assigns
   nothing: SONG over SECTION over CLIP, and SONG over TRACK over SOUND,
   so a track's sound is chosen on its header in Song — a slot searched
   and auditioned, the sounds in use grouped first with their tracks,

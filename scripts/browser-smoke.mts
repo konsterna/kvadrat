@@ -20,7 +20,10 @@
  * a loop range enabled from past its end bringing the playhead to
  * its start; a track's sound chosen on its header in Song - the sounds the
  * song already plays grouped first, the kit in use marked - and no
- * assignment standing in Sounds (ADR 0031); a drum pattern's kit
+ * assignment standing in Sounds (ADR 0031), the synth panel there
+ * whole - a module powered on, a slider committed once and undone
+ * whole, both keyboards sounding the preset alone, a slot's own
+ * menu (ADR 0033); a drum pattern's kit
  * switched in Clips as a temporary sound alone, the project, its
  * history, and its autosave untouched; and a reload restores
  * the edits from the autosave. No console
@@ -873,6 +876,72 @@ const run = async (): Promise<void> => {
           `document.querySelectorAll('[data-preset-slot]').length > 1`,
       )) === true,
     );
+    // The synth panel (ADR 0033): modules over a keyboard, sliders at
+    // the domain's bounds, the page itself never scrolling.
+    check(
+      'the synth panel stands whole, the page unscrolling',
+      (await read(
+        `document.querySelectorAll('[data-preset-slot]').length === 256 && ` +
+          `document.querySelector('[data-scope]') !== null && ` +
+          `document.querySelector('[data-envelope="volume"]') !== null && ` +
+          `document.querySelectorAll('[data-audition-key]').length === 25 && ` +
+          `document.querySelector('[data-field="vibrato-rate"]')?.type === 'range' && ` +
+          `document.documentElement.scrollHeight <= window.innerHeight`,
+      )) === true,
+    );
+    await press('the arpeggio, on', '[data-action="add-arpeggio"]');
+    await waitFor(
+      'the arpeggio steps',
+      `document.querySelector('[data-arpeggio]')?.dataset.arpeggio === '0,4,7,12'`,
+    );
+    check('a module powers on by its LED toggle', true);
+    await controlZ();
+    await waitFor(
+      'the arpeggio undone',
+      `document.querySelector('[data-arpeggio]')?.dataset.arpeggio === 'none'`,
+    );
+    const vibratoBefore = await read(
+      `document.querySelector('[data-vibrato]')?.dataset.vibrato`,
+    );
+    await read(`document.querySelector('[data-field="vibrato-rate"]').focus(); true`);
+    await keyPress('ArrowRight', 'ArrowRight');
+    await waitFor(
+      'the vibrato rate moved',
+      `document.querySelector('[data-vibrato]')?.dataset.vibrato !== ${JSON.stringify(vibratoBefore)}`,
+    );
+    check('a slider commits once, in its unit', true, String(vibratoBefore));
+    await read(`document.activeElement.blur(); true`);
+    await controlZ();
+    await waitFor(
+      'the slider undone whole',
+      `document.querySelector('[data-vibrato]')?.dataset.vibrato === ${JSON.stringify(vibratoBefore)}`,
+    );
+    await read('window.__kvadratSmokeReset()');
+    await keyPress('w', 'KeyW');
+    await waitFor('the computer keyboard to sound', `window.__kvadratSmoke.peak > 0.01`);
+    check(
+      'the computer keyboard auditions the preset alone',
+      (await read(`document.querySelector('[data-last-note]')?.dataset.lastNote`)) === '62',
+    );
+    await press('an on-screen key', '[data-audition-key="64"]');
+    check(
+      'the on-screen keyboard sounds its key',
+      (await read(`document.querySelector('[data-last-note]')?.dataset.lastNote`)) === '64',
+    );
+    await rightPressPoint(
+      'a preset slot',
+      `(() => { const e = document.querySelector('[data-preset-slot="2"]'); ` +
+        `e.scrollIntoView({ block: 'center', behavior: 'instant' }); ` +
+        `const b = e.getBoundingClientRect(); ` +
+        `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the slot menu',
+      `document.querySelector('[data-context-menu] [data-menu-item="Duplicate"]') !== null`,
+    );
+    check('a slot states its own verbs on a right-click', true);
+    await keyPress('Escape', 'Escape');
+
     await press('the song mode, after Sounds', '[data-action="mode-song"]');
     await waitFor('the arrangement after Sounds', `document.querySelectorAll('[data-track]').length === 8`);
 

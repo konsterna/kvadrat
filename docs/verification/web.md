@@ -1249,3 +1249,55 @@ including right-clicks and held drags in steps, no page error
 
 **Where:** `apps/web/tests/editing-clipboard.test.ts`,
 `apps/web/tests/editing-drag.test.ts`, `scripts/browser-smoke.mts`
+
+## The synth panel
+
+### W34
+
+Sounds as a synth panel (ADR 0033), purely and in the committed smoke
+run. The pure readings, seen failing first (eighteen tests, the panel
+module absent at the red): every slider bound proven inside the domain
+parsers with one step past it refused, so a slider can state nothing
+the model would refuse, and the track fill held at the edges; a pulse
+drawn high for exactly its duty share of two cycles, a triangle through
+its peaks, noise one fixed held-step shape inside the frame; envelope
+axes at the levels, octaves of cents with zero the axis, and the four
+real duty cycles and nothing between them; time ticks sparse whatever
+the frame count (a seeded property over 1 to 128 frames: at most nine
+ticks, every one inside the frames), frames while short and seconds
+while long; values worded in their own units with signs stated; the
+arpeggio surface reading whole semitones, zero in the middle, every
+semitone round-tripping through its pixel height (seeded); the vibrato
+curve flat through the delay and leaving phase zero, its swing the
+depth's share, inside the frame over generated delay, rate, and depth
+(seeded); and the audition keyboard - pitches named with middle C C4,
+two octaves and the C over them, blacks at the boundaries they
+straddle and none where the keyboard has none, keys past the domain's
+pitch range dropped.
+
+The browser paths, in the committed smoke run, 53 checks where 47
+stood, nothing weakened: the panel whole in Sounds - 256 slots, the
+scope, the volume envelope, twenty-five keys, a native range slider,
+the page itself unscrolling; the arpeggio powered on by its LED toggle
+at 0, 4, 7, 12 and taken back by one undo; the vibrato rate moved one
+step by a real arrow key on the focused slider, committed once, and
+undone whole to the values that stood; a computer-keyboard note
+non-silent at the analyser tap with the last note stated, an on-screen
+key pressed by real pointer sounding its own pitch; and a slot's
+right-click standing its menu with Duplicate in it, Escape closing it,
+no page error in the whole run. Limits, plainly: an envelope or
+arpeggio drag, a slider dragged by pointer rather than key, the glide
+across keys, the loop region's dress, a short window's internal
+scroll, and focus order with a screen reader are the pure readings and
+construction, not browser presses here; the audition is a fixed buffer
+with no note-off, measured non-silent and never heard; one demo, one
+window size, one headless Chromium, so Safari, Firefox, touch, a phone
+size, and whether the panel feels like an instrument are unchecked.
+
+**Method:** Unit and seeded property tests over the pure panel module,
+seen failing first; the committed smoke run, grown - headless Chromium
+over the static export, DevTools protocol, real pointer and key events
+including a right-click, an analyser tap, no page error
+
+**Where:** `apps/web/tests/presets-panel.test.ts`,
+`scripts/browser-smoke.mts`
