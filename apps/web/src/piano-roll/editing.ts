@@ -8,7 +8,7 @@ import type {
   Tick,
   Velocity,
 } from '@kvadrat/domain/primitives';
-import { isPitch, isVelocity } from '@kvadrat/domain/primitives';
+import { isPitch } from '@kvadrat/domain/primitives';
 import type { Note } from '@kvadrat/domain/project';
 import { MAX_CLIP_BARS } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
@@ -163,17 +163,6 @@ const wholeDelta = (value: number): number => (Number.isFinite(value) ? Math.rou
 const pitchOfProven = (value: number): Pitch => {
   if (!isPitch(value)) {
     throw new Error(`Proven pitch was not a pitch: ${String(value)}`);
-  }
-  return value;
-};
-
-/**
- * Brands a velocity a clamp here has already proven inside 1 to 127.
- * Reaching the throw is a programmer bug.
- */
-const velocityOfProven = (value: number): Velocity => {
-  if (!isVelocity(value)) {
-    throw new Error(`Proven velocity was not a velocity: ${String(value)}`);
   }
   return value;
 };
@@ -443,37 +432,6 @@ export const setSelectedVelocity = (
   return E.isLeft(checked)
     ? checked
     : E.right(editOf(withSelected(clip, selection, (note) => ({ ...note, velocity })), selection));
-};
-
-/**
- * Shifts the selected velocities by one delta, clamped as one shape
- * between 1 and 127, so a lane drag over a chord keeps the balance the
- * author wrote instead of flattening it against the ceiling.
- */
-export const shiftSelectedVelocity = (
-  clip: NoteClip,
-  selection: NoteSelection,
-  deltaVelocity: number,
-): Either<NoteEditError, NoteEdit> => {
-  const checked = checkedSelection(clip, selection, 'notes');
-  if (E.isLeft(checked)) {
-    return checked;
-  }
-  const notes = selectedNotes(clip, selection);
-  const delta = clamped(
-    wholeDelta(deltaVelocity),
-    1 - Math.min(...notes.map((note) => note.velocity)),
-    127 - Math.max(...notes.map((note) => note.velocity)),
-  );
-  return E.right(
-    editOf(
-      withSelected(clip, selection, (note) => ({
-        ...note,
-        velocity: velocityOfProven(note.velocity + delta),
-      })),
-      selection,
-    ),
-  );
 };
 
 /**

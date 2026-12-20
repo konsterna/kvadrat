@@ -143,6 +143,31 @@ The shape is the explanation. No label, legend, or sentence in the
 interface narrates the distinction; the user guide states it once,
 briefly.
 
+### The loop screen code is removed (addendum, 2026-12-21)
+
+This record kept the loop code whole, and the interface then shipped
+without the screen: the component and its stylesheet stood unmounted
+and unreferenced, compiled and linted but reached by no route. Dead
+screen code is not the reserved asset the decision above argued for.
+The hard, tested part is the scheduler, the grid plan, and the
+engine; a screen written for the five-mode shell would be rewritten
+for whatever compose-versus-perform framing v2 takes anyway, and
+keeping it charges every refactor of the shell, the dialogs, and the
+player a consumer nobody can open.
+
+So the screen component and its stylesheet are deleted. Git history
+preserves them, and ADR 0024 and verification W15 and W16 preserve
+what the screen decided and what its runs showed. Everything else
+this record kept stays: the loop domain and audio code and their
+tests, the pure grid reading, the worklet's loop path, and scenes
+reserved in the project model and in both formats, round-tripping
+unchanged, the demos keeping theirs. The v2 framing is unchanged:
+improvised performance is a separate axis from composition, framed
+as compose versus perform, never appended to the hierarchy tabs as a
+fifth mode, beside user-imported samples. When it returns, its
+screen is written for that framing, over the retained core, with the
+deleted screen in history as a reference rather than a dependency.
+
 ## Consequences
 
 - The row of modes is the composition hierarchy and nothing else:

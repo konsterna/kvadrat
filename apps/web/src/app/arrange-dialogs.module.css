@@ -41,12 +41,6 @@
   gap: 0.3rem;
 }
 
-.segments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-
 .choice,
 .segment,
 .key,
@@ -333,12 +327,6 @@
   font-size: 0.68rem;
   font-weight: 400;
   color: var(--cream-dim);
-}
-
-.barChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
 }
 
 /* One-of-many pickers wear the app-wide selection shape: an inset

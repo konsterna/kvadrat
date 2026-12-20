@@ -6,7 +6,6 @@ import type { GestureGrid } from '../src/arrange/gestures';
 import {
   barAtPixels,
   DEFAULT_EDGE_WIDTH_PIXELS,
-  duplicatePlacementAfterCommand,
   duplicatePlacementCommand,
   loopEntry,
   loopRangeForBars,
@@ -194,12 +193,8 @@ describe('trimming a placement', () => {
 });
 
 describe('duplicating a placement', () => {
-  it('repeats a block where it ends, or where an option drag states', () => {
+  it('repeats a block where an option drag states', () => {
     const placement = placementOf({ start: 1920, offset: 480, length: 2880, track: 2 });
-    expect(duplicatePlacementAfterCommand(placement, idOf('block-2'))).toEqual({
-      kind: 'duplicate-placement', source: placement.id, id: idOf('block-2'),
-      track: 2, start: 4800,
-    });
     expect(
       duplicatePlacementCommand(gridOf('bar'), placement, idOf('block-2'), 96, trackOf(4)),
     ).toEqual({

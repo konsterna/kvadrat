@@ -1,8 +1,6 @@
-import { applyCommand } from '@kvadrat/domain/commands';
-import { parseBarCount, parsePresetSlot } from '@kvadrat/domain/primitives';
+import { parseBarCount } from '@kvadrat/domain/primitives';
 import type { Placement, Project } from '@kvadrat/domain/project';
 import { createEmptyProject, arrangementFromAbsolute, createProject } from '@kvadrat/domain/project';
-import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
@@ -10,10 +8,7 @@ import {
   chipTracks,
   clipLoopPlan,
   clipTickAtSongTick,
-  newNoteClip,
   noteClips,
-  presetOptions,
-  setTrackPresetCommand,
   songTickAtClipTick,
 } from '../src/piano-roll/clips';
 import { durationOf, idOf, tickOf, trackOf, unwrap } from './arrange-fixtures';
@@ -48,108 +43,13 @@ const projectWith = (placements: readonly Placement[]): Project =>
     }),
   );
 
-describe('new chip clips', () => {
-  it('states an empty clip under a fresh identifier and its add command', () => {
-    const project = projectWith([]);
-    const made = unwrap(newNoteClip(project, 'lead', unwrap(parseBarCount(2))));
-    // A clip has no name beside its identifier; the identifier is the name
-    // every screen and file states, numbered until one is free.
-    expect(made.clip).toEqual({ kind: 'note', id: 'lead-1', bars: 2, notes: [] });
-    expect(made.command).toEqual({ kind: 'add-clip', clip: made.clip });
-    expect(E.isRight(applyCommand(project, made.command))).toBe(true);
-    const again = unwrap(
-      newNoteClip(
-        unwrap(applyCommand(project, made.command)),
-        'lead',
-        unwrap(parseBarCount(1)),
-      ),
-    );
-    expect(again.clip.id).toBe('lead-2');
-  });
-
-  it('refuses more bars than a clip holds and a project already full of clips', () => {
-    expect(newNoteClip(projectWith([]), 'lead', unwrap(parseBarCount(33)))).toEqual(
-      E.left({ kind: 'clip-bars-out-of-range', bars: 33, max: 32 }),
-    );
-    const full = unwrap(
-      createProject({
-        ...unwrap(createEmptyProject('Full')),
-        clips: Array.from({ length: 256 }, (_, index) => ({
-          kind: 'note' as const,
-          id: idOf(`c${String(index)}`),
-          bars: unwrap(parseBarCount(1)),
-          notes: [],
-        })),
-      }),
-    );
-    expect(newNoteClip(full, 'lead', unwrap(parseBarCount(1)))).toEqual(
-      E.left({ kind: 'clip-count', count: 256, max: 256 }),
-    );
-  });
+describe('note clips and chip tracks', () => {
 
   it('lists note clips and chip tracks, drums in neither', () => {
     const project = projectWith([]);
     expect(noteClips(project).map((clip) => clip.id)).toEqual(['riff']);
     expect(chipTracks(project)).toHaveLength(7);
     expect(chipTracks(project).map((track) => track.index)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-  });
-});
-
-describe('preset selection', () => {
-  /** A project whose slot 5 holds one triangle preset. */
-  const withPreset = (): Project => {
-    const project = projectWith([]);
-    return unwrap(
-      createProject({
-        ...project,
-        presets: project.presets.map((slot, index) =>
-          index === 5
-            ? {
-                kind: 'occupied' as const,
-                preset: {
-                  name: idOf('soft-lead'),
-                  voice: { kind: 'triangle' as const },
-                  volumeEnvelope: O.none,
-                  pitchEnvelope: O.none,
-                  arpeggio: O.none,
-                  vibrato: O.none,
-                },
-              }
-            : slot,
-        ),
-      }),
-    );
-  };
-
-  it('states all 256 slots for a chip track, its own marked selected', () => {
-    const options = presetOptions(withPreset(), trackOf(0));
-    expect(O.isSome(options)).toBe(true);
-    if (O.isSome(options)) {
-      expect(options.value).toHaveLength(256);
-      // A fresh chip track points at slot 0, empty or not.
-      expect(options.value[0]).toMatchObject({ slot: 0, selection: 'selected' });
-      expect(options.value[5]).toMatchObject({
-        slot: 5,
-        selection: 'available',
-        state: { kind: 'occupied', preset: { name: 'soft-lead' } },
-      });
-      expect(options.value.filter((option) => option.selection === 'selected')).toHaveLength(1);
-    }
-  });
-
-  it('has no preset to state for the drum track, in options or command', () => {
-    const project = withPreset();
-    expect(presetOptions(project, trackOf(7))).toEqual(O.none);
-    expect(setTrackPresetCommand(project, trackOf(7), unwrap(parsePresetSlot(5)))).toEqual(O.none);
-    expect(setTrackPresetCommand(project, trackOf(0), unwrap(parsePresetSlot(5)))).toEqual(
-      O.some({ kind: 'set-track-preset', track: 0, preset: 5 }),
-    );
-    // The preset is the track's, never the clip's: one clip on two tracks
-    // sounds through two presets, which the command shape already says.
-    const applied = setTrackPresetCommand(project, trackOf(0), unwrap(parsePresetSlot(5)));
-    if (O.isSome(applied)) {
-      expect(E.isRight(applyCommand(project, applied.value))).toBe(true);
-    }
   });
 });
 

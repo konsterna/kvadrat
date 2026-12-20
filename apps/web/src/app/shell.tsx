@@ -15,8 +15,7 @@ import styles from './shell.module.css';
 
 /**
  * The application shell's furniture (ADR 0027): a menubar, icon
- * buttons with tooltips, mode tabs, modal dialogs, and the frame a
- * docked editor stands in. Radix supplies the behavior that is hard
+ * buttons with tooltips, mode tabs, and modal dialogs. Radix supplies the behavior that is hard
  * to get right by hand - focus trapping, roving focus, Escape,
  * typeahead, the roles - and no appearance at all, so every surface
  * here is dressed from the same design tokens as the timeline.
@@ -468,40 +467,6 @@ export const ShellDialog = (props: ShellDialogProps) => (
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
-);
-
-/** What a docked frame states: what stands in it, and the way out. */
-type DockedFrameProps = {
-  readonly title: string;
-  readonly detail?: string;
-  readonly closeLabel: string;
-  readonly onClose: () => void;
-  readonly children: ReactNode;
-};
-
-/**
- * The frame an editor stands in: a header naming it and a close
- * button, docked in the work area so the transport above it stays
- * reachable while it is edited. The editor's own toolbar keeps its
- * Arrange button; this header is the shell saying where the hand is.
- *
- * @returns The framed editor.
- */
-export const DockedFrame = (props: DockedFrameProps) => (
-  <section className={styles['docked']} aria-label={props.title}>
-    <div className={styles['dockedHeader']}>
-      <h2 className={styles['dockedTitle']}>{props.title}</h2>
-      {props.detail === undefined ? null : (
-        <span className={styles['dockedDetail']}>{props.detail}</span>
-      )}
-      <span className={styles['dockedClose']}>
-        <IconButton label={props.closeLabel} onPress={props.onClose}>
-          <X size={16} aria-hidden="true" />
-        </IconButton>
-      </span>
-    </div>
-    {props.children}
-  </section>
 );
 
 /** What a menu at a point states: whose verbs, where, and the way out. */

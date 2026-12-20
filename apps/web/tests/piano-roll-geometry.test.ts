@@ -1,6 +1,5 @@
 import { barTicks, beatTicks } from '@kvadrat/domain/music';
 import * as fc from 'fast-check';
-import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
@@ -17,14 +16,12 @@ import {
   DEFAULT_PIANO_ROLL_ZOOM,
   DEFAULT_ROW_HEIGHT_PIXELS,
   emptySelection,
-  nearestPitchAtPixels,
   NOTE_SNAPS,
   noteAtPixels,
   noteDurationForDrag,
   noteRects,
   notesInMarquee,
   noteSnapStepTicks,
-  parseNoteIndex,
   PIANO_ROLL_HIGHEST_PITCH,
   PIANO_ROLL_LOWEST_PITCH,
   PIANO_ROLL_ZOOM_LEVELS,
@@ -48,7 +45,6 @@ import {
   singleNoteSelection,
   snapClipTick,
   snappedDragDeltaTicks,
-  snappedTickAtPixels,
   toggleNoteSelection,
   unionSelections,
   velocityAtPixels,
@@ -76,12 +72,6 @@ const anySnap: fc.Arbitrary<NoteSnap> = fc.constantFrom(...NOTE_SNAPS);
 const layout = pianoRollLayoutAtZoom(DEFAULT_PIANO_ROLL_ZOOM, DEFAULT_ROW_HEIGHT_PIXELS);
 
 describe('note identity and selection', () => {
-  it('parses a note index as a non-negative whole number, or refuses it by name', () => {
-    expect(parseNoteIndex(0)).toEqual(E.right(0));
-    expect(parseNoteIndex(41)).toEqual(E.right(41));
-    expect(parseNoteIndex(-1)).toEqual(E.left({ kind: 'invalid-note-index', value: -1 }));
-    expect(parseNoteIndex(1.5)).toEqual(E.left({ kind: 'invalid-note-index', value: 1.5 }));
-  });
 
   it('normalizes a selection to sorted unique indexes, whatever order stated it', () => {
     expect(selectionOf([noteIndexOf(3), noteIndexOf(1), noteIndexOf(3), noteIndexOf(0)])).toEqual({
@@ -139,9 +129,6 @@ describe('piano roll layout and pitch rows', () => {
     expect(pitchAtPixels(layout, 107 * 14 + 13.9)).toEqual(O.some(12));
     expect(pitchAtPixels(layout, -1)).toEqual(O.none);
     expect(pitchAtPixels(layout, 108 * 14)).toEqual(O.none);
-    // A captured drag leaving the roll stands on the nearest row.
-    expect(nearestPitchAtPixels(layout, -500)).toBe(119);
-    expect(nearestPitchAtPixels(layout, 99_999)).toBe(12);
   });
 
   it('labels pitches with sharps and states which keys are black', () => {
@@ -248,7 +235,6 @@ describe('note snapping', () => {
     expect(clipTickCellStart('beat', FOUR_FOUR, -10)).toBe(0);
     // 96 pixels a quarter: one sixteenth is 24 pixels.
     expect(cellTickAtPixels(layout, 'sixteenth', FOUR_FOUR, 47)).toBe(120);
-    expect(snappedTickAtPixels(layout, 'sixteenth', FOUR_FOUR, 36)).toBe(240);
   });
 
   it(

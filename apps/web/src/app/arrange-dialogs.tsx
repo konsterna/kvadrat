@@ -2,9 +2,8 @@
 
 import type { Command } from '@kvadrat/domain/commands';
 import type { ChordQuality, ChordSlot, PitchClass } from '@kvadrat/domain/music';
-import { barTicks } from '@kvadrat/domain/music';
 import type { Identifier } from '@kvadrat/domain/primitives';
-import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
+import type { Clip, Project, Track } from '@kvadrat/domain/project';
 import { MAX_CLIP_BARS } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
@@ -15,20 +14,15 @@ import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { chordSymbolLabel } from '../arrange/geometry';
-import { duplicatePlacementAfterCommand } from '../arrange/gestures';
 import type { ChordSlotTarget } from '../arrange/pickers';
 import {
   CHORD_QUALITIES,
   chordSlotAt,
   PITCH_CLASS_CHOICES,
-  placementBarMoveCommand,
-  placementLengthBarCommand,
-  sectionEditCommand,
   setChordSlotCommand,
   stepped,
 } from '../arrange/pickers';
 import {
-  addSectionCommand,
   chordBarText,
   clipUse,
   duplicateClipCommand,
@@ -36,13 +30,12 @@ import {
   renameClipCommand,
 } from '../settings/settings';
 import { clearSectionChordsCommand } from '../sections/parts';
-import { freshIdentifier } from '../state/editor-state';
 import styles from './arrange-dialogs.module.css';
 import { SegmentedControl, ShellDialog } from './shell';
 
 /**
- * The arrange dialogs: a section, one chord bar, a clip, a new clip,
- * and a block, picked rather than typed (ADR 0027, addendum). A text
+ * The arrange dialogs: one chord bar, a clip, and a new clip,
+ * picked rather than typed (ADR 0027, addendum). A text
  * field for a chord asked a person to remember a notation and spell
  * it right before the domain would even judge it; a grid of the
  * twelve roots, the domain's qualities, and an optional bass cannot
@@ -202,10 +195,6 @@ export const Stepper = (props: StepperProps) => {
     </div>
   );
 };
-
-/** The bar a section starts at, 1-based, derived from the tiling. */
-const sectionStartBar = (project: Project, sectionIndex: number): number =>
-  project.sections.slice(0, sectionIndex).reduce((total, section) => total + section.bars, 1);
 
 /** A track's name as shown: the stated name, or its identifier. */
 const trackLabel = (track: Track): string =>
@@ -599,193 +588,6 @@ export const ChordDialog = (props: ChordDialogProps) => {
   );
 };
 
-/** What the section dialog is handed: the section, and the routes onward. */
-export type SectionDialogProps = {
-  readonly project: Project;
-  readonly sectionIndex: number;
-  readonly onCommand: DialogCommand;
-  readonly onClose: () => void;
-  readonly onOpenSection: (sectionIndex: number) => void;
-  readonly onOpenChord: (sectionIndex: number, barIndex: number) => void;
-};
-
-/**
- * One section marker: its name (the one text value), its bars
- * stepped, a section inserted before or after it, its deletion, and
- * its chord bars as presses into the picker. Save is one command and
- * one undo step. A section is a reusable part (ADR 0028), so the
- * dialog says plainly that an edit changes every appearance, and a
- * shrink past a placement is the domain's refusal, shown here.
- *
- * @param props - The project, the section, and the routes out.
- * @returns The section dialog.
- */
-export const SectionDialog = (props: SectionDialogProps) => {
-  const { project, sectionIndex } = props;
-  const section = project.sections[sectionIndex];
-  const [name, setName] = useState(section?.name ?? '');
-  const [bars, setBars] = useState<number>(section?.bars ?? 4);
-  const refusal = useRefusal();
-  if (section === undefined) {
-    return null;
-  }
-  const start = sectionStartBar(project, sectionIndex);
-  /** Save: name and bars in one command, back to the arrangement. */
-  const save = (): void => {
-    const done = refusal.judge(
-      outcomeOf(props.onCommand, sectionEditCommand(project, sectionIndex, name, bars)),
-    );
-    if (done === 'accepted') {
-      props.onClose();
-    }
-  };
-  /** A fresh section at a position, opened where it landed. */
-  const insert = (at: number): void => {
-    if (refusal.judge(props.onCommand(addSectionCommand(project, O.some(at)))) === 'accepted') {
-      props.onOpenSection(at);
-    }
-  };
-  return (
-    <ShellDialog
-      title={`Section - ${section.name}`}
-      description={`Edit the section ${section.name}, bars ${String(start)} to ${String(start + section.bars - 1)}.`}
-      standing="open"
-      onStanding={(standing) => {
-        if (standing === 'closed') {
-          props.onClose();
-        }
-      }}
-    >
-      <div className={styles['body']} data-dialog="section">
-        <p className={styles['facts']}>
-          Bars {String(start)}-{String(start + section.bars - 1)} / {String(section.bars)} bars /{' '}
-          {O.isSome(section.chords) ? 'chords stated' : 'no chords stated'}
-        </p>
-        <div className={styles['row']}>
-          <label className={styles['field']}>
-            Name
-            <input
-              className={styles['input']}
-              data-field="section-name"
-              type="text"
-              value={name}
-              onChange={(event) => {
-                setName(event.currentTarget.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  save();
-                }
-              }}
-            />
-          </label>
-          <Stepper
-            label="Bars"
-            action="section-bars"
-            value={bars}
-            min={1}
-            max={64}
-            onValue={setBars}
-          />
-          <SegmentedControl
-            label="Common section lengths"
-            value={String(bars)}
-            options={[2, 4, 8, 16].map((common) => ({
-              value: String(common),
-              label: String(common),
-              mark: ['data-section-bars', String(common)] as const,
-            }))}
-            onValue={(value) => {
-              setBars(Number(value));
-            }}
-          />
-        </div>
-        <p className={styles['note']}>
-          A reusable part: editing it changes every appearance, and inserting or deleting
-          shifts what follows. Shrinking it past a block is refused.
-        </p>
-
-        <div className={styles['group']}>
-          <span className={styles['groupLabel']}>Chords</span>
-          <div className={styles['barChips']}>
-            {Array.from({ length: section.bars }, (_, barIndex) => (
-              <button
-                key={barIndex}
-                type="button"
-                className={styles['segment']}
-                data-section-chord-bar={String(barIndex)}
-                aria-label={`Chord for bar ${String(start + barIndex)}`}
-                onClick={() => {
-                  props.onOpenChord(sectionIndex, barIndex);
-                }}
-              >
-                {String(start + barIndex)}
-                <span className={styles['segmentValue']}>
-                  {O.isSome(section.chords)
-                    ? chordBarText(section.chords.value[barIndex] ?? [])
-                    : '-'}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <Refusal error={refusal.error} />
-        <div className={styles['footer']}>
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="section-insert-before"
-            onClick={() => {
-              insert(sectionIndex);
-            }}
-          >
-            Insert before
-          </button>
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="section-insert-after"
-            onClick={() => {
-              insert(sectionIndex + 1);
-            }}
-          >
-            Insert after
-          </button>
-          <button
-            type="button"
-            className={styles['danger']}
-            data-action="section-delete"
-            onClick={() => {
-              const done = refusal.judge(
-                props.onCommand({ kind: 'remove-section', sectionIndex }),
-              );
-              if (done === 'accepted') {
-                props.onClose();
-              }
-            }}
-          >
-            Delete section
-          </button>
-          <span className={styles['footerEnd']}>
-            <button type="button" className={styles['key']} onClick={props.onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className={styles['primary']}
-              data-action="section-save"
-              onClick={save}
-            >
-              Save section
-            </button>
-          </span>
-        </div>
-      </div>
-    </ShellDialog>
-  );
-};
-
 /** What the clip dialog is handed: the clip, and where its presses lead. */
 export type ClipDialogProps = {
   readonly project: Project;
@@ -1085,201 +887,6 @@ export const NewClipDialog = (props: NewClipDialogProps) => {
               onClick={create}
             >
               Create {what}
-            </button>
-          </span>
-        </div>
-      </div>
-    </ShellDialog>
-  );
-};
-
-/** What the block dialog is handed: the placement, and its editor route. */
-export type BlockDialogProps = {
-  readonly project: Project;
-  readonly placement: Placement;
-  readonly onCommand: DialogCommand;
-  readonly onClose: () => void;
-  readonly onEdit: () => void;
-};
-
-/**
- * One block on the timeline, without a drag: its track, its start
- * and its played length stepped by whole bars, a copy where it ends,
- * and its deletion. Dragging stays the fine gesture - a block may
- * start at any tick, and stepping bars keeps the place inside the
- * bar it already stands at rather than quantizing it. Each press is
- * its own command and the dialog stays, restated from the project,
- * so a refusal is read beside the block that earned it.
- *
- * @param props - The project, the placement, and the routes out.
- * @returns The block dialog.
- */
-export const BlockDialog = (props: BlockDialogProps) => {
-  const { project, placement } = props;
-  const refusal = useRefusal();
-  const clip = project.clips.find((candidate) => candidate.id === placement.clip);
-  const bar = barTicks(project.timeSignature);
-  const startBar = Math.floor(placement.start / bar) + 1;
-  const lengthText =
-    placement.length % bar === 0
-      ? `${String(placement.length / bar)} bar${placement.length === bar ? '' : 's'}`
-      : `${String(placement.length)} ticks`;
-  return (
-    <ShellDialog
-      title={`Block - ${placement.clip}`}
-      description={`Move, resize, duplicate, edit, or delete the ${placement.clip} block at bar ${String(startBar)}.`}
-      standing="open"
-      onStanding={(standing) => {
-        if (standing === 'closed') {
-          props.onClose();
-        }
-      }}
-    >
-      <div className={styles['body']} data-dialog="block">
-        <p className={styles['facts']}>
-          Bar {String(startBar)}
-          {placement.start % bar === 0 ? '' : ` + ${String(placement.start % bar)} ticks`} /{' '}
-          {lengthText}
-          {placement.offset === 0 ? '' : ` / from tick ${String(placement.offset)} of the clip`}
-          {clip === undefined ? '' : ` / clip ${String(clip.bars)} bars`}
-        </p>
-        <div className={styles['row']}>
-          <label className={styles['field']}>
-            Track
-            <select
-              className={styles['select']}
-              data-field="block-track"
-              value={placement.track}
-              onChange={(event) => {
-                const chosen = tracksFor(project, clip?.kind ?? 'note').find(
-                  (candidate) => String(candidate.index) === event.currentTarget.value,
-                );
-                if (chosen !== undefined) {
-                  refusal.judge(
-                    props.onCommand({
-                      kind: 'move-placement',
-                      placement: placement.id,
-                      track: chosen.index,
-                      start: placement.start,
-                    }),
-                  );
-                }
-              }}
-            >
-              {tracksFor(project, clip?.kind ?? 'note').map((candidate) => (
-                <option key={candidate.id} value={candidate.index}>
-                  {trackLabel(candidate)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className={styles['group']}>
-            <span className={styles['groupLabel']}>Start</span>
-            <div className={styles['segments']} role="group" aria-label="Move the block by bars">
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="block-earlier"
-                onClick={() => {
-                  refusal.judge(
-                    outcomeOf(props.onCommand, placementBarMoveCommand(project, placement, -1)),
-                  );
-                }}
-              >
-                -1 bar
-              </button>
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="block-later"
-                onClick={() => {
-                  refusal.judge(
-                    outcomeOf(props.onCommand, placementBarMoveCommand(project, placement, 1)),
-                  );
-                }}
-              >
-                +1 bar
-              </button>
-            </div>
-          </div>
-          <div className={styles['group']}>
-            <span className={styles['groupLabel']}>Length</span>
-            <div className={styles['segments']} role="group" aria-label="Resize the block by bars">
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="block-shorter"
-                onClick={() => {
-                  refusal.judge(
-                    outcomeOf(
-                      props.onCommand,
-                      placementLengthBarCommand(project, placement, -1),
-                    ),
-                  );
-                }}
-              >
-                -1 bar
-              </button>
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="block-longer"
-                onClick={() => {
-                  refusal.judge(
-                    outcomeOf(props.onCommand, placementLengthBarCommand(project, placement, 1)),
-                  );
-                }}
-              >
-                +1 bar
-              </button>
-            </div>
-          </div>
-        </div>
-        <Refusal error={refusal.error} />
-        <div className={styles['footer']}>
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="block-duplicate"
-            onClick={() => {
-              refusal.judge(
-                props.onCommand(
-                  duplicatePlacementAfterCommand(
-                    placement,
-                    freshIdentifier(project, placement.clip),
-                  ),
-                ),
-              );
-            }}
-          >
-            Duplicate after
-          </button>
-          <button
-            type="button"
-            className={styles['danger']}
-            data-action="block-delete"
-            onClick={() => {
-              const done = refusal.judge(
-                props.onCommand({ kind: 'remove-placement', placement: placement.id }),
-              );
-              if (done === 'accepted') {
-                props.onClose();
-              }
-            }}
-          >
-            Delete block
-          </button>
-          <span className={styles['footerEnd']}>
-            <button type="button" className={styles['key']} onClick={props.onClose}>
-              Done
-            </button>
-            <button
-              type="button"
-              className={styles['primary']}
-              data-action="block-edit"
-              onClick={props.onEdit}
-            >
-              {clip?.kind === 'drum' ? 'Edit pattern' : 'Edit notes'}
             </button>
           </span>
         </div>

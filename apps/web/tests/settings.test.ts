@@ -7,29 +7,22 @@ import { createEmptyProject } from '@kvadrat/domain/project';
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
-import type { Option } from 'fp-ts/lib/Option.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
 import {
-  addSectionCommand,
   authorCommand,
   chipRoleOf,
   chordBarText,
-  clearChordsCommand,
   clipUse,
   commentCommand,
   delayDivisionCommand,
-  delayDivisionOf,
   duplicateClipCommand,
   effectsFieldCommand,
   keyCommand,
   mixerFieldCommand,
   removeClipCommand,
   renameClipCommand,
-  renameSectionCommand,
-  resizeSectionCommand,
-  stateChordsCommand,
   tempoCommand,
   timeSignatureCommand,
   titleCommand,
@@ -43,14 +36,6 @@ const unwrap = <L, R>(either: Either<L, R>): R => {
     throw new Error(JSON.stringify(either.left));
   }
   return either.right;
-};
-
-/** Unwraps an option that must hold a value, failing the test by name. */
-const some = <T>(option: Option<T>): T => {
-  if (O.isNone(option)) {
-    throw new Error('expected a value, found none');
-  }
-  return option.value;
 };
 
 /** One identifier, through the parser. */
@@ -83,8 +68,7 @@ const triad = (root: 0 | 5 | 7 | 9): ChordSlot => ({
 
 /** A stated song whose first bar is stated a beat at a time: C . F G. */
 const perBeatSong = (): Project => {
-  const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-  const whole = read(stated, setChordSlotCommand(stated, idOf('section-1'), 0, { kind: 'whole-bar' }, triad(0)));
+  const whole = read(empty(), setChordSlotCommand(empty(), idOf('section-1'), 0, { kind: 'whole-bar' }, triad(0)));
   const third = read(whole, setChordSlotCommand(whole, idOf('section-1'), 0, { kind: 'beat', beat: 2 }, triad(5)));
   return read(third, setChordSlotCommand(third, idOf('section-1'), 0, { kind: 'beat', beat: 3 }, triad(7)));
 };
@@ -146,68 +130,7 @@ describe('song fields', () => {
   });
 });
 
-describe('sections and chords', () => {
-  it('adds a four-bar section at the end or after a section, named afresh', () => {
-    const appended = applied(empty(), addSectionCommand(empty(), O.none));
-    expect(appended.sections.map((section) => section.name)).toEqual(['Section 1', 'Section 2']);
-    expect(appended.sections[1]?.bars).toBe(4);
-    expect(appended.sections[1]?.chords).toEqual(O.none);
-    const inserted = applied(appended, addSectionCommand(appended, O.some(1)));
-    expect(inserted.sections.map((section) => section.name)).toEqual([
-      'Section 1',
-      'Section 3',
-      'Section 2',
-    ]);
-    // A name a person wrote is never reused for a fresh section.
-    const named = applied(empty(), some(renameSectionCommand(empty(), 0, 'Section 2')));
-    expect(
-      applied(named, addSectionCommand(named, O.none)).sections.map((section) => section.name),
-    ).toEqual(['Section 2', 'Section 1']);
-  });
-
-  it('renames a section, absent where the index names none', () => {
-    expect(applied(empty(), some(renameSectionCommand(empty(), 0, 'Chorus'))).sections[0]?.name)
-      .toBe('Chorus');
-    expect(O.isNone(renameSectionCommand(empty(), 4, 'Chorus'))).toBe(true);
-  });
-
-  it('resizes a section, the stated chords truncated or carried, never invented', () => {
-    const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-    const written = read(stated, setChordSlotCommand(stated, idOf('section-1'), 0, { kind: 'whole-bar' }, triad(9)));
-    const longer = read(written, resizeSectionCommand(written, 0, '6'));
-    expect(longer.sections[0]?.bars).toBe(6);
-    // The two bars the song gained continue the state before them.
-    const chords = longer.sections[0]?.chords ?? O.none;
-    expect(O.isSome(chords) ? chords.value.map((bar) => chordBarText(bar)) : []).toEqual([
-      'Am',
-      'N.C.',
-      'N.C.',
-      'N.C.',
-      '.',
-      '.',
-    ]);
-    const shorter = read(longer, resizeSectionCommand(longer, 0, '2'));
-    expect(shorter.sections[0]?.bars).toBe(2);
-    expect(E.isLeft(resizeSectionCommand(empty(), 0, '0'))).toBe(true);
-    expect(E.isLeft(resizeSectionCommand(empty(), 0, '65'))).toBe(true);
-    expect(E.isLeft(resizeSectionCommand(empty(), 9, '4'))).toBe(true);
-  });
-
-  it('states and clears a section progression whole', () => {
-    const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-    const chords = stated.sections[0]?.chords ?? O.none;
-    expect(O.isSome(chords) ? chords.value.map((bar) => chordBarText(bar)) : []).toEqual([
-      'N.C.',
-      'N.C.',
-      'N.C.',
-      'N.C.',
-    ]);
-    expect(applied(stated, some(clearChordsCommand(stated, 0))).sections[0]?.chords).toEqual(
-      O.none,
-    );
-    expect(O.isNone(stateChordsCommand(empty(), 3))).toBe(true);
-    expect(O.isNone(clearChordsCommand(empty(), 3))).toBe(true);
-  });
+describe('chord labels', () => {
 
   it('labels a bar stated a beat at a time, the picker owning the edit', () => {
     const chords = perBeatSong().sections[0]?.chords ?? O.none;
@@ -261,8 +184,6 @@ describe('mixer and effects', () => {
     expect(applied(project, delayDivisionCommand(project, '8t')).effects.delay.division).toBe(
       '8t',
     );
-    expect(delayDivisionOf('8n.')).toEqual(O.some('8n.'));
-    expect(O.isNone(delayDivisionOf('4n.'))).toBe(true);
   });
 });
 

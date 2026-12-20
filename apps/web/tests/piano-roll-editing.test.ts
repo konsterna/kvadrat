@@ -19,7 +19,6 @@ import {
   resizeSelectedNotes,
   selectedNotesBounds,
   setSelectedVelocity,
-  shiftSelectedVelocity,
 } from '../src/piano-roll/editing';
 import { noteSnapStepTicks } from '../src/piano-roll/geometry';
 import { ALL_METERS, durationOf, FOUR_FOUR, tickOf, unwrap } from './arrange-fixtures';
@@ -259,14 +258,9 @@ describe('deleting, velocity, duplicating, and quantizing', () => {
     expect(edit.selection).toEqual({ indices: [] });
   });
 
-  it('sets velocity outright and shifts it as one shape between 1 and 127', () => {
+  it('sets velocity outright', () => {
     const set = unwrap(setSelectedVelocity(riff, selectionOfNumbers([0, 2]), velocityOf(90)));
     expect(set.clip.notes.map((note) => note.velocity)).toEqual([90, 80, 90]);
-    const shifted = unwrap(shiftSelectedVelocity(riff, selectionOfNumbers([0, 2]), 99));
-    // Note 2 at 120 can rise 7; the difference between the two stands.
-    expect(shifted.clip.notes.map((note) => note.velocity)).toEqual([107, 80, 127]);
-    const quiet = unwrap(shiftSelectedVelocity(riff, selectionOfNumbers([0, 2]), -999));
-    expect(quiet.clip.notes.map((note) => note.velocity)).toEqual([1, 80, 21]);
   });
 
   it('duplicates by an exact delta, copies appended and selected', () => {

@@ -3,7 +3,7 @@ import { parseBarCount, parsePitch, parseVelocity } from '@kvadrat/domain/primit
 import type { Note } from '@kvadrat/domain/project';
 
 import type { NoteClip, NoteIndex, NoteSelection } from '../src/piano-roll/geometry';
-import { parseNoteIndex, selectionOf } from '../src/piano-roll/geometry';
+import { noteIndexOfProven, selectionOf } from '../src/piano-roll/geometry';
 import { durationOf, idOf, tickOf, unwrap } from './arrange-fixtures';
 
 /**
@@ -19,8 +19,8 @@ export const pitchOf = (value: number): Pitch => unwrap(parsePitch(value));
 /** One velocity, through the parser. */
 export const velocityOf = (value: number): Velocity => unwrap(parseVelocity(value));
 
-/** One note index, through the parser. */
-export const noteIndexOf = (value: number): NoteIndex => unwrap(parseNoteIndex(value));
+/** One note index a test states as proven. */
+export const noteIndexOf = (value: number): NoteIndex => noteIndexOfProven(value);
 
 /** A selection from plain indexes, normalized as production states it. */
 export const selectionOfNumbers = (indexes: readonly number[]): NoteSelection =>

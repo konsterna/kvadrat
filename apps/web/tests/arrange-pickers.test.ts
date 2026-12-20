@@ -10,20 +10,15 @@ import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
 import {
-  barLocationAt,
   CHORD_QUALITIES,
   chordSlotAt,
   expandedChordBar,
-  freePlacementOnTrack,
   newClipFromDialog,
   PITCH_CLASS_CHOICES,
-  placementBarMoveCommand,
-  placementLengthBarCommand,
-  sectionEditCommand,
   setChordSlotCommand,
   stepped,
 } from '../src/arrange/pickers';
-import { idOf, laneProject, pitchClassOf, placementOf, trackOf, unwrap } from './arrange-fixtures';
+import { idOf, laneProject, pitchClassOf, unwrap } from './arrange-fixtures';
 
 /** Applies a command a picker stated, failing loudly where it refuses. */
 const applied = (project: Project, command: Either<string, Command>): Project =>
@@ -70,24 +65,6 @@ describe('the choices a chord picker offers', () => {
       'major', 'm', 'maj7', 'm7', '7', 'm7b5', 'dim', 'dim7', 'aug', 'sus2', 'sus4', '6', 'm6',
       '9', 'm9', 'maj9', 'add9', '5', 'mMaj7',
     ]);
-  });
-});
-
-describe('finding the bar a lane press names', () => {
-  it('reads an absolute bar into its section and its place in it', () => {
-    const project = laneProject();
-    expect(barLocationAt(project, 1)).toEqual(
-      O.some({ sectionIndex: 0, barIndex: 0, bar: 1, sectionName: 'Intro' }),
-    );
-    expect(barLocationAt(project, 5)).toEqual(
-      O.some({ sectionIndex: 1, barIndex: 0, bar: 5, sectionName: 'Outro' }),
-    );
-    expect(barLocationAt(project, 6)).toEqual(
-      O.some({ sectionIndex: 1, barIndex: 1, bar: 6, sectionName: 'Outro' }),
-    );
-    expect(barLocationAt(project, 0)).toEqual(O.none);
-    expect(barLocationAt(project, 7)).toEqual(O.none);
-    expect(barLocationAt(project, 2.5)).toEqual(O.none);
   });
 });
 
@@ -212,70 +189,5 @@ describe('a new clip from a dialog', () => {
     );
     expect(E.isLeft(newClipFromDialog(empty(), { kind: 'note', name: '', bars: 33 }))).toBe(true);
     expect(E.isLeft(newClipFromDialog(empty(), { kind: 'note', name: '', bars: 0 }))).toBe(true);
-  });
-
-  it('finds the first free bar-aligned gap on the track picked, and only there', () => {
-    const clip = noteClip('riff');
-    const held = unwrap(applyCommand(empty(), { kind: 'add-clip', clip }));
-    const placed = unwrap(
-      applyCommand(held, {
-        kind: 'place-clip',
-        placement: { ...placementOf({ start: 0, offset: 0, length: 3840, track: 1 }), clip: clip.id },
-      }),
-    );
-    const other = noteClip('hook');
-    const found = freePlacementOnTrack(placed, other, trackOf(1), unwrap(parseIdentifier('hook-1')));
-    expect(O.isSome(found) ? found.value.start : -1).toBe(3840);
-    expect(O.isSome(found) ? found.value.track : -1).toBe(1);
-    // The empty first track is not offered: the dialog named track two.
-    const first = freePlacementOnTrack(placed, other, trackOf(0), unwrap(parseIdentifier('hook-1')));
-    expect(O.isSome(first) ? first.value.start : -1).toBe(0);
-    const wide: Clip = { ...other, bars: unwrap(parseBarCount(4)) };
-    expect(freePlacementOnTrack(placed, wide, trackOf(1), unwrap(parseIdentifier('hook-1')))).toEqual(O.none);
-  });
-});
-
-describe('a block moved or resized by bars', () => {
-  it('keeps the place inside the bar a block already stands at', () => {
-    const placement = placementOf({ start: 1920 + 480, offset: 0, length: 1920 });
-    expect(placementBarMoveCommand(empty(), placement, 1)).toEqual(
-      E.right({
-        kind: 'move-placement',
-        placement: placement.id,
-        track: placement.track,
-        start: 1920 * 2 + 480,
-      }),
-    );
-    expect(E.isLeft(placementBarMoveCommand(empty(), placement, -2))).toBe(true);
-  });
-
-  it('grows and shrinks the played length by whole bars, refusing none left', () => {
-    const placement = placementOf({ start: 0, offset: 0, length: 1920 });
-    expect(placementLengthBarCommand(empty(), placement, 1)).toEqual(
-      E.right({
-        kind: 'set-placement-span',
-        placement: placement.id,
-        start: 0,
-        offset: 0,
-        length: 3840,
-      }),
-    );
-    expect(E.isLeft(placementLengthBarCommand(empty(), placement, -1))).toBe(true);
-  });
-});
-
-describe('a section edited whole', () => {
-  it('states name and bars in one command, chords following the bars', () => {
-    const next = applied(laneProject(), sectionEditCommand(laneProject(), 0, 'Verse', 6));
-    expect(next.sections[0]?.name).toBe('Verse');
-    expect(next.sections[0]?.bars).toBe(6);
-    const chords = next.sections[0]?.chords ?? O.none;
-    expect(O.isSome(chords) ? chords.value.length : 0).toBe(6);
-    expect(O.isSome(chords) ? chords.value[5] : []).toEqual([{ kind: 'continuation' }]);
-  });
-
-  it('refuses bars no section holds and a section that is not there', () => {
-    expect(E.isLeft(sectionEditCommand(laneProject(), 0, 'Verse', 65))).toBe(true);
-    expect(E.isLeft(sectionEditCommand(laneProject(), 9, 'Verse', 4))).toBe(true);
   });
 });

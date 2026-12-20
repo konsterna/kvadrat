@@ -3,8 +3,6 @@ import { barTicks, beatTicks } from '@kvadrat/domain/music';
 import type { DurationTicks, Pitch, Tick, Velocity } from '@kvadrat/domain/primitives';
 import { isPitch, isVelocity, PPQ } from '@kvadrat/domain/primitives';
 import type { Clip, Note } from '@kvadrat/domain/project';
-import * as E from 'fp-ts/lib/Either.js';
-import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
@@ -70,19 +68,9 @@ declare const noteIndexBrand: unique symbol;
  */
 export type NoteIndex = number & { readonly [noteIndexBrand]: 'NoteIndex' };
 
-/** Why a number is not a note index, carrying the number as written. */
-export type NoteIndexError = { readonly kind: 'invalid-note-index'; readonly value: number };
-
 /** Type predicate carrying the {@link NoteIndex} brand without an assertion. */
 const isNoteIndex = (value: number): value is NoteIndex =>
   Number.isSafeInteger(value) && value >= 0;
-
-/**
- * Parses untrusted input into a {@link NoteIndex}. A fractional index
- * is refused, never rounded into a note nobody named.
- */
-export const parseNoteIndex = (value: number): Either<NoteIndexError, NoteIndex> =>
-  isNoteIndex(value) ? E.right(value) : E.left({ kind: 'invalid-note-index', value });
 
 /**
  * Brands an index a list position has already proven - a position in
@@ -285,18 +273,6 @@ export const pitchAtPixels = (layout: PianoRollLayout, pixels: number): Option<P
 };
 
 /**
- * The nearest pitch to a pixel, clamped to the domain range. A drag
- * with a captured pointer leaves the roll all the time, and the note
- * should stand on the nearest row rather than vanish; a click that
- * must land on a row reads {@link pitchAtPixels} instead.
- */
-export const nearestPitchAtPixels = (layout: PianoRollLayout, pixels: number): Pitch =>
-  pitchOfProven(
-    PIANO_ROLL_HIGHEST_PITCH -
-      clamped(Math.floor(finiteOrZero(pixels) / layout.rowHeightPixels), 0, PITCH_ROW_COUNT - 1),
-  );
-
-/**
  * The scroll top that centers a pitch's row in a viewport of the stated
  * height, held to the roll: how a clip opens on middle C, or on its own
  * notes, without the component restating the clamp. A viewport taller
@@ -452,14 +428,6 @@ export const clipTickCellStart = (
   const step = noteSnapStepTicks(snap, signature);
   return tickOfProven(Math.floor((finiteOrZero(ticks) + TICK_EPSILON) / step) * step);
 };
-
-/** The snapped tick a pixel states, nearest line. */
-export const snappedTickAtPixels = (
-  layout: PianoRollLayout,
-  snap: NoteSnap,
-  signature: TimeSignature,
-  pixels: number,
-): Tick => snapClipTick(snap, signature, pixelsToClipTicks(layout, pixels));
 
 /** The grid cell start a pixel stands in, what a click adding a note states. */
 export const cellTickAtPixels = (
