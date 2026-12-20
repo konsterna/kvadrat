@@ -14,7 +14,7 @@ CLI shipping them), the WAV decoder (A8), and the acoustic kit's
 names, contract, and pure assembly from supplied bytes (A9), and the
 block engine a worklet will drive (ADR 0016): the compiled plan, the
 pure transport, sample-exact blocks, and replacement while playing
-(A10 to A13), and the AudioWorklet shell around it (ADR 0017, A14).
+(A10 to A13), and the AudioWorklet shell around it (ADR 0017, A14 and A15).
 Randomized checks use seed
 `20261220`. What none of this establishes, stated first: that playback
 in a browser has no dropouts, that the tunings and the middle chip
@@ -290,6 +290,25 @@ bundle compiles
 **Where:** `apps/web/tests/worklet-core.test.ts`; the browser check is
 stated here and is not yet a committed Playwright test, which is owed
 before it is claimed as a gate
+
+### A15
+
+A page that cannot carry a worklet is refused by name before any
+audio API is touched, never by a platform property error. A file
+page and an insecure origin (plain HTTP anywhere but `localhost`,
+the `http://[::]:8000` a local server prints included) name the
+remedy - HTTPS, or `http://localhost` - whatever the browser
+carries, and a secure page distinguishes no Web Audio from Web
+Audio without a worklet. The shell observes protocol, origin,
+secure context, and the worklet on the context's prototype without
+constructing a context. Limits: the judgment and its words are
+tested in Node over observed facts; no browser check has yet stood
+on an insecure origin to watch the message appear, and a file page
+may refuse earlier, at fetching the song, in the fetch's words
+
+**Method:** Examples
+
+**Where:** `apps/web/tests/audio-support.test.ts`
 
 Performance, measured rather than claimed: on the development VM a
 deliberately dense 130-second render (1533 chip notes three voices

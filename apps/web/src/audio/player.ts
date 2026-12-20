@@ -20,6 +20,8 @@ import { renderSongErrors } from '@kvadrat/project-format/song-errors';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 
+import type { AudioEnvironment } from './audio-support';
+import { checkAudioSupport, renderAudioSupportError } from './audio-support';
 import { formatPosition } from './display';
 
 /**
@@ -76,6 +78,25 @@ const PROCESSOR_NAME = 'kvadrat-engine';
  * alike. The build places these files; see `scripts/prepare-web.mts`.
  */
 const assetUrl = (path: string): string => new URL(path, document.baseURI).href;
+
+/**
+ * This page as playback finds it, observed without constructing
+ * anything: a worklet is stated on the context's prototype and its
+ * node beside it, or neither stands and the support check names
+ * why. An insecure context carries the first shape without the
+ * second, which is the defect this observation exists for.
+ */
+const observedEnvironment = (): AudioEnvironment => ({
+  protocol: window.location.protocol,
+  origin: window.location.origin,
+  contextSecurity: window.isSecureContext ? 'secure' : 'insecure',
+  webAudio:
+    typeof AudioContext === 'undefined'
+      ? 'absent'
+      : 'audioWorklet' in AudioContext.prototype && typeof AudioWorkletNode !== 'undefined'
+        ? 'with-worklet'
+        : 'without-worklet',
+});
 
 /** One file fetched whole, or the refusal naming it and its status. */
 const fetchBytes = async (path: string): Promise<E.Either<string, Uint8Array>> => {
@@ -163,6 +184,10 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
     if (node !== undefined && context !== undefined) {
       await context.resume();
       return E.right('ready');
+    }
+    const support = checkAudioSupport(observedEnvironment());
+    if (E.isLeft(support)) {
+      return E.left(renderAudioSupportError(support.left));
     }
     const made = new AudioContext({ latencyHint: 'interactive' });
     context = made;

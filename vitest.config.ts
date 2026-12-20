@@ -30,6 +30,7 @@ export default defineConfig({
         'scripts/english-guard.mts',
         'apps/web/src/audio/worklet-core.ts',
         'apps/web/src/audio/display.ts',
+        'apps/web/src/audio/audio-support.ts',
       ],
       exclude: ['packages/*/src/**/*.test.ts', 'packages/cli/src/main.ts'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
