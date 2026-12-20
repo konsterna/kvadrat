@@ -154,3 +154,26 @@ export const renderMidiStatus = (status: MidiStatus): string => {
         : `MIDI is ready: ${String(status.devices.length)} input${status.devices.length === 1 ? '' : 's'}.`;
   }
 };
+
+/**
+ * One value a MIDI handler may read and restate synchronously.
+ * Messages arrive faster than a screen re-renders - a chord's
+ * presses and releases can all land before the next render - so a
+ * handler reading rendered state loses notes. The cell lives in
+ * this marked shell; the value inside stays immutable data.
+ */
+export type MidiCell<T> = {
+  readonly read: () => T;
+  readonly write: (next: T) => void;
+};
+
+/** A cell standing at its first value. */
+export const midiCell = <T>(first: T): MidiCell<T> => {
+  let standing = first;
+  return {
+    read: () => standing,
+    write: (next) => {
+      standing = next;
+    },
+  };
+};

@@ -114,6 +114,7 @@ import {
   tieStepNotes,
 } from '../midi/split-step';
 import type { MidiInput } from '../midi/web-midi';
+import { midiCell } from '../midi/web-midi';
 import { pitchLabel as keyPitchLabel } from '../presets/panel';
 import type { AppSettings } from '../settings/app-settings';
 import { splitsOf } from '../settings/app-settings';
@@ -280,6 +281,26 @@ export const PianoRoll = (props: PianoRollProps) => {
     initialStepInput(noteSnapStepTicks('sixteenth', signature), DEFAULT_VELOCITY),
   );
   const [midiStep, setMidiStep] = useState<MidiStepState>(initialMidiStep);
+  // MIDI messages arrive faster than React re-renders: a chord's
+  // presses and releases can all land before the next render, so a
+  // subscription reading rendered state loses notes. These refs are
+  // updated synchronously by the handler and are what it reads; the
+  // state beside them is for the screen.
+  const [midiStepCell] = useState(() => midiCell(midiStep));
+  const [stepCell] = useState(() => midiCell(step));
+  const [clipCell] = useState(() => midiCell(clip));
+  clipCell.write(clip);
+  stepCell.write(step);
+  /** States the MIDI step machine whole: the ref the handler reads, and the screen. */
+  const stateMidiStep = (next: MidiStepState): void => {
+    midiStepCell.write(next);
+    setMidiStep(next);
+  };
+  /** States the step cursor whole: the ref the MIDI handler reads, and the screen. */
+  const stateStep = (next: StepInputState): void => {
+    stepCell.write(next);
+    setStep(next);
+  };
   useHeldNoteGuard(player);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -468,6 +489,8 @@ export const PianoRoll = (props: PianoRollProps) => {
    * computer keyboard, so the two hands write one line.
    */
   const applyMidiEffect = (effect: MidiStepEffect): void => {
+    const step = stepCell.read();
+    const clip = clipCell.read();
     switch (effect.kind) {
       case 'none':
         return;
@@ -476,20 +499,21 @@ export const PianoRoll = (props: PianoRollProps) => {
         if (E.isLeft(written)) {
           props.onNotice({ kind: 'error', message: renderNoteEditError(written.left) });
         } else if (commitEdit(written.right.edit) === 'accepted') {
-          setStep({ ...step, cursorTick: written.right.cursorTick, duration: effect.duration });
+          clipCell.write(written.right.edit.clip);
+          stateStep({ ...step, cursorTick: written.right.cursorTick, duration: effect.duration });
         }
         return;
       }
       case 'rest':
-        setStep({ ...step, cursorTick: advancedCursor(signature, clip, step.cursorTick, effect.duration) });
+        stateStep({ ...step, cursorTick: advancedCursor(signature, clip, step.cursorTick, effect.duration) });
         return;
       case 'back':
-        setStep({ ...step, cursorTick: tickOfProven(Math.max(0, step.cursorTick - effect.duration)) });
+        stateStep({ ...step, cursorTick: tickOfProven(Math.max(0, step.cursorTick - effect.duration)) });
         return;
       case 'erase': {
         const taken = stepInputDeleteBefore(clip, { ...step, duration: effect.duration });
         if (O.isNone(taken.edit) || commitEdit(taken.edit.value) === 'accepted') {
-          setStep(taken.state);
+          stateStep(taken.state);
         }
         return;
       }
@@ -498,7 +522,7 @@ export const PianoRoll = (props: PianoRollProps) => {
         if (O.isNone(tied)) {
           props.onNotice({ kind: 'error', message: 'No note ends at the step cursor to tie.' });
         } else if (commitEdit(tied.value.edit) === 'accepted') {
-          setStep({ ...step, cursorTick: tied.value.cursorTick });
+          stateStep({ ...step, cursorTick: tied.value.cursorTick });
         }
         return;
       }
@@ -515,7 +539,7 @@ export const PianoRoll = (props: PianoRollProps) => {
       if (message.kind === 'control-change') {
         if (message.controller === 120 || message.controller === 123) {
           player.allNotesOff();
-          setMidiStep({ ...midiStep, held: [], gathered: [] });
+          stateMidiStep({ ...midiStepCell.read(), held: [], gathered: [] });
         }
         return;
       }
@@ -533,21 +557,21 @@ export const PianoRoll = (props: PianoRollProps) => {
       }
       if (message.kind === 'note-on') {
         const reading = applyMidiStepNoteOn(
-          midiStep,
+          midiStepCell.read(),
           props.settings.layout,
           splits,
           message.note,
           message.velocity,
         );
-        setMidiStep(reading.state);
+        stateMidiStep(reading.state);
         if (O.isSome(reading.audition)) {
           press(name, reading.audition.value.pitch, reading.audition.value.velocity);
         }
         applyMidiEffect(reading.effect);
       } else {
         releaseHeld(player, name);
-        const reading = applyMidiStepNoteOff(midiStep, props.settings.layout, splits, message.note);
-        setMidiStep(reading.state);
+        const reading = applyMidiStepNoteOff(midiStepCell.read(), props.settings.layout, splits, message.note);
+        stateMidiStep(reading.state);
         applyMidiEffect(reading.effect);
       }
     });
@@ -1279,15 +1303,15 @@ export const PianoRoll = (props: PianoRollProps) => {
             value={midiStep.value}
             options={NOTE_VALUES.map((value) => ({ value, label: labelOfNoteValue(value) }))}
             onValue={(value) => {
-              setMidiStep({ ...midiStep, value, modifier: 'plain' });
+              stateMidiStep({ ...midiStepCell.read(), value, modifier: 'plain' });
             }}
           />
           <ToggleButton
             action="midi-dot"
             pressed={midiStep.modifier === 'dotted' ? 'pressed' : 'unpressed'}
             onPress={() => {
-              setMidiStep({
-                ...midiStep,
+              stateMidiStep({
+                ...midiStepCell.read(),
                 modifier: midiStep.modifier === 'dotted' ? 'plain' : 'dotted',
               });
             }}
@@ -1298,8 +1322,8 @@ export const PianoRoll = (props: PianoRollProps) => {
             action="midi-triplet"
             pressed={midiStep.modifier === 'triplet' ? 'pressed' : 'unpressed'}
             onPress={() => {
-              setMidiStep({
-                ...midiStep,
+              stateMidiStep({
+                ...midiStepCell.read(),
                 modifier: midiStep.modifier === 'triplet' ? 'plain' : 'triplet',
               });
             }}
