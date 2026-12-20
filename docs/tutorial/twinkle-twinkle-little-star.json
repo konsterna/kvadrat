@@ -1,0 +1,261 @@
+{
+    "clips": {
+        "arp-a": {
+            "bars": 2,
+            "notes": "C4 16n E4 G4 C5 G4 E4 G4 C5 C4 E4 G4 C5 G4 E4 G4 C5 | F3 16n A3 C4 F4 C4 A3 C4 F4 C4 E4 G4 C5 G4 E4 G4 C5"
+        },
+        "arp-b": {
+            "bars": 2,
+            "notes": "F3 16n A3 C4 F4 C4 A3 C4 F4 C4 E4 G4 C5 G4 E4 G4 C5 | G3 16n B3 D4 G4 D4 B3 D4 G4 C4 E4 G4 C5 G4 E4 G4 C5"
+        },
+        "arp-c": {
+            "bars": 2,
+            "notes": "C4 16n E4 G4 C5 G4 E4 G4 C5 F3 A3 C4 F4 C4 A3 C4 F4 | C4 16n E4 G4 C5 G4 E4 G4 C5 G3 B3 D4 G4 D4 B3 D4 G4"
+        },
+        "bass-a": {
+            "bars": 2,
+            "notes": "C2 8n C3 C2 G2 C2 C3 C2 G2 | F2 8n F3 F2 C3 C2 C3 C2 G2"
+        },
+        "bass-b": {
+            "bars": 2,
+            "notes": "F2 8n F3 F2 C3 C2 C3 C2 G2 | G2 8n G3 G2 D3 C2 C3 C2 G2"
+        },
+        "bass-c": {
+            "bars": 2,
+            "notes": "C2 8n C3 C2 G2 F2 F3 F2 C3 | C2 8n C3 C2 G2 G2 G3 G2 D3"
+        },
+        "drums-crash": {
+            "bars": 1,
+            "steps": {
+                "clap": "....o.......o...",
+                "crash": "x...............",
+                "hat": "o.x.o.x.o.x.o...",
+                "kick": "x.......x.x.....",
+                "open-hat": "..............x.",
+                "shaker": ".o.o.o.o.o.o.o.o",
+                "snare": "....x.......x..."
+            }
+        },
+        "drums-fill": {
+            "bars": 1,
+            "steps": {
+                "clap": "....o...........",
+                "hat": "o.x.o.x.o.x.....",
+                "kick": "x.......x.......",
+                "snare": "....x...........",
+                "tom-high": "............x.x.",
+                "tom-low": "...............x",
+                "tom-mid": ".............x.."
+            }
+        },
+        "drums-main": {
+            "bars": 1,
+            "steps": {
+                "clap": "....o.......o...",
+                "hat": "o.x.o.x.o.x.o...",
+                "kick": "x.......x.x.....",
+                "open-hat": "..............x.",
+                "shaker": ".o.o.o.o.o.o.o.o",
+                "snare": "....x.......x..."
+            }
+        },
+        "melody-a": {
+            "bars": 2,
+            "notes": "C5 4n C5 G5 G5 | A5 4n A5 G5 2n"
+        },
+        "melody-b": {
+            "bars": 2,
+            "notes": "F5 4n F5 E5 E5 | D5 4n D5 C5 2n"
+        },
+        "melody-c": {
+            "bars": 2,
+            "notes": "G5 4n G5 F5 F5 | E5 4n E5 D5 2n"
+        },
+        "stars-a": {
+            "bars": 2,
+            "notes": ". 4n. E6 8n . 4n. E6 8n | . 4n. A5 8n . 4n. E6 8n"
+        },
+        "stars-b": {
+            "bars": 2,
+            "notes": ". 4n. A5 8n . 4n. E6 8n | . 4n. B5 8n . 4n. E6 8n"
+        },
+        "stars-c": {
+            "bars": 2,
+            "notes": ". 4n. E6 8n . 4n. A5 8n | . 4n. E6 8n . 4n. B5 8n"
+        }
+    },
+    "comment": "The Kvadrat tutorial song. Traditional public-domain melody, three two-bar parts sequenced without copies.",
+    "drumKit": "acoustic",
+    "effects": {
+        "delay": {
+            "division": "8n.",
+            "feedback": 30,
+            "level": 38
+        },
+        "reverb": {
+            "level": 42,
+            "size": 55
+        }
+    },
+    "format": "kvadrat",
+    "key": "C major",
+    "presets": {
+        "star-flute": {
+            "vibrato": {
+                "delayFrames": 30,
+                "depthCents": 18,
+                "rateHz": 4.5
+            },
+            "volumeEnvelope": {
+                "values": [
+                    0,
+                    3,
+                    6,
+                    9,
+                    11,
+                    12,
+                    12,
+                    11,
+                    11,
+                    10
+                ]
+            },
+            "waveform": "triangle"
+        }
+    },
+    "sections": [
+        {
+            "bars": 2,
+            "chords": [
+                "C",
+                "F . C ."
+            ],
+            "clips": {
+                "arp": "arp-a",
+                "bass": "bass-a",
+                "drums": "drums-main",
+                "lead": "melody-a",
+                "stars": "stars-a"
+            },
+            "name": "a"
+        },
+        {
+            "bars": 2,
+            "chords": [
+                "F . C .",
+                "G . C ."
+            ],
+            "clips": {
+                "arp": "arp-b",
+                "bass": "bass-b",
+                "drums": "drums-main",
+                "lead": "melody-b",
+                "stars": "stars-b"
+            },
+            "name": "b"
+        },
+        {
+            "bars": 2,
+            "chords": [
+                "C . F .",
+                "C . G ."
+            ],
+            "clips": {
+                "arp": "arp-c",
+                "bass": "bass-c",
+                "drums": "drums-main",
+                "lead": "melody-c",
+                "stars": "stars-c"
+            },
+            "name": "c"
+        }
+    ],
+    "sequence": [
+        "a",
+        "b",
+        "c",
+        {
+            "name": "c-fill",
+            "overrides": [
+                {
+                    "bar": 2,
+                    "clip": "drums-fill",
+                    "track": "drums"
+                }
+            ],
+            "section": "c"
+        },
+        {
+            "name": "return",
+            "overrides": [
+                {
+                    "bar": 1,
+                    "clip": "drums-crash",
+                    "track": "drums"
+                }
+            ],
+            "section": "a"
+        },
+        {
+            "name": "ending",
+            "section": "b",
+            "silencedTracks": [
+                "drums"
+            ]
+        }
+    ],
+    "swing": 0,
+    "tempo": 128,
+    "timeSignature": "4/4",
+    "title": "Twinkle Twinkle Little Star",
+    "tracks": [
+        {
+            "id": "lead",
+            "mixer": {
+                "delaySend": 20,
+                "reverbSend": 32,
+                "volume": 95
+            },
+            "preset": "star-flute",
+            "role": "lead"
+        },
+        {
+            "id": "bass",
+            "mixer": {
+                "volume": 88
+            },
+            "preset": "triangle-bass",
+            "role": "bass"
+        },
+        {
+            "id": "arp",
+            "mixer": {
+                "delaySend": 14,
+                "pan": -20,
+                "reverbSend": 18,
+                "volume": 72
+            },
+            "preset": "harp-pluck",
+            "role": "arp"
+        },
+        {
+            "id": "stars",
+            "mixer": {
+                "delaySend": 25,
+                "pan": 30,
+                "reverbSend": 30,
+                "volume": 55
+            },
+            "preset": "music-box",
+            "role": "harmony"
+        },
+        {
+            "id": "drums",
+            "mixer": {
+                "volume": 85
+            },
+            "role": "drums"
+        }
+    ],
+    "version": 1
+}
