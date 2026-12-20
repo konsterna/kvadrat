@@ -120,7 +120,7 @@ fixed rate, character, seed, and tail are the stated decision
 
 **Where:** `cli.test.ts`; `packages/cli/src/main.ts` for the directory
 
-CI runs the repository runner (`bin/kvadrat.mjs`, Node type stripping
+CI runs the repository runner (`bin/kvadrat.mts`, Node type stripping
 plus one import-specifier rewrite) over the hand-written song on a real
 file system, validate and both conversions, which is a smoke test of the
 runner and the shell and not the refusal and identity cases above. It

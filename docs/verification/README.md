@@ -18,6 +18,9 @@ can delete without anyone noticing what was lost.
 - [Binary](binary.md) — the chunked project format (B).
 - [CLI](cli.md) — commands, exit codes, and refusal behavior (C).
 - [Audio core](audio.md) — DSP, drums, offline render, and WAV (A).
+- [Repository tooling](tooling.md) - the guards over the repository
+  itself (G), which are not product behavior and are listed so a
+  refactor cannot quietly weaken one.
 - [Obligations](obligations.md) — propositions owed by the slices
   that come next.
 

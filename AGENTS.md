@@ -286,7 +286,16 @@ names, fixtures, commit messages, and UI strings. No other script in
 repository files, including in the product name; Kvadrat is spelled in
 Latin letters. Artwork inside a logo image is the only possible
 exception, and it is not text in the repository. CI runs an English-only
-guard. See [ADR 0008](docs/adr/0008-english-only-repository.md).
+guard (`scripts/check-english.mts` over the pure
+`scripts/english-guard.mts`), and it is an allowlist, not a denylist of
+scripts: printable ASCII, tab, line feed, and the em dash (U+2014), the
+one typographic character the repository uses, and nothing else, with
+every refusal naming the file, line, column, character, and code point.
+Non-English data a test genuinely needs is spelled as a `\u` escape in
+the source, which is ASCII; permitting another character is a change to
+the allowlist with the use stated, never a character typed into a
+document or a path exception for one file. See
+[ADR 0008](docs/adr/0008-english-only-repository.md).
 
 ### Supply chain
 

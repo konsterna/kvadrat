@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "types": [
       "node"
     ]
@@ -8,6 +9,10 @@
   "include": [
     "packages/*/src/**/*",
     "packages/*/tests/**/*",
+    "packages/*/bin/**/*",
+    "scripts/**/*",
+    "tools/**/*",
+    "eslint.config.mts",
     "vitest.config.ts"
   ],
   "exclude": [

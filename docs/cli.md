@@ -25,7 +25,7 @@ pnpm kvadrat render song.json song.wav
 ```
 
 The workspace packages publish TypeScript source and Node 24 strips
-types natively, so `packages/cli/bin/kvadrat.mjs` runs the sources
+types natively, so `packages/cli/bin/kvadrat.mts` runs the sources
 directly; its one job besides starting is rewriting the `.js` import
 specifiers TypeScript states to the `.ts` files that stand there, only
 where no `.js` file stands. That is a runner for a checkout, not
