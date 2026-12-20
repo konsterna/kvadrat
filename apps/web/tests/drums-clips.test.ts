@@ -1,6 +1,5 @@
 import { DEFAULT_SEED, parseSampleRate } from '@kvadrat/audio-core/dsp-options';
 import { electronicKit, renderDrumHit } from '@kvadrat/audio-core/drums';
-import { applyCommand } from '@kvadrat/domain/commands';
 import { DRUM_SOUNDS } from '@kvadrat/domain/music';
 import { parseBarCount, parsePresetSlot } from '@kvadrat/domain/primitives';
 import type { Placement, Project } from '@kvadrat/domain/project';
@@ -13,8 +12,6 @@ import { drumAuditionChannels } from '../src/audio/audition';
 import {
   drumClips,
   drumTrack,
-  freeDrumPlacementFor,
-  newDrumClip,
   renderDrumBarsError,
   resizeDrumClipBars,
 } from '../src/drums/clips';
@@ -59,34 +56,7 @@ const projectWith = (placements: readonly Placement[]): Project =>
     }),
   );
 
-describe('new drum clips', () => {
-  it('states an empty drum clip under a fresh identifier and its add command', () => {
-    const project = unwrap(createEmptyProject('Empty'));
-    const made = unwrap(newDrumClip(project, 'drums', unwrap(parseBarCount(2))));
-    expect(made.clip).toEqual({ kind: 'drum', id: 'drums-1', bars: 2, hits: [] });
-    expect(made.command).toEqual({ kind: 'add-clip', clip: made.clip });
-    expect(E.isRight(applyCommand(project, made.command))).toBe(true);
-  });
-
-  it('refuses more bars than a clip holds and a project already full of clips', () => {
-    expect(newDrumClip(projectWith([]), 'drums', unwrap(parseBarCount(33)))).toEqual(
-      E.left({ kind: 'clip-bars-out-of-range', bars: 33, max: 32 }),
-    );
-    const full = unwrap(
-      createProject({
-        ...unwrap(createEmptyProject('Full')),
-        clips: Array.from({ length: 256 }, (_, index) => ({
-          kind: 'drum' as const,
-          id: idOf(`c${String(index)}`),
-          bars: unwrap(parseBarCount(1)),
-          hits: [],
-        })),
-      }),
-    );
-    expect(newDrumClip(full, 'drums', unwrap(parseBarCount(1)))).toEqual(
-      E.left({ kind: 'clip-count', count: 256, max: 256 }),
-    );
-  });
+describe('drum clips and the drum track', () => {
 
   it('lists drum clips and the one drum track, absent where a song has none', () => {
     const project = projectWith([]);
@@ -115,32 +85,7 @@ describe('new drum clips', () => {
   });
 });
 
-describe('placing and looping a drum clip', () => {
-  it('finds the first free bar-aligned gap on the drum track alone', () => {
-    const empty = freeDrumPlacementFor(projectWith([]), beat, idOf('beat-1'));
-    expect(empty).toEqual(
-      O.some({
-        id: 'beat-1', track: 7, clip: 'beat', start: 0, offset: 0, length: 3840,
-      }),
-    );
-    const after = freeDrumPlacementFor(
-      projectWith([placement({ id: 'beat-1', start: 0 })]),
-      beat,
-      idOf('beat-2'),
-    );
-    expect(O.isSome(after) ? after.value.start : -1).toBe(3840);
-    // Four bars of song, two two-bar blocks: nothing whole stands.
-    expect(
-      freeDrumPlacementFor(
-        projectWith([
-          placement({ id: 'beat-1', start: 0 }),
-          placement({ id: 'beat-2', start: 3840 }),
-        ]),
-        beat,
-        idOf('beat-3'),
-      ),
-    ).toEqual(O.none);
-  });
+describe('looping a drum clip', () => {
 
   it('loops a placed drum clip through the one transport plan, window and all', () => {
     // The loop plan is the piano roll module's, stated over any clip:

@@ -274,49 +274,6 @@
   font-size: 0.9rem;
 }
 
-.docked {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-top: 0.3rem solid var(--red);
-  background: var(--ink);
-}
-
-.dockedHeader {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.35rem 0.6rem 0.35rem 0.9rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel-raised);
-}
-
-.dockedTitle {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.dockedDetail {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--cream-dim);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.dockedClose {
-  margin-left: auto;
-  display: inline-flex;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tooltip,
   .menuContent,

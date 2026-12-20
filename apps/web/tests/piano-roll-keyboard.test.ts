@@ -16,7 +16,6 @@ import {
   stepInputDeleteBefore,
   stepInputNote,
   stepInputRest,
-  stepInputWithOctaveShift,
 } from '../src/piano-roll/keyboard';
 import type { StepInputState } from '../src/piano-roll/keyboard';
 import type { NoteClip } from '../src/piano-roll/geometry';
@@ -126,7 +125,6 @@ describe('step input', () => {
       velocity: 100,
       octave: DEFAULT_KEYBOARD_OCTAVE,
     });
-    expect(stepInputWithOctaveShift(fresh, 'up').octave).toBe(4);
   });
 
   it('writes a note at the cursor as one command and advances one step', () => {

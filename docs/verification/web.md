@@ -417,8 +417,10 @@ protocol pointer and key events, analyser tap, screenshot
 
 ### W15
 
-Standing note, ADR 0030: W15 and W16 remain true of the loop code and
-of the run they describe. Loop is not in the v1 interface - four
+Standing note, ADR 0030: W15 remains true of the retained pure loop
+grid reading, and W16 is true of the run it describes, over a screen
+whose code has since been removed (ADR 0030, addendum 2026-12-21;
+git history preserves it). Loop is not in the v1 interface - four
 composition modes ship, performance is v2 - so nothing below
 describes a screen v1 offers, and no v1 acceptance rests on it.
 
@@ -956,13 +958,14 @@ screenshot harness is not committed yet
 
 ADR 0030: v1 composes in four modes, performance is v2, the song
 transport belongs to Song, and state has one visual language. W15
-and W16 above, and the loop paths inside W19 and W26, remain true of
-the loop code and of the runs they describe; they do not describe
-the v1 interface, and a smoke run still pressing a Loop mode is
-stale against this section, not evidence for it. The loop core's
-own propositions, A16 to A19 in [audio.md](audio.md), are untouched:
-the code is kept and tested, scenes reserved, acceptance not
-claimed.
+above remains true of the retained pure grid reading; W16 and the
+loop paths inside W19 and W26 are true of the runs they describe,
+over a screen whose code has since been removed (ADR 0030, addendum
+2026-12-21). They do not describe the v1 interface, and a smoke run
+still pressing a Loop mode is stale against this section, not
+evidence for it. The loop core's own propositions, A16 to A19 in
+[audio.md](audio.md), are untouched: the domain and audio code is
+kept and tested, scenes reserved, acceptance not claimed.
 
 ### W27
 

@@ -211,12 +211,6 @@ export const initialStepInput = (duration: DurationTicks, velocity: Velocity): S
   octave: DEFAULT_KEYBOARD_OCTAVE,
 });
 
-/** The same step input an octave up or down, cursor standing. */
-export const stepInputWithOctaveShift = (
-  state: StepInputState,
-  direction: 'up' | 'down',
-): StepInputState => ({ ...state, octave: shiftKeyboardOctave(state.octave, direction) });
-
 /**
  * The cursor stated at a tick - a click in the roll, usually - held to
  * the clip, its end included: standing at the end is a place, and a

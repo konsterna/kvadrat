@@ -18,20 +18,15 @@ import {
   pixelsPerTick,
   pixelsToTicks,
   placementEndTick,
-  placementRect,
   playheadPixels,
   scaleAtZoomLevel,
   scaleForPixelsPerQuarter,
-  sectionSpans,
   snapStepTicks,
   snapTick,
   tickAtPixels,
   tickToPixels,
   timelineWidthPixels,
   trackAtPixels,
-  trackRows,
-  trackRowTopPixels,
-  tracksHeightPixels,
   zoomLevelIn,
   zoomLevelOut,
 } from '../src/arrange/geometry';
@@ -214,11 +209,7 @@ describe('grid lines', () => {
 });
 
 describe('track rows', () => {
-  it('stacks eight rows of the stated height and reads a pixel back', () => {
-    expect(trackRows(56)).toHaveLength(8);
-    expect(trackRows(56)[3]).toEqual({ track: 3, topPixels: 168, heightPixels: 56 });
-    expect(trackRowTopPixels(56, trackOf(7))).toBe(392);
-    expect(tracksHeightPixels(56)).toBe(448);
+  it('reads a pixel back into the row of the stated height it stands in', () => {
     expect(trackAtPixels(56, 0)).toEqual(O.some(trackOf(0)));
     expect(trackAtPixels(56, 167.9)).toEqual(O.some(trackOf(2)));
     expect(trackAtPixels(56, 168)).toEqual(O.some(trackOf(3)));
@@ -234,19 +225,7 @@ describe('track rows', () => {
   });
 });
 
-describe('section and chord lanes', () => {
-  it('spans each section marker over the bars it tiles', () => {
-    expect(sectionSpans(laneProject(), scaleAtZoomLevel(24))).toEqual([
-      {
-        index: 0, name: 'Intro', startTick: 0, endTick: 7680, startBar: 1, bars: 4,
-        leftPixels: 0, widthPixels: 384,
-      },
-      {
-        index: 1, name: 'Outro', startTick: 7680, endTick: 11520, startBar: 5, bars: 2,
-        leftPixels: 384, widthPixels: 192,
-      },
-    ]);
-  });
+describe('the chord lane', () => {
 
   it('labels a chord where it starts, continues it silently, and leaves unstated unstated', () => {
     const slots = chordLaneSlots(laneProject(), scaleAtZoomLevel(24));
@@ -280,13 +259,10 @@ describe('section and chord lanes', () => {
   });
 });
 
-describe('placement rectangles', () => {
-  it('places a block at its tick and row, and knows its end and clip length', () => {
+describe('placement spans', () => {
+  it('knows a block end and its clip length', () => {
     const placement = placementOf({ start: 1920, offset: 480, length: 2880, track: 2 });
     expect(placementEndTick(placement)).toBe(4800);
-    expect(placementRect(scaleAtZoomLevel(24), 56, placement)).toEqual({
-      leftPixels: 96, widthPixels: 144, topPixels: 112, heightPixels: 56,
-    });
     expect(
       clipLengthTicks(meterOf(13, 8), {
         kind: 'note', id: idOf('riff'), bars: unwrap(parseBarCount(2)), notes: [],

@@ -4,7 +4,7 @@ import type { DurationTicks, Tick } from '@kvadrat/domain/primitives';
 import { addDuration, isDurationTicks, isTick, PPQ } from '@kvadrat/domain/primitives';
 import type { Clip, Placement, Project } from '@kvadrat/domain/project';
 import type { ChordState } from '@kvadrat/domain/timeline';
-import { resolveChords, sectionStartTicks } from '@kvadrat/domain/timeline';
+import { resolveChords } from '@kvadrat/domain/timeline';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
 import { parseTrackIndex, TRACK_COUNT } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
@@ -13,8 +13,8 @@ import type { Option } from 'fp-ts/lib/Option.js';
 
 /**
  * The pure geometry of the arrangement timeline: zoom and scale, ticks
- * to pixels and back, snapping, the bar and beat grid, track rows, the
- * section and chord lanes, and placement rectangles. No DOM, no React,
+ * to pixels and back, snapping, the bar and beat grid, track rows read
+ * from pixels, the chord lane, and placement spans. No DOM, no React,
  * no clock: a component states a project, a scale, and a row height,
  * and gets back the numbers it draws with, so every sentence here is
  * tested without a browser.
@@ -280,18 +280,6 @@ export const timelineWidthPixels = (
   bars: number,
 ): number => wholeBars(bars) * pixelsPerBar(scale, signature);
 
-/**
- * One track's row: which track, where its top stands, and how tall it
- * is, in pixels from the top of the track area. The row height is the
- * screen's to state - a design token, not a geometry fact - so it is an
- * argument everywhere rows are read.
- */
-export type TrackRow = {
-  readonly track: TrackIndex;
-  readonly topPixels: number;
-  readonly heightPixels: number;
-};
-
 /** A row height as drawn: positive, or zero when the screen stated none. */
 const rowHeightOf = (rowHeightPixels: number): number =>
   Number.isFinite(rowHeightPixels) && rowHeightPixels > 0 ? rowHeightPixels : 0;
@@ -304,22 +292,6 @@ const trackOfProven = (index: number): TrackIndex => {
   }
   return parsed.right;
 };
-
-/** The pixel a track's row starts at. */
-export const trackRowTopPixels = (rowHeightPixels: number, track: TrackIndex): number =>
-  track * rowHeightOf(rowHeightPixels);
-
-/** All eight track rows, in track order. */
-export const trackRows = (rowHeightPixels: number): readonly TrackRow[] =>
-  Array.from({ length: TRACK_COUNT }, (_, index) => ({
-    track: trackOfProven(index),
-    topPixels: index * rowHeightOf(rowHeightPixels),
-    heightPixels: rowHeightOf(rowHeightPixels),
-  }));
-
-/** The pixels all eight rows stand tall. */
-export const tracksHeightPixels = (rowHeightPixels: number): number =>
-  TRACK_COUNT * rowHeightOf(rowHeightPixels);
 
 /**
  * The track whose row a pixel from the top of the track area stands in,
@@ -343,46 +315,6 @@ export const nearestTrackAtPixels = (rowHeightPixels: number, pixels: number): T
   return trackOfProven(
     height === 0 ? 0 : clamped(Math.floor(finiteOrZero(pixels) / height), 0, TRACK_COUNT - 1),
   );
-};
-
-/**
- * One section marker as drawn: its position in song order, its name,
- * the half-open ticks it tiles, its 1-based first bar and bar count,
- * and its pixels. A marker over the music, never a container of it.
- */
-export type SectionSpan = {
-  readonly index: number;
-  readonly name: string;
-  readonly startTick: Tick;
-  readonly endTick: Tick;
-  readonly startBar: number;
-  readonly bars: number;
-  readonly leftPixels: number;
-  readonly widthPixels: number;
-};
-
-/**
- * Every section span of a project, in song order, from the domain's own
- * section starts: sections tile the song, so each span ends where the
- * next begins and the last ends at the song end.
- */
-export const sectionSpans = (project: Project, scale: ArrangeScale): readonly SectionSpan[] => {
-  const starts = sectionStartTicks(project);
-  const bar = barTicks(project.timeSignature);
-  return project.sections.map((section, index) => {
-    const startTick = starts[index] ?? tickOfProven(0);
-    const endTick = tickOfProven(startTick + section.bars * bar);
-    return {
-      index,
-      name: section.name,
-      startTick,
-      endTick,
-      startBar: startTick / bar + 1,
-      bars: section.bars,
-      leftPixels: tickToPixels(scale, startTick),
-      widthPixels: tickToPixels(scale, endTick - startTick),
-    };
-  });
 };
 
 /** Pitch class names with sharps, C first, for screen labels. */
@@ -496,28 +428,3 @@ export const placementEndTick = (placement: Placement): Tick =>
 /** A clip's whole length in ticks, its bars in the song's meter. */
 export const clipLengthTicks = (signature: TimeSignature, clip: Clip): DurationTicks =>
   durationOfProven(clip.bars * barTicks(signature));
-
-/**
- * One placement block as drawn, in pixels from the timeline origin and
- * the top of the track area. Inset, border, and label room are the
- * component's; this is the block's true span, so a trim edge drawn from
- * it stands on the tick it edits.
- */
-export type PlacementRect = {
-  readonly leftPixels: number;
-  readonly widthPixels: number;
-  readonly topPixels: number;
-  readonly heightPixels: number;
-};
-
-/** The rectangle one placement stands in, at a scale and a row height. */
-export const placementRect = (
-  scale: ArrangeScale,
-  rowHeightPixels: number,
-  placement: Placement,
-): PlacementRect => ({
-  leftPixels: tickToPixels(scale, placement.start),
-  widthPixels: tickToPixels(scale, placement.length),
-  topPixels: trackRowTopPixels(rowHeightPixels, placement.track),
-  heightPixels: rowHeightOf(rowHeightPixels),
-});

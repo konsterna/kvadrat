@@ -8,8 +8,8 @@ import type { Option } from 'fp-ts/lib/Option.js';
  * and the sequence of instances). The order is the hierarchy a song
  * is built in, small material first, and it is stated here once so
  * tabs, menus, and breadcrumbs can never disagree about it. The
- * loop machine is not a v1 mode: its domain, audio, format, and
- * screen code stand reserved and unused, and no value here names
+ * loop machine is not a v1 mode: its domain, audio, and format
+ * stand reserved and unused, its screen code removed, and no value here names
  * it, so a stale tab value cannot reach it. The song transport
  * belongs to Song alone - play, stop, position, tempo, the loop
  * range, and the timeline snap and zoom are that screen's, while

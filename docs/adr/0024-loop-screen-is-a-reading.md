@@ -1,6 +1,9 @@
 # ADR 0024: The loop screen is a reading, and the player holds the mode
 
-- Status: Accepted
+- Status: Accepted; screen not in the v1 interface and its screen
+  code since removed, the pure grid reading retained
+  ([ADR 0030](0030-four-modes-transport-ownership-selection-vs-toggle.md),
+  addendum 2026-12-21)
 - Date: 2026-12-20
 
 ## Context

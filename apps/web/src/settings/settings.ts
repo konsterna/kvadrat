@@ -4,13 +4,12 @@ import { parsePitchClass, parseTimeSignature } from '@kvadrat/domain/music';
 import type { DelayDivision, MixerSettings } from '@kvadrat/domain/preset';
 import type { Identifier } from '@kvadrat/domain/primitives';
 import {
-  parseBarCount,
   parseIdentifier,
   parsePan,
   parsePercent,
   parseTempo,
 } from '@kvadrat/domain/primitives';
-import type { Clip, Project, Section } from '@kvadrat/domain/project';
+import type { Clip, Project } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -22,26 +21,19 @@ import { chordSymbolLabel } from '../arrange/geometry';
 import { freshIdentifier, renderDomainError } from '../state/editor-state';
 
 /**
- * The song, section, chord, mixer, effect, and clip settings, pure:
+ * The song, chord-label, mixer, effect, and clip settings, pure:
  * what a field says, read into the one domain command the gesture
  * means, or refused in words a screen can show as they stand.
  *
  * Nothing musically legal is decided here. Ranges are the domain
  * parsers', a chord slot is picked in the arrange dialogs and read
  * by the picker module, never typed, and whether the whole song
- * still holds - a meter the clips were not
- * written to, a section shrunk past a placement, a chord chain left
- * dangling - is `applyCommand` revalidating, whose refusal the screen
- * shows. What lives here is only what a screen knows and a command
- * cannot say: a field that is not a number, a section index that
- * names nothing, the bars a resize gains continuing the state before
- * them, and a clip in use refused by its uses rather than by the
- * dangling reference validation would report.
- *
- * Sections are parts (ADR 0028); no reading here shifts a
- * placement: adding or resizing one moves the later markers over
- * music that stays where it was, and shrinking the song past a
- * placement is the domain's refusal, shown.
+ * still holds - a meter the clips were not written to, say - is
+ * `applyCommand` revalidating, whose refusal the screen shows. What
+ * lives here is only what a screen knows and a command cannot say: a
+ * field that is not a number, and a clip in use refused by its uses
+ * rather than by the dangling reference validation would report.
+ * Sections are parts (ADR 0028), edited in their own mode, not here.
  */
 
 /**
@@ -122,112 +114,6 @@ export const keyCommand = (rootText: string, mode: KeyMode): Either<string, Comm
         E.chain((value) => inWords(parsePitchClass(value))),
         E.map((root): Command => ({ kind: 'set-key', key: O.some({ root, mode }) })),
       );
-
-/** Four bars, the length a fresh section states. */
-const freshSectionBars = (): Section['bars'] => {
-  const bars = parseBarCount(4);
-  if (E.isLeft(bars)) {
-    throw new Error('Four bars was not a bar count');
-  }
-  return bars.right;
-};
-
-/**
- * A fresh four-bar section marker, chords unstated, at a position or
- * the end. Its name is the first `Section N` no section holds, so a
- * name a person wrote is never taken and the same gesture on the
- * same song always states the same section.
- */
-export const addSectionCommand = (project: Project, at: Option<number>): Command => {
-  const taken = new Set(project.sections.map((section) => section.name));
-  /** The first numbered section name nobody holds. */
-  const seek = (attempt: number): string =>
-    taken.has(`Section ${String(attempt)}`) ? seek(attempt + 1) : `Section ${String(attempt)}`;
-  return {
-    kind: 'add-section',
-    section: { name: seek(1), bars: freshSectionBars(), chords: O.none },
-    at,
-  };
-};
-
-/** One section replaced whole, absent where the index names none. */
-const updateSection = (
-  project: Project,
-  sectionIndex: number,
-  transform: (section: Section) => Section,
-): Option<Command> =>
-  pipe(
-    O.fromNullable(project.sections[sectionIndex]),
-    O.map((section): Command => ({
-      kind: 'update-section',
-      sectionIndex,
-      section: transform(section),
-    })),
-  );
-
-/** A section renamed; the domain judges empty and too long. */
-export const renameSectionCommand = (
-  project: Project,
-  sectionIndex: number,
-  name: string,
-): Option<Command> => updateSection(project, sectionIndex, (section) => ({ ...section, name }));
-
-/**
- * A section at a new bar count. Stated chords follow the bars in the
- * same command, because a section whose chords name another count
- * is a project validation refuses: bars gained continue the state
- * before them, bars lost take their chords with them, and an
- * unstated section stays unstated. No placement moves; shrinking
- * the song past one is refused by the domain.
- */
-export const resizeSectionCommand = (
-  project: Project,
-  sectionIndex: number,
-  barsText: string,
-): Either<string, Command> =>
-  pipe(
-    integerOf(barsText),
-    E.fromOption(() => `"${barsText}" is not a bar count; write 1 to 64.`),
-    E.chain((value) => inWords(parseBarCount(value))),
-    E.chain((bars) =>
-      pipe(
-        updateSection(project, sectionIndex, (section) => ({
-          ...section,
-          bars,
-          chords: pipe(
-            section.chords,
-            O.map((stated) => [
-              ...stated.slice(0, bars),
-              ...Array.from({ length: Math.max(0, bars - stated.length) }, () => [
-                { kind: 'continuation' } as const,
-              ]),
-            ]),
-          ),
-        })),
-        E.fromOption(() => `There is no section ${String(sectionIndex + 1)}.`),
-      ),
-    ),
-  );
-
-/**
- * A section progression stated whole, every bar `N.C.` until a chord
- * is written into it. Stating is its own gesture, so editing one bar
- * never invents the rest of the section.
- */
-export const stateChordsCommand = (project: Project, sectionIndex: number): Option<Command> =>
-  updateSection(project, sectionIndex, (section) => ({
-    ...section,
-    chords: O.some(
-      Array.from({ length: section.bars }, () => [{ kind: 'no-chord' } as const]),
-    ),
-  }));
-
-/**
- * A section progression unstated again. Where the next section
- * continues this one, the chain dangles and the domain refuses.
- */
-export const clearChordsCommand = (project: Project, sectionIndex: number): Option<Command> =>
-  updateSection(project, sectionIndex, (section) => ({ ...section, chords: O.none }));
 
 /**
  * One chord bar as a screen labels it: slots separated by spaces,
@@ -354,10 +240,6 @@ export const effectsFieldCommand = (
 
 /** Every delay division a picker states. */
 export const DELAY_DIVISIONS: readonly DelayDivision[] = ['4n', '8n', '8n.', '16n', '8t'];
-
-/** The delay division a picker's value names, where it names one. */
-export const delayDivisionOf = (text: string): Option<DelayDivision> =>
-  O.fromNullable(DELAY_DIVISIONS.find((division) => division === text));
 
 /** The delay at a new note value, feedback and levels as they stood. */
 export const delayDivisionCommand = (project: Project, division: DelayDivision): Command => ({

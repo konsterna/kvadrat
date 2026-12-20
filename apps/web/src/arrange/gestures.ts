@@ -172,23 +172,6 @@ export const trimPlacementEndCommand = (
 };
 
 /**
- * The command repeating a block where it ends, on its own track: the
- * duplication a keyboard or a button states. The fresh identifier is
- * the shell's to pass in, and a repeat past the song end or onto a
- * neighbor is the domain's refusal, shown like any other.
- */
-export const duplicatePlacementAfterCommand = (
-  placement: Placement,
-  id: Identifier,
-): DuplicatePlacementCommand => ({
-  kind: 'duplicate-placement',
-  source: placement.id,
-  id,
-  track: placement.track,
-  start: placementEndTick(placement),
-});
-
-/**
  * The command an option drag states: a copy of the block where the drag
  * puts it, read exactly as a move is, the original untouched. The copy
  * keeps the source's offset and length, which is the domain's

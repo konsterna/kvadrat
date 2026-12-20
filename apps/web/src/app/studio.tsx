@@ -161,8 +161,8 @@ import styles from './studio.module.css';
  * its row, before anything it governs; the song transport stands in
  * Song alone, and leaving Song stops the song rather than sounding
  * a timeline nobody can see. The loop machine is not a v1 mode: its
- * screen, engine, and scenes stand reserved in the code and the
- * formats, unreached from here. Song settings and Mixer are docked
+ * engine and scenes stand reserved in the code and the formats,
+ * unreached from here; its screen code is removed (ADR 0030). Song settings and Mixer are docked
  * panels in Song alone, like the transport: they describe and
  * balance the song whole, so no other level carries them. Their
  * one entry is the Settings button in the Song screen itself,

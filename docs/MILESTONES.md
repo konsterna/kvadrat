@@ -114,7 +114,9 @@ landing on the exact bar boundary sample at any block size,
 performance mute and solo as a ramped gain stage, and the worklet
 core in loop mode (ADR 0022 and 0023, verification A16 to A19). A
 screen was built and driven once in headless Chromium (ADR 0024,
-W15 and W16). None of it ships in the v1 interface: v1 has four
+W15 and W16), and its screen code has since been removed, git
+history preserving it (ADR 0030, addendum 2026-12-21). None of it
+ships in the v1 interface: v1 has four
 modes, Sounds, Clips, Sections, and Song, because Loop is not
 parallel to Song in that hierarchy at all: Sounds to Song is
 composition, writing a fixed song level by level, and Loop is
