@@ -27,8 +27,7 @@ without them refuses an acoustic render by name, which is stated behavior
 and not verification of the assets. Also owed: the kit and the factory
 presets judged by ear through this DSP (they render, and
 the set is checked as data, but levels and decays are a draft for audition,
-not a listening result), a WAV surface in the page (the CLI exposes one; no
-UI does), and browser playback listened
+not a listening result), browser playback listened
 to and measured for dropouts, latency, and CPU (live blocks are decided
 and the pure engine exists, ADR 0016, but no AudioWorklet shell or page
 runs it, so nothing about a browser, a quantum under garbage
@@ -46,13 +45,14 @@ and measured separately
 
 ### M3 editing UI
 
-Undo and redo over command sequences: undoing an accepted command returns
-the snapshot before it, redoing returns the one after, a new command after
-undo discards the redo branch, stated statefully over the same generator
-shape as S1. Geometry properties where they fit (pixel to tick to pixel,
-snapping never moving a tick the domain would refuse), autosave loading what
-it wrote or refusing it by name, and Playwright smoke tests for the paths
-that matter
+Undo, redo, autosave, and the pure file operations landed as W1 to W3 in
+[web.md](web.md), arrange geometry and gesture properties as W4 to W7,
+and the arrange screen was driven once in headless Chromium as W8.
+Still owed by the UI slices: committed Playwright smoke tests for the
+paths that matter, so CI repeats what W8 did by hand - the browser
+storage, picker, download, lossy export offer, and live plan-revision
+effects included - plus piano roll and step sequencer geometry
+properties where they fit, and a real-browser listening check
 
 ### M4 loop machine
 

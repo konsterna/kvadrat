@@ -5,20 +5,24 @@ import {
 } from '@kvadrat/audio-core/acoustic-kit';
 import type { AcousticKitBytes } from '@kvadrat/audio-core/acoustic-kit';
 import { parseSampleRate } from '@kvadrat/audio-core/dsp-options';
+import type { DrumKitDefinition } from '@kvadrat/audio-core/drums';
 import { FACTORY_PRESETS } from '@kvadrat/audio-core/factory-presets';
 import type { RenderPlan } from '@kvadrat/audio-core/plan';
 import { compilePlan, defaultPlanOptions } from '@kvadrat/audio-core/plan';
-import type { WorkletCommand, WorkletEvent } from '@kvadrat/audio-core/protocol';
+import type { PlanRevision, WorkletCommand, WorkletEvent } from '@kvadrat/audio-core/protocol';
 import { parsePlanRevision } from '@kvadrat/audio-core/protocol';
 import { sampleToTicks } from '@kvadrat/audio-core/timing';
+import type { LoopSetting, Transport, TransportError } from '@kvadrat/audio-core/transport';
 import { barTicks, beatTicks } from '@kvadrat/domain/music';
+import type { Tick } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
-import { songBars } from '@kvadrat/domain/timeline';
+import { songBars, songTicks } from '@kvadrat/domain/timeline';
 import { createFactoryPresetCatalog } from '@kvadrat/project-format/factory-catalog';
 import { parseJsonSongBytes } from '@kvadrat/project-format/json-song';
 import { renderSongErrors } from '@kvadrat/project-format/song-errors';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
+import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { AudioEnvironment } from './audio-support';
 import { checkAudioSupport, renderAudioSupportError } from './audio-support';
@@ -52,17 +56,67 @@ export type PlayerStatus =
   | { readonly kind: 'loading' }
   | { readonly kind: 'stopped'; readonly song: SongSummary }
   | { readonly kind: 'playing'; readonly song: SongSummary }
+  | { readonly kind: 'paused'; readonly song: SongSummary }
   | { readonly kind: 'failed'; readonly message: string };
 
 /**
- * The player a screen holds: load the song, play, stop, and hand
- * over the element the position counter is written into.
+ * What revising the project did: stored, because no audio graph
+ * stands yet and the plan compiles when one is made; or sent whole
+ * under a new revision, to take effect at the next block boundary
+ * by the engine's rule (position kept in ticks, sounding voices
+ * finishing, events behind the playhead not retriggered).
+ */
+export type ProjectRevision =
+  | { readonly kind: 'stored' }
+  | { readonly kind: 'sent'; readonly revision: PlanRevision };
+
+/** Why a seek or loop was refused: the transport's data, or no song yet. */
+export type PlayerTransportError = TransportError | { readonly kind: 'no-project' };
+
+/**
+ * One position report from the audio thread, ten a second while
+ * playing and once per transport command. Drawing code that needs
+ * a frame-exact playhead reads {@link Player.currentTick} itself;
+ * this is for coarse followers.
+ */
+export type PositionReport = {
+  readonly tick: number;
+  readonly transport: Transport;
+  readonly revision: Option<PlanRevision>;
+};
+
+/**
+ * The player a screen holds. The screen owns the project; the
+ * player is told every revision of it, playing or not, and never
+ * edits one. Mute and solo are therefore ordinary project commands
+ * followed by {@link Player.setProject}, not player state, so they
+ * undo and export like any edit. A cue or loop stated before the
+ * audio graph exists is kept and applied when it is made.
  */
 export type Player = {
   readonly load: () => Promise<void>;
+  readonly setProject: (project: Project) => Promise<E.Either<string, ProjectRevision>>;
   readonly play: () => Promise<void>;
+  readonly pause: () => void;
   readonly stop: () => void;
+  readonly seek: (tick: Tick) => E.Either<PlayerTransportError, 'accepted'>;
+  readonly setLoop: (loop: LoopSetting) => E.Either<PlayerTransportError, 'accepted'>;
+  readonly currentTick: () => number;
+  readonly currentTransport: () => Option<Transport>;
+  readonly onPosition: (listener: (report: PositionReport) => void) => () => void;
   readonly bindPosition: (element: HTMLElement) => () => void;
+};
+
+/** A transport refusal in words a screen can show. */
+export const renderPlayerTransportError = (error: PlayerTransportError): string => {
+  switch (error.kind) {
+    case 'no-project':
+      return 'No song is loaded yet.';
+    case 'seek-outside-song':
+      return `Tick ${String(error.tick)} is past the song end at ${String(error.songTicks)}.`;
+    case 'invalid-loop-range':
+      return `A loop from ${String(error.start)} to ${String(error.end)} ticks does not fit a song of ${String(error.songTicks)} ticks.`;
+  }
 };
 
 /**
@@ -110,8 +164,8 @@ const fetchBytes = async (path: string): Promise<E.Either<string, Uint8Array>> =
   }
 };
 
-/** The example song, parsed through the public JSON format. */
-const loadSong = async (): Promise<E.Either<string, Project>> => {
+/** The example song, parsed through the public JSON format: a first run's fallback. */
+export const loadExampleSong = async (): Promise<E.Either<string, Project>> => {
   const bytes = await fetchBytes('example/neon-commute.json');
   if (E.isLeft(bytes)) {
     return bytes;
@@ -141,6 +195,29 @@ const loadKitBytes = async (): Promise<AcousticKitBytes> => {
   );
 };
 
+/**
+ * The bundled acoustic kit, fetched and assembled once per page and
+ * kept, because playback and WAV export sound the same samples and
+ * neither should fetch twelve files twice. A failure is not kept,
+ * so a later attempt may succeed.
+ */
+let keptKit: DrumKitDefinition | undefined;
+
+/**
+ * The acoustic kit, or every sample the core refused, in its words.
+ */
+export const loadAcousticKit = async (): Promise<E.Either<string, DrumKitDefinition>> => {
+  if (keptKit !== undefined) {
+    return E.right(keptKit);
+  }
+  const kit = acousticKitFromBytes(await loadKitBytes());
+  if (E.isLeft(kit)) {
+    return E.left(kit.left.map(renderAcousticKitError).join('; '));
+  }
+  keptKit = kit.right;
+  return kit;
+};
+
 /** The summary a screen states for a loaded project. */
 const summaryOf = (project: Project): SongSummary => ({
   title: project.title,
@@ -161,7 +238,13 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   let node: AudioWorkletNode | undefined;
   let plan: RenderPlan | undefined;
   let report: Extract<WorkletEvent, { readonly kind: 'position' }> | undefined;
-  let playing = false;
+  let standing: 'stopped' | 'playing' | 'paused' = 'stopped';
+  let nextRevision = 0;
+  let kitSent = false;
+  let revisionsAsked = 0;
+  let cue: Tick | undefined;
+  let loop: LoopSetting = { kind: 'off' };
+  const listeners = new Set<(report: PositionReport) => void>();
 
   /** Posts one typed command to the audio thread, where one stands. */
   const send = (command: WorkletCommand): void => {
@@ -171,7 +254,7 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   /** The coarse status the screen should now state. */
   const announce = (): void => {
     if (project !== undefined) {
-      onStatus({ kind: playing ? 'playing' : 'stopped', song: summaryOf(project) });
+      onStatus({ kind: standing, song: summaryOf(project) });
     }
   };
 
@@ -200,9 +283,9 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       return E.left(`plan: ${compiled.left.kind}`);
     }
     plan = compiled.right;
-    const kit = acousticKitFromBytes(await loadKitBytes());
+    const kit = await loadAcousticKit();
     if (song.drumKit === 'acoustic' && E.isLeft(kit)) {
-      return E.left(kit.left.map(renderAcousticKitError).join('; '));
+      return E.left(kit.left);
     }
     await made.audioWorklet.addModule(assetUrl('worklet/kvadrat-worklet.js'));
     const madeNode = new AudioWorkletNode(made, PROCESSOR_NAME, {
@@ -216,17 +299,20 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       switch (message.kind) {
         case 'position':
           report = message;
-          if (playing !== (message.transport.kind === 'playing')) {
-            playing = message.transport.kind === 'playing';
+          listeners.forEach((listener) => {
+            listener({ tick: message.tick, transport: message.transport, revision: message.revision });
+          });
+          if (standing !== message.transport.kind) {
+            standing = message.transport.kind;
             announce();
           }
           break;
         case 'ended':
-          playing = false;
+          standing = 'stopped';
           announce();
           break;
         case 'refused':
-          playing = false;
+          standing = 'stopped';
           onStatus({ kind: 'failed', message: `audio: ${message.error.kind}` });
           break;
         case 'ready':
@@ -236,25 +322,93 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
     };
     madeNode.connect(made.destination);
     send({ kind: 'set-acoustic-kit', kit: E.isRight(kit) ? O.some(kit.right) : O.none });
-    const revision = parsePlanRevision(0);
+    kitSent = E.isRight(kit);
+    const revision = parsePlanRevision(nextRevision);
     if (E.isLeft(revision)) {
-      return E.left('plan revision 0 was refused');
+      return E.left(`plan revision ${String(nextRevision)} was refused`);
     }
+    nextRevision += 1;
     send({ kind: 'set-plan', revision: revision.right, plan: compiled.right });
+    if (loop.kind === 'range' && loop.end <= songTicks(song)) {
+      send({ kind: 'transport', command: { kind: 'set-loop', loop } });
+    }
+    if (cue !== undefined && cue <= songTicks(song)) {
+      send({ kind: 'transport', command: { kind: 'seek', tick: cue } });
+    }
     await made.resume();
     return E.right('ready');
+  };
+
+  /**
+   * The playhead now, in fractional ticks: the last report
+   * interpolated on the context clock while playing, wrapped inside
+   * a loop the report states, the report itself otherwise, and the
+   * cue before any graph stands. Read per frame by drawing code;
+   * never React state.
+   */
+  const currentTick = (): number => {
+    if (report === undefined || plan === undefined || context === undefined) {
+      return cue ?? 0;
+    }
+    if (report.transport.kind !== 'playing') {
+      return report.tick;
+    }
+    const tick =
+      report.tick +
+      sampleToTicks(context.currentTime * context.sampleRate - report.contextFrame, plan.tempo, plan.sampleRate);
+    const range = report.transport.loop;
+    return range.kind === 'range' && tick >= range.end
+      ? range.start + ((tick - range.start) % (range.end - range.start))
+      : tick;
   };
 
   return {
     load: async () => {
       onStatus({ kind: 'loading' });
-      const song = await loadSong();
+      const song = await loadExampleSong();
       if (E.isLeft(song)) {
         onStatus({ kind: 'failed', message: song.left });
         return;
       }
       project = song.right;
       announce();
+    },
+    setProject: async (song) => {
+      project = song;
+      revisionsAsked += 1;
+      const asked = revisionsAsked;
+      if (node === undefined || context === undefined) {
+        announce();
+        return E.right({ kind: 'stored' });
+      }
+      if (song.drumKit === 'acoustic' && !kitSent) {
+        const kit = await loadAcousticKit();
+        if (E.isLeft(kit)) {
+          return E.left(kit.left);
+        }
+        send({ kind: 'set-acoustic-kit', kit: O.some(kit.right) });
+        kitSent = true;
+        if (asked !== revisionsAsked) {
+          return E.right({ kind: 'stored' });
+        }
+      }
+      const rate = parseSampleRate(context.sampleRate);
+      if (E.isLeft(rate)) {
+        return E.left(`sample rate ${String(context.sampleRate)}: ${rate.left.kind}`);
+      }
+      const compiled = compilePlan(song, defaultPlanOptions(rate.right));
+      if (E.isLeft(compiled)) {
+        return E.left(`plan: ${compiled.left.kind}`);
+      }
+      const revision = parsePlanRevision(nextRevision);
+      if (E.isLeft(revision)) {
+        return E.left(`plan revision ${String(nextRevision)} was refused`);
+      }
+      nextRevision += 1;
+      plan = compiled.right;
+      send({ kind: 'set-plan', revision: revision.right, plan: compiled.right });
+      announce();
+      return E.right({ kind: 'sent', revision: revision.right });
     },
     play: async () => {
       if (project === undefined) {
@@ -275,25 +429,56 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       }
       send({ kind: 'transport', command: { kind: 'play' } });
     },
+    pause: () => {
+      send({ kind: 'transport', command: { kind: 'pause' } });
+    },
     stop: () => {
       send({ kind: 'transport', command: { kind: 'stop' } });
+    },
+    seek: (tick) => {
+      if (project === undefined) {
+        return E.left({ kind: 'no-project' });
+      }
+      if (tick > songTicks(project)) {
+        return E.left({ kind: 'seek-outside-song', tick, songTicks: songTicks(project) });
+      }
+      cue = tick;
+      send({ kind: 'transport', command: { kind: 'seek', tick } });
+      return E.right('accepted');
+    },
+    setLoop: (setting) => {
+      if (project === undefined) {
+        return E.left({ kind: 'no-project' });
+      }
+      if (
+        setting.kind === 'range' &&
+        !(setting.start < setting.end && setting.end <= songTicks(project))
+      ) {
+        return E.left({
+          kind: 'invalid-loop-range',
+          start: setting.start,
+          end: setting.end,
+          songTicks: songTicks(project),
+        });
+      }
+      loop = setting;
+      send({ kind: 'transport', command: { kind: 'set-loop', loop: setting } });
+      return E.right('accepted');
+    },
+    currentTick,
+    currentTransport: () => (report === undefined ? O.none : O.some(report.transport)),
+    onPosition: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     bindPosition: (element) => {
       let frame = 0;
       /** One counter write: the last report, interpolated on the context clock. */
       const draw = (): void => {
         if (project !== undefined) {
-          const tick =
-            report === undefined || plan === undefined || context === undefined
-              ? 0
-              : report.transport.kind === 'playing'
-                ? report.tick +
-                  sampleToTicks(
-                    context.currentTime * context.sampleRate - report.contextFrame,
-                    plan.tempo,
-                    plan.sampleRate,
-                  )
-                : report.tick;
+          const tick = currentTick();
           element.textContent = formatPosition(
             tick,
             barTicks(project.timeSignature),

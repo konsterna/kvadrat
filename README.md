@@ -6,15 +6,16 @@ that AI agents can compose for it through a validated JSON format.
 The name comes from the Russian word for a square, after the square wave
 at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
-## Status: pre-release, M1 implemented, M2 first slice
+## Status: pre-release, M1 implemented, M2 and M3 in progress
 
-There is no sequencer yet, and the web page makes no sound yet.
+The page plays and arranges a song; it cannot yet write one from
+nothing, because there is no piano roll.
 
 Kvadrat is currently at **M1, the domain model and project formats,
 implemented, plus the first slice of M2, the sound engine**, on the M0
 repository foundation of a pnpm monorepo, strict TypeScript and test
 tooling, CI, contributor and AI-agent rules, specifications, and
-architecture decision records, plus a minimal static landing page. The
+architecture decision records. The
 domain model, the JSON import parser, JSON export, and the binary
 project format exist as tested pure packages — a song in the
 composition format validates and expands into the domain model, a
@@ -36,9 +37,9 @@ song.wav`, all tested headlessly with synthetic samples. The acoustic
 sample binaries are committed separately from the code that reads
 them; a checkout without them refuses an acoustic render by name.
 The page plays the JSON example song live through an AudioWorklet
-(ADR 0016 and 0017), verified in headless Chromium; what does not
-exist yet is any editing UI and the built-in demo song, and M2 is not
-done until playback is listened to on real hardware without dropouts.
+(ADR 0016 and 0017), verified in headless Chromium. The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. What does not exist yet: the piano roll, the drum step sequencer, the preset editor, the loop machine, and the built-in demo song, so a song cannot yet be written from an empty project in the page and M3 is not done.
+M2 is not done until playback is listened to on real hardware
+without dropouts.
 
 Everything described below under "What it will be" is planned work, not
 an existing feature. This README will be updated as each milestone is
@@ -98,7 +99,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, 64 presets, kit contract, and CLI render exist; sample binaries land separately, the page plays the example song headless-verified, real-hardware listening owed |
-| M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | Planned |
+| M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | In progress: arrange screen exists, headless-checked (W8); piano roll, step sequencer, and preset editor do not |
 | M4 | Loop machine: quantized clip and scene launching | Planned |
 | M5 | v1.0.0 release: demo song, guides, static deployment, audit | Planned |
 | v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |
@@ -147,9 +148,9 @@ pnpm verify    # typecheck, lint, tests, coverage, guards, and build
 pnpm build     # produce the static build
 ```
 
-`pnpm verify` must pass before a change is called done. So far the web
-app is only a minimal landing page, so `pnpm dev` and `pnpm build`
-demonstrate the foundation, not a sequencer.
+`pnpm verify` must pass before a change is called done. `pnpm dev`
+opens the arrange screen on the example song, or the browser autosave
+where one stands.
 
 ## Contributing
 

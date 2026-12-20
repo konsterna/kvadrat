@@ -2,7 +2,7 @@
 
 Status: planned product, adopted 2026-12-19. **M1 is implemented and
 done when CI is green on it, on the M0 repository foundation and a
-minimal static landing page. The domain model, the JSON import parser,
+The domain model, the JSON import parser,
 the binary project format, JSON export, and the CLI exist and are
 tested, and the M2 sound core exists beside them: the pure DSP core,
 the offline renderer, the synthesized electronic drum kit, the 64
@@ -11,8 +11,8 @@ contract and assembly, and a CLI `render` command. The acoustic
 sample binaries are committed by the maintainer separately from the
 code that reads them and are not claimed here. The pure block engine a worklet will drive exists too
 (ADR 0016) with its AudioWorklet shell and a page playing the example
-song (ADR 0017, headless-verified), but no editing UI or built-in demo
-song exist yet, so M2 is not done.** This
+song (ADR 0017, headless-verified). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. What does not exist yet: the piano roll, the drum step sequencer, the preset editor, the loop machine, and the built-in demo song, so a song cannot yet be written from an empty project in the page and M3 is not done. M2 is not done
+either.** This
 specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
 Where a detail is not yet
@@ -327,8 +327,9 @@ and sample consistency with the offline render are tested
 ([verification/audio.md](verification/audio.md), A7), the decoder that
 reads kit samples is A8, and the CLI surface a user can reach today is
 `kvadrat render` ([cli.md](cli.md), C5): fixed 48000 hertz, default
-character, seed, and tail, no options yet. The page has no WAV surface
-until it has playback and editing.
+character, seed, and tail, no options yet. The arrange screen exports
+the same WAV through the same renderer, synchronously and stated on
+the screen; its download was not driven in the W8 browser check.
 
 ## 9. The AI composition loop
 

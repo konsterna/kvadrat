@@ -21,6 +21,8 @@ can delete without anyone noticing what was lost.
 - [Repository tooling](tooling.md) - the guards over the repository
   itself (G), which are not product behavior and are listed so a
   refactor cannot quietly weaken one.
+- [Web shell state](web.md) — editor history, autosave, files, arrange
+  geometry and gestures, and the headless browser check (W1 to W8).
 - [Obligations](obligations.md) — propositions owed by the slices
   that come next.
 
