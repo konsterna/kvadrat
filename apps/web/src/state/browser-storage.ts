@@ -47,3 +47,29 @@ export const localAutosaveStorage = (): AutosaveStorage => ({
     }
   },
 });
+
+/** The application settings key, versioned inside the text like the autosave. */
+export const SETTINGS_KEY = 'kvadrat.settings';
+
+/**
+ * Settings text from `localStorage`, absent where storage refuses or
+ * holds nothing - the parser's defaults answer both, so a browser
+ * that will not store settings still opens a working studio.
+ */
+export const readSettingsText = (): O.Option<string> => {
+  try {
+    return O.fromNullable(window.localStorage.getItem(SETTINGS_KEY));
+  } catch {
+    return O.none;
+  }
+};
+
+/** Settings text kept, a refusal in words where storage will not. */
+export const writeSettingsText = (text: string): E.Either<string, 'written'> => {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, text);
+    return E.right('written');
+  } catch (error) {
+    return E.left(words(error));
+  }
+};

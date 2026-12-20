@@ -433,8 +433,30 @@ it. **Rest** advances without writing, **Back** steps back, and
 Backspace steps back and deletes what starts in that step. The left
 and right arrows walk the step cursor in step mode.
 
-Audition is the core's own chip voice for the temporary preset,
-rendered as a short buffer. It is the preset, not the mix.
+Audition is the core's own chip voice for the temporary preset, held
+while a key stands. It is the preset, not the mix.
+
+### A MIDI keyboard, split for writing
+
+In a browser with Web MIDI (Chrome and Edge; Safari does not carry it,
+and the settings screen says so), a MIDI keyboard plays the temporary
+preset, and with **Step input** on it writes. **Edit, Settings** draws
+the keyboard itself - registers colored, every key wearing its
+function, the split points dragged along the keys - and picks the
+layout and the device. **Regular** is every key its pitch at its touch.
+**Split** puts one function octave low (whole to thirty-second, dot,
+triplet, rest, tie, back, erase), velocity in the middle (24 to the
+accent at 127, touch ignored on purpose), and pitch high, so one hand
+never leaves the keys. **25 keys** fits nine functions, three
+velocities, and C to C; its modifier key cycles dot and triplet, and
+tie and erase stay on the screen. A chord gathers until every pitch
+key is released, then writes as one undo step and advances once; a
+single note writes on its release, though it sounds on the press. The
+strip over the roll states the standing duration and velocity and the
+key map. The same screen switches MIDI input, audition, the computer
+keyboard, and the autosave; settings are kept in the browser, never in
+a song. No real MIDI device has been tested yet, and there is no
+real-time recording, sustain pedal, or pitch bend.
 
 ## Drum step sequencer
 
@@ -523,8 +545,10 @@ factory set.
   of keys, the octave stepped, **Velocity** on a slider, a pointer
   gliding across keys, and the computer keyboard's two rows (Z-M and
   Q-P, brackets for the octave, Space for the last note) playing the
-  same notes. Every note is a fixed 0.7 seconds - no mixer, no sends,
-  no limiter, and no note-off, so a long loop is judged in the song.
+  same notes. A key holds its note for as long as it stands - the
+  preset alone, no mixer and no sends - so a pad's loop can be heard
+  settling; letting go is a short fade, because the model has no
+  release stage. A MIDI keyboard plays the standing preset here too.
   A preset that sounds right alone may still need its track level set
   in the song file.
 
@@ -871,8 +895,10 @@ a pre-release file is not promised a migration.
 
 **Editing.** No triplet snap in the piano roll (triplets from JSON
 play and are kept; quantize will move them). One clip editor at a
-time, one clip in it. No real-time recording, no MIDI keyboard, no
-MIDI files (a v1.1 candidate), no automation, no tempo or meter
+time, one clip in it. No real-time recording and no MIDI files (a v1.1
+candidate); a MIDI keyboard writes step input at a cursor, in a
+browser with Web MIDI (not Safari), and no real device has been
+tested yet. No automation, no tempo or meter
 changes inside a song. Clip bars in
 the page are 1, 2, 4, 8, 16, 32, or the clip's current count.
 

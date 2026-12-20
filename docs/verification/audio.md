@@ -436,6 +436,38 @@ the CLI is still owed (obligations)
 
 **Where:** `packages/audio-core/tests/acoustic-assets.test.ts`
 
+### A21
+
+A note held by hand is the kernel voice itself (ADR 0034): before
+its release, the whole-buffer render sample for sample at the one
+audition gain, in both channels, the same samples at any block size
+limiter included, and added to what an engine rendered where a block
+with no hand over it is touched not at all. A long hold adds no rule
+- a last envelope frame stands, a loop loops, an envelope ending at
+zero stays silent under the key, all judged two seconds in, past
+every fixed buffer. A release fades over its stated twelve
+milliseconds to exact silence and a name nobody holds says nothing;
+sixteen held voices cap the hand, the oldest released rather than
+cut, a retrigger fading under its successor, all notes off letting
+every press go, and a flood of commands between quanta bounded held
+and releasing alike. Sixteen full squares in phase stand under the
+audition bus ceiling and finite, one note unducked, and a limiter
+ducked by a chord does not duck the next note after silence. In the
+worklet core a press before a plan says nothing, a held note sounds
+over a stopped transport, a playing song plus a hand under full
+scale is the sum sample for sample, a plan edit and a stop never cut
+it, and an engine a hand has left is itself again. Limits, plainly:
+Node at 8000 hertz over stated presets and one fixture song, not a
+browser - the quantum a press lands in, output latency, clicks as
+heard, a loud song and a chord meeting the edge clamp, and whether
+twelve milliseconds feels like a key are unmeasured and unheard, and
+no screen holds a note until the keyboards adopt the API
+
+**Method:** Examples in Node, 16 tests
+
+**Where:** `packages/audio-core/tests/audition.test.ts`,
+`apps/web/tests/worklet-held-audition.test.ts`
+
 Performance, measured rather than claimed: on the development VM a
 deliberately dense 130-second render (1533 chip notes three voices
 deep, 512 drum hits, both sends at 40 percent, 48 kHz) took about

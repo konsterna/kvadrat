@@ -90,14 +90,15 @@ document.
 
 ## 6. Playing feel
 
-Held-note audition — a note that sounds while the key is down and stops
-when it lifts, in Sounds and the piano roll — and editing that stays
-smooth while the song plays. Audition today is a fixed rendered buffer
-([ADR 0019](adr/0019-marked-canvas-drawing-and-buffer-audition.md),
-[ADR 0033](adr/0033-sounds-is-a-synth-panel.md)); a held note needs a
-one-shot voice in the worklet protocol, which is its own slice with its
-own acceptance heard on real hardware. Small beside the ideas above,
-and felt in every minute of use.
+Held-note audition is done ([ADR 0034](adr/0034-held-note-audition-in-the-worklet.md),
+[ADR 0035](adr/0035-midi-split-keyboard-and-settings.md)): the worklet
+holds voices by hand, the keyboards in Sounds and the piano roll hold
+them, and a MIDI keyboard plays and writes step input, split so one
+hand never leaves the keys. What stays future here is the feel around
+it, heard on real hardware first: latency as a hand feels it, whether
+twelve milliseconds is a chip key's release, a real device's quirks,
+and editing that stays smooth while the song plays. Small beside the
+ideas above, and felt in every minute of use.
 
 ## What this does not change
 

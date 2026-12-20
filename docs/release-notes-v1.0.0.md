@@ -239,8 +239,9 @@ what was actually run before it is published.
   user-imported samples (both v2.0.0, ADR 0030), automation
   lanes, real-time recording, capturing a loop performance, tempo and
   meter changes inside a song, plug-ins, external MIDI output,
-  collaboration, cloud storage, and MIDI keyboard input and MIDI files
-  (a v1.1 candidate).
+  collaboration, cloud storage, and MIDI files (a MIDI keyboard plays
+  and writes step input, ADR 0035, no real device tested yet; files
+  are a v1.1 candidate).
 
 ## License
 

@@ -2,6 +2,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
+import type { HeldAuditionNote, HeldNoteId } from './audition.ts';
 import type { DrumKitDefinition } from './drums.ts';
 import type { EngineError } from './engine.ts';
 import type { LoopEngineCommand, LoopEngineError, LoopPosition } from './loop-engine.ts';
@@ -56,6 +57,15 @@ export const parsePlanRevision = (
  * A loop command is the loop engine's own data whole - transport,
  * launches, stops, and performance mute - and a command for the mode
  * that is not sounding says nothing, as a command before any plan does.
+ * A held note is a hand beside either engine (ADR 0034): the note
+ * whole at its press, a release by the press's name, and every press
+ * let go at once. It states no rate, plan, or track - the plan
+ * standing states the one rate the context has, a note before any
+ * plan says nothing as every command for sound does, and the preset
+ * alone sounds, so no track is borrowed. Messages stand in the order
+ * they were posted and land between quanta, which is the whole of a
+ * held note's timing: a press sounds from the next block, never part
+ * way through one.
  */
 export type WorkletCommand =
   | { readonly kind: 'set-acoustic-kit'; readonly kit: Option<DrumKitDefinition> }
@@ -63,6 +73,9 @@ export type WorkletCommand =
   | { readonly kind: 'set-loop-plan'; readonly revision: PlanRevision; readonly plan: LoopPlan }
   | { readonly kind: 'transport'; readonly command: TransportCommand }
   | { readonly kind: 'loop'; readonly command: LoopEngineCommand }
+  | ({ readonly kind: 'held-note-on' } & HeldAuditionNote)
+  | { readonly kind: 'held-note-off'; readonly id: HeldNoteId }
+  | { readonly kind: 'held-all-notes-off' }
   | { readonly kind: 'request-position' };
 
 /**

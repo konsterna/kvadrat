@@ -4,6 +4,7 @@ import {
   renderAcousticKitError,
 } from '@kvadrat/audio-core/acoustic-kit';
 import type { AcousticKitBytes } from '@kvadrat/audio-core/acoustic-kit';
+import type { HeldNoteId } from '@kvadrat/audio-core/audition';
 import type { SampleRate } from '@kvadrat/audio-core/dsp-options';
 import { parseSampleRate } from '@kvadrat/audio-core/dsp-options';
 import type { DrumChannels, DrumKitDefinition } from '@kvadrat/audio-core/drums';
@@ -125,6 +126,17 @@ export type LoopReport = {
 };
 
 /**
+ * What a held note asked for came to: sounding in the worklet, or
+ * superseded before it could - let go, retriggered, or all notes
+ * off while the first graph was still building. Superseded is not
+ * a refusal: a short first tap is an ordinary gesture, and the
+ * note it asked for must not arrive after the hand left.
+ */
+export type HeldNoteStart =
+  | { readonly kind: 'sounding' }
+  | { readonly kind: 'superseded' };
+
+/**
  * The player a screen holds. The screen owns the project; the
  * player is told every revision of it, playing or not, and never
  * edits one. Mute and solo are therefore ordinary project commands
@@ -158,6 +170,14 @@ export type Player = {
     pitch: Pitch,
     velocity: Velocity,
   ) => Promise<E.Either<string, 'sounding'>>;
+  readonly noteOn: (
+    id: HeldNoteId,
+    preset: Preset,
+    pitch: Pitch,
+    velocity: Velocity,
+  ) => Promise<E.Either<string, HeldNoteStart>>;
+  readonly noteOff: (id: HeldNoteId) => void;
+  readonly allNotesOff: () => void;
   readonly auditionDrum: (
     kit: DrumKit,
     sound: DrumSound,
@@ -319,6 +339,9 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   let clipBuffer: AudioBuffer | undefined;
   let clipLoopStart = 0;
   let clipLoopEnd = 0;
+  let heldAsked = 0;
+  let graphBuilding: Promise<E.Either<string, 'ready'>> | undefined;
+  const heldPresses = new Map<HeldNoteId, number>();
   const listeners = new Set<(report: PositionReport) => void>();
   const loopListeners = new Set<(report: LoopReport) => void>();
   const refusalListeners = new Set<(message: string) => void>();
@@ -422,7 +445,7 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
    * then the plan compiled at the context's own rate. Every refusal
    * is the core's words or the file that did not arrive.
    */
-  const ensureGraph = async (song: Project): Promise<E.Either<string, 'ready'>> => {
+  const buildGraph = async (song: Project): Promise<E.Either<string, 'ready'>> => {
     if (node !== undefined && context !== undefined) {
       await context.resume();
       return E.right('ready');
@@ -527,6 +550,32 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   };
 
   /**
+   * The graph, built at most once however many hands ask at once:
+   * a first chord is several presses before any graph stands, and
+   * each building its own context would leave all but one orphaned
+   * and the plan sent to whichever finished last. One building is
+   * kept and shared; a refusal or a throw is not kept, so a later
+   * press may try again.
+   */
+  const ensureGraph = async (song: Project): Promise<E.Either<string, 'ready'>> => {
+    if (node !== undefined && context !== undefined) {
+      await context.resume();
+      return E.right('ready');
+    }
+    graphBuilding ??= buildGraph(song);
+    try {
+      const done = await graphBuilding;
+      if (E.isLeft(done)) {
+        graphBuilding = undefined;
+      }
+      return done;
+    } catch (error) {
+      graphBuilding = undefined;
+      throw error;
+    }
+  };
+
+  /**
    * The playhead now, in fractional ticks: the last report
    * interpolated on the context clock while playing, wrapped inside
    * a loop the report states, the report itself otherwise, and the
@@ -571,9 +620,60 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   };
 
   /**
+   * Every held press forgotten here and let go in the worklet: what
+   * a mode switch states, and what a screen states when it closes
+   * or loses focus. Forgetting first is what keeps a note still
+   * waiting on its first graph from arriving after the letting go.
+   */
+  const allNotesOff = (): void => {
+    heldPresses.clear();
+    send({ kind: 'held-all-notes-off' });
+  };
+
+  /**
+   * One note held by hand (ADR 0034), the preset alone in the
+   * worklet beside either engine. Where the graph stands the press
+   * is posted in this very call, nothing awaited first - a key is
+   * judged by the quantum it lands in, and a resumed context asked
+   * for beside it cannot delay the message, whose order against a
+   * release the port already keeps. Where no graph stands the
+   * first press builds it, plan first, and the press is remembered
+   * by name and number meanwhile: let go, retriggered, or cleared
+   * before the graph arrives, it is superseded and never sounds,
+   * so a short first tap cannot drone. The preset is the snapshot
+   * stated here; an edit under a held key governs the next note.
+   */
+  const noteOn = async (
+    id: HeldNoteId,
+    preset: Preset,
+    pitch: Pitch,
+    velocity: Velocity,
+  ): Promise<E.Either<string, HeldNoteStart>> => {
+    heldAsked += 1;
+    const asked = heldAsked;
+    heldPresses.set(id, asked);
+    if (node !== undefined && context !== undefined) {
+      send({ kind: 'held-note-on', id, preset, pitch, velocity });
+      void context.resume();
+      return E.right({ kind: 'sounding' });
+    }
+    const standing = await auditionContext();
+    if (heldPresses.get(id) !== asked) {
+      return E.right({ kind: 'superseded' });
+    }
+    if (E.isLeft(standing)) {
+      heldPresses.delete(id);
+      return E.left(standing.left);
+    }
+    send({ kind: 'held-note-on', id, preset, pitch, velocity });
+    return E.right({ kind: 'sounding' });
+  };
+
+  /**
    * Channels rendered whole by the core, played as one buffer beside
-   * the worklet at the audition gain: the protocol gains no one-shot
-   * and the project is never rewritten to fake one.
+   * the worklet at the audition gain: a one-shot click needs no
+   * release to account for, and the project is never rewritten to
+   * fake one. A note held by hand is the worklet's own (ADR 0034).
    */
   const soundBuffer = (standing: AudioContext, channels: DrumChannels): 'sounding' => {
     const buffer =
@@ -643,6 +743,9 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
     }
     report = undefined;
     loopReport = undefined;
+    // No voices carry across a mode, a hand's included: the screen
+    // that held the presses is the mode being left.
+    allNotesOff();
     standing = 'stopped';
     announce();
     send({ kind: 'request-position' });
@@ -814,6 +917,16 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         }),
       );
     },
+    noteOn,
+    noteOff: (id) => {
+      // Forgotten here first, so a press still waiting on its first
+      // graph is superseded rather than sounded and then released;
+      // the worklet release names a press it may not hold, which
+      // says nothing there.
+      heldPresses.delete(id);
+      send({ kind: 'held-note-off', id });
+    },
+    allNotesOff,
     auditionDrum: async (wantedKit, sound, velocity) => {
       // One hit from the kit stated - the project's, or the other one
       // a hand is deciding about before choosing it: the synthesized recipe,

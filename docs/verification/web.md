@@ -1301,3 +1301,54 @@ including a right-click, an analyser tap, no page error
 
 **Where:** `apps/web/tests/presets-panel.test.ts`,
 `scripts/browser-smoke.mts`
+
+## Held keyboards, MIDI, and settings
+
+### W35
+
+The keyboards holding, a MIDI keyboard split for writing, and the
+settings drawn as the keyboard (ADR 0035), purely first. The pure
+readings, seen failing first (28 tests, the three modules absent at
+the red): MIDI bytes parsed whole - note on and off by channel,
+velocity zero a note off, control change, bend and clock stated and
+passed by, empty, running-status, truncated, and corrupt bytes refused
+by name, a seeded property over arbitrary bytes never throwing and
+never inventing a velocity outside the domain; note values whole to
+thirty-second exact at PPQ 480 dotted and triplet; the full split one
+function octave, a velocity register 24 to 127, pitch over it, the
+octave moving with a dragged point and points held playable in order;
+a duration key starting plain, touch ignored in the split, a chord
+gathered until every pitch key is released and committed once, a pitch
+pressed twice standing once, rest, tie, back, and erase at the current
+duration; twenty-five keys as nine functions, three velocities, and C
+to C, the modifier cycling; the regular layout at touch velocity; a
+chord written as one command, refused at the clip end by the editing
+module's name, a tie resizing only the notes ending at the cursor and
+never past the clip; settings defaulting plain, round-tripping whole,
+a wrong shape or version refused and stored corruption falling to the
+defaults, impossible split points held, each layout keeping its own.
+
+The committed smoke run grew the browser path - a fake MIDI input
+injected through the protocol beside the analyser tap, the page still
+carrying no test hook: settings stating the device, the split worn on
+the keyboard, a split point walked by arrows and kept in storage, then
+real bytes in the roll, a duration key, an accent key, a chord writing
+nothing partway and two notes on the last release, the cursor one
+quarter later, a rest advancing without writing; the Sounds computer
+key check now holds the key down, as the note is held. Limits, plainly:
+that grown run has not been executed in the environment this slice was
+written in - no Chromium there could start - so the browser path is
+code and construction, not a run, until CI or a maintainer's machine
+repeats it; and even run, a fake input establishes bytes to notes and
+nothing about a real device, permission as a browser asks it, hot-plug
+as hardware does it, Safari (no Web MIDI, stated on the screen), or
+latency as a hand feels it. No real MIDI device, no listening, and the
+settings screen has not been seen rendered.
+
+**Method:** Unit and seeded property tests over the pure MIDI and
+settings modules, seen failing first; the committed smoke run grown,
+not yet executed for this slice
+
+**Where:** `apps/web/tests/midi-message.test.ts`,
+`apps/web/tests/midi-split-step.test.ts`,
+`apps/web/tests/app-settings.test.ts`, `scripts/browser-smoke.mts`

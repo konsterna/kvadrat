@@ -32,6 +32,13 @@ acceptable.
   React state.
 - No `SharedArrayBuffer`. Communication is messages and transferable
   buffers, so plain static hosting works.
+- A held note is the kernel chip voice with no written end, pure core
+  data in `audition.ts` beside either engine (ADR 0034): the preset
+  alone at the one audition gain, a bus limiter of its own, a cap, and
+  a twelve-millisecond release fade. ADR 0019's fixed buffer stays for
+  one-shot clicks. A screen that holds presses owes `allNotesOff` on
+  close and lost focus; do not add a release stage, a borrowed track,
+  or a second synthesizer for a keyboard.
 
 ## DSP conventions
 

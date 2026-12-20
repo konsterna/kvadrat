@@ -1,3 +1,4 @@
+import { AUDITION_GAIN } from '@kvadrat/audio-core/audition';
 import type { SampleRate } from '@kvadrat/audio-core/dsp-options';
 import { DEFAULT_DSP_CHARACTER, DEFAULT_SEED } from '@kvadrat/audio-core/dsp-options';
 import type { DrumChannels, DrumKitDefinition } from '@kvadrat/audio-core/drums';
@@ -9,22 +10,20 @@ import type { Pitch, Velocity } from '@kvadrat/domain/primitives';
 
 /**
  * One auditioned note, purely: the core's own chip voice rendered
- * whole, so what a key press hears is the voice the song will play,
+ * whole, so what a click hears is the voice the song will play,
  * not a second synthesizer beside it. No mixer, sends, or limiter -
  * an audition is the preset alone, stated plainly - and the shell
- * only wraps these samples in a buffer and plays them. The worklet
- * protocol gains no one-shot for this (ADR 0019).
+ * only wraps these samples in a buffer and plays them (ADR 0019).
+ * A note held by hand is the core's own held voice in the worklet
+ * instead (ADR 0034); this buffer stays for the one-shot click,
+ * which needs no release to account for, at the one gain the core
+ * states for both.
  */
 
 /** How long an audition sounds, in seconds: long enough to hear an envelope move. */
 export const AUDITION_SECONDS = 0.7;
 
-/**
- * The linear gain an audition plays at: under one, so a full-scale
- * voice never clips the destination, and well over one voice's share
- * of a mix, because a preview is heard alone.
- */
-export const AUDITION_GAIN = 0.5;
+export { AUDITION_GAIN };
 
 /**
  * The mono samples of one auditioned note at the stated rate,

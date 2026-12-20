@@ -192,7 +192,10 @@ Out of v1.0.0 by decision: the loop machine and any scene interface
 user-imported samples (v2.0.0), automation
 lanes, real-time recording, capturing a loop performance, tempo and meter
 changes inside a song, plug-ins, external MIDI output, collaboration,
-cloud storage, and MIDI keyboard input and MIDI files (a v1.1 candidate).
+cloud storage, and MIDI files (a v1.1 candidate). A MIDI keyboard
+plays held notes and writes step input - split so the low register
+states the duration, the middle the velocity, the high the pitch
+(ADR 0035; no real device tested yet, and Safari has no Web MIDI).
 The full scope is in [docs/specification.md](docs/specification.md) and
 [docs/MILESTONES.md](docs/MILESTONES.md).
 
@@ -229,7 +232,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | M3 | Editing UI: the four modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test CI repeats |
 | M4 | Loop machine: quantized clip and scene launching | v2, the performance axis (ADR 0030): domain and audio code exist and are tested, scenes reserved in the formats, not shipped in the v1 interface, acceptance not claimed |
 | M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress: demos and guides exist; deployment, audit, and acceptance owed |
-| v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |
+| v1.1 | Candidate: MIDI file import/export (MIDI keyboard input landed in v1, ADR 0035) | Candidate |
 | v2.0.0 | User-imported samples embedded in the project file, and the performance axis (Loop, compose versus perform) | Planned |
 
 See [docs/MILESTONES.md](docs/MILESTONES.md) for acceptance criteria.

@@ -123,3 +123,30 @@
   outline: 2px solid var(--cream);
   outline-offset: 2px;
 }
+
+/* The MIDI step strip (ADR 0035): the standing duration and velocity,
+   and the key map in the registers' own colors, beside the roll it
+   writes into rather than in a settings screen away from it. */
+.midiStrip {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  padding: 0.35rem 0.6rem;
+  border-top: 1px solid var(--line);
+  background: var(--ink);
+}
+
+.midiMap { display: inline-flex; gap: 0.25rem; flex-wrap: wrap; }
+
+.midiKey {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 0.08rem 0.32rem;
+  border-radius: 0.2rem;
+  color: var(--ink);
+  background: var(--cream);
+}
+
+.midiKey[data-zone="function"] { background: #e8a49b; }
+.midiKey[data-zone="velocity"] { background: #f0cf8a; }

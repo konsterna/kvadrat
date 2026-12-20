@@ -93,7 +93,11 @@ specific artist or song.
 - Tempo and time-signature changes inside a song.
 - Plug-ins, external MIDI output, collaboration, cloud storage,
   accounts.
-- MIDI keyboard input and MIDI file import/export (v1.1 candidate).
+- MIDI file import/export and external MIDI output (v1.1 candidate). MIDI
+  keyboard input exists (ADR 0035): held audition in Sounds and the roll,
+  and step input plain, split, or compressed for twenty-five keys, with
+  the application's settings drawn as the keyboard; no real device has
+  been tested, and real-time recording stays out.
 - A desktop build. Ports keep it possible; v1 ships no desktop code.
 
 ## 3. Song and track model

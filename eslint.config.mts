@@ -133,7 +133,15 @@ export default defineConfig(
     },
   },
   {
-    files: ['apps/web/src/audio/player.ts', 'apps/web/src/audio/worklet-core.ts'],
+    // The Web MIDI shell joins them by ADR 0035: a device access, its
+    // ports, and the listeners standing are mutable handles by
+    // platform design, and the parsing and layout readings beside it
+    // stay pure under the whole rule set.
+    files: [
+      'apps/web/src/audio/player.ts',
+      'apps/web/src/audio/worklet-core.ts',
+      'apps/web/src/midi/web-midi.ts',
+    ],
     rules: {
       'functional/no-let': 'off',
       'functional/immutable-data': 'off',

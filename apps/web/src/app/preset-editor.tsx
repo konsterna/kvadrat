@@ -6,7 +6,8 @@ import type { DomainError } from '@kvadrat/domain/errors';
 import type { Envelope, Preset, PresetVoice, Vibrato } from '@kvadrat/domain/preset';
 import { DUTY_CYCLES, isDutyCycle } from '@kvadrat/domain/preset';
 import type { PresetSlot } from '@kvadrat/domain/primitives';
-import { isVelocity, parsePitch } from '@kvadrat/domain/primitives';
+import type { Pitch, Velocity } from '@kvadrat/domain/primitives';
+import { isPitch, isVelocity, parsePitch } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -16,7 +17,6 @@ import { Copy, Minus, Play, Plus, Search, Trash2 } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { AUDITION_SECONDS } from '../audio/audition';
 import type { Player } from '../audio/player';
 import {
   DEFAULT_KEYBOARD_OCTAVE,
@@ -73,7 +73,10 @@ import {
 import { savePresetAs } from '../presets/sounds';
 import { renderDomainError } from '../state/editor-state';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import type { MidiInput } from '../midi/web-midi';
+import type { AppSettings } from '../settings/app-settings';
 import { useEditing } from './editing-shell';
+import { pressHeld, releaseHeld, useHeldNoteGuard } from './held-notes';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import type { EditorNotice } from './piano-roll';
 import styles from './preset-editor.module.css';
@@ -104,12 +107,11 @@ import { SegmentedControl, ToggleButton } from './shell';
  * sliders and fields state any frame, its exact value, insert, delete,
  * and the loop start.
  *
- * Audition is ADR 0019's rendered buffer: the core's own chip voice,
- * the preset alone at a stated length, no mixer, sends, or limiter.
- * The keyboard under the panel and the computer keyboard's two rows
- * (the piano roll's own mapping, brackets shifting the octave) sound
- * that buffer a note at a time; a note is the buffer's fixed length,
- * with no note-off to hold, and notes overlap as buffers do.
+ * Audition is the core's own chip voice, the preset alone, no mixer
+ * or sends. The keyboard under the panel, the computer keyboard's two
+ * rows (the piano roll's own mapping, brackets shifting the octave),
+ * and a MIDI keyboard hold their notes in the worklet (ADR 0034 and
+ * 0035); ADR 0019's fixed buffer stands for the one-shot click.
  *
  * Sounds makes sounds and assigns nothing (ADR 0031): SONG stands over
  * TRACK stands over SOUND, so the sound a track plays is chosen on the
@@ -143,6 +145,8 @@ const polyline = (points: readonly { readonly x: number; readonly y: number }[])
 export type PresetEditorProps = {
   readonly project: Project;
   readonly player: Player;
+  readonly settings: AppSettings;
+  readonly midi: MidiInput;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: EditorNotice) => void;
   readonly onUndo: () => void;
@@ -1064,10 +1068,11 @@ const VibratoModule = (props: SectionProps) => {
 /**
  * The audition keyboard under the panel: two octaves of real buttons,
  * the octave stepped, velocity on a slider, the last note stated. A
- * pointer sounds on the press and glides; Enter sounds the focused
- * key; the computer keyboard's two rows sound the same notes from the
- * screen's own handler. Every note is the fixed audition buffer -
- * preset alone, no note-off - and the strip says so in its readout.
+ * pointer holds its note for as long as it stands - gliding
+ * retriggers the one voice, letting go, cancelling, or leaving the
+ * key ends it (ADR 0034) - Enter sounds the focused key once, and
+ * the computer keyboard's two rows hold the same notes from the
+ * screen's own handler. The preset alone, as ever.
  *
  * @param props - The octave, velocity, last pitch, and their routes.
  * @returns The keyboard strip.
@@ -1078,6 +1083,8 @@ const AuditionKeyboard = (props: {
   readonly lastPitch: number;
   readonly standing: 'occupied' | 'empty';
   readonly onNote: (pitch: number) => void;
+  readonly onPress: (name: string, pitch: number) => void;
+  readonly onRelease: (name: string) => void;
   readonly onOctave: (direction: 'up' | 'down') => void;
   readonly onVelocity: (velocity: number) => void;
 }) => {
@@ -1087,7 +1094,7 @@ const AuditionKeyboard = (props: {
     <div className={styles['keyboard']} data-audition-keyboard="true">
       <div className={styles['keyboardSide']}>
         <span className={styles['sliderLabel']}>
-          Audition / alone {String(AUDITION_SECONDS)} s
+          Audition / alone, held
         </span>
         <div className={styles['row']}>
           <span className={styles['lcdBig']} data-last-note={props.lastPitch}>
@@ -1149,11 +1156,22 @@ const AuditionKeyboard = (props: {
             }
             onPointerDown={(event) => {
               event.preventDefault();
-              props.onNote(key.pitch);
+              props.onPress(`sounds-pointer-${String(event.pointerId)}`, key.pitch);
             }}
             onPointerEnter={(event) => {
               if (event.buttons > 0) {
-                props.onNote(key.pitch);
+                props.onPress(`sounds-pointer-${String(event.pointerId)}`, key.pitch);
+              }
+            }}
+            onPointerUp={(event) => {
+              props.onRelease(`sounds-pointer-${String(event.pointerId)}`);
+            }}
+            onPointerCancel={(event) => {
+              props.onRelease(`sounds-pointer-${String(event.pointerId)}`);
+            }}
+            onPointerLeave={(event) => {
+              if (event.buttons > 0) {
+                props.onRelease(`sounds-pointer-${String(event.pointerId)}`);
               }
             }}
             onClick={(event) => {
@@ -1181,6 +1199,7 @@ const AuditionKeyboard = (props: {
 export const PresetEditor = (props: PresetEditorProps) => {
   const { project, player } = props;
   const editing = useEditing();
+  useHeldNoteGuard(player);
   const [slotNumber, setSlotNumber] = useState(0);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SlotFilter>('all');
@@ -1213,10 +1232,54 @@ export const PresetEditor = (props: PresetEditorProps) => {
 
   /** The standing preset sounded at a pitch, an empty slot silent. */
   const audition = (pitch: number): void => {
-    if (view?.state.kind === 'occupied') {
+    if (props.settings.audition === 'on' && view?.state.kind === 'occupied') {
       sound(view.state.preset, pitch);
     }
   };
+
+  /**
+   * One press held through the standing preset, the snapshot at the
+   * press: a pointer, a computer key, or a MIDI key, each by its own
+   * name, at the velocity its hand states.
+   */
+  const press = (name: string, pitch: Pitch, struck: Velocity): void => {
+    if (props.settings.audition === 'on' && view?.state.kind === 'occupied') {
+      setLastPitch(pitch);
+      pressHeld(player, name, view.state.preset, pitch, struck, (message) => {
+        props.onNotice({ kind: 'error', message });
+      });
+    }
+  };
+
+  /** One on-screen press, at the slider's velocity. */
+  const pressKey = (name: string, pitch: number): void => {
+    const parsed = parsePitch(pitch);
+    if (E.isRight(parsed) && isVelocity(velocity)) {
+      press(name, parsed.right, velocity);
+    }
+  };
+
+  useEffect(() => {
+    // A MIDI keyboard in Sounds simply plays the standing preset,
+    // every key its pitch at its touch whatever layout step input
+    // stands in: the split governs writing, not listening.
+    return props.midi.subscribe((message) => {
+      if (message.kind === 'note-on' && isPitch(message.note)) {
+        press(
+          `midi-${String(message.channel)}-${String(message.note)}`,
+          message.note,
+          message.velocity,
+        );
+      } else if (message.kind === 'note-off') {
+        releaseHeld(player, `midi-${String(message.channel)}-${String(message.note)}`);
+      } else if (
+        message.kind === 'control-change' &&
+        (message.controller === 120 || message.controller === 123)
+      ) {
+        player.allNotesOff();
+      }
+    });
+  });
 
   useEffect(() => {
     /**
@@ -1235,17 +1298,29 @@ export const PresetEditor = (props: PresetEditorProps) => {
       }
       const command = event.metaKey || event.ctrlKey;
       const pitch = pitchForKeyCode(event.code, octave);
-      if (!command && !event.altKey && !event.repeat && O.isSome(pitch)) {
+      if (
+        !command &&
+        !event.altKey &&
+        !event.repeat &&
+        props.settings.computerKeyboard === 'on' &&
+        O.isSome(pitch) &&
+        isVelocity(velocity)
+      ) {
         event.preventDefault();
-        audition(pitch.value);
+        press(`sounds-key-${event.code}`, pitch.value, velocity);
       } else if (!command && (event.code === 'BracketLeft' || event.code === 'BracketRight')) {
         event.preventDefault();
         setOctave((standing) =>
           shiftKeyboardOctave(standing, event.code === 'BracketLeft' ? 'down' : 'up'),
         );
-      } else if (event.key === ' ' && !command && spaceTogglesTransport(focus, overlay)) {
+      } else if (
+        event.key === ' ' &&
+        !command &&
+        !event.repeat &&
+        spaceTogglesTransport(focus, overlay)
+      ) {
         event.preventDefault();
-        audition(lastPitch);
+        pressKey('sounds-space', lastPitch);
       } else if (command && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) {
@@ -1258,9 +1333,18 @@ export const PresetEditor = (props: PresetEditorProps) => {
         props.onRedo();
       }
     };
+    /** A key let go ends its own press, wherever focus has gone since. */
+    const onKeyUp = (event: KeyboardEvent): void => {
+      releaseHeld(player, `sounds-key-${event.code}`);
+      if (event.code === 'Space') {
+        releaseHeld(player, 'sounds-space');
+      }
+    };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
     };
   });
 
@@ -1721,6 +1805,10 @@ export const PresetEditor = (props: PresetEditorProps) => {
             lastPitch={lastPitch}
             standing={preset === undefined ? 'empty' : 'occupied'}
             onNote={audition}
+            onPress={pressKey}
+            onRelease={(name) => {
+              releaseHeld(player, name);
+            }}
             onOctave={(direction) => {
               setOctave((standing) => shiftKeyboardOctave(standing, direction));
             }}

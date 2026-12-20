@@ -41,6 +41,8 @@ to say so.
 | [0031](0031-two-hierarchies-and-entering-a-loop.md) | Two hierarchies, and entering a loop range | Accepted | 2026-12-20 |
 | [0032](0032-basic-editing-operations.md) | Basic editing operations - own menus, a typed clipboard, drags, and a grabbable playhead | Accepted | 2026-12-20 |
 | [0033](0033-sounds-is-a-synth-panel.md) | Sounds is a synth panel - modules, native sliders, a keyboard | Accepted | 2026-12-21 |
+| [0034](0034-held-note-audition-in-the-worklet.md) | A held note in the worklet - voices by hand beside the engine | Accepted | 2026-12-21 |
+| [0035](0035-midi-split-keyboard-and-settings.md) | A MIDI keyboard split for writing, and settings drawn as the keyboard | Accepted | 2026-12-21 |
 
 ## Writing a new ADR
 
