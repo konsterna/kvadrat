@@ -2,9 +2,9 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { ParseResult } from './json-errors.js';
-import type { SongError } from './song-errors.js';
-import { jsonTypeName, syntaxError } from './song-errors.js';
+import type { ParseResult } from './json-errors.ts';
+import type { SongError } from './song-errors.ts';
+import { jsonTypeName, syntaxError } from './song-errors.ts';
 
 /**
  * The most bytes a JSON song holds, `docs/json-format.md` section 8.

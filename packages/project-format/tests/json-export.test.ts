@@ -6,16 +6,16 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import type { JsonExportChangeDetail, JsonExportError, JsonExportErrorDetail } from '../src/json-export-errors.js';
-import { exportJsonSong, exportJsonSongLossy } from '../src/json-export.js';
+import type { JsonExportChangeDetail, JsonExportError, JsonExportErrorDetail } from '../src/json-export-errors.ts';
+import { exportJsonSong, exportJsonSongLossy } from '../src/json-export.ts';
 import {
   renderJsonExportChangeDetail,
   renderJsonExportChanges,
   renderJsonExportErrorDetail,
   renderJsonExportErrors,
-} from '../src/json-export-errors.js';
-import { parseJsonSongBytes, parseJsonSongText } from '../src/json-song.js';
-import { isRecord } from '../src/json-syntax.js';
+} from '../src/json-export-errors.ts';
+import { parseJsonSongBytes, parseJsonSongText } from '../src/json-song.ts';
+import { isRecord } from '../src/json-syntax.ts';
 import {
   canonical,
   durationOf,
@@ -25,9 +25,9 @@ import {
   schemaErrorsOf,
   tickOf,
   velocityOf,
-} from './json-export-fixtures.js';
-import { barsOf, rightOf } from './notation-fixtures.js';
-import { fixtureBytes, presetNamed, TEST_CATALOG } from './song-fixtures.js';
+} from './json-export-fixtures.ts';
+import { barsOf, rightOf } from './notation-fixtures.ts';
+import { fixtureBytes, presetNamed, TEST_CATALOG } from './song-fixtures.ts';
 
 /** The exported text of a project that must be representable. */
 const exported = (project: Project): string => rightOf(exportJsonSong(TEST_CATALOG, project));

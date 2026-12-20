@@ -10,7 +10,7 @@ import * as fc from 'fast-check';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_DSP_CHARACTER, parseSampleRate, parseSeed } from '../src/dsp-options.js';
+import { DEFAULT_DSP_CHARACTER, parseSampleRate, parseSeed } from '../src/dsp-options.ts';
 import {
   envelopeValueAt,
   midiToFrequency,
@@ -19,8 +19,8 @@ import {
   quantizeVolume,
   triangleSample,
   voiceFrameParameters,
-} from '../src/oscillator.js';
-import { squarePreset, unwrap } from './audio-fixtures.js';
+} from '../src/oscillator.ts';
+import { squarePreset, unwrap } from './audio-fixtures.ts';
 
 describe('DSP options', () => {
   it('parses sample rates and seeds, rejecting what cannot render', () => {

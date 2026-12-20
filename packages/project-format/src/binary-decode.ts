@@ -46,7 +46,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { Cursor, Read } from './binary-bytes.js';
+import type { Cursor, Read } from './binary-bytes.ts';
 import {
   crc32,
   readCode,
@@ -60,8 +60,8 @@ import {
   readU8,
   readU16,
   readU32,
-} from './binary-bytes.js';
-import type { BinaryError } from './binary-errors.js';
+} from './binary-bytes.ts';
+import type { BinaryError } from './binary-errors.ts';
 import {
   BINARY_MAGIC,
   CHIP_ROLES_BY_CODE,
@@ -83,8 +83,8 @@ import {
   MAX_HITS_PER_CLIP,
   MAX_NOTES_PER_CLIP,
   MIXER_STATES_BY_CODE,
-} from './binary-format.js';
-import { CURRENT_FORMAT_VERSION } from './format-version.js';
+} from './binary-format.ts';
+import { CURRENT_FORMAT_VERSION } from './format-version.ts';
 
 /**
  * Reading a `.kvadrat` file, specified in `docs/binary-format.md`.

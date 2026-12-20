@@ -11,7 +11,10 @@ factory presets as data (`factory-presets.test.ts`: exactly 64, unique
 names, slot order and categories, the four example names at their
 slots, every preset built through the domain parsers; C4 states the
 CLI shipping them), the WAV decoder (A8), and the acoustic kit's
-names, contract, and pure assembly from supplied bytes (A9).
+names, contract, and pure assembly from supplied bytes (A9), and the
+block engine a worklet will drive (ADR 0016): the compiled plan, the
+pure transport, sample-exact blocks, and replacement while playing
+(A10 to A13), and the AudioWorklet shell around it (ADR 0017, A14).
 Randomized checks use seed
 `20261220`. What none of this establishes, stated first: that playback
 in a browser has no dropouts, that the tunings and the middle chip
@@ -175,8 +178,126 @@ test that passes by skipping was refused on purpose
 
 **Where:** `packages/audio-core/tests/acoustic-kit.test.ts`
 
+### A10
+
+Blocks are the offline render, sample for sample, with no tolerance:
+the dense song (swing that overtakes a neighbor, chords, both sends, a
+hot limiter, electronic drums), a noise song, and a resampled stereo
+sampled kit render identical in blocks of 127, 128, 129, 1000, 4096,
+65536, and the whole song, and at a generated block size from 1 to
+5000 frames, tempo, and swing. The auditioned sound is pinned by
+hashes over the exact float bits, captured from the whole-buffer
+renderer before any block code existed, for those three songs, one
+chip note, and one electronic drum: the refactor changed how a render
+is driven and no sample of what it sounds like. A block whose channels
+disagree or that states no frames is refused as data, a sounding kit
+nobody supplied is refused at creation, replacement, and asset change,
+and mute and solo stand in the plan itself. Limits: the generated
+songs are one bar at 8000 hertz, the dense cases are stated rather
+than generated, and sample equality is against this engine's own
+offline driver - the golden hashes are the independent anchor, and
+they cover the stated songs, not every valid project
+
+**Method:** Examples, plus property (25 runs, seed `20261220`)
+
+**Where:** `packages/audio-core/tests/engine.test.ts`, fixtures in
+`engine-fixtures.ts`
+
+### A11
+
+The transport is where, never what sounds: stopped at a cue, playing,
+and paused, play from the cue, pause in place, resume, stop back to
+the cue, a seek to the exact sample the absolute tick states with the
+cue moved, the song end a legal cue and past it refused with both
+numbers, a loop only as a nonempty range inside the song and checked
+again against a shorter one, repeated commands idempotent, and a
+fractional playhead tick derived from the absolute sample. Limits:
+stated cases at one tempo where a tick is a whole number of samples;
+awkward-tempo conversion itself is A3
+
+**Method:** Examples
+
+**Where:** `packages/audio-core/tests/transport.test.ts`
+
+### A12
+
+Transport over sound: silence while stopped; pause freezes voices,
+effect lines, and the limiter so the resumed render is the
+uninterrupted one sample for sample; the song plus its stated tail
+ends once, stops at the cue, and silences the rest of the block; a
+loop no quantum divides wraps sample-accurately inside a block, each
+dry pass identical and a note ringing across the loop end cut there;
+a position past the range runs on to the end instead of looping; a
+seek retriggers nothing that started earlier and sounds what starts
+there, against a reference song that never had the earlier note; stop
+clears tails so playing again is the render from the cue. Limits:
+effect tails across a loop are kept by construction and not measured
+here - the loop passes asserted identical are dry on purpose - and no
+claim about clicks at a cut, which is listened to in a browser
+
+**Method:** Examples
+
+**Where:** `engine.test.ts`
+
+### A13
+
+Replacing the project while playing, at the stated boundary: nothing
+changes until a block is rendered, the waiting plan takes effect at
+that boundary and is reported once, a sounding note is exactly what it
+would have been until the new song's first event, events behind the
+playhead do not retrigger, a mute edit silences what has not started,
+a tempo change keeps the musical position in ticks, a song that ends
+behind the playhead stops plainly and drops its stale loop, and a plan
+compiled at another rate is refused by both rates. A plan survives
+structured clone and renders the same samples, which is the worklet
+boundary tested without a browser, and a plan revision is a whole
+number from zero or a refusal. Limits: one replacement at a time in
+stated cases, not generated interleavings of edits, transport, and
+launches - that state space is M4's, with the model-checking decision
+the obligations owe; structured clone in Node is the same algorithm a
+browser states, but no browser has carried a plan yet
+
+**Method:** Examples
+
+**Where:** `engine.test.ts`
+
+### A14
+
+The worklet shell means what the core states, and a browser runs it.
+In Node: silence and no messages before a plan, the first plan applied
+by revision, a replacement held to the next block and named, a plan at
+another rate refused by revision and both rates, positions whole at
+the stated context frame and reported ten times a second rather than
+per quantum, stop back at the cue, and the counter clamping the tail
+to the last bar. In headless Chromium (Chrome 160, the static export
+served as plain files, 2026-12-20): the page loads the example song
+through the public JSON parser, play fetches all twelve samples,
+registers the worklet, and runs the context at 44100 hertz; the
+counter advanced 001.2 to 002.3 to 004.1 over six seconds at 132 BPM,
+an analyser tapped on the worklet node measured non-silent output in
+every one of 58 windows (RMS at most 0.166), stop returned the counter
+to 001.1, and the only console error was a missing favicon. Limits,
+plainly: headless audio is not audible sound - dropouts under load,
+real latency (the headless context stated 10 ms base, 30 ms output,
+which measures the harness, not hardware), Safari and Firefox,
+background tabs, and a full song to its end are all unchecked, and
+the analyser proves the output is not silence, not that it is the
+right samples; that identity is A10 in Node, over the same core the
+bundle compiles
+
+**Method:** Examples in Node, plus a stated headless browser check
+
+**Where:** `apps/web/tests/worklet-core.test.ts`; the browser check is
+stated here and is not yet a committed Playwright test, which is owed
+before it is claimed as a gate
+
 Performance, measured rather than claimed: on the development VM a
 deliberately dense 130-second render (1533 chip notes three voices
 deep, 512 drum hits, both sends at 40 percent, 48 kHz) took about
-7 seconds, roughly nineteen times real time. That is an offline
-number on one shared machine, not an audio-thread budget.
+7 seconds, roughly nineteen times real time. The block engine, warmed
+on the same VM in 128-frame blocks: the dense test song about 0.11
+milliseconds a block on average and 0.30 at the 99th percentile, 32
+simultaneous chip voices about 0.46 and 0.83, against a 2.67
+millisecond quantum at 48 kHz, with occasional shared-machine spikes
+past it. Those are headless numbers on one shared machine, not a
+browser, not a dropout claim, and not a latency measurement.

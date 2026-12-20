@@ -1,9 +1,9 @@
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 
-import type { SampleRate } from './dsp-options.js';
-import { parseSampleRate } from './dsp-options.js';
-import { pcm16Channel, pcm16WavBytes } from './kernel.js';
+import type { SampleRate } from './dsp-options.ts';
+import { parseSampleRate } from './dsp-options.ts';
+import { pcm16Channel, pcm16WavBytes } from './kernel.ts';
 
 /**
  * Stereo samples to encode: a rate and two channels of one length,

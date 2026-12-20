@@ -1,7 +1,7 @@
 import * as E from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
-import { CURRENT_FORMAT_VERSION, parseFormatVersion } from '../src/format-version.js';
+import { CURRENT_FORMAT_VERSION, parseFormatVersion } from '../src/format-version.ts';
 
 describe('parseFormatVersion', () => {
   it('accepts the current format version', () => {

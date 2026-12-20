@@ -12,23 +12,23 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import { checkChordChain, parseChordBar } from './chord-notation.js';
-import { parseDrumLane } from './drum-notation.js';
-import type { FactoryPresetCatalog } from './factory-catalog.js';
-import { FACTORY_PRESET_SLOTS } from './factory-catalog.js';
-import type { ErrorPath, ParseResult } from './json-errors.js';
-import { fieldPath, indexPath, namedIndexPath, sequenceResults } from './json-errors.js';
+import { checkChordChain, parseChordBar } from './chord-notation.ts';
+import { parseDrumLane } from './drum-notation.ts';
+import type { FactoryPresetCatalog } from './factory-catalog.ts';
+import { FACTORY_PRESET_SLOTS } from './factory-catalog.ts';
+import type { ErrorPath, ParseResult } from './json-errors.ts';
+import { fieldPath, indexPath, namedIndexPath, sequenceResults } from './json-errors.ts';
 import type {
   DocumentClip,
   DocumentSection,
   DocumentTrack,
   SongDocument,
-} from './json-structural.js';
-import { parseSongDocument } from './json-structural.js';
-import { isRecord, parseJsonDocument } from './json-syntax.js';
-import { parseNoteNotation } from './note-notation.js';
-import type { SongError } from './song-errors.js';
-import { jsonTypeName, semanticError, syntaxError } from './song-errors.js';
+} from './json-structural.ts';
+import { parseSongDocument } from './json-structural.ts';
+import { isRecord, parseJsonDocument } from './json-syntax.ts';
+import { parseNoteNotation } from './note-notation.ts';
+import type { SongError } from './song-errors.ts';
+import { jsonTypeName, semanticError, syntaxError } from './song-errors.ts';
 
 /**
  * The edit distance between two names, for closest-name suggestions. A

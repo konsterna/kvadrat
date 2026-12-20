@@ -3,12 +3,12 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { NotationError } from '../src/json-errors.js';
-import { notationError } from '../src/json-errors.js';
-import { NOTATION_DURATIONS } from '../src/musical-names.js';
-import type { NoteNotationContext } from '../src/note-notation.js';
-import { parseNoteNotation } from '../src/note-notation.js';
-import { barsOf } from './notation-fixtures.js';
+import type { NotationError } from '../src/json-errors.ts';
+import { notationError } from '../src/json-errors.ts';
+import { NOTATION_DURATIONS } from '../src/musical-names.ts';
+import type { NoteNotationContext } from '../src/note-notation.ts';
+import { parseNoteNotation } from '../src/note-notation.ts';
+import { barsOf } from './notation-fixtures.ts';
 
 /**
  * Characterization of the pitched-token grammar: a chord of pitch names

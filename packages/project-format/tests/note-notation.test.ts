@@ -1,10 +1,10 @@
 import * as E from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
-import { notationError } from '../src/json-errors.js';
-import type { NoteNotationContext } from '../src/note-notation.js';
-import { parseNoteNotation } from '../src/note-notation.js';
-import { barsOf, rightOf } from './notation-fixtures.js';
+import { notationError } from '../src/json-errors.ts';
+import type { NoteNotationContext } from '../src/note-notation.ts';
+import { parseNoteNotation } from '../src/note-notation.ts';
+import { barsOf, rightOf } from './notation-fixtures.ts';
 
 const FOUR_FOUR = { numerator: 4, denominator: 4 } as const;
 

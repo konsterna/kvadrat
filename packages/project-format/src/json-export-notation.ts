@@ -4,9 +4,9 @@ import type { Clip, Note, Project } from '@kvadrat/domain/project';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { JsonExportError } from './json-export-errors.js';
-import { fieldPath } from './json-errors.js';
-import { NOTATION_DURATIONS } from './musical-names.js';
+import type { JsonExportError } from './json-export-errors.ts';
+import { fieldPath } from './json-errors.ts';
+import { NOTATION_DURATIONS } from './musical-names.ts';
 
 /**
  * The notation half of JSON export: notes, drums, chords, and names

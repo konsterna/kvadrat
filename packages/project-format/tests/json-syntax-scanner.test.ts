@@ -4,9 +4,9 @@ import type { Option } from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { MAX_JSON_BYTES, MAX_JSON_DEPTH, parseJsonDocument } from '../src/json-syntax.js';
-import type { SongErrorDetail } from '../src/song-errors.js';
-import { rightOf } from './notation-fixtures.js';
+import { MAX_JSON_BYTES, MAX_JSON_DEPTH, parseJsonDocument } from '../src/json-syntax.ts';
+import type { SongErrorDetail } from '../src/song-errors.ts';
+import { rightOf } from './notation-fixtures.ts';
 
 /**
  * The scanner's own specification, beside the syntax layer's examples in

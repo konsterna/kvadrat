@@ -3,21 +3,21 @@ import * as O from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { Command } from '../src/commands.js';
-import { applyCommand } from '../src/commands.js';
-import type { ChordSlot } from '../src/music.js';
-import { barTicks, parsePitchClass, parseTimeSignature } from '../src/music.js';
-import type { Effects, MixerSettings, PresetSlotState } from '../src/preset.js';
+import type { Command } from '../src/commands.ts';
+import { applyCommand } from '../src/commands.ts';
+import type { ChordSlot } from '../src/music.ts';
+import { barTicks, parsePitchClass, parseTimeSignature } from '../src/music.ts';
+import type { Effects, MixerSettings, PresetSlotState } from '../src/preset.ts';
 import {
   parsePan,
   parsePercent,
   parsePresetSlot,
   parseSwing,
   parseTempo,
-} from '../src/primitives.js';
-import type { Clip, Placement, Project, Scene, Section } from '../src/project.js';
-import { createProject } from '../src/project.js';
-import { songBars } from '../src/timeline.js';
+} from '../src/primitives.ts';
+import type { Clip, Placement, Project, Scene, Section } from '../src/project.ts';
+import { createProject } from '../src/project.ts';
+import { songBars } from '../src/timeline.ts';
 import {
   drumClip,
   durationOf,
@@ -31,8 +31,8 @@ import {
   tickOf,
   trackIndex,
   unwrap,
-} from './project-fixtures.js';
-import { acceptedProjectViolations, propertyRuns } from './verification-support.js';
+} from './project-fixtures.ts';
+import { acceptedProjectViolations, propertyRuns } from './verification-support.ts';
 
 /**
  * Stateful command verification, `docs/verification.md` propositions

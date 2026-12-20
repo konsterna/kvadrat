@@ -3,7 +3,7 @@ import type { DelayDivision } from '@kvadrat/domain/preset';
 import type { Swing, Tempo } from '@kvadrat/domain/primitives';
 import { PPQ } from '@kvadrat/domain/primitives';
 
-import type { SampleRate } from './dsp-options.js';
+import type { SampleRate } from './dsp-options.ts';
 
 /**
  * The sample an absolute tick position lands on, computed from the
@@ -63,3 +63,13 @@ export const delaySeconds = (division: DelayDivision, tempo: Tempo): number => {
       return beat / 3;
   }
 };
+
+/**
+ * The musical position a sample stands at, in possibly fractional
+ * ticks: the exact inverse of {@link tickToSample} before its one
+ * rounding, computed from the absolute sample in one step. This is
+ * how a playhead is read and how a position survives a tempo change;
+ * nothing accumulates tick increments, so nothing drifts.
+ */
+export const sampleToTicks = (samples: number, tempo: Tempo, sampleRate: SampleRate): number =>
+  (samples * tempo * PPQ) / (60 * sampleRate);

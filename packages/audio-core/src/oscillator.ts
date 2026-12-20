@@ -4,8 +4,8 @@ import { pipe } from 'fp-ts/lib/function.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { DspCharacter } from './dsp-options.js';
-import { FRAMES_PER_SECOND } from './dsp-options.js';
+import type { DspCharacter } from './dsp-options.ts';
+import { FRAMES_PER_SECOND } from './dsp-options.ts';
 
 /**
  * The frequency in hertz of a MIDI pitch, fractional pitches allowed

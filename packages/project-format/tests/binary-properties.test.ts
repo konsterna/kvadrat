@@ -17,10 +17,10 @@ import type { Option } from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { decodeBinaryProject } from '../src/binary-decode.js';
-import { encodeBinaryProject } from '../src/binary-encode.js';
-import { renderBinaryError } from '../src/binary-errors.js';
-import { BINARY_MAGIC, MAX_BINARY_BYTES, MAX_NOTES_PER_CLIP } from '../src/binary-format.js';
+import { decodeBinaryProject } from '../src/binary-decode.ts';
+import { encodeBinaryProject } from '../src/binary-encode.ts';
+import { renderBinaryError } from '../src/binary-errors.ts';
+import { BINARY_MAGIC, MAX_BINARY_BYTES, MAX_NOTES_PER_CLIP } from '../src/binary-format.ts';
 import {
   barsCountOf,
   chunkBytes,
@@ -35,8 +35,8 @@ import {
   trackOf,
   withChunkInserted,
   withChunkReplaced,
-} from './binary-fixtures.js';
-import { rightOf } from './notation-fixtures.js';
+} from './binary-fixtures.ts';
+import { rightOf } from './notation-fixtures.ts';
 
 /**
  * Property verification of the binary format, `docs/verification.md`

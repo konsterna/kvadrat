@@ -28,8 +28,8 @@ import {
   u8Bytes,
   u16Bytes,
   u32Bytes,
-} from './binary-bytes.js';
-import type { BinaryEncodeError } from './binary-errors.js';
+} from './binary-bytes.ts';
+import type { BinaryEncodeError } from './binary-errors.ts';
 import {
   BINARY_MAGIC,
   CHIP_ROLE_CODES,
@@ -44,8 +44,8 @@ import {
   MAX_HITS_PER_CLIP,
   MAX_NOTES_PER_CLIP,
   MIXER_STATE_CODES,
-} from './binary-format.js';
-import { CURRENT_FORMAT_VERSION } from './format-version.js';
+} from './binary-format.ts';
+import { CURRENT_FORMAT_VERSION } from './format-version.ts';
 
 /**
  * Writing a project as a `.kvadrat` file, specified byte for byte in

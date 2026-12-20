@@ -2,8 +2,8 @@ import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 
-import type { ChordSlot, DrumSound } from '../src/music.js';
-import type { BarCount, DurationTicks, Identifier, Tick } from '../src/primitives.js';
+import type { ChordSlot, DrumSound } from '../src/music.ts';
+import type { BarCount, DurationTicks, Identifier, Tick } from '../src/primitives.ts';
 import {
   parseBarCount,
   parseDurationTicks,
@@ -11,11 +11,11 @@ import {
   parsePitch,
   parseTick,
   parseVelocity,
-} from '../src/primitives.js';
-import type { Clip, Note, Placement, Project, ProjectData, Section } from '../src/project.js';
-import { createEmptyProject, createProject } from '../src/project.js';
-import type { TrackIndex } from '../src/track-index.js';
-import { parseTrackIndex } from '../src/track-index.js';
+} from '../src/primitives.ts';
+import type { Clip, Note, Placement, Project, ProjectData, Section } from '../src/project.ts';
+import { createEmptyProject, createProject } from '../src/project.ts';
+import type { TrackIndex } from '../src/track-index.ts';
+import { parseTrackIndex } from '../src/track-index.ts';
 
 /**
  * Unwraps a value a fixture has already established is valid, failing

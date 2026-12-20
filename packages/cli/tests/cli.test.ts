@@ -14,8 +14,8 @@ import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
-import type { CliEnvironment } from '../src/cli.js';
-import { parseCliRequest, runCli, SHIPPED_FACTORY_CATALOG } from '../src/cli.js';
+import type { CliEnvironment } from '../src/cli.ts';
+import { parseCliRequest, runCli, SHIPPED_FACTORY_CATALOG } from '../src/cli.ts';
 
 /** The value of a result a test states must succeed, or a loud failure. */
 const rightOf = <Left, Right>(result: Either<Left, Right>): Right => {

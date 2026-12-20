@@ -3,8 +3,8 @@ import type { Velocity } from '@kvadrat/domain/primitives';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { SampleRate, Seed } from './dsp-options.js';
-import { resampleLinear, synthesizeDrum } from './kernel.js';
+import type { SampleRate, Seed } from './dsp-options.ts';
+import { resampleLinear, synthesizeDrum } from './kernel.ts';
 
 /**
  * A pitched drum body: a sine whose frequency falls from `startHz` to

@@ -9,8 +9,10 @@ the offline renderer, the synthesized electronic drum kit, the 64
 factory presets, WAV encoding and decoding, the acoustic kit's
 contract and assembly, and a CLI `render` command. The acoustic
 sample binaries are committed by the maintainer separately from the
-code that reads them and are not claimed here. No AudioWorklet or
-browser playback and no editing UI exist yet, so M2 is not done.** This
+code that reads them and are not claimed here. The pure block engine a worklet will drive exists too
+(ADR 0016) with its AudioWorklet shell and a page playing the example
+song (ADR 0017, headless-verified), but no editing UI or built-in demo
+song exist yet, so M2 is not done.** This
 specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
 Where a detail is not yet

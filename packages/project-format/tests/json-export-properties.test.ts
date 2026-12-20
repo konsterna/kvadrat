@@ -3,11 +3,11 @@ import type { Project } from '@kvadrat/domain/project';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { exportJsonSong } from '../src/json-export.js';
-import { parseJsonSongText, parseJsonSongValue } from '../src/json-song.js';
-import { canonical, edited, schemaErrorsOf } from './json-export-fixtures.js';
-import { rightOf } from './notation-fixtures.js';
-import { TEST_CATALOG } from './song-fixtures.js';
+import { exportJsonSong } from '../src/json-export.ts';
+import { parseJsonSongText, parseJsonSongValue } from '../src/json-song.ts';
+import { canonical, edited, schemaErrorsOf } from './json-export-fixtures.ts';
+import { rightOf } from './notation-fixtures.ts';
+import { TEST_CATALOG } from './song-fixtures.ts';
 
 /**
  * The round-trip proposition for representable projects. The generator

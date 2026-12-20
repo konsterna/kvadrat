@@ -6,13 +6,13 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { ParseResult } from '../src/json-errors.js';
-import { parseJsonSongBytes, parseJsonSongText, parseJsonSongValue } from '../src/json-song.js';
-import { parseJsonDocument } from '../src/json-syntax.js';
-import type { SongError } from '../src/song-errors.js';
-import { renderSongErrors } from '../src/song-errors.js';
-import { rightOf } from './notation-fixtures.js';
-import { fixtureBytes, songWith, TEST_CATALOG } from './song-fixtures.js';
+import type { ParseResult } from '../src/json-errors.ts';
+import { parseJsonSongBytes, parseJsonSongText, parseJsonSongValue } from '../src/json-song.ts';
+import { parseJsonDocument } from '../src/json-syntax.ts';
+import type { SongError } from '../src/song-errors.ts';
+import { renderSongErrors } from '../src/song-errors.ts';
+import { rightOf } from './notation-fixtures.ts';
+import { fixtureBytes, songWith, TEST_CATALOG } from './song-fixtures.ts';
 
 /**
  * What anything accepted must satisfy, checked independently of the

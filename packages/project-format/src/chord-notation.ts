@@ -3,9 +3,9 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { ErrorPath, NotationError, ParseResult } from './json-errors.js';
-import { indexPath, notationError, resultOrErrors } from './json-errors.js';
-import { parseChordSymbol } from './musical-names.js';
+import type { ErrorPath, NotationError, ParseResult } from './json-errors.ts';
+import { indexPath, notationError, resultOrErrors } from './json-errors.ts';
+import { parseChordSymbol } from './musical-names.ts';
 
 /**
  * What one chord bar is judged against: where it is, and the song meter,

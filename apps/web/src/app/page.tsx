@@ -1,4 +1,5 @@
 import styles from './page.module.css';
+import { Transport } from './transport';
 
 /**
  * The planned modes of Kvadrat, in milestone order.
@@ -26,11 +27,11 @@ const PLANNED = [
 ] as const;
 
 /**
- * The M0 landing page.
+ * The landing page, with the example song playing on it.
  *
- * It proves the static export and states the status honestly: the
- * foundation exists, the sequencer does not yet. No interactive surface
- * belongs here until the milestone that builds it.
+ * The sound engine and its AudioWorklet shell exist and play the
+ * example song below; the editing surfaces do not yet, and the status
+ * line says so rather than letting a play button imply a sequencer.
  *
  * @returns The landing page.
  */
@@ -45,9 +46,10 @@ const HomePage = () => (
       so that an AI agent can compose for it through a validated JSON format.
     </p>
     <p className={styles['status']}>
-      Status: foundation only. The monorepo, rules, and CI exist; the sequencer, sound engine,
-      and project formats are planned work, not features you can use yet.
+      Status: the sound engine plays; the sequencer does not exist yet. Below is the example
+      song from the JSON format, rendered live by the same core the tests and the CLI run.
     </p>
+    <Transport />
     <h2 className={styles['heading']}>Planned</h2>
     <ul className={styles['list']}>
       {PLANNED.map((item) => (

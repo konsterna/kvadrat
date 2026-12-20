@@ -2,10 +2,10 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import type { Preset, PresetSlotState } from '../src/preset.js';
-import type { ProjectData } from '../src/project.js';
-import { createProject } from '../src/project.js';
-import { emptyData, id, noteClip } from './project-fixtures.js';
+import type { Preset, PresetSlotState } from '../src/preset.ts';
+import type { ProjectData } from '../src/project.ts';
+import { createProject } from '../src/project.ts';
+import { emptyData, id, noteClip } from './project-fixtures.ts';
 
 /**
  * Counterexamples found while stating the propositions in

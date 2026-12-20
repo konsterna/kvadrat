@@ -4,16 +4,16 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import type { AcousticKitBytes } from '../src/acoustic-kit.js';
+import type { AcousticKitBytes } from '../src/acoustic-kit.ts';
 import {
   ACOUSTIC_KIT_ASSETS,
   ACOUSTIC_KIT_SAMPLE_RATE,
   acousticKitFromBytes,
   renderAcousticKitError,
-} from '../src/acoustic-kit.js';
-import { defaultRenderOptions, renderProject } from '../src/render.js';
-import { fixtureDefaults, peak, rateOf, songOf, unwrap } from './audio-fixtures.js';
-import { fmtDefaults, wavFile } from './wav-fixtures.js';
+} from '../src/acoustic-kit.ts';
+import { defaultRenderOptions, renderProject } from '../src/render.ts';
+import { fixtureDefaults, peak, rateOf, songOf, unwrap } from './audio-fixtures.ts';
+import { fmtDefaults, wavFile } from './wav-fixtures.ts';
 
 /**
  * One synthetic kit sample: a short decaying burst, louder on the left,

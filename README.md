@@ -35,11 +35,10 @@ drum kit's contract and assembly, and `pnpm kvadrat render song.json
 song.wav`, all tested headlessly with synthetic samples. The acoustic
 sample binaries are committed separately from the code that reads
 them; a checkout without them refuses an acoustic render by name.
-What does not exist yet: AudioWorklet or any browser playback, and any
-editing UI. A project can be
-rendered to a WAV file by the CLI, but Kvadrat the page cannot play
-or edit a song, and M2 is not done until the demo song plays in a real
-browser without dropouts.
+The page plays the JSON example song live through an AudioWorklet
+(ADR 0016 and 0017), verified in headless Chromium; what does not
+exist yet is any editing UI and the built-in demo song, and M2 is not
+done until playback is listened to on real hardware without dropouts.
 
 Everything described below under "What it will be" is planned work, not
 an existing feature. This README will be updated as each milestone is
@@ -98,7 +97,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | --- | --- | --- |
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
-| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, 64 presets, kit contract, and CLI render exist; sample binaries land separately, browser playback does not exist |
+| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, 64 presets, kit contract, and CLI render exist; sample binaries land separately, the page plays the example song headless-verified, real-hardware listening owed |
 | M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | Planned |
 | M4 | Loop machine: quantized clip and scene launching | Planned |
 | M5 | v1.0.0 release: demo song, guides, static deployment, audit | Planned |

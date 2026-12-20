@@ -19,12 +19,12 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import type { FactoryPresetCategory } from '../src/factory-presets.js';
+import type { FactoryPresetCategory } from '../src/factory-presets.ts';
 import {
   FACTORY_PRESET_CATEGORIES,
   FACTORY_PRESET_ENTRIES,
   FACTORY_PRESETS,
-} from '../src/factory-presets.js';
+} from '../src/factory-presets.ts';
 
 /**
  * The names the repository examples already reference (`docs/json-format.md`

@@ -10,26 +10,26 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { FactoryPresetCatalog } from './factory-catalog.js';
-import { CURRENT_FORMAT_VERSION } from './format-version.js';
-import type { ParseErrors } from './json-errors.js';
-import { fieldPath, namedIndexPath, resultOrErrors } from './json-errors.js';
+import type { FactoryPresetCatalog } from './factory-catalog.ts';
+import { CURRENT_FORMAT_VERSION } from './format-version.ts';
+import type { ParseErrors } from './json-errors.ts';
+import { fieldPath, namedIndexPath, resultOrErrors } from './json-errors.ts';
 import type {
   JsonExportChange,
   JsonExportError,
   NoteDropReason,
   PlacementDropReason,
-} from './json-export-errors.js';
-import type { BarPiece, FoldedTrack } from './json-export-fold.js';
-import { foldTrack } from './json-export-fold.js';
+} from './json-export-errors.ts';
+import type { BarPiece, FoldedTrack } from './json-export-fold.ts';
+import { foldTrack } from './json-export-fold.ts';
 import {
   compareNumbers,
   renderChords,
   renderDrumClip,
   renderKey,
   renderNoteClip,
-} from './json-export-notation.js';
-import { MAX_JSON_BYTES } from './json-syntax.js';
+} from './json-export-notation.ts';
+import { MAX_JSON_BYTES } from './json-syntax.ts';
 
 /**
  * JSON export: a project as the composition document of

@@ -10,10 +10,10 @@ import type { SchemaObject } from 'ajv/dist/2020.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import { compareNumbers } from '../src/json-export-notation.js';
-import { parseJsonSongValue } from '../src/json-song.js';
-import { rightOf } from './notation-fixtures.js';
-import { songWith, TEST_CATALOG } from './song-fixtures.js';
+import { compareNumbers } from '../src/json-export-notation.ts';
+import { parseJsonSongValue } from '../src/json-song.ts';
+import { rightOf } from './notation-fixtures.ts';
+import { songWith, TEST_CATALOG } from './song-fixtures.ts';
 
 /**
  * The equality JSON export promises, stated as a canonical form in the

@@ -1,7 +1,7 @@
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 
-import type { DomainError } from './errors.js';
+import type { DomainError } from './errors.ts';
 
 declare const primitiveBrand: unique symbol;
 

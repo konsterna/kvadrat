@@ -2,21 +2,31 @@
  * The sample-buffer kernel: the one module in the audio core allowed
  * loops, `let`, and mutation, by ADR 0015, and marked as such in the
  * lint configuration. Everything here is a per-sample loop over a
- * buffer this module itself allocated - a chip voice, a drum, the
+ * buffer this module itself allocated, or over an output buffer a
+ * driver handed it for one block - a chip voice, a drum, the block
  * mixdown with its effect state, resampling, and the PCM byte loop.
- * The public surface is still pure: immutable data in, a fresh buffer
- * out, no state kept between calls, no clock, no ambient randomness.
  * Musical decisions live outside, in the pure modules that state the
  * recipes, parameters, and gains this module merely runs fast.
+ *
+ * Block state crosses calls as explicit data (ADR 0016): a voice and
+ * the master section are values a driver threads from block to block.
+ * They are linear values, in the honest sense: rendering a block
+ * advances them in place, so a state kept from before a block is not a
+ * snapshot of that moment and must not be rendered again. What stays
+ * pure is the whole surface a caller can observe - same plan, same
+ * commands, same block sizes or any other block sizes, same samples -
+ * and the tests pin exactly that, including the auditioned sound from
+ * before blocks existed.
  */
 
-import type { Preset } from '@kvadrat/domain/preset';
+import type { DutyCycle, Preset } from '@kvadrat/domain/preset';
 import type { Pitch, Velocity } from '@kvadrat/domain/primitives';
 import * as O from 'fp-ts/lib/Option.js';
+import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { DspCharacter, SampleRate } from './dsp-options.js';
-import { FRAMES_PER_SECOND } from './dsp-options.js';
-import type { DrumChannels, DrumRecipe } from './drums.js';
+import type { DspCharacter, SampleRate } from './dsp-options.ts';
+import { FRAMES_PER_SECOND } from './dsp-options.ts';
+import type { DrumChannels, DrumRecipe } from './drums.ts';
 import {
   highNoteDamping,
   lowpassCoefficient,
@@ -24,8 +34,8 @@ import {
   pulseSample,
   triangleSample,
   voiceFrameParameters,
-} from './oscillator.js';
-import { clampSample } from './sample.js';
+} from './oscillator.ts';
+import { clampSample } from './sample.ts';
 
 /**
  * Clamps a number into a range, reading non-finite input as the low
@@ -35,15 +45,138 @@ const clamp = (value: number, low: number, high: number): number =>
   Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : low;
 
 /**
- * Renders one chip note to mono samples: frame parameters from the
- * pure oscillator module at 60 Hz, phase and noise state carried
- * sample to sample, volume smoothed toward its frame step, a short
- * fade at the note end so truncation never clicks, and the voice
- * lowpass last. Frequency is clamped below half the sample rate, so
- * a pitch envelope plus an arpeggio past Nyquist sounds very high
- * rather than folding back as a wrong note. Noise pitch: the LFSR
- * clock is sixteen times the note frequency, so a low noise note
- * rumbles, a high one hisses, and pitch envelopes sweep it.
+ * One chip note sounding, as explicit state: what it is (preset,
+ * pitch, velocity, length in samples, rate, character), the
+ * coefficients those state, and everything that moves sample to
+ * sample - phase, the 60 Hz frame and its parameters, the smoothed
+ * gain, the voice lowpass, and the LFSR. `position` is the samples
+ * already rendered; the voice is finished when it reaches `length`.
+ * Linear: see the module comment.
+ */
+export type ChipVoice = {
+  kind: 'chip';
+  preset: Preset;
+  pitch: Pitch;
+  velocity: Velocity;
+  sampleRate: SampleRate;
+  character: DspCharacter;
+  length: number;
+  position: number;
+  gainCoefficient: number;
+  lowpass: number;
+  fadeSamples: number;
+  phase: number;
+  frame: number;
+  increment: number;
+  noiseIncrement: number;
+  targetVolume: number;
+  duty: DutyCycle;
+  gain: number;
+  filtered: number;
+  lfsr: number;
+  noisePhase: number;
+  noiseValue: number;
+};
+
+/**
+ * Starts one chip note: phase and gain at zero, the LFSR seeded, and
+ * no frame read yet, so the first sample reads frame zero exactly as
+ * the whole-buffer render always did.
+ */
+export const startChipVoice = (
+  preset: Preset,
+  pitch: Pitch,
+  velocity: Velocity,
+  durationSamples: number,
+  sampleRate: SampleRate,
+  character: DspCharacter,
+  seed: number,
+): ChipVoice => {
+  const length = Math.max(0, Math.trunc(durationSamples));
+  const smoothingMs = clamp(character.volumeSmoothingMs, 0, 50);
+  return {
+    kind: 'chip',
+    preset,
+    pitch,
+    velocity,
+    sampleRate,
+    character,
+    length,
+    position: 0,
+    gainCoefficient:
+      smoothingMs === 0 ? 1 : 1 - Math.exp(-1000 / (sampleRate * smoothingMs)),
+    lowpass: lowpassCoefficient(character.voiceLowpassHz, sampleRate),
+    fadeSamples: Math.min(Math.round(0.003 * sampleRate), Math.trunc(length / 2)),
+    phase: 0,
+    frame: -1,
+    increment: 0,
+    noiseIncrement: 0,
+    targetVolume: 0,
+    duty: preset.voice.kind === 'pulse' ? preset.voice.duty : 50,
+    gain: 0,
+    filtered: 0,
+    lfsr: (seed & 0x7fff) === 0 ? 1 : seed & 0x7fff,
+    noisePhase: 0,
+    noiseValue: 1,
+  };
+};
+
+/**
+ * The next sample of a chip voice, advancing it by one: frame
+ * parameters from the pure oscillator module at 60 Hz, phase and
+ * noise state carried sample to sample, volume smoothed toward its
+ * frame step, a short fade at the note end so truncation never
+ * clicks, and the voice lowpass last. Frequency is clamped below
+ * half the sample rate, so a pitch envelope plus an arpeggio past
+ * Nyquist sounds very high rather than folding back as a wrong note.
+ * Noise pitch: the LFSR clock is sixteen times the note frequency,
+ * so a low noise note rumbles, a high one hisses, and pitch envelopes
+ * sweep it. The result is rounded to float32 here, because the
+ * whole-buffer render stored it in a `Float32Array` before the mix
+ * ever saw it; a block render that kept float64 would be a different
+ * sound in the last bit, and sample-exactness is the contract.
+ */
+const nextChipSample = (voice: ChipVoice): number => {
+  const i = voice.position;
+  const { preset, sampleRate, character } = voice;
+  const atFrame = Math.trunc((i * FRAMES_PER_SECOND) / sampleRate);
+  if (atFrame !== voice.frame) {
+    voice.frame = atFrame;
+    const parameters = voiceFrameParameters(preset, voice.pitch, voice.velocity, atFrame, character);
+    const frequency = clamp(parameters.frequencyHz, 10, sampleRate * 0.45);
+    voice.increment = frequency / sampleRate;
+    voice.noiseIncrement = clamp(frequency * 16, 100, sampleRate * 0.45) / sampleRate;
+    voice.targetVolume =
+      parameters.volume * highNoteDamping(parameters.frequencyHz, character.highNoteDamping);
+    voice.duty = O.isSome(parameters.duty) ? parameters.duty.value : voice.duty;
+  }
+  let wave;
+  if (preset.voice.kind === 'pulse') {
+    wave = pulseSample(voice.phase, voice.duty, voice.increment, character.pulseEdges);
+  } else if (preset.voice.kind === 'triangle') {
+    wave = triangleSample(voice.phase, character.triangleShape);
+  } else {
+    voice.noisePhase += voice.noiseIncrement;
+    while (voice.noisePhase >= 1) {
+      voice.noisePhase -= 1;
+      voice.lfsr = nextLfsrState(voice.lfsr, character.noiseMode);
+      voice.noiseValue = (voice.lfsr & 1) === 1 ? -1 : 1;
+    }
+    wave = voice.noiseValue;
+  }
+  voice.phase = (voice.phase + voice.increment) % 1;
+  const fade =
+    voice.fadeSamples === 0 ? 1 : Math.min(1, (voice.length - i) / voice.fadeSamples);
+  voice.gain += voice.gainCoefficient * (voice.targetVolume - voice.gain);
+  voice.filtered += voice.lowpass * (wave * voice.gain * fade - voice.filtered);
+  voice.position = i + 1;
+  return Math.fround(voice.filtered);
+};
+
+/**
+ * Renders one chip note to mono samples, whole: the block voice run
+ * to its end in one call, so an audition and a block of a song are
+ * the same code and the same samples.
  */
 export const synthesizeChipVoice = (
   preset: Preset,
@@ -54,55 +187,18 @@ export const synthesizeChipVoice = (
   character: DspCharacter,
   seed: number,
 ): Float32Array => {
-  const length = Math.max(0, Math.trunc(durationSamples));
-  const out = new Float32Array(length);
-  const smoothingMs = clamp(character.volumeSmoothingMs, 0, 50);
-  const gainCoefficient =
-    smoothingMs === 0 ? 1 : 1 - Math.exp(-1000 / (sampleRate * smoothingMs));
-  const lowpass = lowpassCoefficient(character.voiceLowpassHz, sampleRate);
-  const fadeSamples = Math.min(Math.round(0.003 * sampleRate), Math.trunc(length / 2));
-  let phase = 0;
-  let frame = -1;
-  let increment = 0;
-  let noiseIncrement = 0;
-  let targetVolume = 0;
-  let duty = preset.voice.kind === 'pulse' ? preset.voice.duty : 50;
-  let gain = 0;
-  let filtered = 0;
-  let lfsr = (seed & 0x7fff) === 0 ? 1 : seed & 0x7fff;
-  let noisePhase = 0;
-  let noiseValue = 1;
-  for (let i = 0; i < length; i += 1) {
-    const atFrame = Math.trunc((i * FRAMES_PER_SECOND) / sampleRate);
-    if (atFrame !== frame) {
-      frame = atFrame;
-      const parameters = voiceFrameParameters(preset, pitch, velocity, frame, character);
-      const frequency = clamp(parameters.frequencyHz, 10, sampleRate * 0.45);
-      increment = frequency / sampleRate;
-      noiseIncrement = clamp(frequency * 16, 100, sampleRate * 0.45) / sampleRate;
-      targetVolume =
-        parameters.volume * highNoteDamping(parameters.frequencyHz, character.highNoteDamping);
-      duty = O.isSome(parameters.duty) ? parameters.duty.value : duty;
-    }
-    let wave;
-    if (preset.voice.kind === 'pulse') {
-      wave = pulseSample(phase, duty, increment, character.pulseEdges);
-    } else if (preset.voice.kind === 'triangle') {
-      wave = triangleSample(phase, character.triangleShape);
-    } else {
-      noisePhase += noiseIncrement;
-      while (noisePhase >= 1) {
-        noisePhase -= 1;
-        lfsr = nextLfsrState(lfsr, character.noiseMode);
-        noiseValue = (lfsr & 1) === 1 ? -1 : 1;
-      }
-      wave = noiseValue;
-    }
-    phase = (phase + increment) % 1;
-    const fade = fadeSamples === 0 ? 1 : Math.min(1, (length - i) / fadeSamples);
-    gain += gainCoefficient * (targetVolume - gain);
-    filtered += lowpass * (wave * gain * fade - filtered);
-    out[i] = filtered;
+  const voice = startChipVoice(
+    preset,
+    pitch,
+    velocity,
+    durationSamples,
+    sampleRate,
+    character,
+    seed,
+  );
+  const out = new Float32Array(voice.length);
+  for (let i = 0; i < voice.length; i += 1) {
+    out[i] = nextChipSample(voice);
   }
   return out;
 };
@@ -129,13 +225,149 @@ const decayPerSample = (seconds: number, sampleRate: number): number =>
   seconds <= 0 ? 0 : Math.exp(-1 / (sampleRate * seconds));
 
 /**
- * Synthesizes one electronic drum hit from its recipe, analog drum
- * machine style: a pitch-enveloped sine body with a beater click,
- * filtered white noise (in repeated bursts for the clap), and a
- * cluster of inharmonic squares through a highpass for the metallic
- * sounds, each under its own exponential decay, with a short fade at
- * the very end so a long cymbal never cuts off audibly. No samples
- * anywhere; the seed states the noise.
+ * One synthesized drum hit sounding, as explicit state: its recipe,
+ * rate, gain, and length in samples, the decays those state, and the
+ * phases, envelopes, filters, and noise state that move sample to
+ * sample. Linear: see the module comment.
+ */
+export type SynthDrumVoice = {
+  kind: 'synth-drum';
+  recipe: DrumRecipe;
+  sampleRate: SampleRate;
+  gain: number;
+  length: number;
+  position: number;
+  fadeSamples: number;
+  noiseState: number;
+  bodyPhase: number;
+  bodyEnvelope: number;
+  pitchEnvelope: number;
+  noiseEnvelope: number;
+  metalEnvelope: number;
+  clickEnvelope: number;
+  noiseLow: number;
+  metalLow: number;
+  metalPhases: number[];
+  bodyDecay: number;
+  pitchDecay: number;
+  noiseDecay: number;
+  metalDecay: number;
+  clickDecay: number;
+  noiseCoefficient: number;
+  metalCoefficient: number;
+};
+
+/**
+ * Starts one electronic drum hit from its recipe, every envelope at
+ * full and every phase at zero.
+ */
+export const startSynthDrumVoice = (
+  recipe: DrumRecipe,
+  sampleRate: SampleRate,
+  seed: number,
+  gain: number,
+): SynthDrumVoice => {
+  const length = Math.max(0, Math.round(recipe.durationSeconds * sampleRate));
+  const body = O.isSome(recipe.body) ? recipe.body.value : undefined;
+  const noise = O.isSome(recipe.noise) ? recipe.noise.value : undefined;
+  const metal = O.isSome(recipe.metal) ? recipe.metal.value : undefined;
+  return {
+    kind: 'synth-drum',
+    recipe,
+    sampleRate,
+    gain,
+    length,
+    position: 0,
+    fadeSamples: Math.min(Math.round(0.02 * sampleRate), Math.trunc(length / 2)),
+    noiseState: seed >>> 0,
+    bodyPhase: 0,
+    bodyEnvelope: 1,
+    pitchEnvelope: 1,
+    noiseEnvelope: 1,
+    metalEnvelope: 1,
+    clickEnvelope: 1,
+    noiseLow: 0,
+    metalLow: 0,
+    metalPhases: (metal?.ratios ?? []).map(() => 0),
+    bodyDecay: decayPerSample(body?.decaySeconds ?? 0, sampleRate),
+    pitchDecay: decayPerSample(body?.pitchDecaySeconds ?? 0, sampleRate),
+    noiseDecay: decayPerSample(noise?.decaySeconds ?? 0, sampleRate),
+    metalDecay: decayPerSample(metal?.decaySeconds ?? 0, sampleRate),
+    clickDecay: decayPerSample(0.0015, sampleRate),
+    noiseCoefficient: lowpassCoefficient(noise?.cutoffHz ?? 0, sampleRate),
+    metalCoefficient: lowpassCoefficient(metal?.highpassHz ?? 0, sampleRate),
+  };
+};
+
+/**
+ * The next sample of a synthesized drum hit, advancing it by one,
+ * analog drum machine style: a pitch-enveloped sine body with a
+ * beater click, filtered white noise (in repeated bursts for the
+ * clap), and a cluster of inharmonic squares through a highpass for
+ * the metallic sounds, each under its own exponential decay, with a
+ * short fade at the very end so a long cymbal never cuts off audibly.
+ * No samples anywhere; the seed stated the noise. Rounded to float32
+ * for the reason {@link nextChipSample} states.
+ */
+const nextSynthDrumSample = (voice: SynthDrumVoice): number => {
+  const i = voice.position;
+  const { recipe, sampleRate } = voice;
+  const body = O.isSome(recipe.body) ? recipe.body.value : undefined;
+  const noise = O.isSome(recipe.noise) ? recipe.noise.value : undefined;
+  const metal = O.isSome(recipe.metal) ? recipe.metal.value : undefined;
+  const t = i / sampleRate;
+  let sample = 0;
+  if (body !== undefined) {
+    const frequency = body.endHz + (body.startHz - body.endHz) * voice.pitchEnvelope;
+    sample += Math.sin(2 * Math.PI * voice.bodyPhase) * voice.bodyEnvelope * body.level;
+    voice.bodyPhase = (voice.bodyPhase + frequency / sampleRate) % 1;
+    voice.bodyEnvelope *= voice.bodyDecay;
+    voice.pitchEnvelope *= voice.pitchDecay;
+  }
+  if (noise !== undefined) {
+    voice.noiseState = nextNoiseState(voice.noiseState);
+    const white = (voice.noiseState / 0xffffffff) * 2 - 1;
+    voice.noiseLow += voice.noiseCoefficient * (white - voice.noiseLow);
+    const filteredNoise = noise.filter === 'lowpass' ? voice.noiseLow : white - voice.noiseLow;
+    let envelope = voice.noiseEnvelope;
+    if (O.isSome(noise.bursts)) {
+      const bursts = noise.bursts.value;
+      const last = (bursts.count - 1) * bursts.intervalSeconds;
+      envelope = t >= last ? Math.exp(-(t - last) / noise.decaySeconds) * 0.9 : 0;
+      for (let b = 0; b < bursts.count; b += 1) {
+        const since = t - b * bursts.intervalSeconds;
+        if (since >= 0) {
+          envelope = Math.max(envelope, Math.exp(-since / bursts.burstDecaySeconds));
+        }
+      }
+    }
+    const attack = noise.attackSeconds <= 0 ? 1 : Math.min(1, t / noise.attackSeconds);
+    sample += filteredNoise * envelope * attack * noise.level;
+    voice.noiseEnvelope *= voice.noiseDecay;
+  }
+  if (metal !== undefined) {
+    let cluster = 0;
+    for (let p = 0; p < metal.ratios.length; p += 1) {
+      const phase = voice.metalPhases[p] ?? 0;
+      cluster += phase < 0.5 ? 1 : -1;
+      voice.metalPhases[p] = (phase + (metal.baseHz * (metal.ratios[p] ?? 1)) / sampleRate) % 1;
+    }
+    cluster /= Math.max(1, metal.ratios.length);
+    voice.metalLow += voice.metalCoefficient * (cluster - voice.metalLow);
+    sample += (cluster - voice.metalLow) * voice.metalEnvelope * metal.level;
+    voice.metalEnvelope *= voice.metalDecay;
+  }
+  sample += recipe.clickLevel * voice.clickEnvelope;
+  voice.clickEnvelope *= voice.clickDecay;
+  const fade =
+    voice.fadeSamples === 0 ? 1 : Math.min(1, (voice.length - i) / voice.fadeSamples);
+  voice.position = i + 1;
+  return Math.fround(clampSample(sample * voice.gain * fade));
+};
+
+/**
+ * Synthesizes one electronic drum hit whole: the block voice run to
+ * its end in one call, for audition and a kit showcase.
  */
 export const synthesizeDrum = (
   recipe: DrumRecipe,
@@ -143,79 +375,41 @@ export const synthesizeDrum = (
   seed: number,
   gain: number,
 ): Float32Array => {
-  const length = Math.max(0, Math.round(recipe.durationSeconds * sampleRate));
-  const out = new Float32Array(length);
-  const body = O.isSome(recipe.body) ? recipe.body.value : undefined;
-  const noise = O.isSome(recipe.noise) ? recipe.noise.value : undefined;
-  const metal = O.isSome(recipe.metal) ? recipe.metal.value : undefined;
-  const fadeSamples = Math.min(Math.round(0.02 * sampleRate), Math.trunc(length / 2));
-  let noiseState = seed >>> 0;
-  let bodyPhase = 0;
-  let bodyEnvelope = 1;
-  let pitchEnvelope = 1;
-  let noiseEnvelope = 1;
-  let metalEnvelope = 1;
-  let clickEnvelope = 1;
-  let noiseLow = 0;
-  let metalLow = 0;
-  const metalPhases = (metal?.ratios ?? []).map(() => 0);
-  const bodyDecay = decayPerSample(body?.decaySeconds ?? 0, sampleRate);
-  const pitchDecay = decayPerSample(body?.pitchDecaySeconds ?? 0, sampleRate);
-  const noiseDecay = decayPerSample(noise?.decaySeconds ?? 0, sampleRate);
-  const metalDecay = decayPerSample(metal?.decaySeconds ?? 0, sampleRate);
-  const clickDecay = decayPerSample(0.0015, sampleRate);
-  const noiseCoefficient = lowpassCoefficient(noise?.cutoffHz ?? 0, sampleRate);
-  const metalCoefficient = lowpassCoefficient(metal?.highpassHz ?? 0, sampleRate);
-  for (let i = 0; i < length; i += 1) {
-    const t = i / sampleRate;
-    let sample = 0;
-    if (body !== undefined) {
-      const frequency = body.endHz + (body.startHz - body.endHz) * pitchEnvelope;
-      sample += Math.sin(2 * Math.PI * bodyPhase) * bodyEnvelope * body.level;
-      bodyPhase = (bodyPhase + frequency / sampleRate) % 1;
-      bodyEnvelope *= bodyDecay;
-      pitchEnvelope *= pitchDecay;
-    }
-    if (noise !== undefined) {
-      noiseState = nextNoiseState(noiseState);
-      const white = (noiseState / 0xffffffff) * 2 - 1;
-      noiseLow += noiseCoefficient * (white - noiseLow);
-      const filteredNoise = noise.filter === 'lowpass' ? noiseLow : white - noiseLow;
-      let envelope = noiseEnvelope;
-      if (O.isSome(noise.bursts)) {
-        const bursts = noise.bursts.value;
-        const last = (bursts.count - 1) * bursts.intervalSeconds;
-        envelope = t >= last ? Math.exp(-(t - last) / noise.decaySeconds) * 0.9 : 0;
-        for (let b = 0; b < bursts.count; b += 1) {
-          const since = t - b * bursts.intervalSeconds;
-          if (since >= 0) {
-            envelope = Math.max(envelope, Math.exp(-since / bursts.burstDecaySeconds));
-          }
-        }
-      }
-      const attack = noise.attackSeconds <= 0 ? 1 : Math.min(1, t / noise.attackSeconds);
-      sample += filteredNoise * envelope * attack * noise.level;
-      noiseEnvelope *= noiseDecay;
-    }
-    if (metal !== undefined) {
-      let cluster = 0;
-      for (let p = 0; p < metal.ratios.length; p += 1) {
-        const phase = metalPhases[p] ?? 0;
-        cluster += phase < 0.5 ? 1 : -1;
-        metalPhases[p] = (phase + (metal.baseHz * (metal.ratios[p] ?? 1)) / sampleRate) % 1;
-      }
-      cluster /= Math.max(1, metal.ratios.length);
-      metalLow += metalCoefficient * (cluster - metalLow);
-      sample += (cluster - metalLow) * metalEnvelope * metal.level;
-      metalEnvelope *= metalDecay;
-    }
-    sample += recipe.clickLevel * clickEnvelope;
-    clickEnvelope *= clickDecay;
-    const fade = fadeSamples === 0 ? 1 : Math.min(1, (length - i) / fadeSamples);
-    out[i] = clampSample(sample * gain * fade);
+  const voice = startSynthDrumVoice(recipe, sampleRate, seed, gain);
+  const out = new Float32Array(voice.length);
+  for (let i = 0; i < voice.length; i += 1) {
+    out[i] = nextSynthDrumSample(voice);
   }
   return out;
 };
+
+/**
+ * One resampled sample by linear interpolation, with a gain applied,
+ * at an absolute output index: computed from the index in one step,
+ * never accumulated, so a block boundary inside a cymbal lands on
+ * exactly the samples a whole resample stated. Rounded to float32
+ * for the reason {@link nextChipSample} states.
+ */
+const resampledAt = (
+  samples: Float32Array,
+  i: number,
+  fromRate: SampleRate,
+  toRate: SampleRate,
+  gain: number,
+): number => {
+  const position = (i * fromRate) / toRate;
+  const index = Math.min(samples.length - 1, Math.trunc(position));
+  const fraction = position - index;
+  const here = samples[index] ?? 0;
+  const next = samples[Math.min(samples.length - 1, index + 1)] ?? here;
+  return Math.fround((here + (next - here) * fraction) * gain);
+};
+
+/**
+ * How many samples one channel resamples to between two rates.
+ */
+const resampledLength = (samples: Float32Array, fromRate: SampleRate, toRate: SampleRate): number =>
+  Math.round((samples.length * toRate) / fromRate);
 
 /**
  * Resamples one channel between rates by linear interpolation, with
@@ -230,28 +424,73 @@ export const resampleLinear = (
   toRate: SampleRate,
   gain: number,
 ): Float32Array => {
-  const length = Math.round((samples.length * toRate) / fromRate);
+  const length = resampledLength(samples, fromRate, toRate);
   const out = new Float32Array(length);
   for (let i = 0; i < length; i += 1) {
-    const position = (i * fromRate) / toRate;
-    const index = Math.min(samples.length - 1, Math.trunc(position));
-    const fraction = position - index;
-    const here = samples[index] ?? 0;
-    const next = samples[Math.min(samples.length - 1, index + 1)] ?? here;
-    out[i] = (here + (next - here) * fraction) * gain;
+    out[i] = resampledAt(samples, i, fromRate, toRate, gain);
   }
   return out;
 };
 
 /**
- * One rendered event placed in the mix: where it starts in samples,
- * its channels, the dry gain each side gets (track volume and pan
- * already decided by the pure renderer), and its send levels as
- * fractions of the dry signal.
+ * One sampled drum hit sounding: the decoded channels a shell
+ * supplied (shared, never copied per hit), the rate they were
+ * recorded at and the rate being rendered, the velocity gain, and
+ * how far through it playback stands, in rendered samples. A stereo
+ * hit lasts its shorter channel, as the whole-buffer mix always
+ * stated. Linear: see the module comment.
  */
-export type MixPart = {
-  readonly startSample: number;
-  readonly channels: DrumChannels;
+export type SampledVoice = {
+  kind: 'sampled';
+  channels: DrumChannels;
+  fromRate: SampleRate;
+  toRate: SampleRate;
+  gain: number;
+  length: number;
+  position: number;
+};
+
+/**
+ * Starts one sampled drum hit at its first sample.
+ */
+export const startSampledVoice = (
+  channels: DrumChannels,
+  fromRate: SampleRate,
+  toRate: SampleRate,
+  gain: number,
+): SampledVoice => ({
+  kind: 'sampled',
+  channels,
+  fromRate,
+  toRate,
+  gain,
+  length:
+    channels.kind === 'mono'
+      ? resampledLength(channels.samples, fromRate, toRate)
+      : Math.min(
+          resampledLength(channels.left, fromRate, toRate),
+          resampledLength(channels.right, fromRate, toRate),
+        ),
+  position: 0,
+});
+
+/**
+ * Anything that can sound in a block: a chip note, a synthesized
+ * drum, or a sampled drum, each carrying its own position, so the
+ * scheduler outside decides only when a voice starts and when it is
+ * dropped, never how it sounds.
+ */
+export type KernelVoice = ChipVoice | SynthDrumVoice | SampledVoice;
+
+/**
+ * One voice placed in one block: the frame inside the block it starts
+ * or continues at (zero for a voice already sounding), the dry gain
+ * each side gets (track volume and pan already decided by the pure
+ * plan), and its send levels as fractions of the dry signal.
+ */
+export type BlockVoice = {
+  readonly voice: KernelVoice;
+  readonly offset: number;
   readonly gainLeft: number;
   readonly gainRight: number;
   readonly delaySend: number;
@@ -262,7 +501,7 @@ export type MixPart = {
  * The master section as numbers: the send delay (length in samples,
  * feedback and level as fractions), the send reverb (size and level
  * as fractions), and the limiter ceiling in linear amplitude. The
- * pure renderer maps project percents onto these, including the
+ * pure plan maps project percents onto these, including the
  * feedback bound that keeps 100 percent musical instead of unstable.
  */
 export type MasterSpec = {
@@ -275,76 +514,165 @@ export type MasterSpec = {
 };
 
 /**
- * One channel of send delay into a dry buffer: a circular line with
- * a gentle lowpass in the feedback path, so repeats darken as they
- * die instead of stacking up bright.
+ * One channel of send delay, sounding: a circular line, where in it
+ * playback stands, and the feedback lowpass.
  */
-const addDelay = (
-  dry: Float32Array,
-  bus: Float32Array,
-  spec: MasterSpec,
-  sampleRate: number,
-): void => {
-  const length = Math.trunc(spec.delaySamples);
-  if (length <= 0 || spec.delayLevel <= 0) {
-    return;
-  }
-  const line = new Float32Array(length);
-  const darken = lowpassCoefficient(4500, sampleRate);
-  let index = 0;
-  let low = 0;
-  for (let i = 0; i < dry.length; i += 1) {
-    const wet = line[index] ?? 0;
-    low += darken * (wet - low);
-    line[index] = (bus[i] ?? 0) + low * spec.delayFeedback;
-    dry[i] = (dry[i] ?? 0) + wet * spec.delayLevel;
-    index = (index + 1) % length;
-  }
+type DelayState = { line: Float32Array; index: number; low: number };
+
+/**
+ * One channel of send reverb, sounding: four damped combs and two
+ * allpasses with their filter state, and the coefficients the size
+ * stated.
+ */
+type ReverbState = {
+  combs: Float32Array[];
+  combLow: number[];
+  allpasses: Float32Array[];
+  feedback: number;
+  damp: number;
 };
 
 /**
- * One channel of send reverb into a dry buffer: four damped combs in
- * parallel into two allpasses, the classic Schroeder shape. Size
- * scales the line lengths and the feedback together, the right
- * channel is offset a few samples so the tail is wide rather than
- * mono, and silence in is silence out by construction.
+ * The master section sounding, as explicit state a driver threads
+ * from block to block: the specification it was built for, both
+ * channels of delay and reverb where the specification sounds them,
+ * the limiter envelope, how many samples it has processed (the
+ * reverb lines are indexed from the absolute count, as the
+ * whole-buffer render indexed them, so block size cannot move a
+ * comb), and the scratch buses, grown to the largest block seen and
+ * reused, so a steady quantum allocates no buffers here. Linear: see
+ * the module comment.
  */
-const addReverb = (
-  dry: Float32Array,
-  bus: Float32Array,
+export type MasterState = {
+  spec: MasterSpec;
+  sampleRate: SampleRate;
+  processed: number;
+  envelope: number;
+  delayLeft: Option<DelayState>;
+  delayRight: Option<DelayState>;
+  reverbLeft: Option<ReverbState>;
+  reverbRight: Option<ReverbState>;
+  scratch: Float32Array[];
+};
+
+/**
+ * A delay line for a specification, absent where the delay is silent
+ * or has no length, exactly where the whole-buffer render skipped it.
+ */
+const delayStateOf = (spec: MasterSpec): Option<DelayState> => {
+  const length = Math.trunc(spec.delaySamples);
+  return length <= 0 || spec.delayLevel <= 0
+    ? O.none
+    : O.some({ line: new Float32Array(length), index: 0, low: 0 });
+};
+
+/**
+ * A reverb for a specification and a channel offset, absent where
+ * the reverb is silent: four damped combs in parallel into two
+ * allpasses, the classic Schroeder shape. Size scales the line
+ * lengths and the feedback together, and the right channel is offset
+ * a few samples so the tail is wide rather than mono.
+ */
+const reverbStateOf = (
   spec: MasterSpec,
-  sampleRate: number,
+  sampleRate: SampleRate,
   stereoOffset: number,
-): void => {
+): Option<ReverbState> => {
   if (spec.reverbLevel <= 0) {
-    return;
+    return O.none;
   }
   const scale = (sampleRate / 44100) * (0.6 + 0.8 * clamp(spec.reverbSize, 0, 1));
-  const feedback = 0.7 + 0.17 * clamp(spec.reverbSize, 0, 1);
   const combLengths = [1116, 1188, 1277, 1356].map((n) =>
     Math.max(1, Math.round(n * scale) + stereoOffset),
   );
   const allpassLengths = [556, 441].map((n) =>
     Math.max(1, Math.round(n * scale) + stereoOffset),
   );
-  const combs = combLengths.map((n) => new Float32Array(n));
-  const combLow = combLengths.map(() => 0);
-  const allpasses = allpassLengths.map((n) => new Float32Array(n));
-  const damp = lowpassCoefficient(5500, sampleRate);
-  for (let i = 0; i < dry.length; i += 1) {
+  return O.some({
+    combs: combLengths.map((n) => new Float32Array(n)),
+    combLow: combLengths.map(() => 0),
+    allpasses: allpassLengths.map((n) => new Float32Array(n)),
+    feedback: 0.7 + 0.17 * clamp(spec.reverbSize, 0, 1),
+    damp: lowpassCoefficient(5500, sampleRate),
+  });
+};
+
+/**
+ * A master section at rest for a specification: empty lines, no
+ * envelope, nothing processed. Silence in is silence out by
+ * construction.
+ */
+export const createMasterState = (spec: MasterSpec, sampleRate: SampleRate): MasterState => ({
+  spec,
+  sampleRate,
+  processed: 0,
+  envelope: 0,
+  delayLeft: delayStateOf(spec),
+  delayRight: delayStateOf(spec),
+  reverbLeft: reverbStateOf(spec, sampleRate, 0),
+  reverbRight: reverbStateOf(spec, sampleRate, 23),
+  scratch: [],
+});
+
+/**
+ * One channel of send delay into a dry block: a circular line with
+ * a gentle lowpass in the feedback path, so repeats darken as they
+ * die instead of stacking up bright.
+ */
+const addDelay = (
+  state: Option<DelayState>,
+  dry: Float32Array,
+  bus: Float32Array,
+  frames: number,
+  spec: MasterSpec,
+  sampleRate: number,
+): void => {
+  if (O.isNone(state)) {
+    return;
+  }
+  const delay = state.value;
+  const darken = lowpassCoefficient(4500, sampleRate);
+  for (let i = 0; i < frames; i += 1) {
+    const wet = delay.line[delay.index] ?? 0;
+    delay.low += darken * (wet - delay.low);
+    delay.line[delay.index] = (bus[i] ?? 0) + delay.low * spec.delayFeedback;
+    dry[i] = (dry[i] ?? 0) + wet * spec.delayLevel;
+    delay.index = (delay.index + 1) % delay.line.length;
+  }
+};
+
+/**
+ * One channel of send reverb into a dry block, the lines indexed
+ * from the absolute processed count so any block size reads and
+ * writes the same places a whole render did.
+ */
+const addReverb = (
+  state: Option<ReverbState>,
+  dry: Float32Array,
+  bus: Float32Array,
+  frames: number,
+  processed: number,
+  spec: MasterSpec,
+): void => {
+  if (O.isNone(state)) {
+    return;
+  }
+  const reverb = state.value;
+  for (let i = 0; i < frames; i += 1) {
+    const at = processed + i;
     const input = bus[i] ?? 0;
     let wet = 0;
-    for (let c = 0; c < combs.length; c += 1) {
-      const line = combs[c] ?? new Float32Array(1);
-      const index = i % line.length;
+    for (let c = 0; c < reverb.combs.length; c += 1) {
+      const line = reverb.combs[c] ?? new Float32Array(1);
+      const index = at % line.length;
       const delayed = line[index] ?? 0;
-      combLow[c] = (combLow[c] ?? 0) + damp * (delayed - (combLow[c] ?? 0));
-      line[index] = input + (combLow[c] ?? 0) * feedback;
+      reverb.combLow[c] = (reverb.combLow[c] ?? 0) + reverb.damp * (delayed - (reverb.combLow[c] ?? 0));
+      line[index] = input + (reverb.combLow[c] ?? 0) * reverb.feedback;
       wet += delayed;
     }
-    wet /= combs.length;
-    for (const line of allpasses) {
-      const index = i % line.length;
+    wet /= reverb.combs.length;
+    for (const line of reverb.allpasses) {
+      const index = at % line.length;
       const delayed = line[index] ?? 0;
       const output = delayed - wet * 0.5;
       line[index] = wet + delayed * 0.5;
@@ -355,62 +683,120 @@ const addReverb = (
 };
 
 /**
- * Mixes placed parts into a stereo buffer of a stated length, runs
- * the send delay and reverb, and masters through the limiter. Parts
- * past the buffer end are cut there - the tail length is the
- * caller's stated decision, not an accident here. The limiter is
+ * Writes silence into a span of both outputs: a stopped or paused
+ * transport, and the rest of a block past the song end. Here, in the
+ * marked kernel, because writing a buffer is mutation wherever it
+ * stands.
+ */
+export const writeSilence = (
+  left: Float32Array,
+  right: Float32Array,
+  offset: number,
+  frames: number,
+): void => {
+  left.fill(0, offset, offset + frames);
+  right.fill(0, offset, offset + frames);
+};
+
+/**
+ * Renders one block: the placed voices in the order stated, into dry
+ * and send buses, through the send delay and reverb, and out through
+ * the limiter into the driver's buffers at a stated offset. The
+ * order is part of the contract - float32 addition is not
+ * associative, so the scheduler states voices in plan order and this
+ * loop adds them in that order at every sample, which is what makes
+ * any block size sample-identical to the whole render, swung events
+ * that overtake their neighbors included. The limiter is
  * stereo-linked with instant attack and an 80-millisecond release:
  * the envelope is never below the sample it judges, so no output
  * sample passes the ceiling, and a mix already under it is untouched
- * sample for sample.
+ * sample for sample. Voices and the master advance in place.
  */
-export const mixdown = (
-  length: number,
-  parts: readonly MixPart[],
-  spec: MasterSpec,
-  sampleRate: SampleRate,
-): { readonly left: Float32Array; readonly right: Float32Array } => {
-  const left = new Float32Array(length);
-  const right = new Float32Array(length);
-  const delayLeft = new Float32Array(length);
-  const delayRight = new Float32Array(length);
-  const reverbLeft = new Float32Array(length);
-  const reverbRight = new Float32Array(length);
-  for (const part of parts) {
-    const sourceLeft =
-      part.channels.kind === 'mono' ? part.channels.samples : part.channels.left;
-    const sourceRight =
-      part.channels.kind === 'mono' ? part.channels.samples : part.channels.right;
-    const count = Math.min(sourceLeft.length, sourceRight.length);
+export const renderKernelBlock = (
+  master: MasterState,
+  voices: readonly BlockVoice[],
+  left: Float32Array,
+  right: Float32Array,
+  offset: number,
+  frames: number,
+): void => {
+  if (master.scratch.length < 6 || (master.scratch[0]?.length ?? 0) < frames) {
+    master.scratch = Array.from({ length: 6 }, () => new Float32Array(frames));
+  }
+  const dryLeft = master.scratch[0] ?? new Float32Array(frames);
+  const dryRight = master.scratch[1] ?? new Float32Array(frames);
+  const delayLeft = master.scratch[2] ?? new Float32Array(frames);
+  const delayRight = master.scratch[3] ?? new Float32Array(frames);
+  const reverbLeft = master.scratch[4] ?? new Float32Array(frames);
+  const reverbRight = master.scratch[5] ?? new Float32Array(frames);
+  for (const bus of master.scratch) {
+    bus.fill(0, 0, frames);
+  }
+  for (const placed of voices) {
+    const voice = placed.voice;
+    const count = Math.min(frames - placed.offset, voice.length - voice.position);
     for (let i = 0; i < count; i += 1) {
-      const at = part.startSample + i;
-      if (at >= 0 && at < length) {
-        const l = (sourceLeft[i] ?? 0) * part.gainLeft;
-        const r = (sourceRight[i] ?? 0) * part.gainRight;
-        left[at] = (left[at] ?? 0) + l;
-        right[at] = (right[at] ?? 0) + r;
-        delayLeft[at] = (delayLeft[at] ?? 0) + l * part.delaySend;
-        delayRight[at] = (delayRight[at] ?? 0) + r * part.delaySend;
-        reverbLeft[at] = (reverbLeft[at] ?? 0) + l * part.reverbSend;
-        reverbRight[at] = (reverbRight[at] ?? 0) + r * part.reverbSend;
+      const at = placed.offset + i;
+      let sourceLeft;
+      let sourceRight;
+      if (voice.kind === 'chip') {
+        sourceLeft = nextChipSample(voice);
+        sourceRight = sourceLeft;
+      } else if (voice.kind === 'synth-drum') {
+        sourceLeft = nextSynthDrumSample(voice);
+        sourceRight = sourceLeft;
+      } else if (voice.channels.kind === 'mono') {
+        sourceLeft = resampledAt(
+          voice.channels.samples,
+          voice.position,
+          voice.fromRate,
+          voice.toRate,
+          voice.gain,
+        );
+        sourceRight = sourceLeft;
+        voice.position += 1;
+      } else {
+        sourceLeft = resampledAt(
+          voice.channels.left,
+          voice.position,
+          voice.fromRate,
+          voice.toRate,
+          voice.gain,
+        );
+        sourceRight = resampledAt(
+          voice.channels.right,
+          voice.position,
+          voice.fromRate,
+          voice.toRate,
+          voice.gain,
+        );
+        voice.position += 1;
       }
+      const l = sourceLeft * placed.gainLeft;
+      const r = sourceRight * placed.gainRight;
+      dryLeft[at] = (dryLeft[at] ?? 0) + l;
+      dryRight[at] = (dryRight[at] ?? 0) + r;
+      delayLeft[at] = (delayLeft[at] ?? 0) + l * placed.delaySend;
+      delayRight[at] = (delayRight[at] ?? 0) + r * placed.delaySend;
+      reverbLeft[at] = (reverbLeft[at] ?? 0) + l * placed.reverbSend;
+      reverbRight[at] = (reverbRight[at] ?? 0) + r * placed.reverbSend;
     }
   }
-  addDelay(left, delayLeft, spec, sampleRate);
-  addDelay(right, delayRight, spec, sampleRate);
-  addReverb(left, reverbLeft, spec, sampleRate, 0);
-  addReverb(right, reverbRight, spec, sampleRate, 23);
+  const { spec, sampleRate } = master;
+  addDelay(master.delayLeft, dryLeft, delayLeft, frames, spec, sampleRate);
+  addDelay(master.delayRight, dryRight, delayRight, frames, spec, sampleRate);
+  addReverb(master.reverbLeft, dryLeft, reverbLeft, frames, master.processed, spec);
+  addReverb(master.reverbRight, dryRight, reverbRight, frames, master.processed, spec);
   const release = Math.exp(-1 / (sampleRate * 0.08));
-  let envelope = 0;
-  for (let i = 0; i < length; i += 1) {
-    const l = left[i] ?? 0;
-    const r = right[i] ?? 0;
-    envelope = Math.max(Math.abs(l), Math.abs(r), envelope * release);
-    const gain = envelope > spec.limiterCeiling ? spec.limiterCeiling / envelope : 1;
-    left[i] = clampSample(l * gain);
-    right[i] = clampSample(r * gain);
+  for (let i = 0; i < frames; i += 1) {
+    const l = dryLeft[i] ?? 0;
+    const r = dryRight[i] ?? 0;
+    master.envelope = Math.max(Math.abs(l), Math.abs(r), master.envelope * release);
+    const gain = master.envelope > spec.limiterCeiling ? spec.limiterCeiling / master.envelope : 1;
+    left[offset + i] = clampSample(l * gain);
+    right[offset + i] = clampSample(r * gain);
   }
-  return { left, right };
+  master.processed += frames;
 };
 
 /**

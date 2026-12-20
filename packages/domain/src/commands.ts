@@ -4,9 +4,9 @@ import { pipe } from 'fp-ts/lib/function.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { DomainError } from './errors.js';
-import type { ChipRole, DrumKit, Key, TimeSignature } from './music.js';
-import type { Effects, MixerSettings, PresetSlotState } from './preset.js';
+import type { DomainError } from './errors.ts';
+import type { ChipRole, DrumKit, Key, TimeSignature } from './music.ts';
+import type { Effects, MixerSettings, PresetSlotState } from './preset.ts';
 import type {
   DurationTicks,
   Identifier,
@@ -14,7 +14,7 @@ import type {
   Swing,
   Tempo,
   Tick,
-} from './primitives.js';
+} from './primitives.ts';
 import type {
   Clip,
   Placement,
@@ -23,9 +23,9 @@ import type {
   Scene,
   Section,
   Track,
-} from './project.js';
-import { createProject } from './project.js';
-import type { TrackIndex } from './track-index.js';
+} from './project.ts';
+import { createProject } from './project.ts';
+import type { TrackIndex } from './track-index.ts';
 
 /**
  * Every edit a project accepts, as data. One gesture is one command,

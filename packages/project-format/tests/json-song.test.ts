@@ -2,10 +2,10 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import { createFactoryPresetCatalog, FACTORY_PRESET_SLOTS } from '../src/factory-catalog.js';
-import { parseJsonSongText, parseJsonSongValue } from '../src/json-song.js';
-import { rightOf } from './notation-fixtures.js';
-import { presetNamed, songErrorsOf, songWith, TEST_CATALOG } from './song-fixtures.js';
+import { createFactoryPresetCatalog, FACTORY_PRESET_SLOTS } from '../src/factory-catalog.ts';
+import { parseJsonSongText, parseJsonSongValue } from '../src/json-song.ts';
+import { rightOf } from './notation-fixtures.ts';
+import { presetNamed, songErrorsOf, songWith, TEST_CATALOG } from './song-fixtures.ts';
 
 /**
  * A song stated as data, parsed with the test catalog.

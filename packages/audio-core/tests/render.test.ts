@@ -13,13 +13,13 @@ import * as fc from 'fast-check';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_DSP_CHARACTER, DEFAULT_SEED } from '../src/dsp-options.js';
-import type { DrumKitDefinition, DrumSoundSource } from '../src/drums.js';
-import { drumKitFrom, electronicKit, renderDrumHit, renderElectronicDrum } from '../src/drums.js';
-import type { RenderOptions } from '../src/render.js';
-import { defaultRenderOptions, renderChipNote, renderProject } from '../src/render.js';
-import { delaySeconds, swungStartTick, tickToSample } from '../src/timing.js';
-import { encodeWavPcm16 } from '../src/wav.js';
+import { DEFAULT_DSP_CHARACTER, DEFAULT_SEED } from '../src/dsp-options.ts';
+import type { DrumKitDefinition, DrumSoundSource } from '../src/drums.ts';
+import { drumKitFrom, electronicKit, renderDrumHit, renderElectronicDrum } from '../src/drums.ts';
+import type { RenderOptions } from '../src/render.ts';
+import { defaultRenderOptions, renderChipNote, renderProject } from '../src/render.ts';
+import { delaySeconds, swungStartTick, tickToSample } from '../src/timing.ts';
+import { encodeWavPcm16 } from '../src/wav.ts';
 import {
   firstNonzero,
   fixtureDefaults,
@@ -30,7 +30,7 @@ import {
   songOf,
   squarePreset,
   unwrap,
-} from './audio-fixtures.js';
+} from './audio-fixtures.ts';
 
 /** Render options at a rate, with a stated tail in seconds. */
 const optionsAt = (hertz: number, tailSeconds = 0.5): RenderOptions => ({

@@ -3,15 +3,15 @@ import * as O from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { ChordSlot, TimeSignature } from '../src/music.js';
+import type { ChordSlot, TimeSignature } from '../src/music.ts';
 import {
   barTicks,
   barsToTicks,
   DRUM_SOUNDS,
   parsePitchClass,
   parseTimeSignature,
-} from '../src/music.js';
-import { parseVolumeEnvelope } from '../src/preset.js';
+} from '../src/music.ts';
+import { parseVolumeEnvelope } from '../src/preset.ts';
 import {
   addDuration,
   parseIdentifier,
@@ -19,10 +19,10 @@ import {
   parsePitch,
   parseTempo,
   parseTick,
-} from '../src/primitives.js';
-import type { Clip, Placement, Project, Section } from '../src/project.js';
-import { createProject } from '../src/project.js';
-import { resolveTimeline } from '../src/timeline.js';
+} from '../src/primitives.ts';
+import type { Clip, Placement, Project, Section } from '../src/project.ts';
+import { createProject } from '../src/project.ts';
+import { resolveTimeline } from '../src/timeline.ts';
 import {
   drumClip,
   durationOf,
@@ -36,14 +36,14 @@ import {
   tickOf,
   trackIndex,
   unwrap,
-} from './project-fixtures.js';
+} from './project-fixtures.ts';
 import {
   acceptedProjectViolations,
   LEGAL_METERS,
   placementViolations,
   propertyRuns,
   sectionViolations,
-} from './verification-support.js';
+} from './verification-support.ts';
 
 /**
  * Property verification, `docs/verification.md` propositions P1 to

@@ -7,8 +7,8 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { parseJsonSongValue } from '../src/json-song.js';
-import { songWith, TEST_CATALOG } from './song-fixtures.js';
+import { parseJsonSongValue } from '../src/json-song.ts';
+import { songWith, TEST_CATALOG } from './song-fixtures.ts';
 
 /**
  * The public schema and the hand-written parser, executed against each

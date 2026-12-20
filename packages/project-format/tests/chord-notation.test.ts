@@ -2,10 +2,10 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import type { ChordBarContext } from '../src/chord-notation.js';
-import { checkChordChain, parseChordBar } from '../src/chord-notation.js';
-import { notationError } from '../src/json-errors.js';
-import { rightOf } from './notation-fixtures.js';
+import type { ChordBarContext } from '../src/chord-notation.ts';
+import { checkChordChain, parseChordBar } from '../src/chord-notation.ts';
+import { notationError } from '../src/json-errors.ts';
+import { rightOf } from './notation-fixtures.ts';
 
 const FOUR_FOUR = { numerator: 4, denominator: 4 } as const;
 

@@ -5,8 +5,8 @@ thin shell over the pure formats that makes the AI composition loop of
 [specification.md](specification.md) section 9 practical. It exists as
 of M1, in `packages/cli`, and `render` has since joined it: a song the
 CLI validates can be heard as a WAV file, through the same pure DSP
-playback will use. There is still no browser playback and no editing
-UI, and the acoustic kit's sample binaries are committed by the
+playback uses. The page plays the example song; there is still no
+editing UI, and the acoustic kit's sample binaries are committed by the
 maintainer separately from the code that reads them, so a checkout
 without them refuses an acoustic render by name (below) rather than
 playing a different kit quietly.

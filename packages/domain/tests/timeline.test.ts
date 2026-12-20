@@ -2,15 +2,15 @@ import * as O from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { ProjectData, Section } from '../src/project.js';
-import type { PlacedNote, TimelineEvent } from '../src/timeline.js';
+import type { ProjectData, Section } from '../src/project.ts';
+import type { PlacedNote, TimelineEvent } from '../src/timeline.ts';
 import {
   resolveChords,
   resolveTimeline,
   sectionStartTicks,
   songBars,
   songTicks,
-} from '../src/timeline.js';
+} from '../src/timeline.ts';
 import {
   aMinor,
   drumClip,
@@ -21,7 +21,7 @@ import {
   placementOf,
   projectOf,
   sectionOf,
-} from './project-fixtures.js';
+} from './project-fixtures.ts';
 
 /** One 4/4 bar in ticks, the meter every fixture here uses. */
 const BAR = 1920;

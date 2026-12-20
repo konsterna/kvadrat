@@ -2,12 +2,12 @@ import { pipe } from 'fp-ts/lib/function.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { ChordSlot, ChordSymbol } from './music.js';
-import { barTicks, barsToTicks, beatTicks } from './music.js';
-import type { DurationTicks, Identifier, Tick } from './primitives.js';
-import { isDurationTicks, isTick } from './primitives.js';
-import type { Clip, DrumHit, Note, Placement, Project } from './project.js';
-import type { TrackIndex } from './track-index.js';
+import type { ChordSlot, ChordSymbol } from './music.ts';
+import { barTicks, barsToTicks, beatTicks } from './music.ts';
+import type { DurationTicks, Identifier, Tick } from './primitives.ts';
+import { isDurationTicks, isTick } from './primitives.ts';
+import type { Clip, DrumHit, Note, Placement, Project } from './project.ts';
+import type { TrackIndex } from './track-index.ts';
 
 /**
  * One note placed on the song timeline. The note's start is absolute,

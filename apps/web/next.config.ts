@@ -10,6 +10,7 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   output: 'export',
   images: { unoptimized: true },
+  transpilePackages: ['@kvadrat/audio-core', '@kvadrat/domain', '@kvadrat/project-format'],
 };
 
 export default nextConfig;

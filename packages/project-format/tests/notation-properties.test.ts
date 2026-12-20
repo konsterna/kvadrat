@@ -4,17 +4,17 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { parseChordBar } from '../src/chord-notation.js';
-import { drumStepsPerBar, parseDrumLane } from '../src/drum-notation.js';
+import { parseChordBar } from '../src/chord-notation.ts';
+import { drumStepsPerBar, parseDrumLane } from '../src/drum-notation.ts';
 import {
   NOTATION_DURATIONS,
   parseChordSymbol,
   parseKeyName,
   parsePitchName,
   parseTimeSignatureString,
-} from '../src/musical-names.js';
-import { parseNoteNotation } from '../src/note-notation.js';
-import { barsOf, rightOf } from './notation-fixtures.js';
+} from '../src/musical-names.ts';
+import { parseNoteNotation } from '../src/note-notation.ts';
+import { barsOf, rightOf } from './notation-fixtures.ts';
 
 /**
  * Every legal meter: the formula's whole domain is 96 values, so meter

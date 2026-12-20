@@ -4,7 +4,7 @@ import { pipe } from 'fp-ts/lib/function.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { DomainError } from './errors.js';
+import type { DomainError } from './errors.ts';
 import type {
   ChipRole,
   ChordSlot,
@@ -12,9 +12,9 @@ import type {
   DrumSound,
   Key,
   TimeSignature,
-} from './music.js';
-import { barTicks, DEFAULT_TIME_SIGNATURE, parseTimeSignature } from './music.js';
-import type { Effects, MixerSettings, PresetSlotState } from './preset.js';
+} from './music.ts';
+import { barTicks, DEFAULT_TIME_SIGNATURE, parseTimeSignature } from './music.ts';
+import type { Effects, MixerSettings, PresetSlotState } from './preset.ts';
 import {
   defaultEffects,
   defaultMixer,
@@ -23,7 +23,7 @@ import {
   parsePitchEnvelope,
   parseVibrato,
   parseVolumeEnvelope,
-} from './preset.js';
+} from './preset.ts';
 import type {
   BarCount,
   DurationTicks,
@@ -34,7 +34,7 @@ import type {
   Tempo,
   Tick,
   Velocity,
-} from './primitives.js';
+} from './primitives.ts';
 import {
   codePointLength,
   parseBarCount,
@@ -42,9 +42,9 @@ import {
   parsePresetSlot,
   parseSwing,
   parseTempo,
-} from './primitives.js';
-import type { TrackIndex } from './track-index.js';
-import { parseTrackIndex, TRACK_COUNT } from './track-index.js';
+} from './primitives.ts';
+import type { TrackIndex } from './track-index.ts';
+import { parseTrackIndex, TRACK_COUNT } from './track-index.ts';
 
 /**
  * The most clips one project holds. Zero is allowed here, unlike in

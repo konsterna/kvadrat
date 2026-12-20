@@ -1,9 +1,9 @@
 import * as E from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
-import { MAX_JSON_BYTES, parseJsonDocument } from '../src/json-syntax.js';
-import { renderSongErrors } from '../src/song-errors.js';
-import { rightOf } from './notation-fixtures.js';
+import { MAX_JSON_BYTES, parseJsonDocument } from '../src/json-syntax.ts';
+import { renderSongErrors } from '../src/song-errors.ts';
+import { rightOf } from './notation-fixtures.ts';
 
 /**
  * UTF-8 bytes of a document a test states as text.

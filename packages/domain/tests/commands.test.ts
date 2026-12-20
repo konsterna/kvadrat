@@ -3,17 +3,17 @@ import * as O from 'fp-ts/lib/Option.js';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { Command } from '../src/commands.js';
-import { applyCommand } from '../src/commands.js';
-import { parseTimeSignature } from '../src/music.js';
-import { defaultEffects, defaultMixer } from '../src/preset.js';
+import type { Command } from '../src/commands.ts';
+import { applyCommand } from '../src/commands.ts';
+import { parseTimeSignature } from '../src/music.ts';
+import { defaultEffects, defaultMixer } from '../src/preset.ts';
 import {
   parsePercent,
   parsePresetSlot,
   parseSwing,
   parseTempo,
-} from '../src/primitives.js';
-import type { Project } from '../src/project.js';
+} from '../src/primitives.ts';
+import type { Project } from '../src/project.ts';
 import {
   durationOf,
   drumClip,
@@ -27,7 +27,7 @@ import {
   tickOf,
   trackIndex,
   unwrap,
-} from './project-fixtures.js';
+} from './project-fixtures.ts';
 
 /** Applies commands in order, failing loudly at the first rejection. */
 const applyAll = (project: Project, commands: readonly Command[]): Project =>

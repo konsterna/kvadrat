@@ -2,9 +2,9 @@ import { resolveChords, songBars } from '@kvadrat/domain/timeline';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import { parseJsonSongBytes } from '../src/json-song.js';
-import { rightOf } from './notation-fixtures.js';
-import { fixtureBytes, songErrorsOf, TEST_CATALOG } from './song-fixtures.js';
+import { parseJsonSongBytes } from '../src/json-song.ts';
+import { rightOf } from './notation-fixtures.ts';
+import { fixtureBytes, songErrorsOf, TEST_CATALOG } from './song-fixtures.ts';
 
 /**
  * A shared fixture parsed through the bytes entry point, as a shell does.
