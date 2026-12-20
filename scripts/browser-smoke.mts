@@ -411,12 +411,21 @@ const run = async (): Promise<void> => {
       return fieldOf(fieldOf(answered, 'result'), 'value');
     };
 
-    /** A stated condition, polled until it stands or its timeout refuses it by name. */
-    const waitFor = async (name: string, expression: string, timeout = 20_000): Promise<void> => {
+    /**
+     * A condition judged in this process, polled until it stands or
+     * its timeout refuses it by name. Values the page stated are
+     * compared here, never interpolated back into evaluated code:
+     * page data is data, and no encoding of it becomes a program.
+     */
+    const waitUntil = async (
+      name: string,
+      stands: () => Promise<boolean>,
+      timeout = 20_000,
+    ): Promise<void> => {
       const deadline = Date.now() + timeout;
       /** One poll, then another, until the condition or the deadline. */
       const poll = async (): Promise<void> => {
-        if ((await read(`Boolean(${expression})`)) === true) {
+        if (await stands()) {
           return;
         }
         if (Date.now() > deadline) {
@@ -430,6 +439,10 @@ const run = async (): Promise<void> => {
       };
       return poll();
     };
+
+    /** A fixed expression, written in this file alone, polled in the page. */
+    const waitFor = async (name: string, expression: string, timeout = 20_000): Promise<void> =>
+      waitUntil(name, async () => (await read(`Boolean(${expression})`)) === true, timeout);
 
     /**
      * A real pointer press at a point the page states: an element a
@@ -788,7 +801,11 @@ const run = async (): Promise<void> => {
         `audition: document.querySelector('[data-action="audition-track-sound"]') !== null, ` +
         `search: document.querySelector('[data-field="track-sound-search"]') !== null }; })()`,
     );
-    const chosenSlot = stringFieldOf(chosenSound, 'slot') ?? '';
+    // The slot as a number in its stated range, or no slot: a selector
+    // below is built from the number alone, never from page text.
+    const slotStated = Number(stringFieldOf(chosenSound, 'slot'));
+    const chosenSlot =
+      Number.isInteger(slotStated) && slotStated >= 0 && slotStated < 256 ? String(slotStated) : '';
     const chosenName = stringFieldOf(chosenSound, 'name') ?? '';
     check(
       'the track dialog picks a slot, with search and an audition',
@@ -809,11 +826,16 @@ const run = async (): Promise<void> => {
     await waitFor('the preset alone to sound', `window.__kvadratSmoke.peak > 0.01`);
     check('the chosen preset auditions before it is used', true, audioWords(await audio()));
     await press('Use this sound', '[data-action="use-track-sound"]');
-    await waitFor(
-      'the dialog closed over the track stating its new sound',
-      `document.querySelector('[data-track-sound-dialog]') === null && ` +
-        `document.querySelector('[data-track-sound="0"]').textContent.includes(${JSON.stringify(chosenName)})`,
-    );
+    await waitUntil('the dialog closed over the track stating its new sound', async () => {
+      const stood = await read(
+        `({ dialog: document.querySelector('[data-track-sound-dialog]') === null, ` +
+          `header: document.querySelector('[data-track-sound="0"]')?.textContent ?? '' })`,
+      );
+      return (
+        fieldOf(stood, 'dialog') === true &&
+        (stringFieldOf(stood, 'header') ?? '').includes(chosenName)
+      );
+    });
     check('a preset is assigned from the track header in Song', true, chosenName);
     await press('the drum track header', '[data-track-sound="7"]');
     await waitFor(
@@ -1049,15 +1071,17 @@ const run = async (): Promise<void> => {
           fieldOf(beforeKit, 'redo'),
     );
     await press('Undo, after the kit switch', '[data-action="undo"]');
-    await waitFor(
-      'undo taking back the edit before the kit, the temporary kit standing',
-      `localStorage.getItem('kvadrat.autosave') !== ${JSON.stringify(autosaveBeforeKit)} && ` +
-        `document.querySelector('[data-temporary-kit="electronic"]') !== null`,
-    );
+    await waitUntil('undo taking back the edit before the kit, the temporary kit standing', async () => {
+      const stood = await read(
+        `({ autosave: localStorage.getItem('kvadrat.autosave'), ` +
+          `kit: document.querySelector('[data-temporary-kit="electronic"]') !== null })`,
+      );
+      return fieldOf(stood, 'autosave') !== autosaveBeforeKit && fieldOf(stood, 'kit') === true;
+    });
     await press('Redo, after the kit switch', '[data-action="redo"]');
-    await waitFor(
+    await waitUntil(
       'redo restoring the song whole',
-      `localStorage.getItem('kvadrat.autosave') === ${JSON.stringify(autosaveBeforeKit)}`,
+      async () => (await read(`localStorage.getItem('kvadrat.autosave')`)) === autosaveBeforeKit,
     );
     check('the kit switch was never an undo step', true);
     await read('window.__kvadratSmokeReset()');
@@ -1087,11 +1111,16 @@ const run = async (): Promise<void> => {
     await waitFor('the song to open again', titleStands);
     await waitFor('the arrangement to stand again', `document.querySelectorAll('[data-track]').length === 8`);
     await waitFor('the restored mute', `${muted} === 'true'`);
-    await waitFor(
-      'the restored track sound, the project kit never switched in Clips',
-      `document.querySelector('[data-track-sound="0"]').textContent.includes(${JSON.stringify(chosenName)}) && ` +
-        `document.querySelector('[data-track-sound="7"]').textContent.includes('drums / acoustic')`,
-    );
+    await waitUntil('the restored track sound, the project kit never switched in Clips', async () => {
+      const stood = await read(
+        `({ header: document.querySelector('[data-track-sound="0"]')?.textContent ?? '', ` +
+          `drums: document.querySelector('[data-track-sound="7"]')?.textContent ?? '' })`,
+      );
+      return (
+        (stringFieldOf(stood, 'header') ?? '').includes(chosenName) &&
+        (stringFieldOf(stood, 'drums') ?? '').includes('drums / acoustic')
+      );
+    });
     check('a reload restores the edits from the autosave', true, chosenName);
 
 
@@ -1122,18 +1151,21 @@ const run = async (): Promise<void> => {
     await rightPress('the first instance, for the paste', '[data-sequence] [data-instance]');
     await waitFor('the paste standing', `document.querySelector('[data-menu-item="Paste after this"]') !== null`);
     await press('Paste after this', '[data-menu-item="Paste after this"]');
-    await waitFor(
+    await waitUntil(
       'the pasted instance in the sequence',
-      `${chipCount} === ${String(typeof chipsBefore === 'number' ? chipsBefore + 1 : -1)}`,
+      async () =>
+        typeof chipsBefore === 'number' && (await read(chipCount)) === chipsBefore + 1,
     );
     check('an instance copies and pastes through its menu', true, `${String(chipsBefore)} to ${String(await read(chipCount))} instances`);
     await press('Undo, after the paste', '[data-action="undo"]');
-    await waitFor('one undo taking the paste back whole', `${chipCount} === ${String(chipsBefore)}`);
+    await waitUntil(
+      'one undo taking the paste back whole',
+      async () => (await read(chipCount)) === chipsBefore,
+    );
     check('the paste was one undo step', true);
 
-    const orderBefore = await read(
-      `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => e.dataset.instance).join(',')`,
-    );
+    const sequenceOrder = `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => e.dataset.instance).join(',')`;
+    const orderBefore = await read(sequenceOrder);
     await dragBetween(
       'the first chip, past the second',
       `(() => { const e = document.querySelectorAll('[data-sequence] [data-instance]')[0]; ` +
@@ -1142,16 +1174,13 @@ const run = async (): Promise<void> => {
       `(() => { const e = document.querySelectorAll('[data-sequence] [data-instance]')[1]; ` +
         `const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2 + 12, y: b.top + b.height / 2 }; })()`,
     );
-    await waitFor(
+    await waitUntil(
       'the sequence reordered by the drag',
-      `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => e.dataset.instance).join(',') !== ${JSON.stringify(orderBefore)}`,
+      async () => (await read(sequenceOrder)) !== orderBefore,
     );
     check('a sequence chip drags to a new place', true, String(await read(chipCount)));
     await press('Undo, after the reorder', '[data-action="undo"]');
-    await waitFor(
-      'the order restored',
-      `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => e.dataset.instance).join(',') === ${JSON.stringify(orderBefore)}`,
-    );
+    await waitUntil('the order restored', async () => (await read(sequenceOrder)) === orderBefore);
 
     // The playhead itself, dragged in the ruler while stopped: the
     // handle states the tick it stands at, and the counter agrees a
@@ -1240,9 +1269,12 @@ const run = async (): Promise<void> => {
     await keyPress('a', 'KeyA', 2);
     await keyPress('c', 'KeyC', 2);
     await keyPress('v', 'KeyV', 2);
-    await waitFor(
+    await waitUntil(
       'the notes pasted whole',
-      `Number(document.querySelector('[data-piano-roll]').dataset.noteCount) === ${String(typeof notesBefore === 'number' ? notesBefore * 2 : -1)}`,
+      async () =>
+        typeof notesBefore === 'number' &&
+        (await read(`Number(document.querySelector('[data-piano-roll]').dataset.noteCount)`)) ===
+          notesBefore * 2,
     );
     check('notes select, copy, and paste by keyboard', true, `${String(notesBefore)} to ${String(await read(`document.querySelector('[data-piano-roll]').dataset.noteCount`))} notes`);
     await rightPressPoint(
