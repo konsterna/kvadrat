@@ -14,7 +14,8 @@ import { parsePlanRevision } from '@kvadrat/audio-core/protocol';
 import { sampleToTicks } from '@kvadrat/audio-core/timing';
 import type { LoopSetting, Transport, TransportError } from '@kvadrat/audio-core/transport';
 import { barTicks, beatTicks } from '@kvadrat/domain/music';
-import type { Tick } from '@kvadrat/domain/primitives';
+import type { Preset } from '@kvadrat/domain/preset';
+import type { Pitch, Tick, Velocity } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
 import { songBars, songTicks } from '@kvadrat/domain/timeline';
 import { createFactoryPresetCatalog } from '@kvadrat/project-format/factory-catalog';
@@ -26,6 +27,7 @@ import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { AudioEnvironment } from './audio-support';
 import { checkAudioSupport, renderAudioSupportError } from './audio-support';
+import { AUDITION_GAIN, auditionSamples } from './audition';
 import { formatPosition } from './display';
 
 /**
@@ -105,6 +107,11 @@ export type Player = {
   readonly currentTransport: () => Option<Transport>;
   readonly onPosition: (listener: (report: PositionReport) => void) => () => void;
   readonly bindPosition: (element: HTMLElement) => () => void;
+  readonly audition: (
+    preset: Preset,
+    pitch: Pitch,
+    velocity: Velocity,
+  ) => Promise<E.Either<string, 'sounding'>>;
 };
 
 /** A transport refusal in words a screen can show. */
@@ -464,6 +471,44 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       loop = setting;
       send({ kind: 'transport', command: { kind: 'set-loop', loop: setting } });
       return E.right('accepted');
+    },
+    audition: async (preset, pitch, velocity) => {
+      // One note through the core's own voice, rendered whole and
+      // played as a buffer beside the worklet: the protocol gains no
+      // one-shot, the project is never rewritten to fake one, and
+      // the preset alone sounds - no mixer, sends, or limiter
+      // (ADR 0019). The graph is built on the first audition where
+      // none stands, which a key press or click has already made a
+      // user gesture.
+      if (project === undefined) {
+        return E.left('No song is loaded yet.');
+      }
+      try {
+        const ready = await ensureGraph(project);
+        if (E.isLeft(ready)) {
+          return E.left(ready.left);
+        }
+      } catch (error) {
+        return E.left(error instanceof Error ? error.message : String(error));
+      }
+      if (context === undefined) {
+        return E.left('No audio context stands.');
+      }
+      const rate = parseSampleRate(context.sampleRate);
+      if (E.isLeft(rate)) {
+        return E.left(`sample rate ${String(context.sampleRate)}: ${rate.left.kind}`);
+      }
+      const samples = auditionSamples(preset, pitch, velocity, rate.right);
+      const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+      buffer.getChannelData(0).set(samples);
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const gain = context.createGain();
+      gain.gain.value = AUDITION_GAIN;
+      source.connect(gain);
+      gain.connect(context.destination);
+      source.start();
+      return E.right('sounding');
     },
     currentTick,
     currentTransport: () => (report === undefined ? O.none : O.some(report.transport)),

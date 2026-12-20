@@ -1,11 +1,12 @@
 'use client';
 
+import { FACTORY_PRESETS } from '@kvadrat/audio-core/factory-presets';
 import type { LoopSetting } from '@kvadrat/audio-core/transport';
 import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
 import type { MixerState } from '@kvadrat/domain/preset';
 import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
-import { createEmptyProject } from '@kvadrat/domain/project';
+import { parseBarCount } from '@kvadrat/domain/primitives';
 import { songBars, songTicks } from '@kvadrat/domain/timeline';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
@@ -54,6 +55,13 @@ import {
   openProjectBytes,
   webFactoryCatalog,
 } from '../files/project-files';
+import {
+  chipTracks,
+  clipLoopPlan,
+  freePlacementFor,
+  newNoteClip,
+  noteClips,
+} from '../piano-roll/clips';
 import { restoreAutosave, saveAutosave } from '../state/autosave';
 import { localAutosaveStorage } from '../state/browser-storage';
 import type { EditorState } from '../state/editor-state';
@@ -68,6 +76,9 @@ import {
   renderDomainError,
   undo,
 } from '../state/editor-state';
+import { newProjectWithFactoryPresets } from '../state/new-project';
+import type { PianoRollSession } from './piano-roll';
+import { PianoRoll } from './piano-roll';
 import styles from './studio.module.css';
 
 /**
@@ -78,8 +89,10 @@ import styles from './studio.module.css';
  * never decided here; the pure geometry and gesture modules read a
  * pointer, and the domain judges the command. The playhead and the
  * counter are written straight to the DOM per frame, never held in
- * React state. Piano roll, preset editing, and the loop machine do
- * not exist yet, so no control here implies them.
+ * React state. A chip clip opens in the piano roll beside this
+ * screen, over the same project and player; the drum sequencer,
+ * preset editing, and the loop machine do not exist yet, so no
+ * control here implies them.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -245,6 +258,8 @@ export const Studio = () => {
   const [loop, setLoop] = useState<LoopSetting>({ kind: 'off' });
   const [rememberedLoop, setRememberedLoop] = useState<TickRange | undefined>(undefined);
   const [drag, setDrag] = useState<Drag>({ kind: 'none' });
+  const [session, setSession] = useState<PianoRollSession | undefined>(undefined);
+  const [loopBeforeEditor, setLoopBeforeEditor] = useState<LoopSetting | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
 
@@ -276,18 +291,19 @@ export const Studio = () => {
   };
 
   /** Applies one command; a domain refusal is shown, nothing moves. */
-  const apply = (command: Command): void => {
+  const apply = (command: Command): 'accepted' | 'refused' => {
     if (editor === undefined) {
-      return;
+      return 'refused';
     }
     const done = dispatchCommand(editor, command);
     if (E.isLeft(done)) {
       setNotice({ kind: 'error', message: done.left.message });
-      return;
+      return 'refused';
     }
     setNotice(undefined);
     setLossyOffer('none');
     commit(done.right);
+    return 'accepted';
   };
 
   /** A different song, whole: fresh history, no selection, no loop. */
@@ -295,6 +311,8 @@ export const Studio = () => {
     setSelectedId(undefined);
     setPaletteId(undefined);
     setDrag({ kind: 'none' });
+    setSession(undefined);
+    setLoopBeforeEditor(undefined);
     setLoop({ kind: 'off' });
     setRememberedLoop(undefined);
     setLossyOffer('none');
@@ -313,7 +331,7 @@ export const Studio = () => {
      */
     const open = async (): Promise<void> => {
       const example = await loadExampleSong();
-      const empty = createEmptyProject('Untitled');
+      const empty = newProjectWithFactoryPresets('Untitled', FACTORY_PRESETS);
       const fallback = E.isRight(example)
         ? example.right
         : E.isRight(empty)
@@ -427,6 +445,10 @@ export const Studio = () => {
      * field is never intercepted.
      */
     const onKey = (event: KeyboardEvent): void => {
+      if (session !== undefined) {
+        // The piano roll holds the keyboard while it stands.
+        return;
+      }
       const target = event.target;
       if (
         target instanceof HTMLInputElement ||
@@ -745,12 +767,12 @@ export const Studio = () => {
     if (!window.confirm('Start an empty project? The autosave is replaced.')) {
       return;
     }
-    const empty = createEmptyProject('Untitled');
+    const empty = newProjectWithFactoryPresets('Untitled', FACTORY_PRESETS);
     if (E.isLeft(empty)) {
       setNotice({ kind: 'error', message: renderDomainError(empty.left) });
       return;
     }
-    openSong(empty.right, 'Empty project. Clips arrive with the piano roll; open a JSON song to arrange one now.');
+    openSong(empty.right, 'Empty project, factory presets in the first 64 slots. New note clip starts writing.');
   };
 
   /** The loop toggle: off, or the remembered range, or the first bars. */
@@ -765,6 +787,120 @@ export const Studio = () => {
       applyLoop({ kind: 'range', start: range.start, end: range.end });
     }
   };
+
+
+  /**
+   * Opens a note clip in the piano roll, remembering the loop that
+   * stood so closing can restore it. A drum clip is refused in
+   * words: its sequencer is the next slice, and no dead control
+   * implies it.
+   */
+  const openEditor = (next: PianoRollSession): void => {
+    if (session === undefined) {
+      setLoopBeforeEditor(loop);
+    }
+    setDrag({ kind: 'none' });
+    setSession(next);
+  };
+
+  /** Opens the clip a placement plays, where it is a note clip. */
+  const openPlacement = (placement: Placement): void => {
+    const clip = clipOf(project, placement);
+    if (clip === undefined) {
+      return;
+    }
+    if (clip.kind === 'drum') {
+      setNotice({
+        kind: 'info',
+        message: `${clip.id} is a drum clip. The drum step sequencer is the next slice; it is not editable yet.`,
+      });
+      return;
+    }
+    openEditor({ clip: clip.id, track: placement.track, placement: O.some(placement.id) });
+  };
+
+  /** Opens a note clip from the palette, through its first placement where one stands. */
+  const openClip = (clip: Extract<Clip, { readonly kind: 'note' }>): void => {
+    const plan = clipLoopPlan(project, clip, O.none);
+    const first = chipTracks(project)[0];
+    if (first === undefined) {
+      return;
+    }
+    openEditor({
+      clip: clip.id,
+      track: plan.kind === 'placed' ? plan.placement.track : first.index,
+      placement: plan.kind === 'placed' ? O.some(plan.placement.id) : O.none,
+    });
+  };
+
+  /** Back to the arrangement, the loop that stood before the editor restored. */
+  const closeEditor = (): void => {
+    setSession(undefined);
+    if (loopBeforeEditor !== undefined) {
+      applyLoop(loopBeforeEditor);
+      setLoopBeforeEditor(undefined);
+    }
+  };
+
+  /**
+   * A new two-bar note clip, placed in the first free bar-aligned
+   * gap where the song holds one, and opened: two domain commands,
+   * so two undo steps, stated rather than hidden. Where no gap
+   * stands the clip opens unplaced and says so.
+   */
+  const newClip = (): void => {
+    const bars = parseBarCount(2);
+    const made = E.isRight(bars) ? newNoteClip(project, 'clip', bars.right) : undefined;
+    if (made === undefined || E.isLeft(made)) {
+      setNotice({ kind: 'error', message: 'A new clip was refused: the project is full of clips.' });
+      return;
+    }
+    const added = dispatchCommand(editor, made.right.command);
+    if (E.isLeft(added)) {
+      setNotice({ kind: 'error', message: added.left.message });
+      return;
+    }
+    const first = chipTracks(project)[0];
+    if (first === undefined) {
+      return;
+    }
+    const found = freePlacementFor(
+      added.right.project,
+      made.right.clip,
+      freshIdentifier(added.right.project, made.right.clip.id),
+    );
+    const placed = O.isSome(found)
+      ? dispatchCommand(added.right, { kind: 'place-clip', placement: found.value })
+      : undefined;
+    if (placed !== undefined && E.isRight(placed) && O.isSome(found)) {
+      commit(placed.right);
+      setNotice({
+        kind: 'info',
+        message: `${made.right.clip.id} added and placed on track ${String(found.value.track + 1)}: two undo steps.`,
+      });
+      openEditor({
+        clip: made.right.clip.id,
+        track: found.value.track,
+        placement: O.some(found.value.id),
+      });
+      return;
+    }
+    commit(added.right);
+    setNotice({
+      kind: 'info',
+      message: `${made.right.clip.id} added unplaced: no chip track holds it whole at a bar line.`,
+    });
+    openEditor({ clip: made.right.clip.id, track: first.index, placement: O.none });
+  };
+
+  const editorClip =
+    session === undefined
+      ? undefined
+      : noteClips(project).find((clip) => clip.id === session.clip);
+  const editorTrack =
+    session === undefined
+      ? undefined
+      : chipTracks(project).find((track) => track.index === session.track);
 
   const loopText =
     loop.kind === 'range'
@@ -942,10 +1078,35 @@ export const Studio = () => {
           ? status.message
           : (notice?.message ??
             (paletteClip === undefined
-              ? 'Arrange'
+              ? session === undefined
+                ? 'Arrange'
+                : 'Piano roll'
               : `Placing ${paletteClip.id}: click a track. Escape cancels.`))}
       </p>
 
+      {session !== undefined && editorClip !== undefined && editorTrack !== undefined ? (
+        <PianoRoll
+          key={editorClip.id}
+          project={project}
+          clip={editorClip}
+          track={editorTrack}
+          session={session}
+          player={player}
+          onCommand={apply}
+          onNotice={setNotice}
+          onSession={setSession}
+          onClose={closeEditor}
+          onNewClip={newClip}
+          onLoop={applyLoop}
+          onTogglePlay={togglePlay}
+          onUndo={() => {
+            commit(undo(editor));
+          }}
+          onRedo={() => {
+            commit(redo(editor));
+          }}
+        />
+      ) : (
       <div className={styles['work']}>
         <section className={styles['scroller']} aria-label="Arrangement">
           <div
@@ -1126,6 +1287,9 @@ export const Studio = () => {
                           onFocus={() => {
                             setSelectedId(placement.id);
                           }}
+                          onDoubleClick={() => {
+                            openPlacement(placement);
+                          }}
                         >
                           <span className={styles['placementLabel']}>{placement.clip}</span>
                         </button>
@@ -1138,6 +1302,14 @@ export const Studio = () => {
 
         <aside className={styles['palette']} aria-label="Clips">
           <h2 className={styles['paletteHeading']}>Clips</h2>
+          <button
+            type="button"
+            className={styles['key']}
+            data-action="new-note-clip"
+            onClick={newClip}
+          >
+            New note clip
+          </button>
           {project.clips.length === 0 ? (
             <p className={styles['paletteEmpty']}>No clips yet.</p>
           ) : (
@@ -1158,6 +1330,18 @@ export const Studio = () => {
                       {clip.kind} / {String(clip.bars)} bar{clip.bars === 1 ? '' : 's'}
                     </span>
                   </button>
+                  {clip.kind === 'note' ? (
+                    <button
+                      type="button"
+                      className={styles['key']}
+                      data-edit-clip={clip.id}
+                      onClick={() => {
+                        openClip(clip);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -1171,6 +1355,16 @@ export const Studio = () => {
                 {selected.clip} / track {String(selected.track + 1)} / bar{' '}
                 {String(barOf(selected.start))}
               </p>
+              <button
+                type="button"
+                className={styles['key']}
+                data-action="edit-notes"
+                onClick={() => {
+                  openPlacement(selected);
+                }}
+              >
+                Edit
+              </button>
               <button
                 type="button"
                 className={styles['key']}
@@ -1191,9 +1385,10 @@ export const Studio = () => {
           )}
         </aside>
       </div>
+      )}
 
       <footer className={styles['footer']}>
-        Arrange only for now: no piano roll, preset editor, or loop machine yet. Code MIT;
+        Arrange and piano roll for now: no drum sequencer, preset editor, or loop machine yet. Code MIT;
         drum recordings CC0.{' '}
         <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </footer>

@@ -186,3 +186,77 @@ protocol pointer and key events, analyser tap, screenshot
 
 **Where:** No committed test yet; the obligation is stated in
 [obligations.md](obligations.md)
+
+## The piano roll
+
+### W9
+
+The pure piano roll layer, tested without a browser. Notes have no
+identifiers in the domain, so a selection is indexes within one clip
+revision: every edit returns the clip, the selection that survives
+it, and the one replace-clip command the gesture means, and a stale
+selection is refused by name or pruned where a reading only needs
+what stands. Geometry: pitch rows over the domain's whole pitch
+range, grid lines, snapping (off, bar, beat, eighth, sixteenth,
+thirty-second - no triplets, stated rather than implied), hit
+testing in clip order so a later note stands on top, marquee, drag
+deltas that state the same tick at any zoom, and the velocity lane.
+Edits: add clamped to the clip, group move and resize stopping as
+one group at the clip and pitch bounds, delete, velocity,
+duplicate refused whole where the copies do not fit, quantize, and
+clip bars refused where notes would fall past the end. The computer
+keyboard is two rows by physical code, and step input is a state
+machine whose cursor advances, rests, backs, and deletes before
+itself. Around the clip: a new empty clip, preset options with empty
+slots stated, the loop plan (a placed clip loops its placement's
+window through the one transport; an unplaced clip has no loop, as
+data), the first free bar-aligned placement, the preset a track
+sounds or its empty slot, a new project carrying the factory
+presets in the first slots, the pitch a clip opens centered on, and
+audition samples - the core's own voice, deterministic, bounded,
+non-silent (ADR 0019). Limits: examples and the properties the pure
+tests state, not a proof; none of it establishes that the drawn
+roll is readable, a drag feels right, or a component wires a
+gesture to the function that reads it
+
+**Method:** Examples and properties, 76 tests
+
+**Where:** `apps/web/tests/piano-roll-geometry.test.ts`,
+`piano-roll-editing.test.ts`, `piano-roll-keyboard.test.ts`,
+`piano-roll-clips.test.ts`, `piano-roll-ui-pure.test.ts`
+
+### W10
+
+The piano roll in headless Chromium over the static export, real
+pointer and key events through the DevTools protocol, an analyser
+tap on the destination. A chip placement double-clicked in the
+example song opened its clip (12 notes, keyboard gutter, grid,
+velocity lane, screenshot read); a note key auditioned non-silently
+(RMS about 0.30) and wrote nothing. From an empty project: a new
+note clip was added, placed on track 1, and opened in one gesture
+(two undo steps, stated on the screen), the preset select stating
+all 256 slots with the factory names first; a click wrote a note, a
+drag moved it a beat and a semitone as one command, Control-Z
+returned it, Delete removed it; step input wrote four notes with a
+rest between, the cursor where the steps state it, brackets shifted
+the octave, select-all and duplicate doubled the span; Loop clip
+looped bars 1-2 through the transport, non-silent while notes sound
+(peak RMS about 0.08) with the counter advancing; closing restored
+the loop that stood before the editor (off); a reload restored the
+written project from autosave. Limits: one off headless harness, not
+a committed Playwright smoke test, so CI does not repeat it - that
+obligation stays open; headless Chromium only, so Safari, Firefox,
+touch, real-hardware audibility, latency, and feel are unchecked;
+marquee selection, resize edges, the velocity lane drag, quantize,
+zoom, wheel scroll, a trimmed placement's shaded window, an
+unplaced clip, and the drum clip refusal were not driven in the
+browser, though their pure readings are W9; the Canvas is labeled
+and keyboard-operated, but notes are drawn, not listed, so a screen
+reader cannot read or select a note - that gap is stated, not
+closed
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol pointer and key events, analyser tap, screenshot
+
+**Where:** No committed test yet; the obligation is stated in
+[obligations.md](obligations.md)

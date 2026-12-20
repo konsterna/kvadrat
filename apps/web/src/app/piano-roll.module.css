@@ -1,0 +1,123 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.7rem;
+}
+
+.divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  margin: 0 0.3rem;
+}
+
+.key,
+.keyWarn {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.5rem 0.8rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-raised);
+  color: var(--cream);
+}
+
+.keyWarn {
+  border-color: var(--red);
+}
+
+.key[aria-pressed="true"] {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.select {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  min-height: 2.5rem;
+  max-width: 13rem;
+  background: var(--panel-raised);
+  color: var(--cream);
+  border: 1px solid var(--line);
+  padding: 0.4rem;
+}
+
+.readout,
+.status,
+.help {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--cream-dim);
+}
+
+.status {
+  margin: 0;
+  color: var(--cream);
+  border-left: 0.35rem solid var(--red);
+  padding-left: 0.6rem;
+}
+
+.wrap {
+  height: min(62vh, 38rem);
+  min-height: 24rem;
+  background: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.canvas:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: -2px;
+}
+
+.scrolls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.scrolls input[type="range"] {
+  width: 12rem;
+  accent-color: var(--red);
+}
+
+.editor button:focus-visible,
+.editor select:focus-visible,
+.editor input:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}

@@ -8,8 +8,8 @@ at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
 ## Status: pre-release, M1 implemented, M2 and M3 in progress
 
-The page plays and arranges a song; it cannot yet write one from
-nothing, because there is no piano roll.
+The page plays, arranges, and writes chip parts from an empty
+project; drums cannot be written in it yet.
 
 Kvadrat is currently at **M1, the domain model and project formats,
 implemented, plus the first slice of M2, the sound engine**, on the M0
@@ -37,7 +37,7 @@ song.wav`, all tested headlessly with synthetic samples. The acoustic
 sample binaries are committed separately from the code that reads
 them; a checkout without them refuses an acoustic render by name.
 The page plays the JSON example song live through an AudioWorklet
-(ADR 0016 and 0017), verified in headless Chromium. The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. What does not exist yet: the piano roll, the drum step sequencer, the preset editor, the loop machine, and the built-in demo song, so a song cannot yet be written from an empty project in the page and M3 is not done.
+(ADR 0016 and 0017), verified in headless Chromium. The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). What does not exist yet: the drum step sequencer, the preset editor, the loop machine, and the built-in demo song, so drums cannot yet be written in the page and M3 is not done.
 M2 is not done until playback is listened to on real hardware
 without dropouts.
 
@@ -99,7 +99,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, 64 presets, kit contract, and CLI render exist; sample binaries land separately, the page plays the example song headless-verified, real-hardware listening owed |
-| M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | In progress: arrange screen exists, headless-checked (W8); piano roll, step sequencer, and preset editor do not |
+| M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | In progress: arrange and piano roll exist, headless-checked (W8, W10); drum step sequencer and preset editor do not |
 | M4 | Loop machine: quantized clip and scene launching | Planned |
 | M5 | v1.0.0 release: demo song, guides, static deployment, audit | Planned |
 | v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |

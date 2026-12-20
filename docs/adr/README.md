@@ -26,6 +26,7 @@ to say so.
 | [0016](0016-audioworklet-block-engine.md) | A block engine for the AudioWorklet, one kernel for playback and export | Accepted | 2026-12-20 |
 | [0017](0017-audioworklet-shell-and-esbuild-prebundle.md) | The AudioWorklet shell, its one class, and an esbuild pre-bundle | Accepted | 2026-12-20 |
 | [0018](0018-autosave-binary-in-local-storage.md) | Autosave is the canonical binary in localStorage | Accepted | 2026-12-20 |
+| [0019](0019-marked-canvas-drawing-and-buffer-audition.md) | One marked Canvas drawing module, and audition as a rendered buffer | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

@@ -51,8 +51,11 @@ and the arrange screen was driven once in headless Chromium as W8.
 Still owed by the UI slices: committed Playwright smoke tests for the
 paths that matter, so CI repeats what W8 did by hand - the browser
 storage, picker, download, lossy export offer, and live plan-revision
-effects included - plus piano roll and step sequencer geometry
-properties where they fit, and a real-browser listening check
+effects included, and what W10 did for the piano roll (marquee,
+resize edges, the velocity drag, a trimmed window, and an unplaced
+clip included) - plus step sequencer geometry properties where they
+fit, a non-Canvas way to read and select a note, and a real-browser
+listening check
 
 ### M4 loop machine
 

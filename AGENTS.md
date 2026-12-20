@@ -15,7 +15,7 @@ performance view, and a rhythm-machine drum track, designed so that AI
 agents can compose through a validated JSON format.
 
 Current status: **M1 implemented, M2 in progress, and M3 in progress,
-arrange slice**, on the M0 foundation of monorepo, tooling, CI, and
+arrange and piano roll slices**, on the M0 foundation of monorepo, tooling, CI, and
 rules. The domain model, the JSON import parser in
 `packages/project-format` (syntax, structural, and semantic layers,
 notation, and expansion to placements, with the factory preset catalog
@@ -48,7 +48,7 @@ offline render, and the typed message protocol, and the AudioWorklet
 shell around it (ADR 0017): a tested worklet core, the one processor
 class the platform requires, an esbuild pre-bundle, and a page that
 plays the JSON example song, verified in headless Chromium
-(verification A14). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. What does not exist yet: the piano roll, the drum step sequencer, the preset editor, the loop machine, and the built-in demo song, so a song cannot yet be written from an empty project in the page and M3 is not done.
+(verification A14). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). What does not exist yet: the drum step sequencer, the preset editor, the loop machine, and the built-in demo song, so drums cannot yet be written in the page and M3 is not done.
 M2 is therefore not done either; its
 acceptance is the demo song playing in a real browser without
 dropouts, which headless checks do not establish - audible sound,
