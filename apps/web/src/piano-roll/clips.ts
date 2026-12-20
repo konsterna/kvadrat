@@ -4,7 +4,7 @@ import { barTicks } from '@kvadrat/domain/music';
 import type { Preset, PresetSlotState } from '@kvadrat/domain/preset';
 import type { BarCount, Identifier, PresetSlot, Tick } from '@kvadrat/domain/primitives';
 import { isPresetSlot } from '@kvadrat/domain/primitives';
-import type { Placement, Project, Track } from '@kvadrat/domain/project';
+import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
 import { MAX_CLIP_BARS, MAX_CLIPS } from '@kvadrat/domain/project';
 import { songTicks } from '@kvadrat/domain/timeline';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
@@ -205,7 +205,9 @@ const bySongOrder = (a: Placement, b: Placement): number =>
           : 0;
 
 /**
- * The loop plan for a clip, through the placement it was opened from
+ * The loop plan for a clip of either kind - the transport loops song
+ * ticks, so the drum sequencer states this same plan rather than a
+ * second reading of it - through the placement it was opened from
  * where that placement still stands and still plays this clip, else
  * the earliest placement of it, else unplaced. A stale context falls
  * back rather than refusing: the clip is what the user opened, and any
@@ -222,7 +224,7 @@ const bySongOrder = (a: Placement, b: Placement): number =>
  */
 export const clipLoopPlan = (
   project: Project,
-  clip: NoteClip,
+  clip: Clip,
   context: Option<Identifier>,
 ): ClipLoopPlan => {
   const placements = project.placements

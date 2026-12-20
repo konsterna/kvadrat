@@ -56,6 +56,12 @@ import {
   webFactoryCatalog,
 } from '../files/project-files';
 import {
+  drumClips,
+  drumTrack,
+  freeDrumPlacementFor,
+  newDrumClip,
+} from '../drums/clips';
+import {
   chipTracks,
   clipLoopPlan,
   freePlacementFor,
@@ -77,8 +83,11 @@ import {
   undo,
 } from '../state/editor-state';
 import { newProjectWithFactoryPresets } from '../state/new-project';
+import type { DrumSession } from './drum-sequencer';
+import { DrumSequencer } from './drum-sequencer';
 import type { PianoRollSession } from './piano-roll';
 import { PianoRoll } from './piano-roll';
+import { PresetEditor } from './preset-editor';
 import styles from './studio.module.css';
 
 /**
@@ -90,9 +99,10 @@ import styles from './studio.module.css';
  * pointer, and the domain judges the command. The playhead and the
  * counter are written straight to the DOM per frame, never held in
  * React state. A chip clip opens in the piano roll beside this
- * screen, over the same project and player; the drum sequencer,
- * preset editing, and the loop machine do not exist yet, so no
- * control here implies them.
+ * screen, over the same project and player, a drum pattern in the
+ * step sequencer beside it, and the 256 preset slots in their
+ * browser and editor; the loop machine does not exist yet, so no
+ * control here implies it.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -259,6 +269,8 @@ export const Studio = () => {
   const [rememberedLoop, setRememberedLoop] = useState<TickRange | undefined>(undefined);
   const [drag, setDrag] = useState<Drag>({ kind: 'none' });
   const [session, setSession] = useState<PianoRollSession | undefined>(undefined);
+  const [drumSession, setDrumSession] = useState<DrumSession | undefined>(undefined);
+  const [presetScreen, setPresetScreen] = useState<'closed' | 'open'>('closed');
   const [loopBeforeEditor, setLoopBeforeEditor] = useState<LoopSetting | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -312,6 +324,8 @@ export const Studio = () => {
     setPaletteId(undefined);
     setDrag({ kind: 'none' });
     setSession(undefined);
+    setDrumSession(undefined);
+    setPresetScreen('closed');
     setLoopBeforeEditor(undefined);
     setLoop({ kind: 'off' });
     setRememberedLoop(undefined);
@@ -445,8 +459,8 @@ export const Studio = () => {
      * field is never intercepted.
      */
     const onKey = (event: KeyboardEvent): void => {
-      if (session !== undefined) {
-        // The piano roll holds the keyboard while it stands.
+      if (session !== undefined || drumSession !== undefined || presetScreen === 'open') {
+        // An editor holds the keyboard while it stands.
         return;
       }
       const target = event.target;
@@ -772,7 +786,7 @@ export const Studio = () => {
       setNotice({ kind: 'error', message: renderDomainError(empty.left) });
       return;
     }
-    openSong(empty.right, 'Empty project, factory presets in the first 64 slots. New note clip starts writing.');
+    openSong(empty.right, 'Empty project, factory presets in the first 64 slots. New note clip or drum pattern starts writing.');
   };
 
   /** The loop toggle: off, or the remembered range, or the first bars. */
@@ -791,32 +805,49 @@ export const Studio = () => {
 
   /**
    * Opens a note clip in the piano roll, remembering the loop that
-   * stood so closing can restore it. A drum clip is refused in
-   * words: its sequencer is the next slice, and no dead control
-   * implies it.
+   * stood so closing can restore it. One editor stands at a time.
    */
   const openEditor = (next: PianoRollSession): void => {
-    if (session === undefined) {
+    if (session === undefined && drumSession === undefined) {
       setLoopBeforeEditor(loop);
     }
     setDrag({ kind: 'none' });
+    setDrumSession(undefined);
+    setPresetScreen('closed');
     setSession(next);
   };
 
-  /** Opens the clip a placement plays, where it is a note clip. */
+  /** Opens a drum pattern in the step sequencer, the loop remembered alike. */
+  const openDrums = (next: DrumSession): void => {
+    if (session === undefined && drumSession === undefined) {
+      setLoopBeforeEditor(loop);
+    }
+    setDrag({ kind: 'none' });
+    setSession(undefined);
+    setPresetScreen('closed');
+    setDrumSession(next);
+  };
+
+  /** Opens the clip a placement plays, in the editor its kind owns. */
   const openPlacement = (placement: Placement): void => {
     const clip = clipOf(project, placement);
     if (clip === undefined) {
       return;
     }
     if (clip.kind === 'drum') {
-      setNotice({
-        kind: 'info',
-        message: `${clip.id} is a drum clip. The drum step sequencer is the next slice; it is not editable yet.`,
-      });
+      openDrums({ clip: clip.id, placement: O.some(placement.id) });
       return;
     }
     openEditor({ clip: clip.id, track: placement.track, placement: O.some(placement.id) });
+  };
+
+  /** Opens a drum pattern from the palette, through its first placement. */
+  const openDrumClip = (clip: Extract<Clip, { readonly kind: 'drum' }>): void => {
+    const plan = clipLoopPlan(project, clip, O.none);
+    openDrums({
+      clip: clip.id,
+      placement: plan.kind === 'placed' ? O.some(plan.placement.id) : O.none,
+    });
   };
 
   /** Opens a note clip from the palette, through its first placement where one stands. */
@@ -836,6 +867,8 @@ export const Studio = () => {
   /** Back to the arrangement, the loop that stood before the editor restored. */
   const closeEditor = (): void => {
     setSession(undefined);
+    setDrumSession(undefined);
+    setPresetScreen('closed');
     if (loopBeforeEditor !== undefined) {
       applyLoop(loopBeforeEditor);
       setLoopBeforeEditor(undefined);
@@ -893,6 +926,52 @@ export const Studio = () => {
     openEditor({ clip: made.right.clip.id, track: first.index, placement: O.none });
   };
 
+  /**
+   * A new two-bar drum pattern, placed in the drum track's first free
+   * bar-aligned gap where one stands, and opened: two domain
+   * commands, so two undo steps, stated rather than hidden. A song
+   * with no drum track or no gap opens it unplaced and says so.
+   */
+  const newPattern = (): void => {
+    const bars = parseBarCount(2);
+    const made = E.isRight(bars) ? newDrumClip(project, 'drums', bars.right) : undefined;
+    if (made === undefined || E.isLeft(made)) {
+      setNotice({ kind: 'error', message: 'A new pattern was refused: the project is full of clips.' });
+      return;
+    }
+    const added = dispatchCommand(editor, made.right.command);
+    if (E.isLeft(added)) {
+      setNotice({ kind: 'error', message: added.left.message });
+      return;
+    }
+    const found = freeDrumPlacementFor(
+      added.right.project,
+      made.right.clip,
+      freshIdentifier(added.right.project, made.right.clip.id),
+    );
+    const placed = O.isSome(found)
+      ? dispatchCommand(added.right, { kind: 'place-clip', placement: found.value })
+      : undefined;
+    if (placed !== undefined && E.isRight(placed) && O.isSome(found)) {
+      commit(placed.right);
+      setNotice({
+        kind: 'info',
+        message: `${made.right.clip.id} added and placed on the drum track: two undo steps.`,
+      });
+      openDrums({ clip: made.right.clip.id, placement: O.some(found.value.id) });
+      return;
+    }
+    commit(added.right);
+    setNotice({
+      kind: 'info',
+      message:
+        O.isNone(drumTrack(project))
+          ? `${made.right.clip.id} added unplaced: this song holds no drum track.`
+          : `${made.right.clip.id} added unplaced: the drum track holds it whole at no bar line.`,
+    });
+    openDrums({ clip: made.right.clip.id, placement: O.none });
+  };
+
   const editorClip =
     session === undefined
       ? undefined
@@ -901,6 +980,10 @@ export const Studio = () => {
     session === undefined
       ? undefined
       : chipTracks(project).find((track) => track.index === session.track);
+  const drumClip =
+    drumSession === undefined
+      ? undefined
+      : drumClips(project).find((clip) => clip.id === drumSession.clip);
 
   const loopText =
     loop.kind === 'range'
@@ -973,6 +1056,24 @@ export const Studio = () => {
           }}
         >
           Redo
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="presets"
+          aria-pressed={presetScreen === 'open'}
+          onClick={() => {
+            if (presetScreen === 'open') {
+              closeEditor();
+            } else {
+              setDrag({ kind: 'none' });
+              setSession(undefined);
+              setDrumSession(undefined);
+              setPresetScreen('open');
+            }
+          }}
+        >
+          Presets
         </button>
         <label className={styles['field']}>
           Snap
@@ -1078,13 +1179,53 @@ export const Studio = () => {
           ? status.message
           : (notice?.message ??
             (paletteClip === undefined
-              ? session === undefined
-                ? 'Arrange'
-                : 'Piano roll'
+              ? presetScreen === 'open'
+                ? 'Presets'
+                : drumSession !== undefined
+                ? 'Drums'
+                : session === undefined
+                  ? 'Arrange'
+                  : 'Piano roll'
               : `Placing ${paletteClip.id}: click a track. Escape cancels.`))}
       </p>
 
-      {session !== undefined && editorClip !== undefined && editorTrack !== undefined ? (
+      {presetScreen === 'open' ? (
+        <PresetEditor
+          project={project}
+          player={player}
+          onCommand={apply}
+          onNotice={setNotice}
+          onClose={closeEditor}
+          onTogglePlay={togglePlay}
+          onUndo={() => {
+            commit(undo(editor));
+          }}
+          onRedo={() => {
+            commit(redo(editor));
+          }}
+        />
+      ) : drumSession !== undefined && drumClip !== undefined ? (
+        <DrumSequencer
+          key={drumClip.id}
+          project={project}
+          clip={drumClip}
+          session={drumSession}
+          player={player}
+          onCommand={apply}
+          onNotice={setNotice}
+          onSession={setDrumSession}
+          onClose={closeEditor}
+          onNewClip={newPattern}
+          onLoop={applyLoop}
+          onTogglePlay={togglePlay}
+          onUndo={() => {
+            commit(undo(editor));
+          }}
+          onRedo={() => {
+            commit(redo(editor));
+          }}
+        />
+      ) : session !== undefined && editorClip !== undefined && editorTrack !== undefined ? (
         <PianoRoll
           key={editorClip.id}
           project={project}
@@ -1310,6 +1451,14 @@ export const Studio = () => {
           >
             New note clip
           </button>
+          <button
+            type="button"
+            className={styles['key']}
+            data-action="new-drum-clip"
+            onClick={newPattern}
+          >
+            New drum pattern
+          </button>
           {project.clips.length === 0 ? (
             <p className={styles['paletteEmpty']}>No clips yet.</p>
           ) : (
@@ -1330,18 +1479,20 @@ export const Studio = () => {
                       {clip.kind} / {String(clip.bars)} bar{clip.bars === 1 ? '' : 's'}
                     </span>
                   </button>
-                  {clip.kind === 'note' ? (
-                    <button
-                      type="button"
-                      className={styles['key']}
-                      data-edit-clip={clip.id}
-                      onClick={() => {
+                  <button
+                    type="button"
+                    className={styles['key']}
+                    data-edit-clip={clip.id}
+                    onClick={() => {
+                      if (clip.kind === 'note') {
                         openClip(clip);
-                      }}
-                    >
-                      Edit
-                    </button>
-                  ) : null}
+                      } else {
+                        openDrumClip(clip);
+                      }
+                    }}
+                  >
+                    Edit
+                  </button>
                 </li>
               ))}
             </ul>
@@ -1388,7 +1539,7 @@ export const Studio = () => {
       )}
 
       <footer className={styles['footer']}>
-        Arrange and piano roll for now: no drum sequencer, preset editor, or loop machine yet. Code MIT;
+        Arrange, piano roll, drums, and presets for now: no loop machine yet. Code MIT;
         drum recordings CC0.{' '}
         <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </footer>

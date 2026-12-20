@@ -53,9 +53,14 @@ paths that matter, so CI repeats what W8 did by hand - the browser
 storage, picker, download, lossy export offer, and live plan-revision
 effects included, and what W10 did for the piano roll (marquee,
 resize edges, the velocity drag, a trimmed window, and an unplaced
-clip included) - plus step sequencer geometry properties where they
-fit, a non-Canvas way to read and select a note, and a real-browser
-listening check
+clip included) and what W12 did for the drums (a trimmed window, an
+unplaced pattern, a refused sampled kit, and paging included) and
+what W14 did for the presets (a 128-frame envelope, Escape mid-drag,
+and a full project included) - plus a non-Canvas way to read and
+select a note, and a real-browser listening check. Step sequencer
+geometry landed as W11 and the pure preset layer as W13; the
+envelope surface is SVG with a numeric route to the same frames, so
+it owes no non-Canvas route of its own
 
 ### M4 loop machine
 

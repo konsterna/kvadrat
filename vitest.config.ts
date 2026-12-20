@@ -38,6 +38,8 @@ export default defineConfig({
         'apps/web/src/files/project-files.ts',
         'apps/web/src/arrange/*.ts',
         'apps/web/src/piano-roll/*.ts',
+        'apps/web/src/drums/*.ts',
+        'apps/web/src/presets/*.ts',
       ],
       exclude: ['packages/*/src/**/*.test.ts', 'packages/cli/src/main.ts'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },

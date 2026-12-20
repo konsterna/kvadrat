@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), while the drum step sequencer, preset editor, loop machine, and built-in demo song do not exist yet, so neither M2 nor M3 is done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), and the drum step sequencer exists and was driven in headless Chromium (W12), the preset browser and editor exist and were driven in headless Chromium (W14), while the loop machine and built-in demo song do not exist yet, so neither M2 nor M3 is done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
@@ -63,10 +63,25 @@ buffer, ADR 0019) and step input, track preset selection over all
 256 slots, a new clip added and placed from an empty project whose
 first 64 slots carry the factory presets, and a placed clip looped
 through the one transport with the prior loop restored on close,
-checked once in headless Chromium (W9, W10). The drum step
-sequencer and the preset browser and editor do not exist, drums
-therefore cannot be written in the page, and acceptance has not
-been met.
+checked once in headless Chromium (W9, W10). The drum slice
+exists beside them: a pattern as twelve rows of DOM buttons,
+sixteenths or thirty-seconds two bars a page, normal, accent, and
+ghost painted or erased by drag as one command a gesture, off-grid,
+custom, and stacked hits kept and stated (ADR 0020), pattern
+switching by clip, the kit switched per project with the sampled
+kit refused by name, the song's swing, audition through the core's
+own hit, a new pattern added and placed from an empty project, and
+a placed pattern looped through the one transport, checked once in
+headless Chromium (W11, W12). The preset slice exists beside them:
+all 256 slots searched and filed, a category only while a slot
+holds a factory preset whole, stepped SVG envelopes over the exact
+frames painted as one command a gesture with a numeric route to the
+same frames, waveform, duty, arpeggio, and vibrato, duplicate,
+rename, a referenced clear warned about, track assignment, and
+audition alone (ADR 0021), checked once in headless Chromium (W13,
+W14). Acceptance has not been met: no committed browser smoke test
+repeats the headless checks, and real-hardware listening stands
+open.
 
 - Arrange mode: 8-track timeline, section lane, chord lane, free clip placement at any tick with bar and beat snapping in the UI, move, trim either end, duplicate to repeat, loop range. No base-clip or override editing; those exist only in JSON.
 - Edit mode: piano roll for chip tracks; step sequencer for drums with accents, swing, and pattern switching for fills.

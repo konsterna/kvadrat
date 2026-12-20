@@ -1,6 +1,9 @@
 import type { SampleRate } from '@kvadrat/audio-core/dsp-options';
 import { DEFAULT_DSP_CHARACTER, DEFAULT_SEED } from '@kvadrat/audio-core/dsp-options';
+import type { DrumChannels, DrumKitDefinition } from '@kvadrat/audio-core/drums';
+import { renderDrumHit } from '@kvadrat/audio-core/drums';
 import { renderChipNote } from '@kvadrat/audio-core/render';
+import type { DrumSound } from '@kvadrat/domain/music';
 import type { Preset } from '@kvadrat/domain/preset';
 import type { Pitch, Velocity } from '@kvadrat/domain/primitives';
 
@@ -43,3 +46,20 @@ export const auditionSamples = (
     character: DEFAULT_DSP_CHARACTER,
     seed: DEFAULT_SEED,
   });
+
+/**
+ * The channels of one auditioned drum hit at the stated rate: the
+ * core's own hit from the kit given - the synthesized recipe or the
+ * decoded sample the song itself sounds, resampled by the same rule,
+ * velocity applied by the same curve - at the default seed, where a
+ * song states a per-hit seed so repeated snares differ. No mixer,
+ * sends, or limiter: an audition is the sound alone, and which kit
+ * stands, or why the sampled one was refused, is the shell's to say.
+ */
+export const drumAuditionChannels = (
+  kit: DrumKitDefinition,
+  sound: DrumSound,
+  velocity: Velocity,
+  sampleRate: SampleRate,
+): DrumChannels =>
+  renderDrumHit({ kit, sound, velocity, sampleRate, seed: DEFAULT_SEED });

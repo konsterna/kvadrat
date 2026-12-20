@@ -27,6 +27,8 @@ to say so.
 | [0017](0017-audioworklet-shell-and-esbuild-prebundle.md) | The AudioWorklet shell, its one class, and an esbuild pre-bundle | Accepted | 2026-12-20 |
 | [0018](0018-autosave-binary-in-local-storage.md) | Autosave is the canonical binary in localStorage | Accepted | 2026-12-20 |
 | [0019](0019-marked-canvas-drawing-and-buffer-audition.md) | One marked Canvas drawing module, and audition as a rendered buffer | Accepted | 2026-12-20 |
+| [0020](0020-drum-grid-is-a-reading.md) | The drum grid is a reading, in the DOM | Accepted | 2026-12-20 |
+| [0021](0021-envelope-frames-in-svg.md) | Envelope frames in SVG, categories only while factory-whole | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 
