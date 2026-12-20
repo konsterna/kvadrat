@@ -198,8 +198,8 @@ what was actually run before it is published.
 
 - Sections are markers: adding or resizing one never shifts a
   placement (no ripple editing), a meter change under music written
-  to the old bar line is refused whole, a chord bar is text in the
-  JSON notation, and there is no master volume, metronome, or
+  to the old bar line is refused whole, a chord cannot be auditioned
+  from inside its picker, and there is no master volume, metronome, or
   count-in.
 - **Open** asks before replacing edited or stored work; a confirmed
   open is final for the song it replaced. Autosave is one song, one

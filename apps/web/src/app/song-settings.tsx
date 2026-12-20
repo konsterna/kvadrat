@@ -3,7 +3,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import type { KeyMode } from '@kvadrat/domain/music';
 import type { MixerState } from '@kvadrat/domain/preset';
-import type { Clip, Project, Track } from '@kvadrat/domain/project';
+import type { Project, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
@@ -15,35 +15,27 @@ import {
   authorCommand,
   CHIP_ROLES,
   chipRoleOf,
-  chordBarCommand,
   chordBarText,
-  clearChordsCommand,
-  clipUse,
   commentCommand,
   DELAY_DIVISIONS,
   delayDivisionCommand,
   delayDivisionOf,
-  duplicateClipCommand,
   effectsFieldCommand,
   keyCommand,
   mixerFieldCommand,
-  removeClipCommand,
-  renameClipCommand,
-  renameSectionCommand,
-  resizeSectionCommand,
-  stateChordsCommand,
   tempoCommand,
   timeSignatureCommand,
   titleCommand,
   trackNameCommand,
 } from '../settings/settings';
 import { mixerStateCommand } from '../state/editor-state';
+import { Stepper } from './arrange-dialogs';
 import type { EditorNotice } from './piano-roll';
 import styles from './song-settings.module.css';
 
 /**
- * The song, mixer, and credits panels, and the clip actions beside
- * the palette: fields and sliders over the one project, every
+ * The song, mixer, and credits panels: steppers, pickers, sliders,
+ * and the text fields a name needs, over the one project, every
  * gesture the one domain command the pure settings module reads it
  * as, refusals shown in the domain's or the notation's words.
  *
@@ -88,7 +80,7 @@ type DraftFieldProps = {
   readonly label: string;
   readonly value: string;
   readonly field: string;
-  readonly shape: 'single' | 'wide' | 'multi' | 'short';
+  readonly shape: 'single' | 'wide' | 'multi' | 'short' | 'transport';
   readonly placeholder?: string;
   readonly onCommit: (text: string) => 'accepted' | 'refused';
 };
@@ -111,11 +103,11 @@ const DraftFieldStanding = (props: DraftFieldProps) => {
   const className =
     props.shape === 'wide'
       ? styles['inputWide']
-      : props.shape === 'short'
+      : props.shape === 'short' || props.shape === 'transport'
         ? styles['inputShort']
         : styles['input'];
   return (
-    <label className={styles['field']}>
+    <label className={props.shape === 'transport' ? styles['fieldInline'] : styles['field']}>
       {props.label}
       {props.shape === 'multi' ? (
         <textarea
@@ -233,16 +225,24 @@ const sectionStartBar = (project: Project, sectionIndex: number): number =>
     .slice(0, sectionIndex)
     .reduce((total, section) => total + section.bars, 1);
 
+/** What the song panel adds: the way into a section and a chord bar. */
+export type SongPanelProps = SettingsProps & {
+  readonly onSection: (sectionIndex: number) => void;
+  readonly onChord: (sectionIndex: number, barIndex: number) => void;
+};
+
 /**
- * The song panel: title, author, comment, tempo, meter, key, and the
- * sections with their chord lane, one field a bar in the JSON
- * notation. Sections are markers, so no edit here shifts a
- * placement, and a shrink past one is the domain's refusal, shown.
+ * The song panel: title, author, comment, the tempo and meter
+ * stepped at the domain's own bounds, the key picked, and the
+ * sections with their chord bars as presses into the arrange
+ * dialogs. Nothing musical is typed here; a name is the only text.
+ * Sections are markers, so no edit here shifts a placement, and a
+ * shrink past one is the domain's refusal, shown in the dialog.
  *
  * @param props - The project, the command route, and the notice.
  * @returns The song panel.
  */
-export const SongPanel = (props: SettingsProps) => {
+export const SongPanel = (props: SongPanelProps) => {
   const { project } = props;
   const key = O.isSome(project.key) ? project.key.value : undefined;
   /** A key edit from the two pickers, the other picker as it stands. */
@@ -267,21 +267,27 @@ export const SongPanel = (props: SettingsProps) => {
           value={O.isSome(project.author) ? project.author.value : ''}
           onCommit={(text) => props.onCommand(authorCommand(text))}
         />
-        <DraftField
-          label="Tempo BPM"
-          field="tempo"
-          shape="short"
-          value={String(project.tempo)}
-          onCommit={(text) => run(props, tempoCommand(text))}
+        <Stepper
+          label="Tempo"
+          action="tempo"
+          unit="BPM"
+          value={project.tempo}
+          min={40}
+          max={240}
+          coarse={10}
+          onValue={(value) => {
+            run(props, tempoCommand(String(value)));
+          }}
         />
-        <DraftField
+        <Stepper
           label="Meter"
-          field="meter-numerator"
-          shape="short"
-          value={String(project.timeSignature.numerator)}
-          onCommit={(text) =>
-            run(props, timeSignatureCommand(text, project.timeSignature.denominator))
-          }
+          action="meter-numerator"
+          value={project.timeSignature.numerator}
+          min={1}
+          max={32}
+          onValue={(value) => {
+            run(props, timeSignatureCommand(String(value), project.timeSignature.denominator));
+          }}
         />
         <label className={styles['field']}>
           Beat
@@ -360,108 +366,60 @@ export const SongPanel = (props: SettingsProps) => {
           className={styles['key']}
           data-action="add-section"
           onClick={() => {
-            props.onCommand(addSectionCommand(project, O.none));
+            if (props.onCommand(addSectionCommand(project, O.none)) === 'accepted') {
+              props.onSection(project.sections.length);
+            }
           }}
         >
-          Add section
+          Add section...
         </button>
       </div>
       <div className={styles['sections']}>
         {project.sections.map((section, sectionIndex) => {
           const start = sectionStartBar(project, sectionIndex);
           return (
-            <div
-              key={sectionIndex}
-              className={styles['section']}
-              data-section={sectionIndex}
-            >
+            <div key={sectionIndex} className={styles['section']} data-section={sectionIndex}>
               <div className={styles['row']}>
                 <span className={styles['barSpan']}>
                   {String(start)}-{String(start + section.bars - 1)}
                 </span>
-                <DraftField
-                  label="Name"
-                  field={`section-name-${String(sectionIndex)}`}
-                  shape="single"
-                  value={section.name}
-                  onCommit={(text) => {
-                    const command = renameSectionCommand(project, sectionIndex, text);
-                    return O.isSome(command) ? props.onCommand(command.value) : 'refused';
-                  }}
-                />
-                <DraftField
-                  label="Bars"
-                  field={`section-bars-${String(sectionIndex)}`}
-                  shape="short"
-                  value={String(section.bars)}
-                  onCommit={(text) => run(props, resizeSectionCommand(project, sectionIndex, text))}
-                />
                 <button
                   type="button"
-                  className={styles['key']}
-                  data-action={`add-section-after-${String(sectionIndex)}`}
+                  className={styles['sectionName']}
+                  data-section-button={sectionIndex}
+                  aria-label={`Edit section ${section.name}`}
                   onClick={() => {
-                    props.onCommand(addSectionCommand(project, O.some(sectionIndex + 1)));
+                    props.onSection(sectionIndex);
                   }}
                 >
-                  Add after
+                  {section.name}
+                  <span className={styles['sectionMeta']}>
+                    {String(section.bars)} bars
+                    {O.isSome(section.chords) ? '' : ' / no chords'}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  className={styles['key']}
-                  data-action={`delete-section-${String(sectionIndex)}`}
-                  onClick={() => {
-                    props.onCommand({ kind: 'remove-section', sectionIndex });
-                  }}
-                >
-                  Delete
-                </button>
-                {O.isNone(section.chords) ? (
-                  <button
-                    type="button"
-                    className={styles['key']}
-                    data-action={`state-chords-${String(sectionIndex)}`}
-                    onClick={() => {
-                      const command = stateChordsCommand(project, sectionIndex);
-                      if (O.isSome(command)) {
-                        props.onCommand(command.value);
-                      }
-                    }}
-                  >
-                    State chords
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={styles['key']}
-                    data-action={`clear-chords-${String(sectionIndex)}`}
-                    onClick={() => {
-                      const command = clearChordsCommand(project, sectionIndex);
-                      if (O.isSome(command)) {
-                        props.onCommand(command.value);
-                      }
-                    }}
-                  >
-                    Clear chords
-                  </button>
-                )}
               </div>
-              {O.isNone(section.chords) ? null : (
-                <div className={styles['chords']}>
-                  {section.chords.value.map((bar, barIndex) => (
-                    <DraftField
-                      key={barIndex}
-                      label={String(start + barIndex)}
-                      field={`chord-${String(sectionIndex)}-${String(barIndex)}`}
-                      shape="single"
-                      value={chordBarText(bar)}
-                      onCommit={(text) =>
-                        run(props, chordBarCommand(project, sectionIndex, barIndex, text))
-                      }
-                    />
-                  ))}
-                </div>
-              )}
+              <div className={styles['chords']}>
+                {Array.from({ length: section.bars }, (_, barIndex) => (
+                  <button
+                    key={barIndex}
+                    type="button"
+                    className={styles['barChip']}
+                    data-chord-bar={`${String(sectionIndex)}-${String(barIndex)}`}
+                    aria-label={`Chord for bar ${String(start + barIndex)} of ${section.name}`}
+                    onClick={() => {
+                      props.onChord(sectionIndex, barIndex);
+                    }}
+                  >
+                    {String(start + barIndex)}
+                    <span className={styles['barChipValue']}>
+                      {O.isSome(section.chords)
+                        ? chordBarText(section.chords.value[barIndex] ?? [])
+                        : '-'}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           );
         })}
@@ -655,88 +613,18 @@ export const MixerPanel = (props: SettingsProps) => {
   );
 };
 
-/** The clip actions' props: the panel props, the clip, and the selection. */
-export type ClipActionsProps = SettingsProps & {
-  readonly clip: Clip;
-  readonly onSelect: (clip: string | undefined) => void;
-};
-
-/**
- * One clip's actions beside the palette: duplicate it whole as the
- * variation to edit next, rename it with its references following,
- * or delete it where nothing uses it, its uses stated either way.
- *
- * @param props - The project, the clip, and the selection route.
- * @returns The clip actions.
- */
-export const ClipActions = (props: ClipActionsProps) => {
-  const { project, clip } = props;
-  const use = clipUse(project, clip.id);
-  return (
-    <div className={styles['clipActions']} data-clip-actions={clip.id}>
-      <p className={styles['uses']}>
-        {clip.id} / {String(use.placements)} placement{use.placements === 1 ? '' : 's'} /{' '}
-        {String(use.scenes)} scene{use.scenes === 1 ? '' : 's'}
-      </p>
-      <DraftField
-        label="Clip name"
-        field="clip-name"
-        shape="single"
-        value={clip.id}
-        onCommit={(text) => {
-          const done = run(props, renameClipCommand(clip, text));
-          if (done === 'accepted') {
-            props.onSelect(text);
-          }
-          return done;
-        }}
-      />
-      <div className={styles['row']}>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="duplicate-clip"
-          onClick={() => {
-            const command = duplicateClipCommand(project, clip);
-            if (props.onCommand(command) === 'accepted' && command.kind === 'add-clip') {
-              props.onSelect(command.clip.id);
-              props.onNotice({
-                kind: 'info',
-                message: `${command.clip.id} added unplaced: click a track to place it, or Edit to write the variation.`,
-              });
-            }
-          }}
-        >
-          Duplicate clip
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="delete-clip"
-          onClick={() => {
-            if (run(props, removeClipCommand(project, clip)) === 'accepted') {
-              props.onSelect(undefined);
-            }
-          }}
-        >
-          Delete clip
-        </button>
-      </div>
-    </div>
-  );
-};
-
 /**
  * The credits surface the specification asks the page to carry: the
  * code license, the sample sources and their CC0 dedication, and
  * the modifications, with the manifest for the per-file record.
  *
- * @returns The credits panel.
+ * Reading, not editing, so the shell stands it in a modal dialog
+ * (ADR 0027); the words live here, beside the settings they credit.
+ *
+ * @returns The credits text.
  */
-export const CreditsPanel = () => (
-  <section className={styles['panel']} aria-label="Credits" data-panel="credits">
-    <h2 className={styles['heading']}>Credits</h2>
-    <div className={styles['credits']}>
+export const CreditsText = () => (
+    <div className={styles['credits']} data-panel="credits">
       <p>
         Code: <a href="https://github.com/konsterna/kvadrat">Kvadrat</a>, MIT license. Demo
         songs (Soda Pop Heart, Square Heart): original, AI-composed for this project, MIT like
@@ -765,5 +653,4 @@ export const CreditsPanel = () => (
         .
       </p>
     </div>
-  </section>
 );

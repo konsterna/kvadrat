@@ -100,6 +100,8 @@ import {
   TRACK_COLORS,
   VELOCITY_PIXELS,
 } from './piano-roll-drawing';
+import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
 
 /**
@@ -682,12 +684,9 @@ export const PianoRoll = (props: PianoRollProps) => {
      * duplicate pass through. Fields are never intercepted.
      */
     const onKey = (event: KeyboardEvent): void => {
-      const target = event.target;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLSelectElement ||
-        target instanceof HTMLTextAreaElement
-      ) {
+      const focus = focusStandingOf(event.target);
+      const overlay = overlayStandingNow();
+      if (!screenShortcutsApply(focus, overlay)) {
         return;
       }
       const command = event.metaKey || event.ctrlKey;
@@ -711,7 +710,7 @@ export const PianoRoll = (props: PianoRollProps) => {
           ...standing,
           octave: shiftKeyboardOctave(standing.octave, event.code === 'BracketLeft' ? 'down' : 'up'),
         }));
-      } else if (event.key === ' ' && !command) {
+      } else if (event.key === ' ' && !command && spaceTogglesTransport(focus, overlay)) {
         event.preventDefault();
         props.onTogglePlay();
       } else if (command && event.key.toLowerCase() === 'z') {

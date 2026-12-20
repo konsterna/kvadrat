@@ -1,6 +1,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import { applyCommand } from '@kvadrat/domain/commands';
 import { parseBarCount, parseIdentifier } from '@kvadrat/domain/primitives';
+import type { ChordSlot } from '@kvadrat/domain/music';
 import type { Clip, Project } from '@kvadrat/domain/project';
 import { createEmptyProject } from '@kvadrat/domain/project';
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
@@ -14,7 +15,6 @@ import {
   addSectionCommand,
   authorCommand,
   chipRoleOf,
-  chordBarCommand,
   chordBarText,
   clearChordsCommand,
   clipUse,
@@ -35,6 +35,7 @@ import {
   titleCommand,
   trackNameCommand,
 } from '../src/settings/settings';
+import { setChordSlotCommand } from '../src/arrange/pickers';
 
 /** Unwraps a fixture that must succeed, failing the test by name. */
 const unwrap = <L, R>(either: Either<L, R>): R => {
@@ -70,6 +71,20 @@ const noteClip = (name: string): Clip => ({
   bars: unwrap(parseBarCount(2)),
   notes: [],
 });
+
+/** One plain chord slot at a pitch class, for stating a lane. */
+const triad = (root: 0 | 5 | 7 | 9): ChordSlot => ({
+  kind: 'chord',
+  chord: { root, quality: root === 9 ? 'm' : 'major', bass: O.none },
+});
+
+/** A stated song whose first bar is stated a beat at a time: C . F G. */
+const perBeatSong = (): Project => {
+  const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
+  const whole = read(stated, setChordSlotCommand(stated, 0, 0, { kind: 'whole-bar' }, triad(0)));
+  const third = read(whole, setChordSlotCommand(whole, 0, 0, { kind: 'beat', beat: 2 }, triad(5)));
+  return read(third, setChordSlotCommand(third, 0, 0, { kind: 'beat', beat: 3 }, triad(7)));
+};
 
 describe('song fields', () => {
   it('reads a tempo as written, and refuses what is not one in words', () => {
@@ -115,10 +130,7 @@ describe('song fields', () => {
     // Four stated chord slots a bar do not fit 3/4: one command cannot
     // rewrite the lane with the meter, so the refusal stands in words
     // rather than the chords being silently re-read.
-    const stated = read(
-      applied(empty(), some(stateChordsCommand(empty(), 0))),
-      chordBarCommand(applied(empty(), some(stateChordsCommand(empty(), 0))), 0, 0, 'C . F G'),
-    );
+    const stated = perBeatSong();
     expect(E.isLeft(applyCommand(stated, unwrap(timeSignatureCommand('3', 4))))).toBe(true);
   });
 
@@ -158,7 +170,7 @@ describe('sections and chords', () => {
 
   it('resizes a section, the stated chords truncated or carried, never invented', () => {
     const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-    const written = read(stated, chordBarCommand(stated, 0, 0, 'Am'));
+    const written = read(stated, setChordSlotCommand(stated, 0, 0, { kind: 'whole-bar' }, triad(9)));
     const longer = read(written, resizeSectionCommand(written, 0, '6'));
     expect(longer.sections[0]?.bars).toBe(6);
     // The two bars the song gained continue the state before them.
@@ -194,34 +206,9 @@ describe('sections and chords', () => {
     expect(O.isNone(clearChordsCommand(empty(), 3))).toBe(true);
   });
 
-  it('edits one chord bar in the JSON notation, per beat or whole', () => {
-    const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-    const perBeat = read(stated, chordBarCommand(stated, 0, 1, 'Am . F G7'));
-    const chords = perBeat.sections[0]?.chords ?? O.none;
-    expect(O.isSome(chords) ? chordBarText(chords.value[1] ?? []) : '').toBe('Am . F G7');
-    // Slash bass and sharps round-trip through the screen spelling.
-    const slash = read(perBeat, chordBarCommand(perBeat, 0, 2, 'C#m7/G#'));
-    const slashChords = slash.sections[0]?.chords ?? O.none;
-    expect(O.isSome(slashChords) ? chordBarText(slashChords.value[2] ?? []) : '').toBe('C#m7/G#');
-    // A flat spelling is read as the sounding chord and shown sharp.
-    const flat = read(slash, chordBarCommand(slash, 0, 3, 'Bb'));
-    const flatChords = flat.sections[0]?.chords ?? O.none;
-    expect(O.isSome(flatChords) ? chordBarText(flatChords.value[3] ?? []) : '').toBe('A#');
-  });
-
-  it('refuses a chord bar the notation does not hold, in the notation words', () => {
-    const stated = applied(empty(), some(stateChordsCommand(empty(), 0)));
-    // Two slots in 4/4, a garbage chord, and an empty field.
-    expect(E.isLeft(chordBarCommand(stated, 0, 0, 'Am F'))).toBe(true);
-    expect(E.isLeft(chordBarCommand(stated, 0, 0, 'H7'))).toBe(true);
-    expect(E.isLeft(chordBarCommand(stated, 0, 0, ''))).toBe(true);
-    // An unstated section and a bar it does not hold are refused here,
-    // because no command states them.
-    expect(E.isLeft(chordBarCommand(empty(), 0, 0, 'Am'))).toBe(true);
-    expect(E.isLeft(chordBarCommand(stated, 0, 9, 'Am'))).toBe(true);
-    expect(E.isLeft(chordBarCommand(stated, 9, 0, 'Am'))).toBe(true);
-    const refused = chordBarCommand(stated, 0, 0, 'Am F');
-    expect(E.isLeft(refused) ? refused.left : '').toContain('Section 1');
+  it('labels a bar stated a beat at a time, the picker owning the edit', () => {
+    const chords = perBeatSong().sections[0]?.chords ?? O.none;
+    expect(O.isSome(chords) ? chordBarText(chords.value[0] ?? []) : '').toBe('C . F G');
   });
 });
 

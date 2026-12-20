@@ -1,0 +1,44 @@
+.groups {
+  display: grid;
+  gap: 1rem;
+}
+
+.note {
+  margin: 0;
+  color: var(--cream-dim);
+  font-size: 0.85rem;
+}
+
+.screen {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+  border-left: 0.35rem solid var(--red);
+  padding-left: 0.6rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.keys {
+  text-align: left;
+  vertical-align: top;
+  width: 42%;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 400;
+  padding: 0.28rem 0.8rem 0.28rem 0;
+  border-bottom: 1px solid var(--grid-beat);
+}
+
+.does {
+  vertical-align: top;
+  font-size: 0.86rem;
+  padding: 0.28rem 0;
+  border-bottom: 1px solid var(--grid-beat);
+}

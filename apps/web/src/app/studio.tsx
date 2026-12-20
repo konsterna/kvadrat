@@ -6,16 +6,29 @@ import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
 import type { MixerState } from '@kvadrat/domain/preset';
 import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
-import { parseBarCount } from '@kvadrat/domain/primitives';
 import { songBars, songTicks } from '@kvadrat/domain/timeline';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
+import {
+  AudioWaveform,
+  Pause,
+  Play,
+  Redo2,
+  Repeat,
+  Settings2,
+  SlidersHorizontal,
+  Square,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
 import {
   chordLaneSlots,
+  chordSymbolLabel,
   clipLengthTicks,
   DEFAULT_ARRANGE_ZOOM,
   gridLines,
@@ -55,19 +68,8 @@ import {
   openProjectBytes,
   webFactoryCatalog,
 } from '../files/project-files';
-import {
-  drumClips,
-  drumTrack,
-  freeDrumPlacementFor,
-  newDrumClip,
-} from '../drums/clips';
-import {
-  chipTracks,
-  clipLoopPlan,
-  freePlacementFor,
-  newNoteClip,
-  noteClips,
-} from '../piano-roll/clips';
+import { drumClips } from '../drums/clips';
+import { chipTracks, clipLoopPlan, noteClips } from '../piano-roll/clips';
 import { restoreAutosave, saveAutosave } from '../state/autosave';
 import type { DemoId, ProjectStanding } from '../state/demos';
 import {
@@ -98,8 +100,35 @@ import { LoopMachine } from './loop-machine';
 import type { PianoRollSession } from './piano-roll';
 import { PianoRoll } from './piano-roll';
 import { PresetEditor } from './preset-editor';
-import { ClipActions, CreditsPanel, DraftField, MixerPanel, SongPanel } from './song-settings';
+import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
+import {
+  DockedFrame,
+  IconButton,
+  MenuAction,
+  MenuRule,
+  MenuToggle,
+  ModeTabs,
+  ShellDialog,
+  ShellMenu,
+  ShellMenubar,
+  ShellSubmenu,
+  ShellTooltips,
+} from './shell';
+import { ShortcutsTable } from './shortcuts';
+import { barLocationAt, freePlacementOnTrack, newClipFromDialog } from '../arrange/pickers';
+import type { ChordSlotTarget } from '../arrange/pickers';
+import type { CommandOutcome, NewClipRequest } from './arrange-dialogs';
+import {
+  BlockDialog,
+  ChordDialog,
+  ClipDialog,
+  NewClipDialog,
+  SectionDialog,
+  Stepper,
+} from './arrange-dialogs';
+import { CreditsText, MixerPanel, SongPanel } from './song-settings';
 import { tempoCommand } from '../settings/settings';
+import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import styles from './studio.module.css';
 
 /**
@@ -141,6 +170,26 @@ const PITCH_NAMES: readonly string[] = [
 type Notice =
   | { readonly kind: 'info'; readonly message: string }
   | { readonly kind: 'error'; readonly message: string };
+
+/**
+ * The arrange dialog standing, or none: one short question at a
+ * time, naming the section, bar, clip, or block it is about by
+ * position or identifier, so it is restated from the project after
+ * every command rather than holding a copy of it (ADR 0027,
+ * addendum).
+ */
+type ArrangeDialog =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'section'; readonly sectionIndex: number }
+  | {
+      readonly kind: 'chord';
+      readonly sectionIndex: number;
+      readonly barIndex: number;
+      readonly target: ChordSlotTarget;
+    }
+  | { readonly kind: 'clip'; readonly clip: string }
+  | { readonly kind: 'new-clip'; readonly clipKind: 'note' | 'drum' }
+  | { readonly kind: 'block'; readonly placement: string };
 
 /**
  * A gesture in flight, or none. A placement drag remembers the block
@@ -287,8 +336,9 @@ export const Studio = () => {
   const [presetScreen, setPresetScreen] = useState<'closed' | 'open'>('closed');
   const [mode, setMode] = useState<StudioMode>('arrange');
   const [standing, setStanding] = useState<ProjectStanding>({ kind: 'guarded' });
-  const [demoChoice, setDemoChoice] = useState<DemoId>(FIRST_RUN_DEMO.id);
-  const [panel, setPanel] = useState<'none' | 'song' | 'mixer' | 'credits'>('none');
+  const [panel, setPanel] = useState<'none' | 'song' | 'mixer'>('none');
+  const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
+  const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
   const [loopBeforeEditor, setLoopBeforeEditor] = useState<LoopSetting | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -320,21 +370,28 @@ export const Studio = () => {
     tellPlayer(next.project);
   };
 
-  /** Applies one command; a domain refusal is shown, nothing moves. */
-  const apply = (command: Command): 'accepted' | 'refused' => {
+  /**
+   * Applies one command and returns what came of it, refusal in
+   * words included: a dialog shows that refusal where the hand is,
+   * the status line keeps it for the screens behind no overlay.
+   */
+  const applyOutcome = (command: Command): CommandOutcome => {
     if (editor === undefined) {
-      return 'refused';
+      return { kind: 'refused', message: 'No song stands yet.' };
     }
     const done = dispatchCommand(editor, command);
     if (E.isLeft(done)) {
       setNotice({ kind: 'error', message: done.left.message });
-      return 'refused';
+      return { kind: 'refused', message: done.left.message };
     }
     setNotice(undefined);
     setLossyOffer('none');
     commit(done.right);
-    return 'accepted';
+    return { kind: 'accepted' };
   };
+
+  /** Applies one command; a domain refusal is shown, nothing moves. */
+  const apply = (command: Command): 'accepted' | 'refused' => applyOutcome(command).kind;
 
   /**
    * A different song, whole: fresh history, no selection, no loop,
@@ -350,6 +407,7 @@ export const Studio = () => {
     setSession(undefined);
     setDrumSession(undefined);
     setPresetScreen('closed');
+    setArrangeDialog({ kind: 'none' });
     setLoopBeforeEditor(undefined);
     setLoop({ kind: 'off' });
     setRememberedLoop(undefined);
@@ -512,23 +570,22 @@ export const Studio = () => {
      * every button), undo and redo, duplicate, delete, arrows nudge
      * the selected block by the snap step or a row, Home cues the
      * start, Escape cancels a gesture or a selection. Typing in a
-     * field is never intercepted.
+     * field is never intercepted, an open menu or dialog owns the
+     * keyboard whole, and Space plays only from the page itself: a
+     * focused button, tab, or menu item keeps Space (ADR 0027).
      */
     const onKey = (event: KeyboardEvent): void => {
       if (session !== undefined || drumSession !== undefined || presetScreen === 'open') {
         // An editor holds the keyboard while it stands.
         return;
       }
-      const target = event.target;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLSelectElement ||
-        target instanceof HTMLTextAreaElement
-      ) {
+      const focus = focusStandingOf(event.target);
+      const overlay = overlayStandingNow();
+      if (!screenShortcutsApply(focus, overlay)) {
         return;
       }
       const command = event.metaKey || event.ctrlKey;
-      if (event.key === ' ' && !command) {
+      if (event.key === ' ' && !command && spaceTogglesTransport(focus, overlay)) {
         event.preventDefault();
         togglePlay();
       } else if (command && event.key.toLowerCase() === 'z') {
@@ -874,8 +931,8 @@ export const Studio = () => {
    * and the autosave exactly as they stood; a load replaces the
    * autosave at once, as New and Open do (ADR 0025).
    */
-  const loadDemo = async (): Promise<void> => {
-    const wanted = demoById(demoChoice);
+  const loadDemo = async (id: DemoId): Promise<void> => {
+    const wanted = demoById(id);
     if (O.isNone(wanted)) {
       return;
     }
@@ -899,6 +956,22 @@ export const Studio = () => {
       kind: 'pristine-demo',
       demo: wanted.value.id,
     });
+  };
+
+  /** The canonical binary, downloaded; a refusal stated whole. */
+  const saveSong = (): void => {
+    const done = binaryProjectFile(project);
+    if (E.isLeft(done)) {
+      setNotice({ kind: 'error', message: done.left.message });
+    } else {
+      downloadFile(done.right);
+      setNotice({ kind: 'info', message: `Saved ${done.right.fileName}.` });
+    }
+  };
+
+  /** One docked panel at a time, or none where it already stands. */
+  const togglePanel = (wanted: 'song' | 'mixer'): void => {
+    setPanel(panel === wanted ? 'none' : wanted);
   };
 
   /** The loop toggle: off, or the remembered range, or the first bars. */
@@ -987,101 +1060,112 @@ export const Studio = () => {
     }
   };
 
-  /**
-   * A new two-bar note clip, placed in the first free bar-aligned
-   * gap where the song holds one, and opened: two domain commands,
-   * so two undo steps, stated rather than hidden. Where no gap
-   * stands the clip opens unplaced and says so.
-   */
+  /** The preset browser, or back to the arrangement where it stands. */
+  const togglePresets = (): void => {
+    if (presetScreen === 'open') {
+      closeEditor();
+    } else {
+      setDrag({ kind: 'none' });
+      setSession(undefined);
+      setDrumSession(undefined);
+      setPresetScreen('open');
+    }
+  };
+
+  /** The new-note-clip dialog: name, bars, and track picked first. */
   const newClip = (): void => {
-    const bars = parseBarCount(2);
-    const made = E.isRight(bars) ? newNoteClip(project, 'clip', bars.right) : undefined;
-    if (made === undefined || E.isLeft(made)) {
-      setNotice({ kind: 'error', message: 'A new clip was refused: the project is full of clips.' });
-      return;
-    }
-    const added = dispatchCommand(editor, made.right.command);
-    if (E.isLeft(added)) {
-      setNotice({ kind: 'error', message: added.left.message });
-      return;
-    }
-    const first = chipTracks(project)[0];
-    if (first === undefined) {
-      return;
-    }
-    const found = freePlacementFor(
-      added.right.project,
-      made.right.clip,
-      freshIdentifier(added.right.project, made.right.clip.id),
-    );
-    const placed = O.isSome(found)
-      ? dispatchCommand(added.right, { kind: 'place-clip', placement: found.value })
-      : undefined;
-    if (placed !== undefined && E.isRight(placed) && O.isSome(found)) {
-      commit(placed.right);
-      setNotice({
-        kind: 'info',
-        message: `${made.right.clip.id} added and placed on track ${String(found.value.track + 1)}: two undo steps.`,
-      });
-      openEditor({
-        clip: made.right.clip.id,
-        track: found.value.track,
-        placement: O.some(found.value.id),
-      });
-      return;
-    }
-    commit(added.right);
-    setNotice({
-      kind: 'info',
-      message: `${made.right.clip.id} added unplaced: no chip track holds it whole at a bar line.`,
-    });
-    openEditor({ clip: made.right.clip.id, track: first.index, placement: O.none });
+    setArrangeDialog({ kind: 'new-clip', clipKind: 'note' });
+  };
+
+  /** The new-drum-pattern dialog, the same question for a pattern. */
+  const newPattern = (): void => {
+    setArrangeDialog({ kind: 'new-clip', clipKind: 'drum' });
   };
 
   /**
-   * A new two-bar drum pattern, placed in the drum track's first free
-   * bar-aligned gap where one stands, and opened: two domain
-   * commands, so two undo steps, stated rather than hidden. A song
-   * with no drum track or no gap opens it unplaced and says so.
+   * The clip a dialog described, made: added, placed in the first
+   * free bar-aligned gap of the track picked where one stands, and
+   * opened where that was asked for. Two domain commands where it is
+   * placed, so two undo steps, stated rather than hidden; a track
+   * with no gap leaves it unplaced and says so, never substituted.
    */
-  const newPattern = (): void => {
-    const bars = parseBarCount(2);
-    const made = E.isRight(bars) ? newDrumClip(project, 'drums', bars.right) : undefined;
-    if (made === undefined || E.isLeft(made)) {
-      setNotice({ kind: 'error', message: 'A new pattern was refused: the project is full of clips.' });
-      return;
+  const createClip = (request: NewClipRequest): CommandOutcome => {
+    const made = newClipFromDialog(project, request);
+    if (E.isLeft(made)) {
+      return { kind: 'refused', message: made.left };
     }
     const added = dispatchCommand(editor, made.right.command);
     if (E.isLeft(added)) {
-      setNotice({ kind: 'error', message: added.left.message });
-      return;
+      return { kind: 'refused', message: added.left.message };
     }
-    const found = freeDrumPlacementFor(
-      added.right.project,
-      made.right.clip,
-      freshIdentifier(added.right.project, made.right.clip.id),
-    );
+    const clip = made.right.clip;
+    const found = O.isSome(request.track)
+      ? freePlacementOnTrack(
+          added.right.project,
+          clip,
+          request.track.value,
+          freshIdentifier(added.right.project, clip.id),
+        )
+      : O.none;
     const placed = O.isSome(found)
       ? dispatchCommand(added.right, { kind: 'place-clip', placement: found.value })
       : undefined;
-    if (placed !== undefined && E.isRight(placed) && O.isSome(found)) {
-      commit(placed.right);
-      setNotice({
-        kind: 'info',
-        message: `${made.right.clip.id} added and placed on the drum track: two undo steps.`,
-      });
-      openDrums({ clip: made.right.clip.id, placement: O.some(found.value.id) });
-      return;
-    }
-    commit(added.right);
+    const landed = placed !== undefined && E.isRight(placed) && O.isSome(found);
+    commit(placed !== undefined && E.isRight(placed) ? placed.right : added.right);
     setNotice({
       kind: 'info',
-      message:
-        O.isNone(drumTrack(project))
-          ? `${made.right.clip.id} added unplaced: this song holds no drum track.`
-          : `${made.right.clip.id} added unplaced: the drum track holds it whole at no bar line.`,
+      message: landed && O.isSome(found)
+        ? `${clip.id} added and placed on track ${String(found.value.track + 1)}: two undo steps.`
+        : O.isNone(request.track)
+          ? `${clip.id} added unplaced.`
+          : `${clip.id} added unplaced: that track holds it whole at no bar line.`,
     });
-    openDrums({ clip: made.right.clip.id, placement: O.none });
+    setArrangeDialog({ kind: 'none' });
+    if (request.opening === 'stay') {
+      setPaletteId(clip.id);
+      return { kind: 'accepted' };
+    }
+    if (clip.kind === 'drum') {
+      openDrums({ clip: clip.id, placement: landed && O.isSome(found) ? O.some(found.value.id) : O.none });
+      return { kind: 'accepted' };
+    }
+    const first = chipTracks(project)[0];
+    const track =
+      landed && O.isSome(found)
+        ? found.value.track
+        : O.isSome(request.track)
+          ? request.track.value
+          : first?.index;
+    if (track !== undefined) {
+      openEditor({
+        clip: clip.id,
+        track,
+        placement: landed && O.isSome(found) ? O.some(found.value.id) : O.none,
+      });
+    }
+    return { kind: 'accepted' };
+  };
+
+  /** The 1-based bar a section bar stands at in the song. */
+  const absoluteBar = (sectionIndex: number, barIndex: number): number =>
+    project.sections
+      .slice(0, sectionIndex)
+      .reduce((total, section) => total + section.bars, 1) + barIndex;
+
+  /**
+   * The chord dialog on the bar beside the one standing, whole:
+   * absent past either end of the song, where the dialog stays.
+   */
+  const chordBarBeside = (sectionIndex: number, barIndex: number, delta: number): void => {
+    const location = barLocationAt(project, absoluteBar(sectionIndex, barIndex) + delta);
+    if (O.isSome(location)) {
+      setArrangeDialog({
+        kind: 'chord',
+        sectionIndex: location.value.sectionIndex,
+        barIndex: location.value.barIndex,
+        target: { kind: 'whole-bar' },
+      });
+    }
   };
 
   const editorClip =
@@ -1102,262 +1186,387 @@ export const Studio = () => {
       ? `bars ${String(barOf(loop.start))}-${String(barOf(loop.end - 1))}`
       : 'off';
 
+  const blockStanding =
+    mode === 'loop' || session !== undefined || drumSession !== undefined || presetScreen === 'open'
+      ? ('disabled' as const)
+      : ('enabled' as const);
+  const selectedStanding =
+    blockStanding === 'disabled' || selected === undefined
+      ? ('disabled' as const)
+      : ('enabled' as const);
+
   return (
+    <ShellTooltips>
     <main className={styles['shell']}>
       <header className={styles['header']}>
-        <span className={styles['square']} aria-hidden="true" />
-        <h1 className={styles['wordmark']}>Kvadrat</h1>
-        <span className={styles['songTitle']}>{project.title}</span>
-        <span className={styles['meta']}>
-          {String(project.tempo)} BPM / {String(project.timeSignature.numerator)}/
-          {String(project.timeSignature.denominator)} / {keyLabel(project)} / {project.drumKit} /{' '}
-          {String(bars)} bars
-        </span>
-        <span className={styles['counter']} ref={counter} aria-label="Position">
-          001.1
-        </span>
-      </header>
+        <div className={styles['menuRow']}>
+          <span className={styles['square']} aria-hidden="true" />
+          <h1 className={styles['wordmark']}>Kvadrat</h1>
+          <ShellMenubar>
+            <ShellMenu label="File">
+              <MenuAction label="New" onSelect={newSong} />
+              <MenuAction
+                label="Open..."
+                onSelect={() => {
+                  void openFile();
+                }}
+              />
+              <ShellSubmenu label="Demo songs">
+                {DEMO_SONGS.map((demo) => (
+                  <MenuAction
+                    key={demo.id}
+                    label={`${demo.title} (${demo.detail})`}
+                    onSelect={() => {
+                      void loadDemo(demo.id);
+                    }}
+                  />
+                ))}
+              </ShellSubmenu>
+              <MenuRule />
+              <MenuAction label="Save .kvadrat" onSelect={saveSong} />
+              <MenuAction
+                label="Export JSON"
+                onSelect={() => {
+                  exportJson('exact');
+                }}
+              />
+              <MenuAction
+                label="Export lossy JSON"
+                standing={lossyOffer === 'offered' ? 'enabled' : 'disabled'}
+                onSelect={() => {
+                  exportJson('lossy');
+                }}
+              />
+              <MenuAction
+                label="Export WAV"
+                onSelect={() => {
+                  void exportWav();
+                }}
+              />
+            </ShellMenu>
+            <ShellMenu label="Edit">
+              <MenuAction
+                label="Undo"
+                shortcut="Ctrl/Cmd+Z"
+                standing={canUndo(editor) ? 'enabled' : 'disabled'}
+                onSelect={() => {
+                  commit(undo(editor));
+                }}
+              />
+              <MenuAction
+                label="Redo"
+                shortcut="Ctrl/Cmd+Shift+Z"
+                standing={canRedo(editor) ? 'enabled' : 'disabled'}
+                onSelect={() => {
+                  commit(redo(editor));
+                }}
+              />
+              <MenuRule />
+              <MenuAction
+                label="Edit selected block"
+                standing={selectedStanding}
+                onSelect={() => {
+                  if (selected !== undefined) {
+                    openPlacement(selected);
+                  }
+                }}
+              />
+              <MenuAction
+                label="Block settings..."
+                standing={selectedStanding}
+                onSelect={() => {
+                  if (selected !== undefined) {
+                    setArrangeDialog({ kind: 'block', placement: selected.id });
+                  }
+                }}
+              />
+              <MenuAction
+                label="Duplicate block"
+                shortcut="Ctrl/Cmd+D"
+                standing={selectedStanding}
+                onSelect={duplicateSelected}
+              />
+              <MenuAction
+                label="Delete block"
+                shortcut="Delete"
+                standing={selectedStanding}
+                onSelect={deleteSelected}
+              />
+              <MenuRule />
+              <MenuAction label="New note clip..." standing={blockStanding} onSelect={newClip} />
+              <MenuAction
+                label="New drum pattern..."
+                standing={blockStanding}
+                onSelect={newPattern}
+              />
+            </ShellMenu>
+            <ShellMenu label="Song">
+              <MenuToggle
+                label="Song settings"
+                checked={panel === 'song' ? 'checked' : 'unchecked'}
+                onSelect={() => {
+                  togglePanel('song');
+                }}
+              />
+              <MenuToggle
+                label="Mixer"
+                checked={panel === 'mixer' ? 'checked' : 'unchecked'}
+                onSelect={() => {
+                  togglePanel('mixer');
+                }}
+              />
+              <MenuToggle
+                label="Presets"
+                checked={presetScreen === 'open' ? 'checked' : 'unchecked'}
+                onSelect={togglePresets}
+              />
+              <MenuRule />
+              <MenuToggle
+                label={`Loop range (${loopText})`}
+                checked={loop.kind === 'range' ? 'checked' : 'unchecked'}
+                standing={mode === 'loop' ? 'disabled' : 'enabled'}
+                onSelect={toggleLoop}
+              />
+            </ShellMenu>
+            <ShellMenu label="View">
+              <MenuToggle
+                label="Arrange"
+                checked={mode === 'arrange' ? 'checked' : 'unchecked'}
+                onSelect={() => {
+                  void switchMode('arrange');
+                }}
+              />
+              <MenuToggle
+                label="Loop machine"
+                checked={mode === 'loop' ? 'checked' : 'unchecked'}
+                onSelect={() => {
+                  void switchMode('loop');
+                }}
+              />
+              <MenuRule />
+              <ShellSubmenu label="Snap">
+                <MenuToggle
+                  label="Bar"
+                  checked={snap === 'bar' ? 'checked' : 'unchecked'}
+                  onSelect={() => {
+                    setSnap('bar');
+                  }}
+                />
+                <MenuToggle
+                  label="Beat"
+                  checked={snap === 'beat' ? 'checked' : 'unchecked'}
+                  onSelect={() => {
+                    setSnap('beat');
+                  }}
+                />
+                <MenuToggle
+                  label="Off"
+                  checked={snap === 'off' ? 'checked' : 'unchecked'}
+                  onSelect={() => {
+                    setSnap('off');
+                  }}
+                />
+              </ShellSubmenu>
+              <MenuAction
+                label="Zoom in"
+                standing={mode === 'loop' ? 'disabled' : 'enabled'}
+                onSelect={() => {
+                  setZoom(zoomLevelIn(zoom));
+                }}
+              />
+              <MenuAction
+                label="Zoom out"
+                standing={mode === 'loop' ? 'disabled' : 'enabled'}
+                onSelect={() => {
+                  setZoom(zoomLevelOut(zoom));
+                }}
+              />
+            </ShellMenu>
+            <ShellMenu label="Help">
+              <MenuAction
+                label="Keyboard shortcuts"
+                onSelect={() => {
+                  setDialog('shortcuts');
+                }}
+              />
+              <MenuAction
+                label="Credits"
+                onSelect={() => {
+                  setDialog('credits');
+                }}
+              />
+              <MenuRule />
+              <MenuAction
+                label="GitHub"
+                onSelect={() => {
+                  window.open('https://github.com/konsterna/kvadrat', '_blank', 'noopener');
+                }}
+              />
+            </ShellMenu>
+          </ShellMenubar>
+          <span className={styles['songTitle']}>{project.title}</span>
+        </div>
 
-      <div className={styles['bar']} role="toolbar" aria-label="Transport and editing">
-        <button
-          type="button"
-          className={styles['play']}
-          data-action="play"
-          onClick={togglePlay}
-        >
-          {status.kind === 'playing' ? 'Pause' : 'Play'}
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="stop"
-          onClick={() => {
-            player.stop();
-          }}
-        >
-          Stop
-        </button>
-        <DraftField
-          label="BPM"
-          field="transport-tempo"
-          shape="short"
-          value={String(project.tempo)}
-          onCommit={(text) => {
-            const reading = tempoCommand(text);
-            if (E.isLeft(reading)) {
-              setNotice({ kind: 'error', message: reading.left });
-              return 'refused';
-            }
-            return apply(reading.right);
-          }}
-        />
-        <span className={styles['divider']} aria-hidden="true" />
-        <span className={styles['modeGroup']} role="group" aria-label="Mode">
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="mode-arrange"
-            aria-pressed={mode === 'arrange'}
-            onClick={() => {
-              void switchMode('arrange');
+        <div className={styles['bar']} role="toolbar" aria-label="Transport and editing">
+          <IconButton
+            label={status.kind === 'playing' ? 'Pause' : 'Play'}
+            shortcut="Space"
+            action="play"
+            dress="play"
+            hiddenText={status.kind === 'playing' ? 'Pause' : 'Play'}
+            onPress={togglePlay}
+          >
+            {status.kind === 'playing' ? (
+              <Pause size={18} aria-hidden="true" />
+            ) : (
+              <Play size={18} aria-hidden="true" />
+            )}
+          </IconButton>
+          <IconButton
+            label="Stop"
+            action="stop"
+            onPress={() => {
+              player.stop();
             }}
           >
-            Arrange
-          </button>
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="mode-loop"
-            aria-pressed={mode === 'loop'}
-            onClick={() => {
-              void switchMode('loop');
-            }}
-          >
-            Loop machine
-          </button>
-        </span>
-        {mode === 'loop' ? null : (
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="loop"
-            aria-pressed={loop.kind === 'range'}
-            onClick={toggleLoop}
-          >
-            Loop {loopText}
-          </button>
-        )}
-        <span className={styles['divider']} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="undo"
-          disabled={!canUndo(editor)}
-          onClick={() => {
-            commit(undo(editor));
-          }}
-        >
-          Undo
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="redo"
-          disabled={!canRedo(editor)}
-          onClick={() => {
-            commit(redo(editor));
-          }}
-        >
-          Redo
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="presets"
-          aria-pressed={presetScreen === 'open'}
-          onClick={() => {
-            if (presetScreen === 'open') {
-              closeEditor();
-            } else {
-              setDrag({ kind: 'none' });
-              setSession(undefined);
-              setDrumSession(undefined);
-              setPresetScreen('open');
-            }
-          }}
-        >
-          Presets
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="song-panel"
-          aria-pressed={panel === 'song'}
-          onClick={() => {
-            setPanel(panel === 'song' ? 'none' : 'song');
-          }}
-        >
-          Song
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="mixer-panel"
-          aria-pressed={panel === 'mixer'}
-          onClick={() => {
-            setPanel(panel === 'mixer' ? 'none' : 'mixer');
-          }}
-        >
-          Mixer
-        </button>
-        {mode === 'loop' ? null : (
-          <>
-          <label className={styles['field']}>
-            Snap
-            <select
-              className={styles['select']}
-              value={snap}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                setSnap(value === 'off' || value === 'beat' ? value : 'bar');
-              }}
-            >
-              <option value="bar">Bar</option>
-              <option value="beat">Beat</option>
-              <option value="off">Off</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            className={styles['key']}
-            aria-label="Zoom out"
-            onClick={() => {
-              setZoom(zoomLevelOut(zoom));
-            }}
-          >
-            -
-          </button>
-          <button
-            type="button"
-            className={styles['key']}
-            aria-label="Zoom in"
-            onClick={() => {
-              setZoom(zoomLevelIn(zoom));
-            }}
-          >
-            +
-          </button>
-          </>
-        )}
-        <span className={styles['divider']} aria-hidden="true" />
-        <label className={styles['field']}>
-          Demo
-          <select
-            className={styles['select']}
-            data-action="demo-picker"
-            value={demoChoice}
-            onChange={(event) => {
-              const picked = demoById(event.currentTarget.value);
-              if (O.isSome(picked)) {
-                setDemoChoice(picked.value.id);
+            <Square size={16} aria-hidden="true" />
+          </IconButton>
+          <span className={styles['counter']} ref={counter} aria-label="Position">
+            001.1
+          </span>
+          <Stepper
+            label="BPM"
+            action="transport-tempo"
+            shape="inline"
+            value={project.tempo}
+            min={40}
+            max={240}
+            coarse={10}
+            onValue={(value) => {
+              const reading = tempoCommand(String(value));
+              if (E.isLeft(reading)) {
+                setNotice({ kind: 'error', message: reading.left });
+              } else {
+                apply(reading.right);
               }
             }}
+          />
+          {mode === 'loop' ? null : (
+            <IconButton
+              label={`Loop ${loopText}`}
+              action="loop"
+              pressed={loop.kind === 'range' ? 'pressed' : 'unpressed'}
+              onPress={toggleLoop}
+            >
+              <Repeat size={16} aria-hidden="true" />
+              <span className={styles['loopText']}>{loopText}</span>
+            </IconButton>
+          )}
+          <span className={styles['divider']} aria-hidden="true" />
+          <ModeTabs
+            mode={mode}
+            onMode={(wanted) => {
+              void switchMode(wanted);
+            }}
+          />
+          <span className={styles['divider']} aria-hidden="true" />
+          <IconButton
+            label="Undo"
+            shortcut="Ctrl/Cmd+Z"
+            action="undo"
+            standing={canUndo(editor) ? 'enabled' : 'disabled'}
+            onPress={() => {
+              commit(undo(editor));
+            }}
           >
-            {DEMO_SONGS.map((demo) => (
-              <option key={demo.id} value={demo.id}>
-                {demo.title} ({demo.detail})
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="load-demo"
-          onClick={() => {
-            void loadDemo();
-          }}
-        >
-          Load demo
-        </button>
-        <span className={styles['divider']} aria-hidden="true" />
-        <button type="button" className={styles['key']} onClick={newSong}>
-          New
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          onClick={() => {
-            void openFile();
-          }}
-        >
-          Open
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          onClick={() => {
-            const done = binaryProjectFile(project);
-            if (E.isLeft(done)) {
-              setNotice({ kind: 'error', message: done.left.message });
-            } else {
-              downloadFile(done.right);
-              setNotice({ kind: 'info', message: `Saved ${done.right.fileName}.` });
-            }
-          }}
-        >
-          Save .kvadrat
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          onClick={() => {
-            exportJson('exact');
-          }}
-        >
-          Export JSON
-        </button>
-        {lossyOffer === 'offered' ? (
+            <Undo2 size={16} aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            label="Redo"
+            shortcut="Ctrl/Cmd+Shift+Z"
+            action="redo"
+            standing={canRedo(editor) ? 'enabled' : 'disabled'}
+            onPress={() => {
+              commit(redo(editor));
+            }}
+          >
+            <Redo2 size={16} aria-hidden="true" />
+          </IconButton>
+          {mode === 'loop' ? null : (
+            <>
+              <label className={styles['field']}>
+                Snap
+                <select
+                  className={styles['select']}
+                  value={snap}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setSnap(value === 'off' || value === 'beat' ? value : 'bar');
+                  }}
+                >
+                  <option value="bar">Bar</option>
+                  <option value="beat">Beat</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <IconButton
+                label="Zoom out"
+                onPress={() => {
+                  setZoom(zoomLevelOut(zoom));
+                }}
+              >
+                <ZoomOut size={16} aria-hidden="true" />
+              </IconButton>
+              <IconButton
+                label="Zoom in"
+                onPress={() => {
+                  setZoom(zoomLevelIn(zoom));
+                }}
+              >
+                <ZoomIn size={16} aria-hidden="true" />
+              </IconButton>
+            </>
+          )}
+          <span className={styles['barRight']}>
+            <span className={styles['meta']}>
+              {String(project.timeSignature.numerator)}/
+              {String(project.timeSignature.denominator)} / {keyLabel(project)} /{' '}
+              {project.drumKit} / {String(bars)} bars
+            </span>
+            <IconButton
+              label="Presets"
+              action="presets"
+              pressed={presetScreen === 'open' ? 'pressed' : 'unpressed'}
+              onPress={togglePresets}
+            >
+              <AudioWaveform size={16} aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label="Song settings"
+              action="song-panel"
+              pressed={panel === 'song' ? 'pressed' : 'unpressed'}
+              onPress={() => {
+                togglePanel('song');
+              }}
+            >
+              <Settings2 size={16} aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label="Mixer"
+              action="mixer-panel"
+              pressed={panel === 'mixer' ? 'pressed' : 'unpressed'}
+              onPress={() => {
+                togglePanel('mixer');
+              }}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+            </IconButton>
+          </span>
+        </div>
+      </header>
+
+      {lossyOffer === 'offered' ? (
+        <div className={styles['lossyPrompt']}>
           <button
             type="button"
             className={styles['keyWarn']}
@@ -1368,17 +1577,8 @@ export const Studio = () => {
           >
             Export lossy JSON
           </button>
-        ) : null}
-        <button
-          type="button"
-          className={styles['key']}
-          onClick={() => {
-            void exportWav();
-          }}
-        >
-          Export WAV
-        </button>
-      </div>
+        </div>
+      ) : null}
 
       <p
         className={notice?.kind === 'error' || status.kind === 'failed' ? styles['noticeError'] : styles['notice']}
@@ -1402,14 +1602,28 @@ export const Studio = () => {
       </p>
 
       {panel === 'song' ? (
-        <SongPanel project={project} onCommand={apply} onNotice={setNotice} />
+        <SongPanel
+          project={project}
+          onCommand={apply}
+          onNotice={setNotice}
+          onSection={(sectionIndex) => {
+            setArrangeDialog({ kind: 'section', sectionIndex });
+          }}
+          onChord={(sectionIndex, barIndex) => {
+            setArrangeDialog({
+              kind: 'chord',
+              sectionIndex,
+              barIndex,
+              target: { kind: 'whole-bar' },
+            });
+          }}
+        />
       ) : panel === 'mixer' ? (
         <MixerPanel project={project} onCommand={apply} onNotice={setNotice} />
-      ) : panel === 'credits' ? (
-        <CreditsPanel />
       ) : null}
 
       {presetScreen === 'open' ? (
+        <DockedFrame title="Presets" closeLabel="Close presets" onClose={closeEditor}>
         <PresetEditor
           project={project}
           player={player}
@@ -1424,7 +1638,14 @@ export const Studio = () => {
             commit(redo(editor));
           }}
         />
+        </DockedFrame>
       ) : drumSession !== undefined && drumClip !== undefined ? (
+        <DockedFrame
+          title="Drums"
+          detail={drumClip.id}
+          closeLabel="Close drums"
+          onClose={closeEditor}
+        >
         <DrumSequencer
           key={drumClip.id}
           project={project}
@@ -1445,7 +1666,14 @@ export const Studio = () => {
             commit(redo(editor));
           }}
         />
+        </DockedFrame>
       ) : session !== undefined && editorClip !== undefined && editorTrack !== undefined ? (
+        <DockedFrame
+          title="Piano roll"
+          detail={editorClip.id}
+          closeLabel="Close piano roll"
+          onClose={closeEditor}
+        >
         <PianoRoll
           key={editorClip.id}
           project={project}
@@ -1467,6 +1695,7 @@ export const Studio = () => {
             commit(redo(editor));
           }}
         />
+        </DockedFrame>
       ) : mode === 'loop' ? (
         <LoopMachine project={project} player={player} onCommand={apply} onNotice={setNotice} />
       ) : (
@@ -1492,16 +1721,22 @@ export const Studio = () => {
               <div className={styles['laneLabel']}>Sections</div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
                 {sectionSpans(project, scale).map((span) => (
-                  <span
+                  <button
                     key={span.index}
+                    type="button"
                     className={styles['section']}
+                    data-section-lane={span.index}
+                    aria-label={`Section ${span.name}, bars ${String(span.startBar)} to ${String(span.startBar + span.bars - 1)}. Edit section`}
                     style={{
                       left: `${String(span.leftPixels)}px`,
                       width: `${String(span.widthPixels)}px`,
                     }}
+                    onClick={() => {
+                      setArrangeDialog({ kind: 'section', sectionIndex: span.index });
+                    }}
                   >
                     {span.name}
-                  </span>
+                  </button>
                 ))}
               </div>
             </div>
@@ -1509,17 +1744,47 @@ export const Studio = () => {
             <div className={styles['lane']}>
               <div className={styles['laneLabel']}>Chords</div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
-                {chordLaneSlots(project, scale)
-                  .filter((slot) => slot.presentation.kind === 'labeled')
-                  .map((slot) => (
-                    <span
+                {chordLaneSlots(project, scale).map((slot) => {
+                  const location = barLocationAt(project, slot.bar);
+                  const state =
+                    slot.state.kind === 'chord'
+                      ? chordSymbolLabel(slot.state.chord)
+                      : slot.state.kind === 'no-chord'
+                        ? 'N.C.'
+                        : 'no chords stated';
+                  return (
+                    <button
                       key={slot.startTick}
-                      className={styles['chord']}
-                      style={{ left: `${String(slot.leftPixels)}px` }}
+                      type="button"
+                      className={
+                        slot.presentation.kind === 'labeled'
+                          ? styles['chord']
+                          : styles['chordQuiet']
+                      }
+                      data-chord-lane={`${String(slot.bar)}-${String(slot.beat)}`}
+                      aria-label={`Chord bar ${String(slot.bar)} beat ${String(slot.beat)}: ${state}. Pick a chord`}
+                      style={{
+                        left: `${String(slot.leftPixels)}px`,
+                        width: `${String(slot.widthPixels)}px`,
+                      }}
+                      onClick={() => {
+                        if (O.isSome(location)) {
+                          setArrangeDialog({
+                            kind: 'chord',
+                            sectionIndex: location.value.sectionIndex,
+                            barIndex: location.value.barIndex,
+                            target:
+                              slot.state.kind === 'unstated'
+                                ? { kind: 'whole-bar' }
+                                : { kind: 'beat', beat: slot.beat - 1 },
+                          });
+                        }
+                      }}
                     >
                       {slot.presentation.kind === 'labeled' ? slot.presentation.label : ''}
-                    </span>
-                  ))}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1671,7 +1936,7 @@ export const Studio = () => {
             data-action="new-note-clip"
             onClick={newClip}
           >
-            New note clip
+            New note clip...
           </button>
           <button
             type="button"
@@ -1679,7 +1944,7 @@ export const Studio = () => {
             data-action="new-drum-clip"
             onClick={newPattern}
           >
-            New drum pattern
+            New drum pattern...
           </button>
           {project.clips.length === 0 ? (
             <p className={styles['paletteEmpty']}>No clips yet.</p>
@@ -1715,18 +1980,20 @@ export const Studio = () => {
                   >
                     Edit
                   </button>
+                  <button
+                    type="button"
+                    className={styles['key']}
+                    data-clip-dialog={clip.id}
+                    aria-label={`Clip settings for ${clip.id}`}
+                    onClick={() => {
+                      setArrangeDialog({ kind: 'clip', clip: clip.id });
+                    }}
+                  >
+                    ...
+                  </button>
                 </li>
               ))}
             </ul>
-          )}
-          {paletteClip === undefined ? null : (
-            <ClipActions
-              project={project}
-              clip={paletteClip}
-              onCommand={apply}
-              onNotice={setNotice}
-              onSelect={setPaletteId}
-            />
           )}
           <h2 className={styles['paletteHeading']}>Block</h2>
           {selected === undefined ? (
@@ -1746,6 +2013,16 @@ export const Studio = () => {
                 }}
               >
                 Edit
+              </button>
+              <button
+                type="button"
+                className={styles['key']}
+                data-action="block-dialog"
+                onClick={() => {
+                  setArrangeDialog({ kind: 'block', placement: selected.id });
+                }}
+              >
+                Block...
               </button>
               <button
                 type="button"
@@ -1770,21 +2047,129 @@ export const Studio = () => {
       )}
 
       <footer className={styles['footer']}>
-        Arrange, piano roll, drums, presets, and the loop machine. Code and
-        demo songs MIT; drum recordings CC0.{' '}
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="credits-panel"
-          aria-pressed={panel === 'credits'}
-          onClick={() => {
-            setPanel(panel === 'credits' ? 'none' : 'credits');
-          }}
-        >
-          Credits
-        </button>{' '}
+        Code and demo songs MIT; drum recordings CC0.{' '}
         <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </footer>
+
+      {arrangeDialog.kind === 'section' ? (
+        <SectionDialog
+          key={arrangeDialog.sectionIndex}
+          project={project}
+          sectionIndex={arrangeDialog.sectionIndex}
+          onCommand={applyOutcome}
+          onClose={() => {
+            setArrangeDialog({ kind: 'none' });
+          }}
+          onOpenSection={(sectionIndex) => {
+            setArrangeDialog({ kind: 'section', sectionIndex });
+          }}
+          onOpenChord={(sectionIndex, barIndex) => {
+            setArrangeDialog({
+              kind: 'chord',
+              sectionIndex,
+              barIndex,
+              target: { kind: 'whole-bar' },
+            });
+          }}
+        />
+      ) : arrangeDialog.kind === 'chord' ? (
+        <ChordDialog
+          key={`${String(arrangeDialog.sectionIndex)}-${String(arrangeDialog.barIndex)}`}
+          project={project}
+          sectionIndex={arrangeDialog.sectionIndex}
+          barIndex={arrangeDialog.barIndex}
+          initialTarget={arrangeDialog.target}
+          onCommand={applyOutcome}
+          onClose={() => {
+            setArrangeDialog({ kind: 'none' });
+          }}
+          onBar={(delta) => {
+            chordBarBeside(arrangeDialog.sectionIndex, arrangeDialog.barIndex, delta);
+          }}
+        />
+      ) : arrangeDialog.kind === 'new-clip' ? (
+        <NewClipDialog
+          key={arrangeDialog.clipKind}
+          project={project}
+          kind={arrangeDialog.clipKind}
+          onClose={() => {
+            setArrangeDialog({ kind: 'none' });
+          }}
+          onCreate={createClip}
+        />
+      ) : null}
+      {arrangeDialog.kind === 'clip'
+        ? project.clips
+            .filter((clip) => clip.id === arrangeDialog.clip)
+            .map((clip) => (
+              <ClipDialog
+                key={clip.id}
+                project={project}
+                clip={clip}
+                onCommand={applyOutcome}
+                onClose={() => {
+                  setArrangeDialog({ kind: 'none' });
+                  setPaletteId(undefined);
+                }}
+                onOpenClip={(next) => {
+                  setArrangeDialog({ kind: 'clip', clip: next });
+                }}
+                onEdit={() => {
+                  setArrangeDialog({ kind: 'none' });
+                  if (clip.kind === 'note') {
+                    openClip(clip);
+                  } else {
+                    openDrumClip(clip);
+                  }
+                }}
+                onPlace={() => {
+                  setArrangeDialog({ kind: 'none' });
+                  setPaletteId(clip.id);
+                }}
+              />
+            ))
+        : null}
+      {arrangeDialog.kind === 'block'
+        ? project.placements
+            .filter((placement) => placement.id === arrangeDialog.placement)
+            .map((placement) => (
+              <BlockDialog
+                key={placement.id}
+                project={project}
+                placement={placement}
+                onCommand={applyOutcome}
+                onClose={() => {
+                  setArrangeDialog({ kind: 'none' });
+                }}
+                onEdit={() => {
+                  setArrangeDialog({ kind: 'none' });
+                  openPlacement(placement);
+                }}
+              />
+            ))
+        : null}
+
+      <ShellDialog
+        title="Credits"
+        description="The code license, the sample sources, and the modifications."
+        standing={dialog === 'credits' ? 'open' : 'closed'}
+        onStanding={(standing) => {
+          setDialog(standing === 'open' ? 'credits' : 'none');
+        }}
+      >
+        <CreditsText />
+      </ShellDialog>
+      <ShellDialog
+        title="Keyboard shortcuts"
+        description="Every shortcut the screens answer, grouped where it answers."
+        standing={dialog === 'shortcuts' ? 'open' : 'closed'}
+        onStanding={(standing) => {
+          setDialog(standing === 'open' ? 'shortcuts' : 'none');
+        }}
+      >
+        <ShortcutsTable />
+      </ShellDialog>
     </main>
+    </ShellTooltips>
   );
 };

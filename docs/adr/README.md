@@ -34,6 +34,7 @@ to say so.
 | [0024](0024-loop-screen-is-a-reading.md) | The loop screen is a reading, and the player holds the mode | Accepted | 2026-12-20 |
 | [0025](0025-demo-songs-and-what-a-load-replaces.md) | Demo songs are JSON, and a load replaces the autosave at once | Accepted | 2026-12-20 |
 | [0026](0026-browser-smoke-over-the-devtools-protocol.md) | The browser smoke test over the DevTools protocol, not Playwright | Accepted | 2026-12-20 |
+| [0027](0027-radix-primitives-and-lucide-icons.md) | Radix unstyled primitives and Lucide icons, not a component library whole | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

@@ -12,8 +12,6 @@ import {
 } from '@kvadrat/domain/primitives';
 import type { Clip, Project, Section } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
-import { parseChordBar } from '@kvadrat/project-format/chord-notation';
-import { renderNotationErrors } from '@kvadrat/project-format/json-errors';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import { pipe } from 'fp-ts/lib/function.js';
@@ -29,9 +27,9 @@ import { freshIdentifier, renderDomainError } from '../state/editor-state';
  * means, or refused in words a screen can show as they stand.
  *
  * Nothing musically legal is decided here. Ranges are the domain
- * parsers', a chord bar is the JSON notation's own parser (one slot
- * for the bar, or one per beat, `.` continuing, `N.C.` for no chord),
- * and whether the whole song still holds - a meter the clips were not
+ * parsers', a chord slot is picked in the arrange dialogs and read
+ * by the picker module, never typed, and whether the whole song
+ * still holds - a meter the clips were not
  * written to, a section shrunk past a placement, a chord chain left
  * dangling - is `applyCommand` revalidating, whose refusal the screen
  * shows. What lives here is only what a screen knows and a command
@@ -232,10 +230,9 @@ export const clearChordsCommand = (project: Project, sectionIndex: number): Opti
   updateSection(project, sectionIndex, (section) => ({ ...section, chords: O.none }));
 
 /**
- * One chord bar as the notation a person edits: slots separated by
- * spaces, sharps always (the lane's own spelling), `.` continuing,
- * `N.C.` for no chord. A flat written in is read as the sounding
- * chord and shown sharp, exactly as the lane labels it.
+ * One chord bar as a screen labels it: slots separated by spaces,
+ * sharps always (the lane's own spelling), `.` continuing, `N.C.`
+ * for no chord. A label to read, not a notation to type back in.
  */
 export const chordBarText = (bar: readonly ChordSlot[]): string =>
   bar
@@ -250,52 +247,6 @@ export const chordBarText = (bar: readonly ChordSlot[]): string =>
       }
     })
     .join(' ');
-
-/**
- * One chord bar edited in the JSON notation, through that notation's
- * own parser: one slot for the whole bar or one per beat, refused in
- * the notation's words naming the section. The section must state
- * chords and hold the bar; the chain across sections is the domain's
- * to judge when the command lands.
- */
-export const chordBarCommand = (
-  project: Project,
-  sectionIndex: number,
-  barIndex: number,
-  text: string,
-): Either<string, Command> => {
-  const section = project.sections[sectionIndex];
-  if (section === undefined) {
-    return E.left(`There is no section ${String(sectionIndex + 1)}.`);
-  }
-  if (O.isNone(section.chords)) {
-    return E.left(`"${section.name}" states no chords yet.`);
-  }
-  const stated = section.chords.value;
-  if (stated[barIndex] === undefined) {
-    return E.left(`"${section.name}" holds no bar ${String(barIndex + 1)}.`);
-  }
-  return pipe(
-    parseChordBar(
-      {
-        path: `sections[${String(sectionIndex)}] ("${section.name}").chords[${String(barIndex)}]`,
-        timeSignature: project.timeSignature,
-      },
-      text,
-    ),
-    E.mapLeft(renderNotationErrors),
-    E.map(
-      (bar): Command => ({
-        kind: 'update-section',
-        sectionIndex,
-        section: {
-          ...section,
-          chords: O.some(stated.map((current, index) => (index === barIndex ? bar : current))),
-        },
-      }),
-    ),
-  );
-};
 
 /** One mixer slider: which field of a track's mixer it states. */
 export type MixerField = 'volume' | 'pan' | 'delaySend' | 'reverbSend';
