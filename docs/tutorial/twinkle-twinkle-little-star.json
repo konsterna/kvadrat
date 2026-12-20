@@ -1,5 +1,17 @@
 {
     "clips": {
+        "arp-a": {
+            "bars": 2,
+            "notes": "C4 8n E4 G4 E4 C4 E4 G4 E4 | F3 8n A3 C4 A3 C4 E4 G4 E4"
+        },
+        "arp-b": {
+            "bars": 2,
+            "notes": "F3 8n A3 C4 A3 C4 E4 G4 E4 | G3 8n B3 D4 B3 C4 E4 G4 E4"
+        },
+        "arp-c": {
+            "bars": 2,
+            "notes": "C4 8n E4 G4 E4 F3 A3 C4 A3 | C4 8n E4 G4 E4 G3 B3 D4 B3"
+        },
         "bass-a": {
             "bars": 2,
             "notes": "C2 2n G2 2n | F2 2n C2 2n"
@@ -70,6 +82,7 @@
                 "F . C ."
             ],
             "clips": {
+                "arp": "arp-a",
                 "bass": "bass-a",
                 "drums": "drums-soft",
                 "lead": "melody-a"
@@ -83,6 +96,7 @@
                 "G . C ."
             ],
             "clips": {
+                "arp": "arp-b",
                 "bass": "bass-b",
                 "drums": "drums-soft",
                 "lead": "melody-b"
@@ -96,6 +110,7 @@
                 "C . G ."
             ],
             "clips": {
+                "arp": "arp-c",
                 "bass": "bass-c",
                 "drums": "drums-soft",
                 "lead": "melody-c"
@@ -138,6 +153,15 @@
             },
             "preset": "triangle-bass",
             "role": "bass"
+        },
+        {
+            "id": "arp",
+            "mixer": {
+                "reverbSend": 16,
+                "volume": 70
+            },
+            "preset": "harp-pluck",
+            "role": "arp"
         },
         {
             "id": "drums",

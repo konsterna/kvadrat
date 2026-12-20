@@ -61,7 +61,7 @@ That is the whole sound. Edits save immediately - there is no save
 button in the editor, because every edit already landed as one
 undoable command.
 
-## 2. Clips: three melodies, three bass lines, one drum pattern
+## 2. Clips: melodies, bass lines, arpeggios, one drum pattern
 
 Go to **Clips**. Every clip below is 2 bars, except the drums.
 
@@ -119,6 +119,42 @@ the temporary preset to `triangle-bass` while writing them.
 
 Each note stands two beats: beats 1 and 3 of each bar.
 
+### The arpeggios
+
+The bass states the root; the arpeggio states the rest of the chord,
+one note at a time, which is how a chip with few voices pretends to
+have harmony. Three 2-bar clips of eighth notes, the temporary preset
+`harp-pluck` - a pluck made for arpeggiated chords written out. Set
+**Snap** to **1/8** and **Length** to an eighth, and the roll becomes
+a grid you can fill by pressing.
+
+One chord is four eighths: root, third, fifth, third. Only three
+chords stand in this song, so only three shapes exist:
+
+- C: C4 E4 G4 E4
+- F: F3 A3 C4 A3
+- G: G3 B3 D4 B3
+
+Each clip is those shapes in the order the chords change, two shapes
+a bar:
+
+- `arp-a`: C C, then F C
+- `arp-b`: F C, then G C
+- `arp-c`: C F, then C G
+
+Write `arp-a` whole, then duplicate it twice and move the shapes that
+differ - marquee four eighths with **Select** and drag them whole, or
+copy and paste a shape from one clip into another. This is the clip
+clipboard earning its keep: three shapes, twelve placements, no shape
+typed twice unless you want the practice.
+
+A distinction worth knowing now: this arpeggio is written out, so it
+follows the tempo and the chords exactly. The factory presets also
+hold automatic arpeggios - `pulse-arp` blurs a major chord out of one
+held root note, at a fixed rate in envelope frames, not in tempo.
+Written patterns and automatic arpeggios are different tools. This
+song wants the written one; a technopop chorus often wants the blur.
+
 ### The drums
 
 **New drum pattern...**: `drums-soft`, 1 bar. In the step sequencer,
@@ -149,7 +185,8 @@ to `a` with **Rename**, and step **Bars** down to 2. Then:
    the beat: F for beats 1-2, C for beats 3-4. Nothing musical is
    typed; the arrows beside the picker walk the bars.
 2. The clips stand under the timeline. Drag `melody-a` onto the lead
-   track, `bass-a` onto the bass track, and `drums-soft` onto the
+   track, `bass-a` onto the bass track, `arp-a` onto a track of its
+   own, and `drums-soft` onto the
    drums track - the ghost states where a block would land, red where
    the domain would refuse it. The drum bar covers half the part;
    duplicate its block where it ends (right-click, or Alt-drag) so
@@ -162,9 +199,9 @@ to `a` with **Rename**, and step **Bars** down to 2. Then:
 **New section** twice more, 2 bars each:
 
 - `b`: chords F then C in bar 1, G then C in bar 2; `melody-b`,
-  `bass-b`, drums both bars
+  `bass-b`, `arp-b`, drums both bars
 - `c`: chords C then F in bar 1, C then G in bar 2; `melody-c`,
-  `bass-c`, drums both bars
+  `bass-c`, `arp-c`, drums both bars
 
 Each part's bar states its usage in words once it is sequenced - edits
 here change every instance. Remember that sentence; it is why the
@@ -190,7 +227,8 @@ Press **Play**. The tune is whole already, in the default sound.
 Press the lead track's name and sound in its header. The dialog groups
 **Used in this song** first, then **Not used**; **Search** `star-bell`,
 **Audition C4** to hear it alone, then **Use this sound**. Do the same
-on the bass track with `triangle-bass`. The drum track's dialog picks
+on the bass track with `triangle-bass`, and on the arpeggio track with
+`harp-pluck`. The drum track's dialog picks
 the project's one kit, **Acoustic** or **Electronic**, with **Kick**,
 **Snare**, and **Hat** to hear first - acoustic suits this song.
 
@@ -215,8 +253,9 @@ material resumes at the offset it would have reached.
 **Settings**, in the Song screen itself. **Song settings**: title
 `Twinkle Twinkle Little Star`, key C major; the tempo and meter
 already stand right. **Mixer** is the other half of the same
-selection: lead around 90 with some reverb send, bass around 90,
-drums a little under, around 80. A slider commits once, on release.
+selection: lead around 90 with some reverb send, bass around 90, the
+arpeggio under both, around 70 with a little reverb - it is the
+harmony, not the tune - and drums around 80. A slider commits once, on release.
 There is no master control; the limiter has no setting.
 
 ## 5. Prove the no-copy claim to yourself
