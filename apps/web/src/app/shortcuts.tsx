@@ -25,22 +25,29 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     screen: 'Everywhere',
     shortcuts: [
-      { keys: 'Space', does: 'Play or pause, from the page itself' },
+      { keys: 'Space', does: 'Sound the subject standing: the song in Song, the preset in Sounds, the open clip or part; nothing in a list' },
       { keys: 'Ctrl/Cmd+Z', does: 'Undo' },
       { keys: 'Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y', does: 'Redo' },
-      { keys: 'Escape', does: 'Discard a drag in flight; close a menu or dialog' },
+      { keys: 'Escape', does: 'Discard a drag or selection; close a clip editor, menu, or dialog' },
     ],
   },
   {
-    screen: 'Arrange',
+    screen: 'Song',
     shortcuts: [
-      { keys: 'Ctrl/Cmd+D', does: 'Duplicate the selected block where it ends' },
-      { keys: 'Delete, Backspace', does: 'Delete the selected block' },
-      { keys: 'Left, Right', does: 'Move the selected block by the snap step' },
-      { keys: 'Shift+Left, Shift+Right', does: 'Move it by a bar' },
-      { keys: 'Up, Down', does: 'Move it one track row' },
+      { keys: 'Ctrl/Cmd+D', does: 'Duplicate the selected instance, exceptions and all' },
+      { keys: 'Delete, Backspace', does: 'Remove the selected instance' },
+      { keys: 'Left, Right', does: 'Select the instance beside this one' },
       { keys: 'Home', does: 'Cue the start' },
+      { keys: 'Double-click', does: 'Open the part itself in Sections' },
+    ],
+  },
+  {
+    screen: 'Sections',
+    shortcuts: [
+      { keys: 'Ctrl/Cmd+D', does: 'Duplicate the focused block where it ends' },
+      { keys: 'Delete, Backspace', does: 'Delete the focused block' },
       { keys: 'Alt/Option+drag', does: 'Copy a block instead of moving it' },
+      { keys: 'Double-click', does: 'Open the clip a block plays' },
     ],
   },
   {
@@ -65,13 +72,6 @@ const GROUPS: readonly ShortcutGroup[] = [
       { keys: 'X, A, G', does: 'Strike normal, accent, ghost' },
       { keys: 'Delete, Backspace', does: 'Erase the step' },
       { keys: 'Right-drag', does: 'Erase' },
-    ],
-  },
-  {
-    screen: 'Loop machine',
-    shortcuts: [
-      { keys: '1 to 9', does: 'Launch that scene at the next bar' },
-      { keys: '0', does: 'Stop everything at the next bar' },
     ],
   },
 ];

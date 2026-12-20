@@ -22,8 +22,9 @@ can delete without anyone noticing what was lost.
   itself (G), which are not product behavior and are listed so a
   refactor cannot quietly weaken one.
 - [Web shell state](web.md) — editor history, autosave, files, arrange
-  geometry and gestures, the editors, the loop screen, and the
-  headless browser checks (W1 to W16).
+  geometry and gestures, the editors, the loop screen as built and
+  then deferred to v2 (ADR 0030), the four modes, transport
+  ownership, and the headless browser checks (W1 to W29).
 - [Obligations](obligations.md) — propositions owed by the slices
   that come next.
 

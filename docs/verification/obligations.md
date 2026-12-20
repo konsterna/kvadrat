@@ -50,7 +50,8 @@ and the arrange screen was driven once in headless Chromium as W8.
 The committed smoke test landed as W19 (ADR 0026, the DevTools
 protocol with no dependency, not the Playwright named here before):
 the demo opening, the arrangement sounding, an edit with undo and
-redo, the loop machine, the autosave over a reload, and no page
+redo, the autosave over a reload, and no page (its loop path
+retired with the mode, ADR 0030)
 error, with the exact CI step stated in W19 and owed to the workflow
 before CI may be claimed to repeat it. Still owed, and not repeated
 by that narrow run: what W8 did by hand past those paths - drags and
@@ -66,7 +67,20 @@ geometry landed as W11 and the pure preset layer as W13; the
 envelope surface is SVG with a numeric route to the same frames, so
 it owes no non-Canvas route of its own
 
-### M4 loop machine
+### The four-mode shell, in a browser (W27 to W29)
+
+ADR 0030's readings are pure (W27, W28) and its visual language is
+construction (W29). Still owed, in the committed smoke run or a
+stated one-off: mode selection at the far left with exactly four
+modes and no scene surface reachable, the song transport present in
+Song and absent elsewhere, song playback measured non-silent in Song
+and silent after leaving it, a segmented control walked by arrow key
+with `aria-checked` read back, a toggle's LED and `aria-pressed`
+agreeing both ways, and the smoke run's retired loop path removed
+rather than pressed. A person's eyes on fill and LED legibility are
+owed beside it
+
+### M4 loop machine (v2, the performance axis)
 
 The core landed as A16 to A19 in [audio.md](audio.md): the pure
 scheduler enumerated where it is finite and driven by generated
@@ -81,14 +95,13 @@ checking would have added and what it would not have touched, and names
 the shape changes that revisit it - lookahead scheduling, a second
 producer, shared memory, external clock, capture while playing, or
 coupled quantization. The screen landed as W15 and
-W16 in [web.md](web.md): the pure grid reading, and one headless
-Chromium check that clips and scenes queue, land on their bar, and
-sound. The core of that check is committed as W19 (ADR 0026): a scene
-armed, played non-silently, and a second scene landed while playing,
-in CI once the workflow step W19 states lands; W16 whole - queues
-cancelled, performance mute, edits waiting for their bar, pause -
-still stands as a one-off check. Still owed by the slice that
-finishes M4: the listening no test establishes -
+W16 in [web.md](web.md) and was then taken out of the interface
+(ADR 0030: four composition modes in v1, performance a separate
+axis in v2 beside imported samples, scenes reserved). W15, W16, and
+the loop paths in W19 and W26 are true of the code and those runs,
+not of v1, and no v1 obligation rests on them. Still owed by the v2
+slice that finishes M4, framed as compose versus perform and never
+a fifth hierarchy tab: the listening no test establishes -
 whether a switch is inaudible on real hardware, whether three
 milliseconds is the right release and five the right mute ramp,
 dropouts under load, message and output latency, touch, and Safari -

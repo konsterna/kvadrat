@@ -1,0 +1,679 @@
+'use client';
+
+import type { Command } from '@kvadrat/domain/commands';
+import { barTicks } from '@kvadrat/domain/music';
+import type { Identifier } from '@kvadrat/domain/primitives';
+import type { Placement, Project, SectionDefinition, Track } from '@kvadrat/domain/project';
+import * as E from 'fp-ts/lib/Either.js';
+import * as O from 'fp-ts/lib/Option.js';
+import { ArrowLeft, Copy, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useState } from 'react';
+
+import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
+import {
+  clipLengthTicks,
+  DEFAULT_ARRANGE_ZOOM,
+  gridLines,
+  nearestTrackAtPixels,
+  pixelsPerBar,
+  pixelsPerBeat,
+  pixelsToTicks,
+  scaleAtZoomLevel,
+  snapTick,
+  tickToPixels,
+  timelineWidthPixels,
+  zoomLevelIn,
+  zoomLevelOut,
+} from '../arrange/geometry';
+import type { GestureGrid, PlacementZone } from '../arrange/gestures';
+import {
+  duplicatePlacementCommand,
+  movePlacementCommand,
+  placementZoneAtOffset,
+  trimPlacementEndCommand,
+  trimPlacementStartCommand,
+} from '../arrange/gestures';
+import type { ChordSlotTarget } from '../arrange/pickers';
+import { chordSlotAt } from '../arrange/pickers';
+import { sectionDefinitionRows } from '../sections/definitions';
+import {
+  definitionUsage,
+  duplicateSectionDefinition,
+  duplicateSectionPlacementCommand,
+  editSectionDefinitionCommand,
+  newSectionDefinition,
+  placeClipInSectionCommand,
+  removeSectionDefinitionCommand,
+  sectionPlacementCommand,
+  usageWords,
+} from '../sections/parts';
+import { insertInstance } from '../sections/sequence';
+import { chordBarText } from '../settings/settings';
+import { freshIdentifier } from '../state/editor-state';
+import type { CommandOutcome } from './arrange-dialogs';
+import { Stepper } from './arrange-dialogs';
+import styles from './sections-mode.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
+
+/**
+ * The Sections mode (ADR 0028): every reusable part once, with its
+ * returns counted and addressed, and one part open in a relative
+ * timeline - its chords, its bars, eight tracks, clips placed,
+ * moved, trimmed, copied, and deleted inside the part alone.
+ *
+ * Editing here changes every instance, and the screen says so where
+ * the part stands rather than letting a person discover it in the
+ * song. Placements are closed inside the part; overlap, the part
+ * end, and a clip of the wrong kind are the domain's refusals, shown
+ * in the status line. A part loops alone through a throwaway project
+ * (the studio sounds it), so an unused part is heard without
+ * inventing an instance. Double-clicking a block opens its clip, and
+ * closing that editor returns here, to the part still open.
+ */
+
+/** The sticky track-header column, in pixels. */
+const HEADER_PIXELS = 180;
+
+/** One track row, in pixels. */
+const ROW_PIXELS = 44;
+
+/** How far a pointer travels before a press is a drag, in pixels. */
+const DRAG_THRESHOLD_PIXELS = 4;
+
+/** What the sections mode is handed: the project, the standing, the routes. */
+export type SectionsModeProps = {
+  readonly project: Project;
+  readonly openId: string | undefined;
+  readonly paletteId: string | undefined;
+  readonly audition: 'playing' | 'stopped';
+  readonly onOpen: (id: string | undefined) => void;
+  readonly onPalette: (id: string | undefined) => void;
+  readonly onCommand: (command: Command) => CommandOutcome;
+  readonly onNotice: (message: string) => void;
+  readonly onEditPlacement: (placement: Placement) => void;
+  readonly onChord: (sectionId: Identifier, barIndex: number, target: ChordSlotTarget) => void;
+  readonly onToggleAudition: (id: Identifier) => void;
+};
+
+/** A track's name as shown: the stated name, or its identifier. */
+const trackName = (track: Track): string => (O.isSome(track.name) ? track.name.value : track.id);
+
+/** The tracks in track order. */
+const orderedTracks = (project: Project): readonly Track[] =>
+  [...project.tracks].sort((first, second) => first.index - second.index);
+
+/** A placement drag in flight inside one part, or none. */
+type PartDrag =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'placement';
+      readonly placement: Placement;
+      readonly zone: PlacementZone;
+      readonly copy: 'copy' | 'move';
+      readonly startX: number;
+      readonly startY: number;
+      readonly currentX: number;
+      readonly currentY: number;
+    };
+
+/**
+ * The one section command a part drag states: the gesture module
+ * reads the pointer against the relative timeline, and the parts
+ * module states it as the definition command it means.
+ */
+const dragCommand = (
+  project: Project,
+  section: Identifier,
+  grid: GestureGrid,
+  drag: Extract<PartDrag, { readonly kind: 'placement' }>,
+): Command | undefined => {
+  const deltaX = drag.currentX - drag.startX;
+  const target = nearestTrackAtPixels(
+    ROW_PIXELS,
+    drag.placement.track * ROW_PIXELS + ROW_PIXELS / 2 + (drag.currentY - drag.startY),
+  );
+  const clip = project.clips.find((candidate) => candidate.id === drag.placement.clip);
+  const read =
+    drag.zone === 'body'
+      ? drag.copy === 'copy'
+        ? duplicatePlacementCommand(grid, drag.placement, freshIdentifier(project, drag.placement.clip), deltaX, target)
+        : movePlacementCommand(grid, drag.placement, deltaX, target)
+      : drag.zone === 'trim-start'
+        ? trimPlacementStartCommand(grid, drag.placement, deltaX)
+        : clip === undefined
+          ? undefined
+          : trimPlacementEndCommand(grid, drag.placement, clipLengthTicks(project.timeSignature, clip), deltaX);
+  return read === undefined ? undefined : sectionPlacementCommand(section, drag.placement, read);
+};
+
+/**
+ * The parts, one line each, and the way to a new one.
+ *
+ * @param props - The mode's standing and routes.
+ * @returns The section list.
+ */
+const SectionList = (props: SectionsModeProps) => {
+  const { project } = props;
+  const rows = sectionDefinitionRows(project);
+  /** A fresh part, opened at once where the domain accepted it. */
+  const create = (): void => {
+    const made = newSectionDefinition(project);
+    if (props.onCommand(made.command).kind === 'accepted') {
+      props.onOpen(made.definition.id);
+    }
+  };
+  /** One part copied whole, the copy opened. */
+  const duplicate = (id: Identifier): void => {
+    const made = duplicateSectionDefinition(project, id);
+    if (E.isLeft(made)) {
+      props.onNotice(made.left);
+    } else if (props.onCommand(made.right.command).kind === 'accepted') {
+      props.onOpen(made.right.definition.id);
+    }
+  };
+  /** One part deleted, or refused by its uses in the status line. */
+  const remove = (id: Identifier): void => {
+    const command = removeSectionDefinitionCommand(project, id);
+    if (E.isLeft(command)) {
+      props.onNotice(command.left);
+    } else {
+      props.onCommand(command.right);
+    }
+  };
+  return (
+    <section className={styles['sections']} aria-label="Sections" data-sections="true">
+      <div className={styles['bar']}>
+        <h2 className={styles['heading']}>Sections</h2>
+        <span className={styles['count']}>
+          {String(rows.length)} parts
+          {props.paletteId === undefined ? '' : ` / placing ${props.paletteId}: open a section`}
+        </span>
+        <span className={styles['barEnd']}>
+          <button type="button" className={styles['primary']} data-action="new-section" onClick={create}>
+            <Plus size={14} aria-hidden="true" /> New section
+          </button>
+        </span>
+      </div>
+      <div className={styles['scroll']}>
+        <ul className={styles['list']}>
+          {rows.map((row) => {
+            const uses = definitionUsage(project, row.definition.id);
+            return (
+              <li key={row.definition.id} className={styles['row']} data-section={row.definition.id}>
+                <button
+                  type="button"
+                  className={styles['name']}
+                  data-section-open={row.definition.id}
+                  aria-label={`Open section ${row.definition.name}`}
+                  onClick={() => {
+                    props.onOpen(row.definition.id);
+                  }}
+                  onDoubleClick={() => {
+                    props.onOpen(row.definition.id);
+                  }}
+                >
+                  {row.definition.name}
+                </button>
+                <span className={styles['meta']}>
+                  {String(row.definition.bars)} bar{row.definition.bars === 1 ? '' : 's'}
+                </span>
+                <span className={styles['meta']}>
+                  {String(row.placements)} placement{row.placements === 1 ? '' : 's'}
+                </span>
+                <span className={styles['where']} data-section-usage={row.definition.id}>
+                  {uses.length === 0 ? 'not in song' : `x${String(uses.length)}: ${usageWords(uses)}`}
+                </span>
+                <button
+                  type="button"
+                  className={styles['key']}
+                  data-section-add={row.definition.id}
+                  onClick={() => {
+                    props.onCommand(insertInstance(project, row.definition.id, O.none).command);
+                  }}
+                >
+                  Add to song
+                </button>
+                <button
+                  type="button"
+                  className={styles['key']}
+                  aria-label={`Duplicate ${row.definition.name}`}
+                  data-section-duplicate={row.definition.id}
+                  onClick={() => {
+                    duplicate(row.definition.id);
+                  }}
+                >
+                  <Copy size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className={styles['key']}
+                  aria-label={`Delete ${row.definition.name}`}
+                  data-section-delete={row.definition.id}
+                  onClick={() => {
+                    remove(row.definition.id);
+                  }}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+};
+
+/**
+ * One part open: name, bars, chords, and the relative timeline.
+ *
+ * @param props - The mode's routes, and the definition standing open.
+ * @returns The part editor.
+ */
+const SectionEditor = (props: SectionsModeProps & { readonly definition: SectionDefinition }) => {
+  const { project, definition } = props;
+  const [name, setName] = useState(definition.name);
+  const [snap, setSnap] = useState<SnapMode>('bar');
+  const [zoom, setZoom] = useState<ArrangeZoomLevel>(DEFAULT_ARRANGE_ZOOM);
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [drag, setDrag] = useState<PartDrag>({ kind: 'none' });
+  const scale = scaleAtZoomLevel(zoom);
+  const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
+  const width = timelineWidthPixels(scale, project.timeSignature, definition.bars);
+  const barPixels = pixelsPerBar(scale, project.timeSignature);
+  const beatPixels = pixelsPerBeat(scale, project.timeSignature);
+  const gridBackground =
+    `repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px ${String(barPixels)}px)` +
+    (beatPixels >= 10
+      ? `, repeating-linear-gradient(to right, var(--grid-beat) 0 1px, transparent 1px ${String(beatPixels)}px)`
+      : '');
+  const uses = definitionUsage(project, definition.id);
+  const selected = definition.placements.find((placement) => placement.id === selectedId);
+  const paletteClip = project.clips.find((clip) => clip.id === props.paletteId);
+  const beats = project.timeSignature.numerator;
+
+  /** One reading judged: its refusal in the status line, or its command. */
+  const run = (command: E.Either<string, Command>): 'accepted' | 'refused' => {
+    if (E.isLeft(command)) {
+      props.onNotice(command.left);
+      return 'refused';
+    }
+    return props.onCommand(command.right).kind;
+  };
+  /** The part renamed as typed, its bars standing. */
+  const rename = (): void => {
+    run(editSectionDefinitionCommand(project, definition.id, name, definition.bars));
+  };
+  /** The part copied whole, the copy opened. */
+  const duplicate = (): void => {
+    const made = duplicateSectionDefinition(project, definition.id);
+    if (E.isLeft(made)) {
+      props.onNotice(made.left);
+    } else if (props.onCommand(made.right.command).kind === 'accepted') {
+      props.onOpen(made.right.definition.id);
+    }
+  };
+  /** The part deleted where nothing sequences it, back to the list. */
+  const remove = (): void => {
+    if (run(removeSectionDefinitionCommand(project, definition.id)) === 'accepted') {
+      props.onOpen(undefined);
+    }
+  };
+
+  useEffect(() => {
+    if (drag.kind === 'none') {
+      return undefined;
+    }
+    /** The drag followed on the window; nothing commits while moving. */
+    const move = (event: PointerEvent): void => {
+      setDrag({ ...drag, currentX: event.clientX, currentY: event.clientY });
+    };
+    /** Released: one section command where the press became a drag. */
+    const up = (event: PointerEvent): void => {
+      setDrag({ kind: 'none' });
+      const finished = { ...drag, currentX: event.clientX, currentY: event.clientY };
+      if (Math.hypot(finished.currentX - finished.startX, finished.currentY - finished.startY) >= DRAG_THRESHOLD_PIXELS) {
+        const command = dragCommand(project, definition.id, grid, finished);
+        if (command !== undefined) {
+          props.onCommand(command);
+        }
+      }
+    };
+    /** A cancelled pointer: the gesture dropped, never applied. */
+    const cancel = (): void => {
+      setDrag({ kind: 'none' });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  });
+
+  const standing =
+    drag.kind === 'placement' &&
+    Math.hypot(drag.currentX - drag.startX, drag.currentY - drag.startY) >= DRAG_THRESHOLD_PIXELS
+      ? drag
+      : undefined;
+  const previewCommand = standing === undefined ? undefined : dragCommand(project, definition.id, grid, standing);
+  const preview =
+    previewCommand?.kind === 'update-section-placement' || previewCommand?.kind === 'place-in-section'
+      ? previewCommand.placement
+      : undefined;
+
+  /** A press on a block: select it, remember the zone, Option copies. */
+  const placementDown = (placement: Placement, event: ReactPointerEvent<HTMLButtonElement>): void => {
+    event.stopPropagation();
+    setSelectedId(placement.id);
+    const rect = event.currentTarget.getBoundingClientRect();
+    const zone = placementZoneAtOffset(rect.width, event.clientX - rect.left);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({
+      kind: 'placement',
+      placement,
+      zone: O.isSome(zone) ? zone.value : 'body',
+      copy: event.altKey ? 'copy' : 'move',
+      startX: event.clientX,
+      startY: event.clientY,
+      currentX: event.clientX,
+      currentY: event.clientY,
+    });
+  };
+  /** A press on empty track: place the clip in hand, or deselect. */
+  const rowDown = (track: Track, event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (paletteClip === undefined) {
+      setSelectedId(undefined);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const start = snapTick(snap, project.timeSignature, pixelsToTicks(scale, event.clientX - rect.left));
+    const command = placeClipInSectionCommand(project, definition.id, paletteClip.id, track.index, start);
+    if (command !== undefined) {
+      props.onCommand(command);
+    }
+  };
+  /** The 1-based bar of the part a tick stands in. */
+  const barOf = (tick: number): number => Math.floor(tick / barTicks(project.timeSignature)) + 1;
+
+  return (
+    <section className={styles['sections']} aria-label={`Section ${definition.name}`} data-sections="true" data-section-editor={definition.id}>
+      <div className={styles['bar']}>
+        <button
+          type="button"
+          className={styles['primary']}
+          data-action="close-section-editor"
+          onClick={() => {
+            props.onOpen(undefined);
+          }}
+        >
+          <ArrowLeft size={14} aria-hidden="true" /> All sections
+        </button>
+        <label className={styles['field']}>
+          Name
+          <input
+            className={styles['input']}
+            data-field="section-name"
+            type="text"
+            value={name}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                rename();
+              }
+            }}
+          />
+        </label>
+        <button type="button" className={styles['key']} data-action="section-rename" onClick={rename}>
+          Rename
+        </button>
+        <Stepper
+          label="Bars"
+          action="section-bars"
+          shape="inline"
+          value={definition.bars}
+          min={1}
+          max={64}
+          onValue={(value) => {
+            run(editSectionDefinitionCommand(project, definition.id, definition.name, value));
+          }}
+        />
+        <ToggleButton
+          action="audition-section"
+          pressed={props.audition === 'playing' ? 'pressed' : 'unpressed'}
+          onPress={() => {
+            props.onToggleAudition(definition.id);
+          }}
+        >
+          {props.audition === 'playing' ? <Square size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+          {props.audition === 'playing' ? 'Stop part' : 'Loop part'}
+        </ToggleButton>
+        <span className={styles['field']}>Snap</span>
+        <SegmentedControl
+          label="Snap"
+          field="snap"
+          value={snap}
+          options={[
+            { value: 'bar', label: 'Bar' },
+            { value: 'beat', label: 'Beat' },
+            { value: 'off', label: 'Off' },
+          ]}
+          onValue={setSnap}
+        />
+        <button type="button" className={styles['key']} aria-label="Zoom out" onClick={() => { setZoom(zoomLevelOut(zoom)); }}>
+          <ZoomOut size={14} aria-hidden="true" />
+        </button>
+        <button type="button" className={styles['key']} aria-label="Zoom in" onClick={() => { setZoom(zoomLevelIn(zoom)); }}>
+          <ZoomIn size={14} aria-hidden="true" />
+        </button>
+        <span className={styles['barEnd']}>
+          <button type="button" className={styles['key']} data-action="section-add-to-song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
+            Add to song
+          </button>
+          <button type="button" className={styles['key']} data-action="section-duplicate" onClick={duplicate}>
+            <Copy size={14} aria-hidden="true" /> Duplicate
+          </button>
+          <button type="button" className={styles['key']} data-action="section-delete" onClick={remove}>
+            <Trash2 size={14} aria-hidden="true" /> Delete
+          </button>
+          <button
+            type="button"
+            className={styles['key']}
+            aria-label="Close section editor"
+            onClick={() => {
+              props.onOpen(undefined);
+            }}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      <p className={styles['standing']} data-section-usage={definition.id}>
+        {uses.length === 0
+          ? 'Not in the song yet. Edits here are the part itself.'
+          : `x${String(uses.length)} in song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
+      </p>
+
+      <div className={styles['timeline']}>
+        <div className={styles['canvas']} style={{ width: `${String(HEADER_PIXELS + width)}px` }}>
+          <div className={styles['lane']}>
+            <div className={styles['laneLabel']}>Chords</div>
+            <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
+              {Array.from({ length: definition.bars }, (_, barIndex) =>
+                Array.from({ length: beats }, (_, beat) => {
+                  const slot = chordSlotAt(project, definition.id, barIndex, { kind: 'beat', beat });
+                  const label =
+                    O.isSome(slot) && slot.value.kind !== 'continuation' ? chordBarText([slot.value]) : '';
+                  return (
+                    <button
+                      key={`${String(barIndex)}-${String(beat)}`}
+                      type="button"
+                      className={label === '' ? styles['chordQuiet'] : styles['chord']}
+                      data-section-chord={`${String(barIndex)}-${String(beat)}`}
+                      aria-label={`Chord ${definition.name} bar ${String(barIndex + 1)} beat ${String(beat + 1)}${label === '' ? '' : `: ${label}`}. Pick a chord`}
+                      style={{ left: `${String(barIndex * barPixels + beat * beatPixels)}px`, width: `${String(beatPixels)}px` }}
+                      onClick={() => {
+                        props.onChord(
+                          definition.id,
+                          barIndex,
+                          O.isNone(definition.chords) ? { kind: 'whole-bar' } : { kind: 'beat', beat },
+                        );
+                      }}
+                    >
+                      {label}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+          </div>
+          <div className={styles['lane']}>
+            <div className={styles['laneLabel']}>Bars</div>
+            <div className={styles['laneArea']} style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}>
+              {gridLines(scale, project.timeSignature, definition.bars)
+                .filter((line) => line.kind === 'bar')
+                .map((line) => (
+                  <span key={line.tick} className={styles['barNumber']} aria-hidden="true" style={{ left: `${String(line.pixels)}px` }}>
+                    {String(line.bar)}
+                  </span>
+                ))}
+            </div>
+          </div>
+          {orderedTracks(project).map((track) => (
+            <div key={track.id} className={styles['trackRow']} data-section-track={track.index}>
+              <div className={styles['trackHeader']}>
+                {String(track.index + 1)} {trackName(track)}
+                <span className={styles['trackDetail']}>{track.kind === 'drums' ? `drums / ${project.drumKit}` : track.role}</span>
+              </div>
+              <div
+                className={paletteClip === undefined ? styles['rowArea'] : styles['rowAreaPlacing']}
+                data-section-row={track.index}
+                style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
+                onPointerDown={(event) => {
+                  rowDown(track, event);
+                }}
+              >
+                {preview?.track !== track.index ? null : (
+                  <span
+                    className={styles['ghost']}
+                    aria-hidden="true"
+                    style={{ left: `${String(tickToPixels(scale, preview.start))}px`, width: `${String(Math.max(6, tickToPixels(scale, preview.length)))}px` }}
+                  />
+                )}
+                {definition.placements
+                  .filter((placement) => placement.track === track.index)
+                  .map((placement) => (
+                    <button
+                      key={placement.id}
+                      type="button"
+                      className={placement.id === selectedId ? styles['placementSelected'] : styles['placement']}
+                      data-section-placement={placement.id}
+                      data-clip={placement.clip}
+                      aria-label={`${placement.clip}, track ${String(track.index + 1)} ${trackName(track)}, bar ${String(barOf(placement.start))} of ${definition.name}`}
+                      aria-pressed={placement.id === selectedId}
+                      style={{
+                        left: `${String(tickToPixels(scale, placement.start))}px`,
+                        width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
+                        opacity: standing?.placement.id === placement.id && standing.copy === 'move' ? 0.35 : 1,
+                      }}
+                      onPointerDown={(event) => {
+                        placementDown(placement, event);
+                      }}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedId(placement.id);
+                      }}
+                      onDoubleClick={() => {
+                        props.onEditPlacement(placement);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Delete' || event.key === 'Backspace') {
+                          event.preventDefault();
+                          setSelectedId(undefined);
+                          props.onCommand({ kind: 'remove-section-placement', section: definition.id, placement: placement.id });
+                        } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'd') {
+                          event.preventDefault();
+                          props.onCommand(duplicateSectionPlacementCommand(project, definition.id, placement));
+                        }
+                      }}
+                    >
+                      <span className={styles['placementLabel']}>{placement.clip}</span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles['dock']}>
+        <span className={styles['count']}>
+          {paletteClip === undefined ? 'Clips: pick one, then click a track.' : `Placing ${paletteClip.id}: click a track. Pick it again to put it down.`}
+        </span>
+        <div className={styles['clips']}>
+          {[...project.clips]
+            .sort((first, second) => (first.id < second.id ? -1 : 1))
+            .map((clip) => (
+              <button
+                key={clip.id}
+                type="button"
+                className={clip.id === props.paletteId ? styles['clipPicked'] : styles['clip']}
+                data-section-clip={clip.id}
+                aria-pressed={clip.id === props.paletteId}
+                onClick={() => {
+                  props.onPalette(clip.id === props.paletteId ? undefined : clip.id);
+                }}
+              >
+                {clip.id} <span className={styles['meta']}>{String(clip.bars)}b {clip.kind}</span>
+              </button>
+            ))}
+        </div>
+        {selected === undefined ? null : (
+          <div className={styles['inspector']} role="group" aria-label="Block">
+            <span className={styles['count']}>
+              {selected.clip} / track {String(selected.track + 1)} / bar {String(barOf(selected.start))}
+            </span>
+            <button type="button" className={styles['key']} data-action="section-block-edit" onClick={() => { props.onEditPlacement(selected); }}>
+              Edit clip
+            </button>
+            <button type="button" className={styles['key']} data-action="section-block-duplicate" onClick={() => { props.onCommand(duplicateSectionPlacementCommand(project, definition.id, selected)); }}>
+              Duplicate
+            </button>
+            <button
+              type="button"
+              className={styles['key']}
+              data-action="section-block-delete"
+              onClick={() => {
+                setSelectedId(undefined);
+                props.onCommand({ kind: 'remove-section-placement', section: definition.id, placement: selected.id });
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};
+
+/**
+ * The parts, or the one part open. A part deleted or undone away
+ * under the editor falls back to the list rather than standing empty.
+ *
+ * @param props - The mode's standing and routes.
+ * @returns The sections mode.
+ */
+export const SectionsMode = (props: SectionsModeProps) => {
+  const definition = props.project.sectionDefinitions.find((candidate) => candidate.id === props.openId);
+  return definition === undefined ? (
+    <SectionList {...props} />
+  ) : (
+    <SectionEditor key={definition.id} {...props} definition={definition} />
+  );
+};

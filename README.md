@@ -6,9 +6,11 @@ that AI agents can compose for it through a validated JSON format.
 The name comes from the Russian word for a square, after the square wave
 at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
-Seven chip tracks and one drum track, one project, one static page: an
-arrangement timeline, a piano roll, a drum step sequencer, a preset
-editor, and a loop machine that launches the same clips. No account, no
+Seven chip tracks and one drum track, one project, one static page,
+four modes in hierarchy order: **Sounds, Clips, Sections, Song**
+(ADR 0029, ADR 0030) - the sounds tracks own, clips with no sound of
+their own, reusable section parts, and the song as a sequence of
+instances with exceptions. No account, no
 server, no upload. No vocal or audio-recording track, at any version.
 
 ## Status: pre-release. It plays; nobody has listened to it yet
@@ -17,11 +19,15 @@ server, no upload. No vocal or audio-recording track, at any version.
 deployment.** The screens, the sound engine, the formats, the CLI, and
 two demo songs exist and are tested, and the page has been driven in
 headless Chromium. What has not happened is real-hardware listening: no
-demo, loop switch, or edit has been heard outside headless checks, and
+demo or edit has been heard outside headless checks, and
 audible sound, dropouts under load, latency, Safari, and a deployed URL
 are unchecked. A milestone here is done when its acceptance passes in CI
-and in the real browser, not when its code exists, so M2, M3, and M4 are
-not done and their acceptance is not claimed. The draft release notes
+and in the real browser, not when its code exists, so M2 and M3 are
+not done and their acceptance is not claimed. M4, the loop machine, is
+v2 work, the performance axis beside imported samples (ADR 0030):
+its domain and audio code exist and are
+tested, scenes stay reserved in the model and formats, and no Loop
+mode ships in the v1 interface. The draft release notes
 state the blockers in one place:
 [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md).
 
@@ -31,15 +37,18 @@ version 1 and is not frozen by a release until v1.0.0.
 
 What exists, stated against its evidence:
 
-- **The page.** Arrange, piano roll, drum step sequencer, preset browser
-  and editor, and loop machine over one immutable project, with undo and
+- **The page.** Sounds, Clips (piano roll and drum step sequencer in a
+  clip frame), Sections, and Song over one immutable project - mode
+  selection at the far left, the song transport in Song only, each
+  other level auditioning alone (ADR 0030) - with undo and
   redo, browser autosave, and open, binary save, exact or explicitly
   lossy JSON export, and WAV export. Each screen was driven in headless
   Chromium over the static export, and a committed smoke test
   (`pnpm smoke:browser`, ADR 0026, verification W19) drives the export
   over the DevTools protocol with Node built-ins only - the demo opening,
-  the arrangement sounding, an edit with undo and redo, the loop machine
-  landing a scene, the autosave over a reload, no page error. It runs
+  the song sounding, an edit with undo and redo, an instance's
+  exceptions, a part open, the autosave over a reload, no page error
+  (its loop-machine path retired with the mode, ADR 0030). It runs
   after a build, not inside `pnpm verify`, and its CI step is still owed
   to the workflow, so CI may not yet be claimed to repeat it. Headless is
   headless either way.
@@ -49,9 +58,10 @@ What exists, stated against its evidence:
   acoustic kit's contract and assembly, 64 factory presets, mixer, send
   delay and reverb, and a master limiter. One block kernel serves
   playback and offline render, sample-exact at any block size, driven live
-  by an AudioWorklet with no `SharedArrayBuffer` (ADR 0016, ADR 0017), and
-  the loop engine lands launches, scenes, and edits on the exact bar
-  boundary sample (ADR 0022 to 0024). The acoustic sample binaries are
+  by an AudioWorklet with no `SharedArrayBuffer` (ADR 0016, ADR 0017). The
+  loop engine also exists in the core, landing launches, scenes, and
+  edits on the exact bar boundary sample in tests (ADR 0022 to 0024),
+  deferred to v2 and not in the interface (ADR 0030). The acoustic sample binaries are
   committed by the maintainer separately from the code that reads them; a
   checkout without them cannot build the page and refuses an acoustic
   render by name; an asset-presence test reads the real samples against
@@ -64,19 +74,21 @@ What exists, stated against its evidence:
 - **Two demo songs**, original Kvadrat JSON in [`demos/`](demos/README.md),
   MIT like the code: Soda Pop Heart (acoustic drums, 148 BPM, C major,
   the first run) and Square Heart (electronic, 138 BPM, D major), 60 bars
-  and five loop scenes each, picked from the File menu and asking before
+  each, their five scenes kept as reserved data (ADR 0030), picked from
+  the File menu and asking before
   replacing edited or stored work (ADR 0025).
 
 The **Song** and **Mixer** panels state the song itself - title,
-author, comment, tempo (also in the transport), meter, key, sections,
-the chord lane in the JSON notation, track names, roles, volume, pan,
-sends, and the send delay and reverb - clips duplicate, rename, and
-delete beside the palette, **Open** asks before replacing edited or
-stored work, and **Credits** names the licenses and sample sources.
-Sections are reusable parts sequenced into the song (ADR 0028); the
-timeline still draws the expanded song, with the parts interface the
-next slice, and a meter change under music written to the old bar line
-is refused whole. WAV
+author, comment, tempo (also in Song's transport), meter, key, the parts
+and their chord bars as presses into a picker, track names, roles,
+volume, pan, sends, and the send delay and reverb - clips duplicate,
+rename, and delete in their library, **Open** asks before replacing
+edited or stored work, and **Credits** names the licenses and sample
+sources. Sections are reusable parts sequenced into the song
+(ADR 0028), edited as parts in **Sections** and as appearances with
+exceptions in **Song**, whose expanded timeline displays only
+(ADR 0029, ADR 0030); a meter change under music written to the old bar line is
+refused whole. WAV
 export blocks the page while it renders. A subpath deployment does not
 work as the export stands. [docs/user-guide.md](docs/user-guide.md) states
 the limits whole.
@@ -97,7 +109,7 @@ pnpm build          # the static export, in apps/web/out
 pnpm smoke:browser  # after a build: the export in headless Chromium
 ```
 
-`pnpm dev` opens the arrange screen on Soda Pop Heart, or on the browser
+`pnpm dev` opens the Song mode on Soda Pop Heart, or on the browser
 autosave where one stands; Square Heart is in the demo picker. Press
 **Play**, or the space bar.
 
@@ -118,44 +130,51 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
 
 ## Features
 
-- **Arrange** — an 8-track timeline with a per-beat chord lane over
-  reusable section parts: a chorus defined once, sequenced with
-  per-appearance overrides and silenced tracks, never copied, clips
-  placed at any tick inside a part and trimmed at either end
-  (ADR 0028). The dedicated parts and sequence modes are the next
-  slice; the timeline draws the expanded song today.
+- **Sections and Song** — a chorus defined once as a part (chords
+  picked per beat, clips placed at any tick inside it, moved, trimmed
+  at either end, its usage stated, the part looped alone), sequenced
+  in Song with labels, badges, per-bar overrides, and dropped tracks,
+  never copied (ADR 0028, ADR 0029). The expanded song timeline is a
+  display reading: seek, bar loop, mute and solo, provenance badges,
+  a double-click into the part. Blocks do not drag there.
+- **Clips** — the library whole, and one clip's editor stating a
+  temporary track and preset, not saved, because a clip holds no
+  sound; the clip loops alone, placed or not.
 - **Piano roll** — one note clip on Canvas: draw and select, marquee,
   move, resize, duplicate, delete, quantize, a velocity lane,
   computer-keyboard audition by physical key position, and step input.
 - **Drum step sequencer** — twelve sounds as real buttons, sixteenths or
   thirty-seconds, normal, accent, and ghost painted by drag, the song's
   swing, and hits off the stated grid kept and listed rather than lost.
-- **Presets** — 256 editable slots, 64 factory presets among them,
-  stepped envelopes over the exact 1/60-second frames the project stores,
-  arpeggio and vibrato, and audition through the core's own chip voice.
-- **Loop machine** — eight tracks by scenes, clip and scene launching
-  quantized to the bar, performance mute and solo never written to the
-  project, and scene editing as the grid's other face. One project model,
-  not a separate loop project.
+- **Sounds** — the eight tracks and the sound each owns over 256
+  editable slots, 64 factory presets among them, track assignment,
+  save-as a named copy, stepped envelopes over the exact 1/60-second
+  frames the project stores, arpeggio and vibrato, and audition
+  through the core's own chip voice alone.
+- **One control language** — selection (one of many) is a connected
+  segmented control with the standing choice filled; a toggle (an
+  independent on/off) is a standalone button with a lit LED; a plain
+  action is neither (ADR 0030).
 - **Two drum kits, one layout** — sampled acoustic (CC0 recordings,
   provenance per sample) and synthesized electronic, identical sound
   layouts, so switching kits never changes the pattern.
 - **Mixer and effects in the engine** — volume, pan, mute, solo, and sends
   per track; send delay and reverb; a stereo-linked master limiter. The
-  page exposes mute, solo, swing, and kit today; the rest is song data set
-  in JSON.
+  Mixer panel states them all; swing and kit stand with the drums.
 - **Three formats** — a custom chunked binary project (`.kvadrat`),
   canonical and exact; JSON with a public JSON Schema, import, export, and
   validation; and WAV rendered from the same DSP as playback.
 - **AI composition** — an agent, or a person, writes a song as JSON,
   validates it with actionable error messages naming the path, the
   difference, and the fix, corrects it, renders a WAV, and imports it.
-  JSON states an arrangement as section base clips with per-bar overrides,
-  which import expands into ordinary placements; export refuses what JSON
+  JSON defines each part once (base clips and per-bar overrides as
+  shorthand inside it) and sequences the parts by name; export refuses what JSON
   cannot say rather than losing it silently, and lossy export is an
   explicit choice that reports every change.
 
-Out of v1.0.0 by decision: user-imported samples (v2.0.0), automation
+Out of v1.0.0 by decision: the loop machine and any scene interface
+(code and format data kept, deferred to v2, ADR 0030),
+user-imported samples (v2.0.0), automation
 lanes, real-time recording, capturing a loop performance, tempo and meter
 changes inside a song, plug-ins, external MIDI output, collaboration,
 cloud storage, and MIDI keyboard input and MIDI files (a v1.1 candidate).
@@ -191,11 +210,11 @@ pass in CI and in the real browser, not when its code merely exists.
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: core, worklet, kits, presets, render, and both demos exist and are headless-checked; real-hardware listening owed |
-| M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | In progress: arrange, piano roll, drum sequencer, and preset editor exist, headless-checked, with a committed smoke test whose CI step is owed |
-| M4 | Loop machine: quantized clip and scene launching | In progress: core and screen exist, headless-checked; no switch listened to on real hardware |
+| M3 | Editing UI: the four modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test whose CI step is owed |
+| M4 | Loop machine: quantized clip and scene launching | v2, the performance axis (ADR 0030): domain and audio code exist and are tested, scenes reserved in the formats, not shipped in the v1 interface, acceptance not claimed |
 | M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress: demos and guides exist; deployment, audit, and acceptance owed |
 | v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |
-| v2.0.0 | User-imported samples embedded in the project file | Planned |
+| v2.0.0 | User-imported samples embedded in the project file, and the performance axis (Loop, compose versus perform) | Planned |
 
 See [docs/MILESTONES.md](docs/MILESTONES.md) for acceptance criteria.
 

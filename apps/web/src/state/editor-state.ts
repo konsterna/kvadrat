@@ -160,7 +160,9 @@ export const redo = (state: EditorState): EditorState => {
 };
 
 /**
- * An identifier no track, clip, or placement in the project uses:
+ * An identifier nothing in the project uses - no track, clip, section
+ * definition, sequence instance, definition placement, or expanded
+ * placement (placement ids are globally unique, ADR 0028):
  * the prefix numbered from one until one is free. Deterministic, so
  * the same gesture on the same project names the same block, and no
  * clock or randomness enters an edit. A prefix that is not itself
@@ -172,6 +174,11 @@ export const freshIdentifier = (project: Project, prefix: string): Identifier =>
     ...project.tracks.map((track) => track.id),
     ...project.clips.map((clip) => clip.id),
     ...project.placements.map((placement) => placement.id),
+    ...project.sectionDefinitions.map((section) => section.id),
+    ...project.sectionDefinitions.flatMap((section) =>
+      section.placements.map((placement) => placement.id),
+    ),
+    ...project.sequence.map((instance) => instance.id),
   ]);
   const base = E.isRight(parseIdentifier(`${prefix}-1`)) ? prefix : 'id';
   /** The first numbered candidate that is legal and free. */

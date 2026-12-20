@@ -417,6 +417,12 @@ protocol pointer and key events, analyser tap, screenshot
 
 ### W15
 
+Standing note, ADR 0030: W15 and W16 remain true of the loop code and
+of the run they describe. Loop is not in the v1 interface - four
+composition modes ship, performance is v2 - so nothing below
+describes a screen v1 offers, and no v1 acceptance rests on it.
+
+
 The pure loop screen layer, tested without a browser (ADR 0024). The
 grid reads eight tracks by scenes off a project and a stated position -
 clips where assigned, no rows where no scenes, a playing clip with its
@@ -853,3 +859,191 @@ committed smoke run unchanged
 **Where:** `apps/web/tests/clip-palette.test.ts`;
 `scripts/browser-smoke.mts` for W19; the dock harness is not
 committed yet
+
+## The modes (five when written, four since ADR 0030)
+
+### W25
+
+The modes' pure readings (ADR 0029), commands applied through the
+domain where a reading states one, so a screen reading the domain
+would refuse fails in the test. The modes: five in hierarchy order,
+only Loop routed to the loop engine, a tab value parsed and anything
+else refused, breadcrumbs with and without a subject. Sounds: all
+eight tracks stated, preset slots for chips and the kit for drums;
+save-as a named copy in the first empty slot with the source
+untouched, an empty source, a taken name, and an unparsable name
+refused as data. Clips: a temporary sound defaulting a note clip to a
+chip track and its own slot and a pattern to the drum track and the
+project kit; a two-pass audition copy holding only the clip, unplaced
+included, through the temporary preset, every track unmuted in the
+copy only; a note clip on the drum track and a pattern on a chip
+track refused; an empty temporary slot stated as silence. Sections:
+each part with its bars, placements, and where it returns by
+position, bar, and label; fresh identifiers avoiding definitions,
+instances, and definition placements; a part created and duplicated
+with globally fresh placement identifiers; deleting a used part
+refused naming its uses, an unused one deleted; rename and resize in
+one command with the chords following the bars; placement relative
+to the part and drag commands translated into the part, never
+dispatched as absolute edits; a two-pass part-only audition that
+never rewrites the song. Song: rows carrying labels, start bars, and
+exception badges; instances inserted and duplicated after the source,
+exceptions copied; labels, empty text clearing; silencing a track
+clearing its overrides first, so a drop is one press; per-bar
+replacement and silence overrides stated, no bar refused; expanded
+blocks badged by provenance, and one instance kept standing across
+the reading. The domain commands under them - definition and instance
+CRUD, overrides, silences, clear-all - are the domain file's
+propositions, stateful sequences included. Limits, plainly: examples
+over stated songs, not properties over every song; the readings are
+judged, not the pixels, the drag feel, or whether a person finds the
+level they meant; audition copies are stated as data here and were
+not measured sounding in this slice.
+
+**Method:** Unit tests over the pure mode, sound, audition, part, and
+sequence modules, commands applied through the domain
+
+**Where:** `apps/web/tests/modes.test.ts`,
+`apps/web/tests/sections-parts-sequence.test.ts`
+
+### W26
+
+The five modes in a browser. The committed smoke run of W19 grew two
+paths and no allowlist: after the edit, undo, and redo, the sequence
+stands with its instances, the first instance selects into its
+inspector with eight silence presses, Sections lists the parts, the
+first part opens on its relative timeline with eight tracks, and the
+run returns through Song to the loop machine as before - 15 checks,
+no page error, selection only, so the autosaved mute the reload
+restores is still the one edit. Beside it, a one-off DevTools harness
+drove the static export in headless Chromium at 1440 by 900 with real
+pointer events and screenshot every mode in an informative state:
+Sounds with the eight-track strip over the slots and the envelope,
+the clip library whole (34 clips, one-line rows), `lead-chorus` open
+in its frame (temporary track and preset stated not saved, Play clip,
+a large Close), the parts list with usage, the chorus part open (x3
+in song, chords, eight tracks, the clips under it), Song with the
+chorus instance selected (badges in the strip, the inspector's drop
+tracks, bar exception, and the standing drums fill), and Loop as it
+stood. The document measured the window exactly in every state - no
+page scrolling either way - internal frames holding what overflowed
+(the slot list, the sequence strip past its seventh chip, the
+expanded timeline), and no page error. Two layout faults the
+screenshots showed were fixed in the same change: the envelope no
+longer stands so tall that vibrato is buried under it at 900 pixels,
+and the sequence strip states a thin scrollbar, because chips past
+the window with no visible way to them is a song that looks shorter
+than it is. Limits, plainly: the screenshot harness is one-off and
+not committed, so CI repeats W19's 15 checks only, and those select
+rather than edit - no override, silence, part drag, clip audition,
+part loop, track assignment, or save-as was committed in the browser
+in this slice, only tested purely (W25) and seen standing; clip and
+part playback were not measured non-silent; one window size in one
+Chromium, so 1280 by 720, a phone, browser zoom, Safari, Firefox,
+and touch are unchecked for the new modes; screenshots were inspected
+by the agent that made them, which is not a person working in the
+modes, and focus order and a screen reader's reading are the buttons'
+names and Radix's behavior, unchecked with a reader.
+
+**Method:** The committed smoke run, grown; headless Chromium over
+the static export, DevTools protocol, real pointer events, measured
+document against window, screenshots inspected
+
+**Where:** `scripts/browser-smoke.mts` for the committed paths; the
+screenshot harness is not committed yet
+
+## Four modes, transport ownership, selection versus toggle
+
+ADR 0030: v1 composes in four modes, performance is v2, the song
+transport belongs to Song, and state has one visual language. W15
+and W16 above, and the loop paths inside W19 and W26, remain true of
+the loop code and of the runs they describe; they do not describe
+the v1 interface, and a smoke run still pressing a Loop mode is
+stale against this section, not evidence for it. The loop core's
+own propositions, A16 to A19 in [audio.md](audio.md), are untouched:
+the code is kept and tested, scenes reserved, acceptance not
+claimed.
+
+### W27
+
+Four modes, purely. The mode list states exactly Sounds, Clips,
+Sections, and Song, in hierarchy order, with those labels; parsing
+a mode value accepts those four and refuses anything else as data,
+the retired `loop` and the older `arrange` included, so no stored
+or typed value can reopen a mode v1 does not ship. Scenes are not
+this proposition's to re-prove: their model, binary, and JSON
+round-trips stand in the domain, binary, and JSON files, unchanged
+by the interface losing them, and the demos keep the scenes they
+carry. Limits, plainly: a pure list and parser, not pixels - that
+mode selection stands at the far left, that no scene grid, scene
+editor, or digit launching is reachable in the built page, and that
+a clip a reserved scene uses is refused deletion naming that use,
+are browser facts no unit test here establishes; the committed smoke
+run owes those presses, and until it makes them this proposition is
+the reading, not the screen
+
+**Method:** Unit tests over the pure mode module, examples over the
+whole finite list and refused values
+
+**Where:** `apps/web/tests/modes.test.ts`
+
+### W28
+
+Transport ownership, purely. Over all four modes, the song
+transport stands in Song alone and hidden in Sounds, Clips, and
+Sections. A mode change stops song playback exactly when it leaves
+Song for another mode - every destination stated - and keeps
+playback state on Song to Song and on changes between the other
+modes, where no song can be sounding to stop. Space gives the
+standing mode its own sound and never an invisible song: the song
+transport in Song, preset audition in Sounds, clip audition where a
+clip editor stands open and nothing where none does, part audition
+where a part stands open and nothing where none does. The Song
+settings and Mixer panels are Song's the same way (ADR 0030
+addendum): rendered by the Song screen alone behind its own Settings
+button, a selection under it, no global menu or control-row route,
+and an open panel closes on leaving Song for every destination,
+kept only in Song itself - that closing pure and unit-tested, the
+committed smoke pressing Settings, switching to Mixer, and reading
+neither transport nor settings in Clips and no panel on return.
+Limits,
+plainly: decisions as data, not sound. That the components render
+the transport only where the reading says, that leaving Song while
+actually playing silences the worklet rather than merely deciding
+to, that BPM and position travel with the transport, and what any
+of it sounds like, are not established here; a browser run with an
+analyser tap - play in Song, leave, measure silence - is owed, and
+real-hardware listening stands owed beside everything else
+
+**Method:** Unit tests over the pure mode module, the finite mode
+and change space stated by example
+
+**Where:** `apps/web/tests/modes.test.ts`
+
+### W29
+
+Selection versus toggle, by construction and not yet by a committed
+check. The shell holds the two shapes in one place: a segmented
+control for one-of-many, segments connected in an inset track with
+the standing one filled and radio semantics stating exactly one
+stands, and a standalone toggle button carrying an LED, lit when on,
+with `aria-pressed` saying the same; a plain action takes neither,
+because the components offer it no track and no LED to take.
+Content is not a control family: clip rows, preset slots, instances,
+blocks, and drum steps keep their own dress, and a long named list
+stays a native select. Limits, plainly, and they are most of it: no
+committed test renders these components, walks a segmented control
+by arrow key, reads `aria-checked` or `aria-pressed` back out of a
+browser, or checks that every state-holding button in every mode was
+classified into the right family - a control dressed wrong would
+pass everything written here. Legibility of the fill and the LED at
+real sizes, in color-vision diversity, and to a screen reader is
+unchecked. This proposition is owed a browser path in the committed
+smoke run and a person's eyes; until then it states the construction
+and claims no more
+
+**Method:** Construction in one shell module, read against ADR 0030;
+no committed rendering or browser test yet
+
+**Where:** `apps/web/src/app/shell.tsx`; the owed check is stated in
+[obligations.md](obligations.md)

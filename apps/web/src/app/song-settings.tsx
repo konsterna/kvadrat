@@ -3,6 +3,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import type { KeyMode } from '@kvadrat/domain/music';
 import type { MixerState } from '@kvadrat/domain/preset';
+import type { Identifier } from '@kvadrat/domain/primitives';
 import type { Project, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -11,7 +12,6 @@ import { useState } from 'react';
 
 import type { EffectsField, MixerField } from '../settings/settings';
 import {
-  addSectionCommand,
   authorCommand,
   CHIP_ROLES,
   chipRoleOf,
@@ -19,7 +19,6 @@ import {
   commentCommand,
   DELAY_DIVISIONS,
   delayDivisionCommand,
-  delayDivisionOf,
   effectsFieldCommand,
   keyCommand,
   mixerFieldCommand,
@@ -32,6 +31,7 @@ import { mixerStateCommand } from '../state/editor-state';
 import { Stepper } from './arrange-dialogs';
 import type { EditorNotice } from './piano-roll';
 import styles from './song-settings.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
 
 /**
  * The song, mixer, and credits panels: steppers, pickers, sliders,
@@ -219,23 +219,18 @@ const SliderField = (props: SliderFieldProps) => (
   <SliderFieldStanding key={props.value} {...props} />
 );
 
-/** The bar a section starts at, 1-based, derived from the tiling. */
-const sectionStartBar = (project: Project, sectionIndex: number): number =>
-  project.sections
-    .slice(0, sectionIndex)
-    .reduce((total, section) => total + section.bars, 1);
-
 /** What the song panel adds: the way into a section and a chord bar. */
 export type SongPanelProps = SettingsProps & {
-  readonly onSection: (sectionIndex: number) => void;
-  readonly onChord: (sectionIndex: number, barIndex: number) => void;
+  readonly onSection: (sectionId: Identifier) => void;
+  readonly onChord: (sectionId: Identifier, barIndex: number) => void;
+  readonly onNewSection: () => void;
 };
 
 /**
  * The song panel: title, author, comment, the tempo and meter
  * stepped at the domain's own bounds, the key picked, and the
- * sections with their chord bars as presses into the arrange
- * dialogs. Nothing musical is typed here; a name is the only text.
+ * section parts with their chord bars as presses into the sections
+ * editor and the chord picker, by definition. Nothing musical is typed here; a name is the only text.
  * Sections are parts (ADR 0028), so an edit changes every appearance,
  * and a shrink past a placement is the domain's refusal.
  *
@@ -289,29 +284,22 @@ export const SongPanel = (props: SongPanelProps) => {
             run(props, timeSignatureCommand(String(value), project.timeSignature.denominator));
           }}
         />
-        <label className={styles['field']}>
-          Beat
-          <select
-            className={styles['select']}
-            data-field="meter-denominator"
-            value={project.timeSignature.denominator}
-            onChange={(event) => {
-              run(
-                props,
-                timeSignatureCommand(
-                  String(project.timeSignature.numerator),
-                  Number(event.currentTarget.value),
-                ),
-              );
-            }}
-          >
-            {[2, 4, 8].map((denominator) => (
-              <option key={denominator} value={denominator}>
-                /{String(denominator)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <span className={styles['field']}>Beat</span>
+        <SegmentedControl
+          label="Beat"
+          field="meter-denominator"
+          value={String(project.timeSignature.denominator)}
+          options={[2, 4, 8].map((denominator) => ({
+            value: String(denominator),
+            label: `/${String(denominator)}`,
+          }))}
+          onValue={(value) => {
+            run(
+              props,
+              timeSignatureCommand(String(project.timeSignature.numerator), Number(value)),
+            );
+          }}
+        />
         <label className={styles['field']}>
           Key
           <select
@@ -330,26 +318,22 @@ export const SongPanel = (props: SongPanelProps) => {
             ))}
           </select>
         </label>
-        <label className={styles['field']}>
-          Mode
-          <select
-            className={styles['select']}
-            data-field="key-mode"
-            value={key?.mode ?? 'major'}
-            disabled={key === undefined}
-            onChange={(event) => {
-              if (key !== undefined) {
-                statedKey(
-                  String(key.root),
-                  event.currentTarget.value === 'minor' ? 'minor' : 'major',
-                );
-              }
-            }}
-          >
-            <option value="major">Major</option>
-            <option value="minor">Minor</option>
-          </select>
-        </label>
+        <span className={styles['field']}>Mode</span>
+        <SegmentedControl
+          label="Key mode"
+          field="key-mode"
+          value={key?.mode ?? 'major'}
+          standing={key === undefined ? 'disabled' : 'enabled'}
+          options={[
+            { value: 'major', label: 'Major' },
+            { value: 'minor', label: 'Minor' },
+          ]}
+          onValue={(next) => {
+            if (key !== undefined) {
+              statedKey(String(key.root), next);
+            }
+          }}
+        />
       </div>
       <DraftField
         label="Comment"
@@ -365,31 +349,25 @@ export const SongPanel = (props: SongPanelProps) => {
           type="button"
           className={styles['key']}
           data-action="add-section"
-          onClick={() => {
-            if (props.onCommand(addSectionCommand(project, O.none)) === 'accepted') {
-              props.onSection(project.sections.length);
-            }
-          }}
+          onClick={props.onNewSection}
         >
-          Add section...
+          New section...
         </button>
       </div>
       <div className={styles['sections']}>
-        {project.sections.map((section, sectionIndex) => {
-          const start = sectionStartBar(project, sectionIndex);
+        {project.sectionDefinitions.map((section) => {
+          const uses = project.sequence.filter((instance) => instance.section === section.id).length;
           return (
-            <div key={sectionIndex} className={styles['section']} data-section={sectionIndex}>
+            <div key={section.id} className={styles['section']} data-section={section.id}>
               <div className={styles['row']}>
-                <span className={styles['barSpan']}>
-                  {String(start)}-{String(start + section.bars - 1)}
-                </span>
+                <span className={styles['barSpan']}>{uses === 0 ? 'unused' : `x${String(uses)}`}</span>
                 <button
                   type="button"
                   className={styles['sectionName']}
-                  data-section-button={sectionIndex}
+                  data-section-button={section.id}
                   aria-label={`Edit section ${section.name}`}
                   onClick={() => {
-                    props.onSection(sectionIndex);
+                    props.onSection(section.id);
                   }}
                 >
                   {section.name}
@@ -405,13 +383,13 @@ export const SongPanel = (props: SongPanelProps) => {
                     key={barIndex}
                     type="button"
                     className={styles['barChip']}
-                    data-chord-bar={`${String(sectionIndex)}-${String(barIndex)}`}
-                    aria-label={`Chord for bar ${String(start + barIndex)} of ${section.name}`}
+                    data-chord-bar={`${section.id}-${String(barIndex)}`}
+                    aria-label={`Chord for bar ${String(barIndex + 1)} of ${section.name}`}
                     onClick={() => {
-                      props.onChord(sectionIndex, barIndex);
+                      props.onChord(section.id, barIndex);
                     }}
                   >
-                    {String(start + barIndex)}
+                    {String(barIndex + 1)}
                     <span className={styles['barChipValue']}>
                       {O.isSome(section.chords)
                         ? chordBarText(section.chords.value[barIndex] ?? [])
@@ -534,28 +512,24 @@ export const MixerPanel = (props: SettingsProps) => {
                 ) : (
                   <span className={styles['barSpan']}>drums / {project.drumKit}</span>
                 )}
-                <button
-                  type="button"
-                  className={styles['key']}
-                  aria-label={`Mute ${trackLabel(track)}`}
-                  aria-pressed={track.mixer.state === 'muted'}
-                  onClick={() => {
+                <ToggleButton
+                  label={`Mute ${trackLabel(track)}`}
+                  pressed={track.mixer.state === 'muted' ? 'pressed' : 'unpressed'}
+                  onPress={() => {
                     state(track, 'muted');
                   }}
                 >
                   M
-                </button>
-                <button
-                  type="button"
-                  className={styles['key']}
-                  aria-label={`Solo ${trackLabel(track)}`}
-                  aria-pressed={track.mixer.state === 'solo'}
-                  onClick={() => {
+                </ToggleButton>
+                <ToggleButton
+                  label={`Solo ${trackLabel(track)}`}
+                  pressed={track.mixer.state === 'solo' ? 'pressed' : 'unpressed'}
+                  onPress={() => {
                     state(track, 'solo');
                   }}
                 >
                   S
-                </button>
+                </ToggleButton>
               </div>
               <div className={styles['sliders']}>
                 {MIXER_SLIDERS.map((slider) => (
@@ -577,26 +551,16 @@ export const MixerPanel = (props: SettingsProps) => {
       </div>
       <h3 className={styles['subheading']}>Effects</h3>
       <div className={styles['row']}>
-        <label className={styles['field']}>
-          Delay time
-          <select
-            className={styles['select']}
-            data-field="delay-division"
+          <span className={styles['field']}>Delay time</span>
+          <SegmentedControl
+            label="Delay time"
+            field="delay-division"
             value={project.effects.delay.division}
-            onChange={(event) => {
-              const division = delayDivisionOf(event.currentTarget.value);
-              if (O.isSome(division)) {
-                props.onCommand(delayDivisionCommand(project, division.value));
-              }
+            options={DELAY_DIVISIONS.map((division) => ({ value: division, label: division }))}
+            onValue={(division) => {
+              props.onCommand(delayDivisionCommand(project, division));
             }}
-          >
-            {DELAY_DIVISIONS.map((division) => (
-              <option key={division} value={division}>
-                {division}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
         {EFFECT_SLIDERS.map((slider) => (
           <SliderField
             key={slider.field}

@@ -1,0 +1,55 @@
+/* The parts and one part open, in the panel's own dress: the window
+   is the surface, the list and the relative timeline scroll inside
+   their own frames, headers sticky past the bars. */
+
+.sections { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--ink); border: 1px solid var(--line); border-top: 0.3rem solid var(--red); }
+.bar { display: flex; align-items: center; gap: 0.5rem; flex: none; flex-wrap: wrap; padding: 0.35rem 0.9rem; border-bottom: 1px solid var(--line); background: var(--panel-raised); }
+.barEnd { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.heading { margin: 0; font-family: var(--font-mono); font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.count, .standing { font-family: var(--font-mono); font-size: 0.76rem; color: var(--cream-dim); }
+.standing { margin: 0; padding: 0.3rem 0.9rem; flex: none; border-bottom: 1px solid var(--grid-beat); }
+.scroll { overflow-y: auto; min-height: 0; padding: 0.4rem 0.9rem; }
+.list { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 0.8rem; min-height: 2.6rem; padding: 0.3rem; border-bottom: 1px solid var(--grid-beat); border-left: 0.3rem solid var(--red); }
+.name { flex: 0 1 16rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-family: var(--font-mono); font-size: 0.92rem; font-weight: 700; background: transparent; border: 0; color: var(--cream); cursor: pointer; padding: 0.3rem; }
+.name:hover { color: var(--red); }
+.meta { flex: none; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); }
+.where { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key, .primary { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.04em; padding: 0.35rem 0.65rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.primary { background: var(--red); border-color: var(--red); font-weight: 700; }
+.key[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+.field { display: flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream-dim); }
+.input, .select { font-family: var(--font-mono); font-size: 0.82rem; min-height: 2.1rem; background: var(--ink); color: var(--cream); border: 1px solid var(--line); padding: 0.3rem 0.5rem; }
+.timeline { flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; }
+.canvas { position: relative; }
+.lane, .trackRow { display: flex; border-bottom: 1px solid var(--line); }
+.laneLabel, .trackHeader { position: sticky; left: 0; width: 180px; flex: none; z-index: 5; background: var(--panel-raised); border-right: 1px solid var(--line); }
+.laneLabel { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); display: flex; align-items: center; padding: 0 0.7rem; }
+.laneArea { position: relative; flex: none; height: 26px; }
+.chord, .chordQuiet { position: absolute; top: 0; bottom: 0; font-family: var(--font-mono); font-size: 0.8rem; color: var(--cream); background: transparent; border: 0; padding: 0 0 0 0.3rem; white-space: nowrap; text-align: left; cursor: pointer; }
+.chord { border-left: 2px solid var(--red); z-index: 1; }
+.chord:hover, .chordQuiet:hover { background: rgb(211 58 44 / 35%); }
+.barNumber { position: absolute; top: 5px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); padding-left: 0.3rem; pointer-events: none; }
+.trackRow { height: 44px; }
+.trackRow[data-section-track="0"] { --track: #e69f00; }
+.trackRow[data-section-track="1"] { --track: #56b4e9; }
+.trackRow[data-section-track="2"] { --track: #1dbb8e; }
+.trackRow[data-section-track="3"] { --track: #f0e442; }
+.trackRow[data-section-track="4"] { --track: #4d9fd8; }
+.trackRow[data-section-track="5"] { --track: #e8762b; }
+.trackRow[data-section-track="6"] { --track: #cc79a7; }
+.trackRow[data-section-track="7"] { --track: #b9b0a0; }
+.trackHeader { display: grid; align-content: center; padding: 0.2rem 0.6rem; font-size: 0.85rem; font-weight: 700; border-left: 0.5rem solid var(--track); white-space: nowrap; overflow: hidden; }
+.trackDetail { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 400; color: var(--cream-dim); }
+.rowArea, .rowAreaPlacing { position: relative; flex: none; }
+.rowAreaPlacing { cursor: crosshair; }
+.placement, .placementSelected { position: absolute; top: 4px; height: 36px; z-index: 2; text-align: left; padding: 0.2rem 0.45rem; overflow: hidden; cursor: grab; touch-action: none; user-select: none; background: color-mix(in srgb, var(--track) 30%, var(--ink)); border: 1px solid var(--track); border-top: 0.3rem solid var(--track); color: var(--cream); font-family: var(--font-mono); font-size: 0.74rem; }
+.placementSelected { background: color-mix(in srgb, var(--track) 52%, var(--ink)); outline: 2px solid var(--cream); outline-offset: -2px; z-index: 3; }
+.placementLabel { white-space: nowrap; pointer-events: none; }
+.ghost { position: absolute; top: 4px; height: 36px; z-index: 3; border: 2px dashed var(--cream); background: color-mix(in srgb, var(--track) 22%, transparent); pointer-events: none; }
+.dock { flex: none; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.45rem 0.9rem; border-top: 1px solid var(--line); background: var(--panel); max-height: 34%; min-height: 0; }
+.clips { display: flex; flex-wrap: wrap; gap: 0.3rem; overflow-y: auto; min-height: 0; }
+.clip, .clipPicked { font-family: var(--font-mono); font-size: 0.74rem; padding: 0.28rem 0.55rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.clipPicked { background: var(--red); border-color: var(--red); }
+.inspector { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.sections button:focus-visible, .sections select:focus-visible, .sections input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }

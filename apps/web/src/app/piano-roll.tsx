@@ -1,10 +1,9 @@
 'use client';
 
-import type { LoopSetting } from '@kvadrat/audio-core/transport';
 import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
-import type { Identifier, Pitch, Tick, Velocity } from '@kvadrat/domain/primitives';
-import { isPresetSlot, isVelocity, parseBarCount } from '@kvadrat/domain/primitives';
+import type { Identifier, Pitch, PresetSlot, Tick, Velocity } from '@kvadrat/domain/primitives';
+import { isVelocity, parseBarCount } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
@@ -17,15 +16,10 @@ import { tickOfProven } from '../arrange/geometry';
 import type { Player } from '../audio/player';
 import type { ChipTrack } from '../piano-roll/clips';
 import {
-  chipTracks,
   clipLoopPlan,
   clipTickAtSongTick,
-  freePlacementFor,
   noteClips,
-  presetOptions,
-  setTrackPresetCommand,
   songTickAtClipTick,
-  trackPreset,
 } from '../piano-roll/clips';
 import type { NoteEdit } from '../piano-roll/editing';
 import {
@@ -89,7 +83,6 @@ import {
   stepInputRest,
 } from '../piano-roll/keyboard';
 import { centerPitchOf, clampedScrollPixels } from '../piano-roll/view';
-import { freshIdentifier } from '../state/editor-state';
 import {
   clipViewportPixels,
   drawPianoRoll,
@@ -103,6 +96,7 @@ import {
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
 
 /**
  * The piano roll screen: one note clip on Canvas, every gesture one
@@ -219,7 +213,7 @@ export type PianoRollProps = {
   readonly onSession: (session: PianoRollSession) => void;
   readonly onClose: () => void;
   readonly onNewClip: () => void;
-  readonly onLoop: (loop: LoopSetting) => void;
+  readonly auditionPreset: PresetSlot;
   readonly onTogglePlay: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
@@ -331,13 +325,15 @@ export const PianoRoll = (props: PianoRollProps) => {
             widthPixels: size.width,
             heightPixels: size.height,
             trackColor: TRACK_COLORS[track.index] ?? '#f0e6d2',
-            playheadTick: clipTickAtSongTick(plan, player.currentTick()),
+            playheadTick: O.isSome(player.clipAuditionTick())
+              ? player.clipAuditionTick()
+              : clipTickAtSongTick(plan, player.currentTick()),
             stepCursor: mode === 'step' ? O.some(step.cursorTick) : O.none,
             marquee:
               gesture.kind === 'marquee'
                 ? O.some({ anchor: gesture.anchor, current: gesture.current })
                 : O.none,
-            clipWindow: plan.kind === 'placed' ? O.some(plan.clipWindow) : O.none,
+            clipWindow: O.none,
           },
           ratio,
         );
@@ -369,13 +365,14 @@ export const PianoRoll = (props: PianoRollProps) => {
     };
   }, []);
 
-  /** Sounds one pitch through the track's preset, or says the slot is empty. */
+  /** Sounds one pitch through the temporary preset, or says the slot is empty. */
   const audition = (pitch: Pitch, velocity: Velocity): void => {
-    const preset = trackPreset(project, track.index);
+    const slot = project.presets[props.auditionPreset];
+    const preset = slot?.kind === 'occupied' ? O.some(slot.preset) : O.none;
     if (O.isNone(preset)) {
       props.onNotice({
         kind: 'error',
-        message: `Slot ${String(track.preset)} is empty, so track ${String(track.index + 1)} is silent. Choose a preset.`,
+        message: `Temporary slot ${String(props.auditionPreset)} is empty, so the clip is silent. Choose a preset.`,
       });
       return;
     }
@@ -645,35 +642,6 @@ export const PianoRoll = (props: PianoRollProps) => {
     );
   };
 
-  /** Places an unplaced clip in the first free bar-aligned gap, one command. */
-  const place = (): void => {
-    const found = freePlacementFor(project, clip, freshIdentifier(project, clip.id));
-    if (O.isNone(found)) {
-      props.onNotice({
-        kind: 'error',
-        message: 'No chip track holds this clip whole at a bar line. Place it in Arrange.',
-      });
-      return;
-    }
-    if (props.onCommand({ kind: 'place-clip', placement: found.value }) === 'accepted') {
-      props.onSession({
-        clip: clip.id,
-        track: found.value.track,
-        placement: O.some(found.value.id),
-      });
-    }
-  };
-
-  /** Loops the placement through the one transport and plays it. */
-  const loopClip = (): void => {
-    if (plan.kind !== 'placed') {
-      return;
-    }
-    props.onLoop(plan.loop);
-    player.seek(plan.cue);
-    void player.play();
-  };
-
   useEffect(() => {
     /**
      * The keyboard: two rows of notes by physical code, auditioning
@@ -730,8 +698,14 @@ export const PianoRoll = (props: PianoRollProps) => {
         event.preventDefault();
         duplicate();
       } else if (event.key === 'Escape') {
-        setGesture({ kind: 'none' });
-        setSelection(emptySelection());
+        // A gesture or selection standing is discarded first; an
+        // idle editor closes, as its frame promises.
+        if (gesture.kind === 'none' && held.indices.length === 0) {
+          props.onClose();
+        } else {
+          setGesture({ kind: 'none' });
+          setSelection(emptySelection());
+        }
       } else if (event.key === 'Delete') {
         event.preventDefault();
         applyEdit(deleteSelectedNotes(clip, held));
@@ -773,7 +747,6 @@ export const PianoRoll = (props: PianoRollProps) => {
     };
   });
 
-  const options = presetOptions(project, track.index);
   const bounds = selectedNotesBounds(clip, held);
 
   return (
@@ -787,9 +760,6 @@ export const PianoRoll = (props: PianoRollProps) => {
       data-step-cursor={step.cursorTick}
     >
       <div className={styles['bar']} role="toolbar" aria-label="Piano roll">
-        <button type="button" className={styles['key']} data-action="back" onClick={props.onClose}>
-          Arrange
-        </button>
         <label className={styles['field']}>
           Clip
           <select
@@ -819,126 +789,41 @@ export const PianoRoll = (props: PianoRollProps) => {
         <button type="button" className={styles['key']} data-action="new-clip" onClick={props.onNewClip}>
           New clip
         </button>
-        <label className={styles['field']}>
-          Track
-          <select
-            className={styles['select']}
-            data-field="track"
-            value={track.index}
-            onChange={(event) => {
-              const next = chipTracks(project).find(
-                (c) => c.index === Number(event.currentTarget.value),
-              );
-              if (next !== undefined) {
-                props.onSession({ ...props.session, track: next.index });
-              }
-            }}
-          >
-            {chipTracks(project).map((c) => (
-              <option key={c.id} value={c.index}>
-                {String(c.index + 1)} {O.isSome(c.name) ? c.name.value : c.id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles['field']}>
-          Preset
-          <select
-            className={styles['select']}
-            data-field="preset"
-            value={track.preset}
-            onChange={(event) => {
-              const slot = Number(event.currentTarget.value);
-              if (isPresetSlot(slot)) {
-                const command = setTrackPresetCommand(project, track.index, slot);
-                if (O.isSome(command)) {
-                  props.onCommand(command.value);
-                }
-              }
-            }}
-          >
-            {(O.isSome(options) ? options.value : []).map((option) => (
-              <option key={option.slot} value={option.slot}>
-                {String(option.slot)}{' '}
-                {option.state.kind === 'occupied' ? option.state.preset.name : '(empty)'}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles['field']}>
-          Bars
-          <select
-            className={styles['select']}
-            data-field="bars"
-            value={clip.bars}
-            onChange={(event) => {
-              const bars = parseBarCount(Number(event.currentTarget.value));
-              if (E.isRight(bars)) {
-                applyEdit(resizeNoteClipBars(signature, clip, held, bars.right));
-              }
-            }}
-          >
-            {[...new Set([1, 2, 4, 8, 16, 32, clip.bars])].toSorted((a, b) => a - b).map((bars) => (
-              <option key={bars} value={bars}>
-                {String(bars)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {plan.kind === 'placed' ? (
-          <button type="button" className={styles['key']} data-action="loop-clip" onClick={loopClip}>
-            Loop clip
-          </button>
-        ) : (
-          <button type="button" className={styles['keyWarn']} data-action="place-clip" onClick={place}>
-            Place clip
-          </button>
-        )}
+        <span className={styles['field']}>Bars</span>
+        <SegmentedControl
+          label="Bars"
+          field="bars"
+          value={String(clip.bars)}
+          options={[...new Set([1, 2, 4, 8, 16, 32, clip.bars])]
+            .toSorted((a, b) => a - b)
+            .map((bars) => ({ value: String(bars), label: String(bars) }))}
+          onValue={(value) => {
+            const bars = parseBarCount(Number(value));
+            if (E.isRight(bars)) {
+              applyEdit(resizeNoteClipBars(signature, clip, held, bars.right));
+            }
+          }}
+        />
       </div>
 
       <div className={styles['bar']} role="toolbar" aria-label="Notes">
-        <button
-          type="button"
-          className={styles['key']}
-          aria-pressed={tool === 'draw'}
-          data-action="tool-draw"
-          onClick={() => {
-            setTool('draw');
-          }}
-        >
-          Draw
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          aria-pressed={tool === 'select'}
-          data-action="tool-select"
-          onClick={() => {
-            setTool('select');
-          }}
-        >
-          Select
-        </button>
-        <label className={styles['field']}>
-          Snap
-          <select
-            className={styles['select']}
-            data-field="snap"
-            value={snap}
-            onChange={(event) => {
-              const next = NOTE_SNAPS.find((c) => c === event.currentTarget.value);
-              if (next !== undefined) {
-                setSnap(next);
-              }
-            }}
-          >
-            {NOTE_SNAPS.map((c) => (
-              <option key={c} value={c}>
-                {SNAP_LABELS[c]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SegmentedControl
+          label="Tool"
+          value={tool}
+          options={[
+            { value: 'draw', label: 'Draw', action: 'tool-draw' },
+            { value: 'select', label: 'Select', action: 'tool-select' },
+          ]}
+          onValue={setTool}
+        />
+        <span className={styles['field']}>Snap</span>
+        <SegmentedControl
+          label="Snap"
+          field="snap"
+          value={snap}
+          options={NOTE_SNAPS.map((entry) => ({ value: entry, label: SNAP_LABELS[entry] }))}
+          onValue={setSnap}
+        />
         <button
           type="button"
           className={styles['key']}
@@ -983,42 +868,30 @@ export const PianoRoll = (props: PianoRollProps) => {
           Delete
         </button>
         <span className={styles['divider']} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles['key']}
-          aria-pressed={mode === 'step'}
-          data-action="step-input"
-          onClick={() => {
+        <ToggleButton
+          action="step-input"
+          pressed={mode === 'step' ? 'pressed' : 'unpressed'}
+          onPress={() => {
             setMode(mode === 'step' ? 'play' : 'step');
             canvas.current?.focus();
           }}
         >
           Step input
-        </button>
-        <label className={styles['field']}>
-          Length
-          <select
-            className={styles['select']}
-            data-field="length"
-            value={duration}
-            onChange={(event) => {
-              const next = DURATIONS.find((c) => c === event.currentTarget.value);
-              if (next !== undefined) {
-                setDuration(next);
-                setStep((standing) => ({
-                  ...standing,
-                  duration: noteSnapStepTicks(next, signature),
-                }));
-              }
-            }}
-          >
-            {DURATIONS.map((c) => (
-              <option key={c} value={c}>
-                {SNAP_LABELS[c]}
-              </option>
-            ))}
-          </select>
-        </label>
+        </ToggleButton>
+        <span className={styles['field']}>Length</span>
+        <SegmentedControl
+          label="Length"
+          field="length"
+          value={duration}
+          options={DURATIONS.map((entry) => ({ value: entry, label: SNAP_LABELS[entry] }))}
+          onValue={(next) => {
+            setDuration(next);
+            setStep((standing) => ({
+              ...standing,
+              duration: noteSnapStepTicks(next, signature),
+            }));
+          }}
+        />
         <button
           type="button"
           className={styles['key']}
@@ -1073,11 +946,7 @@ export const PianoRoll = (props: PianoRollProps) => {
         {O.isSome(bounds)
           ? ` / ${pitchLabel(bounds.value.lowestPitch)}-${pitchLabel(bounds.value.highestPitch)}`
           : ''}
-        {plan.kind === 'unplaced'
-          ? ' / not placed: place it to hear it in the song'
-          : plan.coverage === 'placement-window'
-            ? ' / trimmed placement: the shaded part does not play'
-            : ''}
+        {plan.kind === 'unplaced' ? ' / not placed yet' : ''}
         {mode === 'step'
           ? ` / step cursor bar ${String(Math.floor(step.cursorTick / barTicks(signature)) + 1)}`
           : ''}

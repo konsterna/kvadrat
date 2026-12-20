@@ -158,6 +158,8 @@ export type Command =
       readonly track: TrackIndex;
       readonly state: 'silenced' | 'sounding';
     }
+  | { readonly kind: 'set-instance-label'; readonly instance: Identifier; readonly name: Option<string> }
+  | { readonly kind: 'clear-instance-exceptions'; readonly instance: Identifier }
   | { readonly kind: 'add-scene'; readonly scene: Scene }
   | { readonly kind: 'update-scene'; readonly sceneIndex: number; readonly scene: Scene }
   | { readonly kind: 'remove-scene'; readonly sceneIndex: number }
@@ -709,6 +711,20 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
               ? instance.silencedTracks
               : [...instance.silencedTracks, command.track]
             : instance.silencedTracks.filter((track) => track !== command.track),
+      }));
+    case 'set-instance-label':
+      // A label names one appearance only; the definition keeps its name.
+      return withInstance(project, command.instance, (instance) => ({
+        ...instance,
+        name: command.name,
+      }));
+    case 'clear-instance-exceptions':
+      // Back to the part whole in one gesture: overrides and silences go,
+      // the label stands, because a label is a name, not an exception.
+      return withInstance(project, command.instance, (instance) => ({
+        ...instance,
+        overrides: [],
+        silencedTracks: [],
       }));
     case 'add-scene':
       return E.right({ ...project, scenes: [...project.scenes, command.scene] });

@@ -64,7 +64,7 @@ default. Unknown fields are errors everywhere.
 | `presets` | custom presets by name | absent |
 | `clips` | 1-256 clips by name | required |
 | `sections` | 1-64 sections, at most 512 bars total | required |
-| `scenes` | up to 32 Loop mode scenes | absent |
+| `scenes` | up to 32 scenes, reserved in v1 (kept and round-tripped, no v1 interface; ADR 0030) | absent |
 | `effects` | send delay and reverb settings | section 7 |
 
 An optional `$schema` string, at most 512 characters, may point an

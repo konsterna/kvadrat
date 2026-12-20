@@ -22,7 +22,6 @@ import {
   clearPresetCommand,
   defaultEnvelope,
   deleteFrame,
-  duplicatePreset,
   envelopeKindsFor,
   envelopeOf,
   envelopeRange,
@@ -45,11 +44,13 @@ import {
   withVibrato,
   withVoiceKind,
 } from '../presets/presets';
+import { savePresetAs, trackSoundRows } from '../presets/sounds';
 import { renderDomainError } from '../state/editor-state';
 import type { EditorNotice } from './piano-roll';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './preset-editor.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
 
 /**
  * The preset browser and editor: all 256 slots as real buttons, one
@@ -113,8 +114,6 @@ export type PresetEditorProps = {
   readonly player: Player;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: EditorNotice) => void;
-  readonly onClose: () => void;
-  readonly onTogglePlay: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
 };
@@ -288,26 +287,24 @@ const EnvelopeSection = (props: SectionProps & { readonly kind: EnvelopeKind }) 
           />
         </label>
         {kind === 'duty' ? (
-          <label className={styles['field']}>
-            Duty
-            <select
-              className={styles['select']}
+          <>
+            <span className={styles['field']}>Duty</span>
+            <SegmentedControl
+              label="Duty"
+              field="frame-duty"
               value={String(values[held] ?? 50)}
-              data-field="frame-duty"
-              onChange={(event) => {
-                const duty = Number(event.currentTarget.value);
+              options={DUTY_CYCLES.map((duty) => ({
+                value: String(duty),
+                label: `${String(duty)}%`,
+              }))}
+              onValue={(value) => {
+                const duty = Number(value);
                 if (isDutyCycle(duty)) {
                   state({ ...envelope, values: paintFrames(envelope.values, [{ frame: held, value: duty }]) });
                 }
               }}
-            >
-              {DUTY_CYCLES.map((duty) => (
-                <option key={duty} value={duty}>
-                  {String(duty)}%
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </>
         ) : (
           <>
             <label className={styles['field']}>
@@ -613,7 +610,9 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const [pitch, setPitch] = useState(60);
   const [trackIndex, setTrackIndex] = useState<number | undefined>(undefined);
   const [clearAsked, setClearAsked] = useState<'none' | 'asked'>('none');
+  const [saveAs, setSaveAs] = useState<'none' | 'asked'>('none');
   const nameField = useRef<HTMLInputElement>(null);
+  const saveAsField = useRef<HTMLInputElement>(null);
 
   const views = presetSlotViews(project, FACTORY_PRESET_ENTRIES);
   const shown = filterPresetSlots(views, query, filter);
@@ -621,12 +620,29 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const tracks = chipTracks(project);
   const target = tracks.find((track) => track.index === trackIndex) ?? tracks[0];
 
+  /** The standing preset sounded alone, a refusal stated. */
+  const audition = (): void => {
+    const standing = view?.state.kind === 'occupied' ? view.state.preset : undefined;
+    const parsed = parsePitch(pitch);
+    if (standing === undefined || E.isLeft(parsed)) {
+      return;
+    }
+    void player.audition(standing, parsed.right, AUDITION_VELOCITY).then((done) => {
+      props.onNotice(
+        E.isLeft(done)
+          ? { kind: 'error', message: done.left }
+          : { kind: 'info', message: `Auditioning ${standing.name}: preset alone, no mixer or effects.` },
+      );
+    });
+  };
+
   useEffect(() => {
     /**
-     * The keyboard: space plays, undo and redo pass through. Fields
-     * are never intercepted, and every control is a real element, so
-     * tab reaches the whole screen; Escape during an envelope drag is
-     * the envelope's own.
+     * The keyboard: Space sounds the standing preset alone - never
+     * the song, whose transport stands in Song - and undo and redo
+     * pass through. Fields are never intercepted, and every control
+     * is a real element, so tab reaches the whole screen; Escape
+     * during an envelope drag is the envelope's own.
      */
     const onKey = (event: KeyboardEvent): void => {
       const focus = focusStandingOf(event.target);
@@ -637,7 +653,7 @@ export const PresetEditor = (props: PresetEditorProps) => {
       const command = event.metaKey || event.ctrlKey;
       if (event.key === ' ' && !command && spaceTogglesTransport(focus, overlay)) {
         event.preventDefault();
-        props.onTogglePlay();
+        audition();
       } else if (command && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) {
@@ -668,6 +684,7 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const show = (next: number): void => {
     setSlotNumber(next);
     setClearAsked('none');
+    setSaveAs('none');
   };
 
   /** One pure edit landed: a domain refusal in its words, or one command. */
@@ -679,37 +696,31 @@ export const PresetEditor = (props: PresetEditorProps) => {
     props.onCommand(presetCommand(slot, result.right));
   };
 
-  /** The standing preset sounded alone, a refusal stated. */
-  const audition = (): void => {
-    const parsed = parsePitch(pitch);
-    if (preset === undefined || E.isLeft(parsed)) {
-      return;
-    }
-    void player.audition(preset, parsed.right, AUDITION_VELOCITY).then((done) => {
-      props.onNotice(
-        E.isLeft(done)
-          ? { kind: 'error', message: done.left }
-          : { kind: 'info', message: `Auditioning ${preset.name}: preset alone, no mixer or effects.` },
-      );
-    });
-  };
-
-  /** The standing preset copied into the first empty slot, and shown. */
-  const duplicate = (): void => {
-    const done = duplicatePreset(project, slot);
+  /**
+   * The standing preset saved under the stated name, and shown where
+   * it landed. Edits to a slot save the moment they are made, as
+   * every command does; this is the explicit copy that leaves the
+   * source - and every track naming it - exactly as it stood.
+   */
+  const saveCopy = (): void => {
+    const done = savePresetAs(project, slot, saveAsField.current?.value.trim() ?? '');
     if (E.isLeft(done)) {
       props.onNotice({
         kind: 'error',
         message:
           done.left.kind === 'no-empty-slot'
-            ? 'No empty slot stands to copy into.'
-            : `Slot ${slotText(done.left.slot)} is empty.`,
+            ? 'No empty slot stands to save into.'
+            : done.left.kind === 'empty-slot'
+              ? `Slot ${slotText(done.left.slot)} is empty.`
+              : done.left.kind === 'name-taken'
+                ? `Another slot already holds ${done.left.name}.`
+                : renderDomainError(done.left.error),
       });
       return;
     }
     if (props.onCommand(done.right.command) === 'accepted') {
       show(done.right.slot);
-      props.onNotice({ kind: 'info', message: `Copied to slot ${slotText(done.right.slot)}.` });
+      props.onNotice({ kind: 'info', message: `Saved as slot ${slotText(done.right.slot)}.` });
     }
   };
 
@@ -730,17 +741,55 @@ export const PresetEditor = (props: PresetEditorProps) => {
   return (
     <div className={styles['editor']} data-preset-editor="true">
       <div className={styles['bar']}>
-        <button type="button" className={styles['key']} data-action="back" onClick={props.onClose}>
-          Arrange
-        </button>
+        <h2 className={styles['title']}>Sounds</h2>
         <span className={styles['readout']}>
-          Presets / {String(views.filter((entry) => entry.state.kind === 'occupied').length)} of 256
-          slots held
+          {String(views.filter((entry) => entry.state.kind === 'occupied').length)} of 256 slots
+        </span>
+        <span className={styles['saved']} data-saved="immediate">
+          Edits save immediately
         </span>
         <span className={styles['help']}>
-          Slots are editable, factory slots included. Preview: preset alone,{' '}
-          {String(AUDITION_SECONDS)} s, no mixer, sends, or limiter.
+          Preview: preset alone, {String(AUDITION_SECONDS)} s
         </span>
+      </div>
+      <div className={styles['tracks']} role="group" aria-label="Track sounds">
+        {trackSoundRows(project).map((row) =>
+          row.kind === 'drums' ? (
+            <div
+              key={row.track.index}
+              className={styles['trackDrums']}
+              data-track-sound={row.track.index}
+            >
+              <span className={styles['trackNumber']}>{String(row.track.index + 1)}</span>
+              <span className={styles['trackName']}>
+                {O.isSome(row.track.name) ? row.track.name.value : row.track.id}
+              </span>
+              <span className={styles['trackPreset']}>{row.kit} kit</span>
+            </div>
+          ) : (
+            <button
+              key={row.track.index}
+              type="button"
+              className={styles['track']}
+              data-track-sound={row.track.index}
+              aria-pressed={target?.index === row.track.index}
+              aria-label={`Track ${String(row.track.index + 1)} ${O.isSome(row.track.name) ? row.track.name.value : row.track.id}, slot ${slotText(row.preset)} ${O.isSome(row.presetName) ? row.presetName.value : 'empty'}`}
+              onClick={() => {
+                setTrackIndex(row.track.index);
+                show(row.preset);
+              }}
+            >
+              <span className={styles['trackNumber']}>{String(row.track.index + 1)}</span>
+              <span className={styles['trackName']}>
+                {O.isSome(row.track.name) ? row.track.name.value : row.track.id}
+              </span>
+              <span className={styles['trackPreset']}>
+                {slotText(row.preset)}{' '}
+                {O.isSome(row.presetName) ? row.presetName.value : 'empty'}
+              </span>
+            </button>
+          ),
+        )}
       </div>
       <div className={styles['work']}>
         <section className={styles['browser']} aria-label="Preset slots">
@@ -862,7 +911,7 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 }
               }}
             >
-              Assign to track
+              {`Assign slot ${slotText(slot)} to track`}
             </button>
           </div>
           {preset === undefined ? (
@@ -903,53 +952,48 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 >
                   Rename
                 </button>
-                <label className={styles['field']}>
-                  Waveform
-                  <select
-                    className={styles['select']}
-                    value={preset.voice.kind}
-                    data-field="waveform"
-                    onChange={(event) => {
-                      const value = event.currentTarget.value;
-                      const next = value === 'triangle' || value === 'noise' ? value : 'pulse';
-                      const dropsDuty =
-                        preset.voice.kind === 'pulse' &&
-                        next !== 'pulse' &&
-                        O.isSome(preset.voice.dutyEnvelope);
-                      if (props.onCommand(presetCommand(slot, withVoiceKind(preset, next))) === 'accepted' && dropsDuty) {
-                        props.onNotice({
-                          kind: 'info',
-                          message: 'Duty and its envelope dropped: duty belongs to a pulse. Undo holds them.',
-                        });
-                      }
-                    }}
-                  >
-                    <option value="pulse">Pulse</option>
-                    <option value="triangle">Triangle</option>
-                    <option value="noise">Noise</option>
-                  </select>
-                </label>
+                <span className={styles['field']}>Waveform</span>
+                <SegmentedControl
+                  label="Waveform"
+                  field="waveform"
+                  value={preset.voice.kind}
+                  options={[
+                    { value: 'pulse', label: 'Pulse' },
+                    { value: 'triangle', label: 'Triangle' },
+                    { value: 'noise', label: 'Noise' },
+                  ]}
+                  onValue={(next) => {
+                    const dropsDuty =
+                      preset.voice.kind === 'pulse' &&
+                      next !== 'pulse' &&
+                      O.isSome(preset.voice.dutyEnvelope);
+                    if (props.onCommand(presetCommand(slot, withVoiceKind(preset, next))) === 'accepted' && dropsDuty) {
+                      props.onNotice({
+                        kind: 'info',
+                        message: 'Duty and its envelope dropped: duty belongs to a pulse. Undo holds them.',
+                      });
+                    }
+                  }}
+                />
                 {preset.voice.kind === 'pulse' ? (
-                  <label className={styles['field']}>
-                    Base duty
-                    <select
-                      className={styles['select']}
+                  <>
+                    <span className={styles['field']}>Base duty</span>
+                    <SegmentedControl
+                      label="Base duty"
+                      field="base-duty"
                       value={String(preset.voice.duty)}
-                      data-field="base-duty"
-                      onChange={(event) => {
-                        const duty = Number(event.currentTarget.value);
+                      options={DUTY_CYCLES.map((duty) => ({
+                        value: String(duty),
+                        label: `${String(duty)}%`,
+                      }))}
+                      onValue={(value) => {
+                        const duty = Number(value);
                         if (isDutyCycle(duty)) {
                           props.onCommand(presetCommand(slot, withBaseDuty(preset, duty)));
                         }
                       }}
-                    >
-                      {DUTY_CYCLES.map((duty) => (
-                        <option key={duty} value={duty}>
-                          {String(duty)}%
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    />
+                  </>
                 ) : null}
                 <label className={styles['field']}>
                   Pitch
@@ -971,9 +1015,15 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 <button type="button" className={styles['play']} data-action="audition-preset" onClick={audition}>
                   Audition
                 </button>
-                <button type="button" className={styles['key']} data-action="duplicate-preset" onClick={duplicate}>
-                  Duplicate
-                </button>
+                <ToggleButton
+                  action="save-preset-as"
+                  pressed={saveAs === 'asked' ? 'pressed' : 'unpressed'}
+                  onPress={() => {
+                    setSaveAs(saveAs === 'asked' ? 'none' : 'asked');
+                  }}
+                >
+                  Save as...
+                </ToggleButton>
                 <button
                   type="button"
                   className={clearAsked === 'asked' ? styles['keyWarn'] : styles['key']}
@@ -983,21 +1033,49 @@ export const PresetEditor = (props: PresetEditorProps) => {
                   {clearAsked === 'asked' ? 'Clear anyway' : 'Clear slot'}
                 </button>
               </div>
-              <div className={styles['row']} role="group" aria-label="Envelope">
-                {kinds.map((entry) => (
+              {saveAs === 'asked' ? (
+                <div className={styles['row']} role="group" aria-label="Save preset as">
+                  <label className={styles['field']}>
+                    New name
+                    <input
+                      key={`${String(slot)}-${preset.name}-copy`}
+                      ref={saveAsField}
+                      className={styles['name']}
+                      type="text"
+                      defaultValue={freshPresetName(project, `${preset.name}-copy`)}
+                      data-field="save-as-name"
+                    />
+                  </label>
                   <button
-                    key={entry}
+                    type="button"
+                    className={styles['play']}
+                    data-action="save-preset-copy"
+                    onClick={saveCopy}
+                  >
+                    Save copy
+                  </button>
+                  <button
                     type="button"
                     className={styles['key']}
-                    aria-pressed={entry === heldKind}
-                    data-envelope-kind={entry}
                     onClick={() => {
-                      setKind(entry);
+                      setSaveAs('none');
                     }}
                   >
-                    {KIND_LABELS[entry]}
+                    Cancel
                   </button>
-                ))}
+                </div>
+              ) : null}
+              <div className={styles['row']} role="group" aria-label="Envelope">
+                <SegmentedControl
+                  label="Envelope"
+                  value={heldKind}
+                  options={kinds.map((entry) => ({
+                    value: entry,
+                    label: KIND_LABELS[entry],
+                    mark: ['data-envelope-kind', entry] as const,
+                  }))}
+                  onValue={setKind}
+                />
               </div>
               <EnvelopeSection
                 key={`${String(slot)}-${heldKind}`}

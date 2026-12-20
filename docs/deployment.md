@@ -233,11 +233,12 @@ browser, on the real URL:
 5. Edit a clip, reload, and find the edit - autosave on that origin.
 6. **Save .kvadrat**, **Open** it again, **Export WAV**, and open an
    AI-written JSON song.
-7. **Loop machine**: launch scenes while playing and listen to the
-   switches.
+7. The four modes: audition a preset, a clip, and a part alone, and
+   confirm leaving **Song** stops song playback (ADR 0030).
 8. Repeat in Safari and in a second Chromium-family browser, and on
    real hardware rather than a headless one.
 
-Items 2, 7, and 8 are the M2, M4, and M5 acceptance that is still owed
+Items 2 and 8 are the M2 and M5 acceptance that is still owed (M4,
+the loop machine, is deferred to v2, ADR 0030)
 ([MILESTONES.md](MILESTONES.md)). Until they are done, a deployed page
 is a pre-release page, and it should be described as one.

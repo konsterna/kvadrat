@@ -35,7 +35,8 @@ Plan before you write notes. The reliable order is:
 2. The chord lane for every section, one string per bar.
 3. Tracks and presets, with mixer levels.
 4. Clips, section by section, counting every bar as you write it.
-5. Overrides for fills and drops, then scenes.
+5. Overrides for fills and drops. Scenes only if meant to be carried
+   as reserved data (below); v1 neither shows nor plays them.
 6. Validate, fix every reported error, repeat. Then render.
 
 Most first-pass failures are arithmetic, not music: a bar an eighth
@@ -112,7 +113,7 @@ schema; the parser judges its type and length, then ignores it.
 | `clips` | 1-256 clips by name | required |
 | `sections` | 1-64 parts, names unique | required |
 | `sequence` | 1-512 instances, at most 512 bars total | parts once each |
-| `scenes` | up to 32 | absent |
+| `scenes` | up to 32, reserved in v1 | absent |
 | `effects` | delay and reverb, below | stated defaults |
 
 Identifiers - track ids, clip names, preset names - match
@@ -520,22 +521,22 @@ because no event starts on an odd sixteenth.
 
 ## Scenes
 
-Scenes are the loop machine's grid: a name and at most one clip per
-track, over the same clips. They never affect the arrangement or the
-WAV export. Write them anyway - a song with scenes is playable, and
-they cost a few lines reusing clips you already have. One scene per
-section that matters, plus a stripped one (bass and a fill) for
-performance. Clips loop at their own whole-bar length, so a scene
-mixing a 1-bar pattern, a 4-bar bass, and an 8-bar lead works as
-written; a scene whose clips imply different chord cycles will drift
-against itself, so keep a scene's clips from one section. A clip in
-no scene is not launchable, and digits launch only the first nine
-scenes, so order them as a person would perform them.
+Scenes are reserved data in v1: a name and at most one clip per
+track, over the same clips, kept in the model and both formats for a
+performance view deferred to v2 (ADR 0030). The v1 page has no
+Loop mode and neither shows, edits, nor plays them; they never affect
+the arrangement or the WAV export, and they round-trip unchanged.
+Stating them is optional and buys nothing in v1 - and one cost is
+real: a clip a scene uses cannot be deleted in the page, which has no
+scene editor to clear the use. Leave scenes out unless the song is
+meant to carry them for later. The demo songs keep the five each they
+were written with, as data.
 
 ## A fuller song, validated and rendered
 
 Five tracks, verse and chorus, a custom lead, per-beat chords in the
-chorus, fill overrides, effects, swing, and two scenes. Read the
+chorus, fill overrides, effects, swing, and two scenes (reserved
+in v1, above; they show the shape, not a v1 feature). Read the
 chorus against its chord lane: `"G . . Em"` is why the pad is a dotted
 half and a quarter and the bass turns to E on the last beat, and
 `"C . F G"` is why the bass ends `C2 8n C2 C2 C2 F1 F1 G1 G1`. This
@@ -775,7 +776,7 @@ presets only. Both validate through the shipped catalog.
 14. A valid file that is not a song: every track in every section, a
     4-bar melody repeated under an 8-bar progression it does not fit,
     an arpeggio preset of the wrong quality, a pad louder than the
-    lead, a solo left on, no scenes, no chord lane.
+    lead, a solo left on, no chord lane.
 15. Claiming more than you checked. Validated is not listened to,
     rendered is not heard, and a headless check is not a browser.
 
@@ -785,8 +786,9 @@ presets only. Both validate through the shipped catalog.
   result rather than asserting validity.
 - `pnpm kvadrat render` writes a WAV, or you state why it could not
   (missing acoustic samples is exit 2 and not the song's fault).
-- Title, tempo, meter, key, kit, bar count, sections, and scenes are
-  stated, with the length they imply.
+- Title, tempo, meter, key, kit, bar count, and sections are
+  stated, with the length they imply; scenes, if any, are named as
+  reserved data.
 - The chord lane and the parts agree, per-beat chords included.
 - No solo left on, no silent track you meant to use, no clip you meant
   to place left unplaced.

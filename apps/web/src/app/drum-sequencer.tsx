@@ -1,6 +1,5 @@
 'use client';
 
-import type { LoopSetting } from '@kvadrat/audio-core/transport';
 import type { Command } from '@kvadrat/domain/commands';
 import type { DrumKit, DrumSound } from '@kvadrat/domain/music';
 import { DRUM_SOUNDS } from '@kvadrat/domain/music';
@@ -16,8 +15,6 @@ import type { Player } from '../audio/player';
 import { loadAcousticKit } from '../audio/player';
 import {
   drumClips,
-  drumTrack,
-  freeDrumPlacementFor,
   renderDrumBarsError,
   resizeDrumClipBars,
 } from '../drums/clips';
@@ -28,7 +25,6 @@ import type {
   HitLevel,
   StepBrush,
   StepCell,
-  StepPosition,
   StepResolution,
 } from '../drums/steps';
 import {
@@ -46,10 +42,10 @@ import {
   toggleStep,
 } from '../drums/steps';
 import { clipLoopPlan, clipTickAtSongTick } from '../piano-roll/clips';
-import { freshIdentifier } from '../state/editor-state';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './drum-sequencer.module.css';
+import { SegmentedControl } from './shell';
 import type { EditorNotice } from './piano-roll';
 
 /**
@@ -124,7 +120,6 @@ export type DrumSequencerProps = {
   readonly onSession: (session: DrumSession) => void;
   readonly onClose: () => void;
   readonly onNewClip: () => void;
-  readonly onLoop: (loop: LoopSetting) => void;
   readonly onTogglePlay: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
@@ -190,7 +185,8 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
       if (stopped.signal.aborted) {
         return;
       }
-      const tick = clipTickAtSongTick(plan, player.currentTick());
+      const preview = player.clipAuditionTick();
+      const tick = O.isSome(preview) ? preview : clipTickAtSongTick(plan, player.currentTick());
       const step = O.isSome(tick)
         ? stepAtClipTick(signature, clip, resolution, tick.value)
         : O.none;
@@ -318,7 +314,12 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
         return;
       }
       if (event.key === 'Escape') {
-        setGesture({ kind: 'none' });
+        // A drag standing is discarded first; an idle editor closes.
+        if (gesture.kind === 'none') {
+          props.onClose();
+        } else {
+          setGesture({ kind: 'none' });
+        }
         return;
       }
       if (!onCell || command || event.altKey) {
@@ -383,43 +384,6 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
     }
   };
 
-  /** Places an unplaced pattern in the first free gap, one command. */
-  const place = (): void => {
-    if (O.isNone(drumTrack(project))) {
-      props.onNotice({
-        kind: 'error',
-        message: 'This song holds no drum track, so the pattern has nowhere to stand.',
-      });
-      return;
-    }
-    const found = freeDrumPlacementFor(project, clip, freshIdentifier(project, clip.id));
-    if (O.isNone(found)) {
-      props.onNotice({
-        kind: 'error',
-        message: 'The drum track holds this pattern whole at no bar line. Place it in Arrange.',
-      });
-      return;
-    }
-    if (props.onCommand({ kind: 'place-clip', placement: found.value }) === 'accepted') {
-      props.onSession({ clip: clip.id, placement: O.some(found.value.id) });
-    }
-  };
-
-  /** Loops the placement through the one transport and plays it. */
-  const loopClip = (): void => {
-    if (plan.kind !== 'placed') {
-      return;
-    }
-    props.onLoop(plan.loop);
-    player.seek(plan.cue);
-    void player.play();
-  };
-
-  /** Whether a step stands outside the placed window, dimmed not hidden. */
-  const outsideWindow = (position: StepPosition): boolean =>
-    plan.kind === 'placed' &&
-    (position.tick < plan.clipWindow.start || position.tick >= plan.clipWindow.end);
-
   const kitText =
     samples.kind === 'loading'
       ? 'samples loading'
@@ -441,9 +405,6 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
       data-page={heldPage}
     >
       <div className={styles['bar']} role="toolbar" aria-label="Drum pattern">
-        <button type="button" className={styles['key']} data-action="back" onClick={props.onClose}>
-          Arrange
-        </button>
         <label className={styles['field']}>
           Pattern
           <select
@@ -472,107 +433,65 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
         <button type="button" className={styles['key']} data-action="new-clip" onClick={props.onNewClip}>
           New pattern
         </button>
-        <label className={styles['field']}>
-          Bars
-          <select
-            className={styles['select']}
-            data-field="bars"
-            value={clip.bars}
-            onChange={(event) => {
-              const bars = parseBarCount(Number(event.currentTarget.value));
-              if (E.isRight(bars)) {
-                const edit = resizeDrumClipBars(signature, clip, bars.right);
-                if (E.isLeft(edit)) {
-                  props.onNotice({ kind: 'error', message: renderDrumBarsError(edit.left) });
-                } else {
-                  props.onCommand(edit.right.command);
-                }
+        <span className={styles['field']}>Bars</span>
+        <SegmentedControl
+          label="Bars"
+          field="bars"
+          value={String(clip.bars)}
+          options={[...new Set([1, 2, 4, 8, 16, 32, clip.bars])]
+            .toSorted((a, b) => a - b)
+            .map((bars) => ({ value: String(bars), label: String(bars) }))}
+          onValue={(value) => {
+            const bars = parseBarCount(Number(value));
+            if (E.isRight(bars)) {
+              const edit = resizeDrumClipBars(signature, clip, bars.right);
+              if (E.isLeft(edit)) {
+                props.onNotice({ kind: 'error', message: renderDrumBarsError(edit.left) });
+              } else {
+                props.onCommand(edit.right.command);
               }
-            }}
-          >
-            {[...new Set([1, 2, 4, 8, 16, 32, clip.bars])].toSorted((a, b) => a - b).map((bars) => (
-              <option key={bars} value={bars}>
-                {String(bars)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {plan.kind === 'placed' ? (
-          <button type="button" className={styles['key']} data-action="loop-clip" onClick={loopClip}>
-            Loop pattern
-          </button>
-        ) : (
-          <button type="button" className={styles['keyWarn']} data-action="place-clip" onClick={place}>
-            Place pattern
-          </button>
-        )}
+            }
+          }}
+        />
         <span className={styles['divider']} aria-hidden="true" />
         <span className={styles['field']}>Kit</span>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="kit-acoustic"
-          aria-pressed={project.drumKit === 'acoustic'}
-          onClick={() => {
-            setKit('acoustic');
-          }}
-        >
-          Acoustic
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="kit-electronic"
-          aria-pressed={project.drumKit === 'electronic'}
-          onClick={() => {
-            setKit('electronic');
-          }}
-        >
-          Electronic
-        </button>
+        <SegmentedControl
+          label="Kit"
+          value={project.drumKit}
+          options={[
+            { value: 'acoustic', label: 'Acoustic', action: 'kit-acoustic' },
+            { value: 'electronic', label: 'Electronic', action: 'kit-electronic' },
+          ]}
+          onValue={setKit}
+        />
         <span className={styles['readout']} data-kit-status={samples.kind}>
           {kitText}
         </span>
       </div>
 
       <div className={styles['bar']} role="toolbar" aria-label="Steps">
-        {BRUSHES.map((entry) => (
-          <button
-            key={entry.brush}
-            type="button"
-            className={styles['key']}
-            data-brush={entry.brush}
-            aria-pressed={brush === entry.brush}
-            onClick={() => {
-              setBrush(entry.brush);
-            }}
-          >
-            {entry.label}
-          </button>
-        ))}
+        <SegmentedControl
+          label="Brush"
+          value={brush}
+          options={BRUSHES.map((entry) => ({
+            value: entry.brush,
+            label: entry.label,
+            mark: ['data-brush', entry.brush] as const,
+          }))}
+          onValue={setBrush}
+        />
         <span className={styles['divider']} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="steps-16"
-          aria-pressed={resolution === 'sixteenth'}
-          onClick={() => {
-            showPage(heldPage, 'sixteenth');
+        <SegmentedControl
+          label="Grid"
+          value={resolution}
+          options={[
+            { value: 'sixteenth', label: '1/16', action: 'steps-16' },
+            { value: 'thirty-second', label: '1/32', action: 'steps-32' },
+          ]}
+          onValue={(next) => {
+            showPage(heldPage, next);
           }}
-        >
-          1/16
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="steps-32"
-          aria-pressed={resolution === 'thirty-second'}
-          onClick={() => {
-            showPage(heldPage, 'thirty-second');
-          }}
-        >
-          1/32
-        </button>
+        />
         <span className={styles['divider']} aria-hidden="true" />
         <button
           type="button"
@@ -633,12 +552,8 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
           Acoustic kit refused, nothing substituted: {samples.message}
         </p>
       ) : null}
-      {plan.kind === 'placed' && plan.coverage === 'placement-window' ? (
-        <p className={styles['status']}>
-          Placed window only: dimmed steps do not sound in this placement.
-        </p>
-      ) : plan.kind === 'unplaced' ? (
-        <p className={styles['status']}>Unplaced: steps audition, the song does not play them yet.</p>
+      {plan.kind === 'unplaced' ? (
+        <p className={styles['status']}>Not placed yet.</p>
       ) : null}
 
       <div
@@ -689,7 +604,6 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
                   className={[
                     styles['step'],
                     styles[`emphasis-${position.emphasis}`],
-                    outsideWindow(position) ? styles['outside'] : '',
                   ].join(' ')}
                   data-cell={`${sound}:${String(position.step)}`}
                   data-sound={sound}
