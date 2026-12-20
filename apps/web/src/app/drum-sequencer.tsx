@@ -62,10 +62,14 @@ import type { EditorNotice } from './piano-roll';
  * the stated resolution are marked in the step they fall in and
  * listed under the grid, kept through every gesture and deletable one
  * at a time, and a custom velocity or a stack states itself on its
- * cell. Kit and swing are project commands like any edit - the kit
- * never changes the pattern, the sampled kit is fetched and judged by
- * the core's contract and refused by name, and swing is the song's,
- * delaying odd sixteenths on every track, labeled so. Looping a
+ * cell. The kit here is the clip frame's temporary sound, not the
+ * project's (ADR 0031): switching it tries the other kit for hit
+ * audition and clip-only playback alone - no command, no undo step,
+ * no autosave - and the project's kit changes only on the drum
+ * track, in Song. The sampled kit is fetched and judged by the
+ * core's contract and refused by name whichever kit the project
+ * holds, and swing stays the song's, a project command delaying odd
+ * sixteenths on every track, labeled so. Looping a
  * pattern loops a placement of it through the one transport; an
  * unplaced pattern is offered a placement, never a shadow project.
  */
@@ -115,6 +119,8 @@ export type DrumSequencerProps = {
   readonly clip: DrumClip;
   readonly session: DrumSession;
   readonly player: Player;
+  readonly temporaryKit: DrumKit;
+  readonly onTemporaryKit: (kit: DrumKit) => void;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: EditorNotice) => void;
   readonly onSession: (session: DrumSession) => void;
@@ -159,20 +165,28 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
   const swing = swingPreview ?? project.swing;
 
   useEffect(() => {
-    // The sampled kit judged where the project states it: fetched
-    // once, kept by the player module, refused by name. The project
-    // data is the user's either way; playback is what refuses.
-    if (project.drumKit === 'electronic') {
+    // The sampled kit judged where the temporary sound states it,
+    // whichever kit the project holds: fetched once, kept by the
+    // player module, refused by name. Nothing here is project data;
+    // audition and clip playback are what refuse. A kit switched
+    // away from while the samples travel states nothing late.
+    if (props.temporaryKit === 'electronic') {
       setSamples({ kind: 'synth' });
-      return;
+      return undefined;
     }
+    const stopped = new AbortController();
     setSamples({ kind: 'loading' });
     void loadAcousticKit().then((kit) => {
-      setSamples(
-        E.isLeft(kit) ? { kind: 'refused', message: kit.left } : { kind: 'ready' },
-      );
+      if (!stopped.signal.aborted) {
+        setSamples(
+          E.isLeft(kit) ? { kind: 'refused', message: kit.left } : { kind: 'ready' },
+        );
+      }
     });
-  }, [project.drumKit]);
+    return () => {
+      stopped.abort();
+    };
+  }, [props.temporaryKit]);
 
   useEffect(() => {
     const stopped = new AbortController();
@@ -236,9 +250,9 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
     };
   });
 
-  /** Sounds one drum through the project kit, a refusal stated. */
+  /** Sounds one drum through the temporary kit, a refusal stated. */
   const audition = (sound: DrumSound, level: HitLevel): void => {
-    void player.auditionDrum(sound, levelVelocity(level)).then((done) => {
+    void player.auditionDrum(props.temporaryKit, sound, levelVelocity(level)).then((done) => {
       if (E.isLeft(done)) {
         props.onNotice({ kind: 'error', message: done.left });
       }
@@ -365,10 +379,14 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
     };
   });
 
-  /** The kit restated as project data, one undoable command. */
+  /**
+   * The temporary kit restated, screen state only: hit audition and
+   * the frame's clip playback follow it, and no command is stated,
+   * so the project, its history, and its autosave stand untouched.
+   */
   const setKit = (kit: DrumKit): void => {
-    if (kit !== project.drumKit) {
-      props.onCommand({ kind: 'set-drum-kit', drumKit: kit });
+    if (kit !== props.temporaryKit) {
+      props.onTemporaryKit(kit);
     }
   };
 
@@ -400,7 +418,7 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
       data-drum-sequencer={clip.id}
       data-hit-count={shown.hits.length}
       data-resolution={resolution}
-      data-kit={project.drumKit}
+      data-temporary-kit={props.temporaryKit}
       data-swing={project.swing}
       data-page={heldPage}
     >
@@ -454,10 +472,10 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
           }}
         />
         <span className={styles['divider']} aria-hidden="true" />
-        <span className={styles['field']}>Kit</span>
+        <span className={styles['field']}>Temporary kit, not saved</span>
         <SegmentedControl
-          label="Kit"
-          value={project.drumKit}
+          label="Temporary kit, not saved"
+          value={props.temporaryKit}
           options={[
             { value: 'acoustic', label: 'Acoustic', action: 'kit-acoustic' },
             { value: 'electronic', label: 'Electronic', action: 'kit-electronic' },

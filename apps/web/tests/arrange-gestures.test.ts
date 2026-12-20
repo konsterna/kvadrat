@@ -8,6 +8,7 @@ import {
   DEFAULT_EDGE_WIDTH_PIXELS,
   duplicatePlacementAfterCommand,
   duplicatePlacementCommand,
+  loopEntry,
   loopRangeForBars,
   loopRangeForPixelSelection,
   movePlacementCommand,
@@ -283,6 +284,52 @@ describe('pointer zones, seeking, and loop selection', () => {
           },
         ),
         { seed: 20261224, numRuns: 300 },
+      );
+    },
+    30_000,
+  );
+});
+
+describe('entering a loop range', () => {
+  const range = { start: tickOf(1920), end: tickOf(7680) };
+
+  it('stays where the playhead already stands inside the half-open range', () => {
+    expect(loopEntry(range, 1920)).toEqual({ kind: 'stay' });
+    expect(loopEntry(range, 4000.5)).toEqual({ kind: 'stay' });
+    expect(loopEntry(range, 7679.999)).toEqual({ kind: 'stay' });
+  });
+
+  it('seeks to the start from before, at the end, and past the end', () => {
+    // At or past the end is the reported silence: the engine rightly
+    // never loops a position stated there, so enabling the range is
+    // the moment the screen must bring the playhead inside it.
+    expect(loopEntry(range, 0)).toEqual({ kind: 'seek-to-start', tick: 1920 });
+    expect(loopEntry(range, 1919.999)).toEqual({ kind: 'seek-to-start', tick: 1920 });
+    expect(loopEntry(range, 7680)).toEqual({ kind: 'seek-to-start', tick: 1920 });
+    expect(loopEntry(range, 30_000)).toEqual({ kind: 'seek-to-start', tick: 1920 });
+    expect(loopEntry(range, Number.NaN)).toEqual({ kind: 'seek-to-start', tick: 1920 });
+  });
+
+  it(
+    'always lands inside the range, and only moves a playhead outside it',
+    async () => {
+      await fc.assert(
+        fc.property(
+          fc.integer({ min: 0, max: 40_000 }),
+          fc.integer({ min: 1, max: 20_000 }),
+          fc.double({ min: -1_000, max: 80_000, noNaN: true }),
+          (start, length, current) => {
+            const stated = { start: tickOf(start), end: tickOf(start + length) };
+            const entry = loopEntry(stated, current);
+            const landed = entry.kind === 'stay' ? current : entry.tick;
+            expect(landed).toBeGreaterThanOrEqual(start);
+            expect(landed).toBeLessThan(start + length);
+            expect(entry.kind).toBe(
+              current >= start && current < start + length ? 'stay' : 'seek-to-start',
+            );
+          },
+        ),
+        { seed: 20261220, numRuns: 300 },
       );
     },
     30_000,

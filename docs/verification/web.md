@@ -1047,3 +1047,141 @@ no committed rendering or browser test yet
 
 **Where:** `apps/web/src/app/shell.tsx`; the owed check is stated in
 [obligations.md](obligations.md)
+
+## Two hierarchies, and entering a loop range
+
+ADR 0031: SONG over SECTION over CLIP, and SONG over TRACK over SOUND.
+W25's eight-track strip reading and W26's screenshot of it, and the
+assignment inside W13 and W14, remain true of the code and the runs
+they describe; they do not describe the interface now. The strip
+reading is deleted with the strip, its test replaced by the track
+sound command below - the specification changed, stated here rather
+than a test quietly bent. The engine's loop propositions in
+[audio.md](audio.md) are untouched: a position at or past the loop end
+still never loops, because an explicit seek there is a hand asking for
+what stands there.
+
+### W30
+
+The two readings, purely, both seen failing first. Entering a loop
+range: a playhead inside the half-open range stays - at the start, in
+the middle in fractional ticks, a hair before the end - and one before
+it, at its end, past it, or no finite tick at all seeks to the start,
+the tick carried in the standing rather than a flag beside it. A
+property over starts, lengths, and fractional playheads either side:
+the playhead always lands inside the range, and only a playhead
+outside it is moved, judged against the half-open interval stated in
+the test rather than the code's own comparison. A track's sound: a
+chip track and a slot state `set-track-preset`, an empty slot included;
+the drum track and the other kit state `set-drum-kit`; the sound
+already standing states no command, so confirming it is never an undo
+step; a preset for the drums and a kit for a chip track state none,
+rather than a guess. Limits, plainly: readings as data, not gestures.
+That the toggle and the ruler drag take the one route through the
+entry, that the seek goes before the loop so a refusal leaves the
+standing loop untouched, that a dialog commits only on its one press,
+and what the jump into a range sounds like while playing, are not
+established here; W31 presses what a browser can press, and the
+sounding cut is real hardware's.
+
+**Method:** Unit tests and one seeded property over the pure gesture
+and sound modules, examples at every boundary of the half-open range
+
+**Where:** `apps/web/tests/arrange-gestures.test.ts`,
+`apps/web/tests/modes.test.ts`
+
+### W31
+
+The paths in a browser, in the committed smoke run, no allowlist and
+nothing weakened: 30 checks where 22 stood. The Help menu opened by a
+real pointer holds exactly one GitHub item and no anchor of that word
+stands anywhere, the status strip included; Credits and its
+attribution links are not open and not this check's. Stopped at bar 9
+by a real ruler press - past the first four bars, the counter stating
+009.1 - the loop toggle stands pressed over bars 1-4 with its column
+in the timeline and the counter at 001.1, then off again. The first
+track's header opens its dialog beside mute and solo, slots, search,
+and an audition standing; another occupied slot stated, **Audition
+C4** measured non-silent at the analyser tap (peak RMS about 0.25),
+**Use this sound** closing the dialog over a header stating the new
+preset. The drum header states one kit for the whole project, two kit
+radios, and a kick measured non-silent (about 0.30), cancelled
+unchanged. Sounds stands with its slots and no assign press, no assign
+select, and no track strip. A reload restores the mute and the track
+sound both. The opening window is construction and the static export's
+own markup - the centered wordmark, the stepping squares, `aria-busy`,
+reduced motion stilling them by the shell's rule - not a smoke check,
+because the demo opens before a poll could state the wait honestly.
+Limits, plainly: the loop entry is pressed stopped, where the counter
+states the cue exactly; enabling it while playing, the ruler drag
+route, a playhead inside left sounding, and the audible cut are the
+pure reading, the one shared route, and real hardware, in that order.
+One slot of 256, the occupied filing, no search typed, no empty slot
+used, no kit actually switched, no refusal earned in the dialog; one
+window size in one headless Chromium, so the dialog at a phone size,
+browser zoom, Safari, Firefox, touch, focus order with a screen
+reader, and whether a person finds the header a button at all are
+unchecked. Non-silent is a measured floor, never a claim anything was
+heard.
+
+**Method:** The committed smoke run, grown; headless Chromium over the
+static export, DevTools protocol, real pointer and key events, an
+analyser tap, no page error
+
+**Where:** `scripts/browser-smoke.mts`
+
+### W32
+
+The ADR 0031 addendum, purely and in the committed smoke run: the
+pattern editor's kit temporary, and used sounds first. W12's kit
+switched in the editor and restored from autosave, and W25's pattern
+defaulting to the drum track and the project kit with nothing to
+switch, remain true of the runs they describe; they no longer
+describe the editor. The pure readings, seen failing first (four
+tests): a pattern's temporary sound defaults to the project kit -
+electronic stated, so the acoustic default cannot pass it by
+accident - and the two-pass audition copy holds the temporary kit
+either way, an electronic song previewed acoustic and an acoustic
+song previewed electronic, the song itself untouched and a note
+clip's copy keeping the song's kit. That copy is the loading case by
+construction: the player's clip playback fetches the samples where
+the copy states acoustic, and its drum audition takes the kit stated,
+so a temporary acoustic kit in an electronic song is fetched, judged,
+and refused by name on the same routes the project kit always was.
+The grouping: used first in slot order, the empty slot the other chip
+tracks still name counted used, each slot's tracks carried on its
+view, 256 slots whole across both groups; under a search landing on
+either side alone and under the empty filing, no empty group stated,
+and no match stating no group.
+
+The browser paths, in the committed smoke run, 36 checks where 30
+stood. The first track's dialog stands **Used in this song** before
+**Not used** - seven sounds in use in the demo, every one stating its
+tracks, no unused slot stating any, exactly one current, in the used
+group, stating its track - and the drum dialog marks acoustic, and
+only acoustic, **(in use)**. A drum pattern in Clips opens at the
+project kit labeled **Temporary kit, not saved**; switching to
+electronic leaves the autosave text identical whole and the undo and
+redo standings as they were, undo then takes back the track sound
+edited before it with the temporary kit still electronic, and redo
+restores the autosave text exactly - the switch was never an undo
+step, judged by the stored bytes rather than a button's word. A kick
+through the temporary kit is non-silent (peak RMS about 0.12), the
+clip loop through it non-silent (about 0.29), the drum header in Song
+still states acoustic, and a reload restores it acoustic beside the
+real edits. Limits, plainly: non-silence does not identify a kit -
+which kit the buffer holds is the pure copy above and the one
+temporary sound both routes read, not a measurement; the temporary
+acoustic kit in an electronic song, a refused sample, picking
+another pattern resetting the kit, and a search typed into the dialog
+are the pure readings and construction, not browser presses; one
+demo, one window size, one headless Chromium, so the grouped list at
+a phone size, focus order with a screen reader, Safari, Firefox, and
+whether a person reads "temporary" as it is meant are unchecked.
+
+**Method:** Unit tests over the pure audition and sound modules, seen
+failing first; the committed smoke run, grown - headless Chromium
+over the static export, DevTools protocol, real pointer and key
+events, an analyser tap, the autosave compared whole, no page error
+
+**Where:** `apps/web/tests/modes.test.ts`, `scripts/browser-smoke.mts`

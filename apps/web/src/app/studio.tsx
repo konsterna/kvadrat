@@ -8,6 +8,7 @@ import type { MixerState } from '@kvadrat/domain/preset';
 import type { Identifier } from '@kvadrat/domain/primitives';
 import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
 import { songBars, songTicks } from '@kvadrat/domain/timeline';
+import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import {
@@ -43,6 +44,7 @@ import {
 } from '../arrange/geometry';
 import type { GestureGrid, TickRange } from '../arrange/gestures';
 import {
+  loopEntry,
   loopRangeForBars,
   loopRangeForPixelSelection,
   seekTickAtPixels,
@@ -125,6 +127,7 @@ import {
 } from '../state/modes';
 import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { SectionsMode } from './sections-mode';
+import { TrackSoundDialog } from './track-sound-dialog';
 import styles from './studio.module.css';
 
 /**
@@ -151,7 +154,12 @@ import styles from './studio.module.css';
  * one entry is the Settings button in the Song screen itself,
  * beside the sequence, opening Song settings and Mixer as a
  * selection under it - not the global menu, not the control row -
- * and leaving Song closes whichever stood open.
+ * and leaving Song closes whichever stood open. A track's sound is
+ * chosen on its header here, in Song (ADR 0031): SONG over TRACK
+ * over SOUND, beside SONG over SECTION over CLIP, and Sounds makes
+ * sounds alone. Enabling a loop range brings a playhead outside it
+ * to its start, so the toggle never lights over bars playback will
+ * not reach.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -267,6 +275,7 @@ export const Studio = () => {
   const [panel, setPanel] = useState<DockedSongPanel>('none');
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
   const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
+  const [soundTrack, setSoundTrack] = useState<TrackIndex | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
 
@@ -372,6 +381,7 @@ export const Studio = () => {
     setOpenSectionId(undefined);
     setPartLoop(undefined);
     setArrangeDialog({ kind: 'none' });
+    setSoundTrack(undefined);
     setLoop({ kind: 'off' });
     setRememberedLoop(undefined);
     setLossyOffer('none');
@@ -561,8 +571,30 @@ export const Studio = () => {
     });
   }, [audition, editor, sound, session, drumSession, player, project, partLoop]);
 
-  /** A loop setting, shown and sent; a transport refusal is stated. */
+  /**
+   * A loop setting, shown and sent; a transport refusal is stated.
+   * Enabling a range - the toggle or a ruler drag, the one route
+   * both take - first brings a playhead outside it to its start, by
+   * the pure entry reading: the engine never loops a position at or
+   * past the loop end, rightly, because an explicit seek there is a
+   * hand asking for what stands there, so without this the toggle
+   * lit past bar 4 and playback carried on as if nothing was asked.
+   * A playhead inside sounds on from where it stands, and a seek
+   * stated after the range keeps the engine's rule whole. The seek
+   * goes first, so a refusal leaves the standing loop untouched
+   * rather than a lit range the playhead never entered.
+   */
   const applyLoop = (setting: LoopSetting): void => {
+    if (setting.kind === 'range') {
+      const entry = loopEntry(setting, player.currentTick());
+      if (entry.kind === 'seek-to-start') {
+        const sought = player.seek(entry.tick);
+        if (E.isLeft(sought)) {
+          setNotice({ kind: 'error', message: renderPlayerTransportError(sought.left) });
+          return;
+        }
+      }
+    }
     const done = player.setLoop(setting);
     if (E.isLeft(done)) {
       setNotice({ kind: 'error', message: renderPlayerTransportError(done.left) });
@@ -744,12 +776,35 @@ export const Studio = () => {
   });
 
   if (project === undefined || editor === undefined) {
+    // The window before a song stands: the wordmark centered in it,
+    // four squares stepping while the opening song travels, and no
+    // indicator at all over a refusal - an error is a standing to
+    // read, not a wait to dress up. Reduced motion stills the
+    // squares where they stand, by the shell's own rule.
     return (
-      <main className={styles['shell']}>
-        <h1 className={styles['wordmark']}>Kvadrat</h1>
-        <p className={styles['notice']} role={notice?.kind === 'error' ? 'alert' : 'status'}>
-          {notice?.message ?? 'Loading.'}
-        </p>
+      <main
+        className={styles['opening']}
+        data-opening={notice?.kind === 'error' ? 'failed' : 'loading'}
+        aria-busy={notice?.kind !== 'error'}
+      >
+        <div className={styles['openingPanel']}>
+          <span className={styles['square']} aria-hidden="true" />
+          <h1 className={styles['openingWordmark']}>Kvadrat</h1>
+          {notice?.kind === 'error' ? null : (
+            <span className={styles['openingSquares']} aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </span>
+          )}
+          <p
+            className={notice?.kind === 'error' ? styles['noticeError'] : styles['openingNotice']}
+            role={notice?.kind === 'error' ? 'alert' : 'status'}
+          >
+            {notice?.message ?? 'Loading.'}
+          </p>
+        </div>
       </main>
     );
   }
@@ -1007,11 +1062,36 @@ export const Studio = () => {
     setSession(next);
   };
 
-  /** Opens a drum pattern in the step sequencer, through the kit. */
+  /**
+   * Opens a drum pattern in the step sequencer, through the project
+   * kit as its temporary sound: it sounds as the song plays it until
+   * a hand tries the other kit there, which saves nothing (ADR 0031).
+   */
   const openDrums = (next: DrumSession): void => {
     const drums = project.tracks.find((candidate) => candidate.kind === 'drums');
-    enterClipEditor(drums === undefined ? undefined : { kind: 'drums', track: drums.index });
+    enterClipEditor(
+      drums === undefined
+        ? undefined
+        : { kind: 'drums', track: drums.index, kit: project.drumKit },
+    );
     setSession(undefined);
+    setDrumSession(next);
+  };
+
+  /**
+   * Another pattern, picked inside the editor: the temporary kit
+   * stands at the project kit again, as a pattern opened anywhere
+   * does, and a preview sounding restates over the new pattern
+   * rather than stopping under the hand. A different song drops the
+   * temporary sound whole (`openSong`); the project kit changing
+   * under an open editor - an undo, say - leaves the temporary kit
+   * standing, because it was never the project's.
+   */
+  const switchDrumSession = (next: DrumSession): void => {
+    const drums = project.tracks.find((candidate) => candidate.kind === 'drums');
+    if (drums !== undefined) {
+      setSound({ kind: 'drums', track: drums.index, kit: project.drumKit });
+    }
     setDrumSession(next);
   };
 
@@ -1615,7 +1695,6 @@ export const Studio = () => {
         {String(project.timeSignature.denominator)} / {keyLabel(project)} /{' '}
         {project.drumKit} / {String(bars)} bars
       </span>
-        <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </div>
 
       {mode === 'sounds' ? (
@@ -1655,7 +1734,7 @@ export const Studio = () => {
             setPartLoop(partLoop === id ? undefined : id);
           }}
         />
-      ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound !== undefined ? (
+      ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound?.kind === 'drums' ? (
         <ClipEditorFrame
           project={project}
           clip={drumClip}
@@ -1671,9 +1750,13 @@ export const Studio = () => {
             clip={drumClip}
             session={drumSession}
             player={player}
+            temporaryKit={sound.kit}
+            onTemporaryKit={(kit) => {
+              restateSound({ kind: 'drums', track: sound.track, kit });
+            }}
             onCommand={apply}
             onNotice={setNotice}
-            onSession={setDrumSession}
+            onSession={switchDrumSession}
             onClose={closeEditor}
             onNewClip={newPattern}
             onTogglePlay={toggleAudition}
@@ -1785,6 +1868,7 @@ export const Studio = () => {
               <div
                 className={styles['loopColumn']}
                 aria-hidden="true"
+                data-loop-range={`${String(shownLoop.start)}-${String(shownLoop.end)}`}
                 style={{
                   left: `${String(HEADER_PIXELS + tickToPixels(scale, shownLoop.start))}px`,
                   width: `${String(tickToPixels(scale, shownLoop.end - shownLoop.start))}px`,
@@ -1908,12 +1992,22 @@ export const Studio = () => {
                 <div key={track.id} className={styles['trackRow']} data-track={track.index}>
                   <div className={styles['trackHeader']}>
                     <span className={styles['trackSquare']} aria-hidden="true" />
-                    <span className={styles['trackNames']}>
+                    <button
+                      type="button"
+                      className={styles['trackNames']}
+                      data-track-sound={track.index}
+                      aria-haspopup="dialog"
+                      aria-label={`Track ${String(track.index + 1)} ${trackName(track)}, ${trackDetail(project, track)}. Choose its sound`}
+                      title="Choose this track's sound"
+                      onClick={() => {
+                        setSoundTrack(track.index);
+                      }}
+                    >
                       <span className={styles['trackName']}>
                         {String(track.index + 1)} {trackName(track)}
                       </span>
                       <span className={styles['trackDetail']}>{trackDetail(project, track)}</span>
-                    </span>
+                    </button>
                     <span className={styles['mixerKeys']}>
                       <ToggleButton
                         label={`Mute ${trackName(track)}`}
@@ -2061,6 +2155,23 @@ export const Studio = () => {
               />
             ))
         : null}
+      {soundTrack === undefined
+        ? null
+        : project.tracks
+            .filter((track) => track.index === soundTrack)
+            .map((track) => (
+              <TrackSoundDialog
+                key={track.index}
+                project={project}
+                track={track}
+                label={trackName(track)}
+                player={player}
+                onCommand={applyOutcome}
+                onClose={() => {
+                  setSoundTrack(undefined);
+                }}
+              />
+            ))}
       <ShellDialog
         title="Credits"
         description="The code license, the sample sources, and the modifications."

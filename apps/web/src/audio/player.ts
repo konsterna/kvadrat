@@ -19,7 +19,7 @@ import { parsePlanRevision } from '@kvadrat/audio-core/protocol';
 import { defaultRenderOptions, renderProject } from '@kvadrat/audio-core/render';
 import { sampleToTicks, tickToSample } from '@kvadrat/audio-core/timing';
 import type { LoopSetting, Transport, TransportError } from '@kvadrat/audio-core/transport';
-import type { DrumSound } from '@kvadrat/domain/music';
+import type { DrumKit, DrumSound } from '@kvadrat/domain/music';
 import { barTicks, beatTicks } from '@kvadrat/domain/music';
 import type { Preset } from '@kvadrat/domain/preset';
 import type { Pitch, Tick, Velocity } from '@kvadrat/domain/primitives';
@@ -158,6 +158,7 @@ export type Player = {
     velocity: Velocity,
   ) => Promise<E.Either<string, 'sounding'>>;
   readonly auditionDrum: (
+    kit: DrumKit,
     sound: DrumSound,
     velocity: Velocity,
   ) => Promise<E.Either<string, 'sounding'>>;
@@ -772,18 +773,16 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         }),
       );
     },
-    auditionDrum: async (sound, velocity) => {
-      // One hit from the project kit itself: the synthesized recipe,
+    auditionDrum: async (wantedKit, sound, velocity) => {
+      // One hit from the kit stated - the project's, or the other one
+      // a hand is deciding about before choosing it: the synthesized recipe,
       // or the sampled kit fetched and assembled by the core's
       // contract, refused by name where a sample did not arrive -
       // never the other kit quietly. The sound alone, no mixer,
       // sends, or limiter, at the default seed where a song states a
       // per-hit one.
-      if (project === undefined) {
-        return E.left('No song is loaded yet.');
-      }
       const kit =
-        project.drumKit === 'electronic' ? E.right(electronicKit()) : await loadAcousticKit();
+        wantedKit === 'electronic' ? E.right(electronicKit()) : await loadAcousticKit();
       if (E.isLeft(kit)) {
         return E.left(kit.left);
       }

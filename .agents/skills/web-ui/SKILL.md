@@ -106,6 +106,18 @@ rule is in the wrong place.
   shortcut where one exists. Menus state shortcuts in their items,
   because a menu is where shortcuts are learned, and a disabled item
   stays in place rather than moving the menu's shape.
+- Two hierarchies (ADR 0031): SONG over SECTION over CLIP, and SONG
+  over TRACK over SOUND. Sounds makes sounds and assigns nothing
+  (used-by is information, never a control there); a track header in
+  Song, beside mute and solo, opens that track's sound - a slot
+  searched and auditioned before one committing press, the sounds in
+  use grouped first with their tracks, or the
+  project's one drum kit stated as such, the one in use marked. The
+  drum pattern editor's kit is the clip's temporary sound, never a
+  command (ADR 0031 addendum); the project kit changes in Song alone. Enabling a loop range brings
+  a playhead outside it to its start by the pure entry reading; never
+  fix that affordance in the engine, which rightly never loops an
+  explicit seek past the end.
 - Visual direction: dark hardware panel with constructivist red, cream,
   and black. Readability first. Track colors are chosen for
   color-vision diversity, and color is never the only carrier of

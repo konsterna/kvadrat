@@ -13,8 +13,8 @@ import {
   defaultTemporarySound,
   temporarySoundStanding,
 } from '../src/audio/clip-audition';
-import { newPreset, presetCommand } from '../src/presets/presets';
-import { savePresetAs, trackSoundRows } from '../src/presets/sounds';
+import { filterPresetSlots, newPreset, presetCommand, presetSlotViews } from '../src/presets/presets';
+import { presetSlotsByUse, savePresetAs, trackSoundCommand } from '../src/presets/sounds';
 import { sectionDefinitionRows } from '../src/sections/definitions';
 import {
   APP_MODES,
@@ -138,17 +138,90 @@ describe('app modes', () => {
 });
 
 describe('track sounds', () => {
-  it('states all eight tracks: preset slots for chips, the kit for drums', () => {
+  it('states a chip track preset and the drum kit as the one command each means', () => {
     const project = applied(song(), {
       kind: 'set-track-preset',
       track: trackOf(1),
       preset: slotOf(9),
     });
-    const rows = trackSoundRows(project);
-    expect(rows).toHaveLength(8);
-    expect(rows[1]).toMatchObject({ kind: 'chip', preset: 9, presetName: O.some('soft') });
-    expect(rows[7]).toMatchObject({ kind: 'drums', kit: project.drumKit });
-    expect(rows[0]).toMatchObject({ kind: 'chip', presetName: O.none });
+    const chip = project.tracks[1];
+    const drums = project.tracks[7];
+    if (chip === undefined || drums === undefined) {
+      throw new Error('Fixture tracks missing');
+    }
+    expect(trackSoundCommand(project, chip, { kind: 'preset', preset: slotOf(3) })).toEqual(
+      O.some({ kind: 'set-track-preset', track: 1, preset: 3 }),
+    );
+    // An empty slot is a stated choice too: silence by the model.
+    expect(trackSoundCommand(project, chip, { kind: 'preset', preset: slotOf(200) })).toEqual(
+      O.some({ kind: 'set-track-preset', track: 1, preset: 200 }),
+    );
+    const otherKit = project.drumKit === 'acoustic' ? 'electronic' : 'acoustic';
+    expect(trackSoundCommand(project, drums, { kind: 'drum-kit', kit: otherKit })).toEqual(
+      O.some({ kind: 'set-drum-kit', drumKit: otherKit }),
+    );
+  });
+
+  it('states no command for the sound standing, or for the other kind of track', () => {
+    const project = applied(song(), {
+      kind: 'set-track-preset',
+      track: trackOf(1),
+      preset: slotOf(9),
+    });
+    const chip = project.tracks[1];
+    const drums = project.tracks[7];
+    if (chip === undefined || drums === undefined) {
+      throw new Error('Fixture tracks missing');
+    }
+    // No command, so confirming what already stands is never an undo step.
+    expect(trackSoundCommand(project, chip, { kind: 'preset', preset: slotOf(9) })).toEqual(O.none);
+    expect(
+      trackSoundCommand(project, drums, { kind: 'drum-kit', kit: project.drumKit }),
+    ).toEqual(O.none);
+    expect(trackSoundCommand(project, drums, { kind: 'preset', preset: slotOf(3) })).toEqual(O.none);
+    expect(trackSoundCommand(project, chip, { kind: 'drum-kit', kit: 'electronic' })).toEqual(
+      O.none,
+    );
+  });
+
+  it('groups the slots a track picks from by use in the song, used first', () => {
+    const project = [
+      { kind: 'set-track-preset', track: trackOf(1), preset: slotOf(9) } as const,
+      { kind: 'set-track-preset', track: trackOf(2), preset: slotOf(9) } as const,
+      { kind: 'set-track-preset', track: trackOf(3), preset: slotOf(3) } as const,
+    ].reduce<Project>(applied, song());
+    const views = presetSlotViews(project, []);
+    const groups = presetSlotsByUse(views);
+    expect(groups.map((group) => group.use)).toEqual(['used-in-song', 'not-used']);
+    // Slot order inside a group, and the empty slot the other chip
+    // tracks still name counts as used: it is what they play.
+    expect(groups[0]?.slots.map((view) => view.slot)).toEqual([0, 3, 9]);
+    expect(groups[0]?.slots.find((view) => view.slot === 9)?.usedBy).toEqual([1, 2]);
+    expect(groups[0]?.slots.find((view) => view.slot === 0)?.state.kind).toBe('empty');
+    expect(groups[1]?.slots.every((view) => view.usedBy.length === 0)).toBe(true);
+    expect(groups.reduce((total, group) => total + group.slots.length, 0)).toBe(256);
+  });
+
+  it('keeps the grouping under a search and a filing, stating no empty group', () => {
+    const project = applied(song(), {
+      kind: 'set-track-preset',
+      track: trackOf(1),
+      preset: slotOf(9),
+    });
+    const views = presetSlotViews(project, []);
+    // A search landing on a used sound alone, and on an unused one.
+    expect(presetSlotsByUse(filterPresetSlots(views, 'soft', 'occupied'))).toMatchObject([
+      { use: 'used-in-song', slots: [{ slot: 9 }] },
+    ]);
+    expect(presetSlotsByUse(filterPresetSlots(views, 'bright', 'occupied'))).toMatchObject([
+      { use: 'not-used', slots: [{ slot: 3 }] },
+    ]);
+    // The empty filing still separates the empty slot in use from
+    // the empty slots nobody names, and no match states no group.
+    const empty = presetSlotsByUse(filterPresetSlots(views, '', 'empty'));
+    expect(empty.map((group) => group.use)).toEqual(['used-in-song', 'not-used']);
+    expect(empty[0]?.slots.map((view) => view.slot)).toEqual([0]);
+    expect(presetSlotsByUse(filterPresetSlots(views, 'no-such-sound', 'all'))).toEqual([]);
   });
 
   it('saves a preset as a named copy in the first empty slot, source untouched', () => {
@@ -192,10 +265,45 @@ describe('temporary clip audition', () => {
   });
 
   it('defaults a pattern to the drum track and the project kit', () => {
-    const project = song();
+    const project = applied(song(), { kind: 'set-drum-kit', drumKit: 'electronic' });
     expect(defaultTemporarySound(project, clipNamed(project, 'beat-a'), O.none)).toEqual(
-      O.some({ kind: 'drums', track: 7 }),
+      O.some({ kind: 'drums', track: 7, kit: 'electronic' }),
     );
+  });
+
+  it('sounds a pattern through the temporary kit in the copy only, either way', () => {
+    // An electronic song previewed acoustic is the loading case: the
+    // copy states acoustic, which is what sends the shell to the
+    // samples, refused by name where one did not arrive.
+    const electronic = applied(song(), { kind: 'set-drum-kit', drumKit: 'electronic' });
+    const acousticPreview = unwrap(
+      clipAuditionProject(electronic, clipNamed(electronic, 'beat-a'), {
+        kind: 'drums',
+        track: trackOf(7),
+        kit: 'acoustic',
+      }),
+    );
+    expect(acousticPreview.project.drumKit).toBe('acoustic');
+    expect(electronic.drumKit).toBe('electronic');
+    const acoustic = song();
+    const electronicPreview = unwrap(
+      clipAuditionProject(acoustic, clipNamed(acoustic, 'beat-a'), {
+        kind: 'drums',
+        track: trackOf(7),
+        kit: 'electronic',
+      }),
+    );
+    expect(electronicPreview.project.drumKit).toBe('electronic');
+    expect(acoustic.drumKit).toBe('acoustic');
+    // A note clip states no kit, so its copy keeps the song's.
+    const notes = unwrap(
+      clipAuditionProject(electronic, clipNamed(electronic, 'lead-a'), {
+        kind: 'chip',
+        track: trackOf(1),
+        preset: slotOf(9),
+      }),
+    );
+    expect(notes.project.drumKit).toBe('electronic');
   });
 
   it('builds a two-pass project holding only the unplaced clip, through the temporary preset', () => {
@@ -244,6 +352,7 @@ describe('temporary clip audition', () => {
       clipAuditionProject(project, clipNamed(project, 'lead-a'), {
         kind: 'drums',
         track: trackOf(7),
+        kit: 'acoustic',
       }),
     ).toEqual(E.left({ kind: 'track-mismatch', clip: 'lead-a' }));
     expect(
@@ -263,7 +372,9 @@ describe('temporary clip audition', () => {
     expect(temporarySoundStanding(project, { kind: 'chip', track: trackOf(0), preset: slotOf(3) })).toBe(
       'sounding',
     );
-    expect(temporarySoundStanding(project, { kind: 'drums', track: trackOf(7) })).toBe('sounding');
+    expect(
+      temporarySoundStanding(project, { kind: 'drums', track: trackOf(7), kit: 'electronic' }),
+    ).toBe('sounding');
   });
 });
 

@@ -134,7 +134,8 @@ decisions are in [adr/](adr/README.md).
   timeline displays only: ruler seek and bar loop, mute and solo as
   project data, provenance badges, a double-click into the part.
 - **Clips.** The library whole, and one clip's editor stating a
-  temporary track and preset, not saved, because a clip holds no
+  temporary sound, not saved - a track and preset, or a kit -
+  because a clip holds no
   sound; the clip loops alone, placed or not, and closing cannot lose
   work.
 - **Piano roll.** One note clip on Canvas: draw and select tools,
@@ -143,15 +144,19 @@ decisions are in [adr/](adr/README.md).
   physical key position, and step input (ADR 0019).
 - **Drum step sequencer.** Twelve rows of real buttons, sixteenths or
   thirty-seconds, two bars a page, normal, accent, and ghost painted
-  or erased by drag as one command a gesture, the kit switched per
-  project, the song's swing, and hits off the stated grid kept, marked,
-  and listed rather than lost (ADR 0020).
-- **Sounds.** The eight tracks and the sound each owns over all 256
-  slots, searched and filed, stepped SVG envelopes over the exact
-  frames painted by drag with a numeric route to the same frames, loop
-  starts, waveform and duty, arpeggio and vibrato, save-as a named
-  copy, rename, a referenced clear warned about, track assignment, and
-  audition through the core's own chip voice alone (ADR 0021).
+  or erased by drag as one command a gesture, the kit switched as the
+  clip's temporary sound alone - the project's changes only on the
+  drum track, in Song - the song's swing, and hits off the stated grid
+  kept, marked, and listed rather than lost (ADR 0020, ADR 0031).
+- **Sounds.** All 256 slots, searched and filed, stepped SVG envelopes
+  over the exact frames painted by drag with a numeric route to the
+  same frames, loop starts, waveform and duty, arpeggio and vibrato,
+  save-as a named copy, rename, a referenced clear warned about, and
+  audition through the core's own chip voice alone (ADR 0021). Sounds
+  makes sounds and assigns nothing: SONG over SECTION over CLIP, and
+  SONG over TRACK over SOUND, so a track's sound is chosen on its
+  header in Song - the sounds the song already plays grouped first,
+  with their tracks - and enabling a loop range enters it (ADR 0031).
 - **No Loop mode.** Performance is not a fifth hierarchy mode and not
   parallel to Song; it is v2, beside imported samples, to be framed
   as compose versus perform (ADR 0030). The loop domain and audio code

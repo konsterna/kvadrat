@@ -101,8 +101,8 @@ The menubar is always there. **File** holds **New**, **Open...**, the
 **Demo songs**, **Save .kvadrat**, **Export JSON**, and **Export
 WAV**; **Edit** holds undo, redo, the selected instance's verbs, and
 new clips; **Song** the song settings, mixer, and loop range; **View**
-the mode, snap, and zoom; **Help** the keyboard shortcuts and
-credits. Under it, mode selection stands at the far left, and the
+the mode, snap, and zoom; **Help** the keyboard shortcuts,
+credits, and **GitHub** - the one route to the source. Under it, mode selection stands at the far left, and the
 controls to its right belong to the mode you stand in. The song
 transport - play or pause, stop, the position, the tempo - is in
 **Song** only; the other modes audition their own level alone, and
@@ -120,12 +120,18 @@ action is neither.
 
 The modes stand in hierarchy order, small material first:
 
-- **Sounds** - the sound each track owns, and the 256 preset slots.
+- **Sounds** - the 256 preset slots, where sounds are made. It assigns
+  nothing.
 - **Clips** - every note clip and drum pattern. A clip holds no sound.
 - **Sections** - reusable parts: chords and clip placements, relative
   to the part. Editing a part changes every appearance.
 - **Song** - the sequence of instances, one instance's exceptions,
   the expanded timeline displayed, and the song transport.
+
+Two stacks meet at the song, not one (ADR 0031): **SONG > SECTION >
+CLIP** and **SONG > TRACK > SOUND**. A clip is written in Clips, a part
+in Sections, an exception on its instance in Song; a sound is made in
+Sounds, and the sound a track plays is chosen on the track, in Song.
 
 One project under all four, and edits save immediately: every accepted
 edit is one undoable command, autosaved, so no editor offers a save
@@ -154,7 +160,8 @@ instance by accident.
 Under the strip, the expanded timeline displays what sounds: the
 **Sections** lane, the **Chords** lane, the **Bars** ruler, and the
 eight track rows, each header stating number, name, and preset or kit
-with **M** and **S**. A block that differs says why - **override** for
+with **M** and **S**. The name and sound are one button: press it to
+choose that track's sound (below). A block that differs says why - **override** for
 a per-bar replacement, **cut** where an override cut the part's
 material out of its bar. Blocks do not drag here, on purpose: an
 expanded block is derived, and a drag would have to guess whether you
@@ -190,11 +197,36 @@ last bar reharmonizes is its own part.
   whole bars.
 - The transport loop button states its range (**bars 9-16**) or
   **off**. Turning it on restores the range you last used, or
-  the first bars where there is none.
+  the first bars where there is none. Enabling a range - the button
+  or a ruler drag - brings a playhead outside it to its start, so
+  turning bars 1-4 on at bar 9 plays bars 1-4 rather than lighting a
+  toggle playback never reaches. A playhead inside sounds on from
+  where it stands, and seeking past the range afterward still hears
+  what stands there: the loop never drags an explicit seek back.
 - **M** and **S** on a track header are project data here: they undo,
   autosave, and travel into exports. If any track is solo, only solo
   tracks sound. Pressing the lit button again turns the track back
   on. Mute and solo are toggles: the lit LED is the state.
+
+### A track's sound
+
+Press a track's name and sound in its header. A chip track picks a
+preset slot - **Search**, **Occupied**, **Empty**, or **All 256**, the
+current slot marked, an empty slot allowed because silence is a stated
+choice. The sounds the song already plays stand first, under **Used
+in this song**, each stating the tracks naming it (`/ tracks 1, 3`,
+this track's own `/ current` - an empty slot a track still names is
+used, because silence is what it plays), and the rest under **Not
+used**; the grouping holds under the search and the filing, and a
+group with nothing in it is not shown. **Audition C4** sounds the
+selection alone, no mixer or
+effects, before **Use this sound** commits it as one undoable command.
+Confirming the sound already standing commits nothing. The drum track
+picks **Acoustic** or **Electronic**, the kit in use marked **(in
+use)**, with **Kick**, **Snare**, and
+**Hat** heard from the kit stated; the dialog says what the model
+holds, one kit for the whole project, not a kit a track. Sounds are
+made in **Sounds**; this is where a track is given one.
 
 ## Sections
 
@@ -291,8 +323,11 @@ Because a clip holds no sound, the frame states a **Temporary sound,
 not saved**: a **Track** and a **Preset** for a note clip, screen state
 only, never written to the clip and never assigned to the track. An
 empty temporary slot is named silent before you press play. A
-pattern's sound is the project kit, stated rather than offered as a
-choice no clip owns. **Play clip** loops the clip alone through that
+pattern's temporary sound is a kit: it opens at the project kit and
+its editor switches it as **Temporary kit, not saved**, so trying the
+other kit changes neither the song nor its history - the project's
+kit changes only on the drum track, in **Song**. **Play clip** loops
+the clip alone through that
 sound, placed or not, unmuted in the audition copy only; **Stop clip**
 and Space in the editor do the same work. To hear a clip in context,
 loop its part in **Sections** or its bars in **Song**.
@@ -357,10 +392,10 @@ One pattern as twelve rows of real buttons, in the layout both kits
 share: Kick, Snare, Clap, Rim, Hat, Open hat, Tom high, Tom mid, Tom
 low, Crash, Ride, Shaker. Switching kits never changes the pattern.
 
-It stands in the same clip frame, the project kit stated as its
+It stands in the same clip frame, its temporary kit stated as its
 sound. The toolbars state the **Pattern**, **New pattern**, **Bars**,
-the **Kit** (**Acoustic** or **Electronic**), the brush, the
-resolution, paging, and **Swing (song)**.
+the **Temporary kit, not saved** (**Acoustic** or **Electronic**),
+the brush, the resolution, paging, and **Swing (song)**.
 
 - Brushes: **Normal** (velocity 100), **Accent** (127), **Ghost**
   (55), and **Erase** - the JSON step characters' own numbers, so a
@@ -370,9 +405,14 @@ resolution, paging, and **Swing (song)**.
 - **1/16** or **1/32**, two bars a page, with the previous- and
   next-bars buttons beside the page readout.
 - Click a sound's name to audition it through the core's own hit.
-- **Kit** is project data, one undoable command. The acoustic kit's
-  samples are fetched and judged; a sample that did not arrive is
-  refused by name, never replaced with the electronic kit quietly.
+- The kit here is temporary, never project data: a pattern opens at
+  the project kit, picking another pattern stands it there again,
+  and switching it saves nothing - no undo step, no autosave - while
+  hit audition and **Play clip** follow it. The project's kit changes
+  only on the drum track, in **Song**. The acoustic kit's samples are
+  fetched and judged even in an electronic song; a sample that did
+  not arrive is refused by name, never replaced with the electronic
+  kit quietly.
 - **Swing (song)** is the song's swing, 0 to 100, not the pattern's:
   it delays every odd sixteenth on every track, in playback and in
   WAV export alike, and touches nothing else. At 100 the odd
@@ -390,9 +430,9 @@ song does not play it yet.
 
 ## Sounds
 
-The eight tracks stand across the top, each with the sound it owns -
-a preset slot for a chip track, the kit for the drums, where no slot
-can stand. Under them, all 256 slots as real buttons, 000 to 255, with
+Sounds makes sounds and assigns nothing (ADR 0031): the sound a track
+plays is chosen on its header in **Song**. All 256 slots as real
+buttons, 000 to 255, with
 the count of slots held, and **Edits save immediately** beside the
 heading: an envelope drag is a command, not a draft. A new project and an imported JSON song carry
 the 64 factory presets in slots 0 to 63 ([factory-presets.md](factory-presets.md));
@@ -409,13 +449,14 @@ factory set.
 - An empty slot offers **New preset**. An occupied one offers **Name**
   and **Rename**, **Waveform** (**Pulse**, **Triangle**, **Noise**),
   **Base duty** for pulse (12.5, 25, 50, or 75 percent),
-  **Clear slot**, **Track** plus **Assign slot to track**, and
-  **Save as...**: a name, then **Save copy** into the first empty
+  **Clear slot**, and **Save as...**: a name, then **Save copy** into the first empty
   slot, the source untouched - the way to keep a factory preset and
   edit your own beside it. A taken or unparsable name is refused in
   words. Clearing a slot a track names warns first, naming the track,
-  because it leaves silence there. Assignment is the only press here
-  that changes a track; picking a slot to look at changes nothing.
+  because it leaves silence there. Which tracks name a slot stands on
+  its row and beside the editor - what an edit or a clear would change,
+  stated, never a control here - and picking a slot to look at changes
+  nothing.
 - **Audition** sounds the preset alone for 0.7 seconds at a chosen
   **Pitch** (C2 to C6): no mixer, no sends, no limiter, and the
   screen says so. A preset that sounds right alone may still need its
@@ -587,10 +628,11 @@ Autosave is a safety net, not storage. Save `.kvadrat` files.
 **New** asks first, then makes `Untitled`: 120 BPM, 4/4, one 4-bar
 section, acoustic kit, seven chip tracks (lead, harmony, arp, bass,
 pad, noise, other) and drums, the factory presets in the first 64
-slots, and every chip track naming slot 0, `square-lead`. Set each
-track's sound in **Sounds**, write clips in **Clips**, place them in
-the part in **Sections**, and sequence the part in **Song** - the
-hierarchy in the order the tabs stand.
+slots, and every chip track naming slot 0, `square-lead`. Make sounds
+in **Sounds**, write clips in **Clips**, place them in the part in
+**Sections**, and in **Song** sequence the part and give each track its
+sound from its header - the two stacks, SONG over SECTION over CLIP and
+SONG over TRACK over SOUND.
 
 **Song settings**, under **Settings** in **Song** itself (Song settings and Mixer are one selection there, and neither stands in another mode), is where the song itself is set: title,
 author, comment, tempo stepped (Song's **BPM** stepper is

@@ -203,9 +203,10 @@ export type ClipEditorFrameProps = {
 /**
  * The chrome a clip editor stands in: Clips, then the clip, edits
  * saved immediately, the temporary sound with its play and stop, and
- * a close stated as an X and a word. A pattern's sound is the
- * project kit, so it is stated rather than offered as a choice no
- * clip owns; an empty temporary slot is named silent before it is
+ * a close stated as an X and a word. A pattern's temporary kit is
+ * stated here and switched in its editor, temporary either way -
+ * the project's kit changes only on the drum track, in Song (ADR
+ * 0031); an empty temporary slot is named silent before it is
  * pressed.
  *
  * @param props - Clip, temporary sound, audition standing, effects.
@@ -283,7 +284,7 @@ export const ClipEditorFrame = (props: ClipEditorFrameProps) => {
             </>
           ) : (
             <span className={styles['saved']}>
-              Track {String(sound.track + 1)} / {project.drumKit} kit
+              Track {String(sound.track + 1)} / {sound.kit} kit
             </span>
           )}
           <ToggleButton

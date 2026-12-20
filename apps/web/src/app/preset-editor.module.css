@@ -249,66 +249,6 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
-/* The eight tracks and the sound each owns: one strip, the chosen
-   track cream, the drum kit stated where no slot can stand. */
-.tracks {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 0.35rem;
-  flex: none;
-}
-
-.track,
-.trackDrums {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  min-width: 0;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--line);
-  background: var(--ink);
-  color: var(--cream);
-  font-family: var(--font-mono);
-  text-align: left;
-}
-
-.track {
-  cursor: pointer;
-}
-
-.track[aria-pressed="true"] {
-  background: var(--cream);
-  color: var(--ink);
-}
-
-.trackNumber {
-  font-size: 0.68rem;
-  color: var(--red);
-  font-weight: 700;
-}
-
-.trackName,
-.trackPreset {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trackName {
-  font-size: 0.8rem;
-}
-
-.trackPreset {
-  font-size: 0.7rem;
-  color: var(--cream-dim);
-}
-
-.track[aria-pressed="true"] .trackPreset {
-  color: var(--ink);
-}
-
 .saved {
   font-family: var(--font-mono);
   font-size: 0.72rem;
