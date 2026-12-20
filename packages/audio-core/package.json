@@ -7,6 +7,7 @@
   "license": "MIT AND CC0-1.0",
   "exports": {
     "./acoustic-kit": "./src/acoustic-kit.ts",
+    "./audition": "./src/audition.ts",
     "./drums": "./src/drums.ts",
     "./dsp-options": "./src/dsp-options.ts",
     "./engine": "./src/engine.ts",
