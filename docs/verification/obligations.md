@@ -17,14 +17,13 @@ A13 the block engine of ADR 0016, sample-exact blocks, the pure
 transport, and replacement while playing, all headless - and the
 CLI render surface is C5 in [cli.md](cli.md). The WAV decoder, the acoustic
 kit's contract and assembly, and `kvadrat render` exist and are checked with
-synthetic bytes only. Still owed by the slices
-that finish M2: the sampled acoustic kit's binaries themselves, committed by
-the maintainer with provenance recorded per asset, and - in the same change
-that lands them, not before - an asset test stating all twelve files present,
-stereo 16-bit PCM at 48000 hertz, audible, bounded, and of sane length, plus
-a CI render smoke test; until then no test reads a real sample and a checkout
-without them refuses an acoustic render by name, which is stated behavior
-and not verification of the assets. Also owed: the kit and the factory
+synthetic bytes, and the committed binaries themselves are now read
+by the asset-presence test (A20: all twelve files present beside
+their manifest, each SHA-256 as stated, stereo 16-bit PCM at 48000
+hertz, audible, unclipped, of sane length, assembled whole through
+the one contract). Still owed by the slices that finish M2: a CI
+render smoke test sounding the real kit through the CLI, which the
+asset test is not. Also owed: the kit and the factory
 presets judged by ear through this DSP (they render, and
 the set is checked as data, but levels and decays are a draft for audition,
 not a listening result), browser playback listened
@@ -48,10 +47,15 @@ and measured separately
 Undo, redo, autosave, and the pure file operations landed as W1 to W3 in
 [web.md](web.md), arrange geometry and gesture properties as W4 to W7,
 and the arrange screen was driven once in headless Chromium as W8.
-Still owed by the UI slices: committed Playwright smoke tests for the
-paths that matter, so CI repeats what W8 did by hand - the browser
-storage, picker, download, lossy export offer, and live plan-revision
-effects included, and what W10 did for the piano roll (marquee,
+The committed smoke test landed as W19 (ADR 0026, the DevTools
+protocol with no dependency, not the Playwright named here before):
+the demo opening, the arrangement sounding, an edit with undo and
+redo, the loop machine, the autosave over a reload, and no page
+error, with the exact CI step stated in W19 and owed to the workflow
+before CI may be claimed to repeat it. Still owed, and not repeated
+by that narrow run: what W8 did by hand past those paths - drags and
+trims, the picker, download, lossy export offer, and live
+plan-revision effects - and what W10 did for the piano roll (marquee,
 resize edges, the velocity drag, a trimmed window, and an unplaced
 clip included) and what W12 did for the drums (a trimmed window, an
 unplaced pattern, a refused sampled kit, and paging included) and
@@ -79,8 +83,12 @@ producer, shared memory, external clock, capture while playing, or
 coupled quantization. The screen landed as W15 and
 W16 in [web.md](web.md): the pure grid reading, and one headless
 Chromium check that clips and scenes queue, land on their bar, and
-sound. Still owed by the slice that finishes M4: that check committed
-as a Playwright smoke test, and the listening no test establishes -
+sound. The core of that check is committed as W19 (ADR 0026): a scene
+armed, played non-silently, and a second scene landed while playing,
+in CI once the workflow step W19 states lands; W16 whole - queues
+cancelled, performance mute, edits waiting for their bar, pause -
+still stands as a one-off check. Still owed by the slice that
+finishes M4: the listening no test establishes -
 whether a switch is inaudible on real hardware, whether three
 milliseconds is the right release and five the right mute ramp,
 dropouts under load, message and output latency, touch, and Safari -

@@ -122,9 +122,14 @@ rule is in the wrong place.
 - Pure geometry, gesture interpretation, and view-model functions:
   Vitest, with properties where they fit (pixel to tick to pixel,
   snapping idempotence).
-- Playwright smoke tests for the paths that matter: open, edit, undo,
-  save and reload, import JSON, export. Smoke tests assert outcomes,
-  not screenshots alone.
+- The committed browser smoke test (`pnpm smoke:browser`, ADR 0026)
+  for the paths that matter: the demo opening, playback sounding, an
+  edit with undo and redo, the loop machine, and the autosave over a
+  reload, driven through the DevTools protocol with Node built-ins
+  and an installed Chromium - no Playwright, no browser download, no
+  test hook in the page. Smoke tests assert outcomes, not screenshots
+  alone; a new path that matters extends that run or says why it does
+  not, and every wait polls a stated condition, never a fixed sleep.
 - Verify in a real browser at a realistic window size, and state which
   browser. A passing build is not a working page. Check the static
   export as served files, not only the dev server.

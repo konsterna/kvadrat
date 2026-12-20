@@ -82,6 +82,7 @@ const ACTIONS = [
   'add-clip',
   'replace-clip',
   'remove-clip',
+  'rename-clip',
   'add-section',
   'update-section',
   'remove-section',
@@ -421,6 +422,17 @@ const commandOf = (project: Project, step: number, spec: CommandSpec): Command =
     }
     case 'remove-clip':
       return { kind: 'remove-clip', clip: clipAt(project, spec.first)?.id ?? id('missing') };
+    case 'rename-clip':
+      return {
+        kind: 'rename-clip',
+        clip: clipAt(project, spec.first)?.id ?? id('missing'),
+        // Usually a fresh name the references must follow; sometimes
+        // another clip's name, which validation must refuse.
+        id:
+          spec.third % 4 === 0
+            ? (clipAt(project, spec.second)?.id ?? id('missing'))
+            : id(`renamed-${String(step)}`),
+      };
     case 'add-section':
       return {
         kind: 'add-section',

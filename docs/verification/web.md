@@ -508,9 +508,9 @@ autosave; and an opening is pristine only where a first run
 actually opened a demo - a restore, a refused autosave still
 stored, and an empty fallback are all guarded. Limits: the songs
 are judged as projects, not as music - that either sounds good is
-the maintainer's audition, not a test; no test reads the acoustic
-binaries, so Soda Pop Heart sounding its kit is the browser check
-below, not this one; and a demo file renamed in the catalog alone
+the maintainer's audition, not a test; the acoustic binaries are
+A20 in [audio.md](audio.md), and Soda Pop Heart sounding its kit is
+the browser check below, not this one; and a demo file renamed in the catalog alone
 is caught here, while the prepare script's own copy of the names
 is caught by the build refusing the missing file
 
@@ -552,3 +552,159 @@ protocol pointer events and dialogs, analyser tap, screenshot
 
 **Where:** No committed test yet; the obligation is stated in
 [obligations.md](obligations.md)
+
+## The committed browser smoke test
+
+### W19
+
+The one-off harnesses above, committed at last as one narrow run
+(ADR 0026): `pnpm smoke:browser` serves the static export as plain
+files on 127.0.0.1 at a chosen-by-the-system port and drives an
+installed Chromium through the DevTools protocol with Node's
+built-ins only - no dependency, no browser download, no test hook
+in the page. In a fresh profile it states, in order: a first run
+opens on Soda Pop Heart, eight tracks with the demo placed and no
+autosave written; Play sounds the arrangement non-silently at an
+analyser tap injected before any page script (a peak root mean
+square well above the floor over a stated span of 50-millisecond
+windows, so a boundary click cannot pass for a song) and the
+counter moves; a real pointer edit, muting a track, stands as
+project data with undo offered and the autosave written, Control-Z
+as real key events takes it back, and redo reapplies it; the loop
+machine arms the chorus while stopped, plays it non-silently, and
+lands the verse launched while playing; a reload restores the edit
+from the autosave; and no console error, uncaught exception,
+browser log error, or unexpected dialog stands in the whole run,
+with no allowlist. Every wait polls a stated condition to a stated
+timeout, ports are zero both, the profile is temporary and removed,
+and the exit codes separate a failed page (1) from a missing export
+or browser (2), a failure leaving a screenshot of the page as it
+stood. The pure readings under it - Chromium candidates, static
+paths refusing to leave the export, content types, the announced
+endpoint, protocol messages, and what counts as a page error - are
+14 ordinary tests inside the coverage floor. First committed run,
+headless Chrome on a Linux machine: 13 checks in about six seconds,
+the arrangement at peak RMS about 0.17 and the looped chorus about
+0.21, both at 44100 hertz, no errors; the failure path was also
+seen whole (a timed-out condition, its words, a screenshot, exit 1)
+and both setup refusals at exit 2. Limits, plainly: this repeats
+the paths that matter, not W8 to W18 whole - drags, trims, the
+piano roll, the drum grid, the preset editor, scene editing, the
+demo picker, the file picker, downloads, and the lossy export offer
+still stand as one-off checks and pure propositions, and growing
+the run toward them is the shape change ADR 0026 names. Chromium
+only, at whatever version is installed, so Safari, Firefox, touch,
+real-hardware audibility, dropouts under load, latency, and feel
+are unchecked, and M2 and M4 acceptance is still listening, not
+this. `pnpm verify` does not run it, because a clone promises Node
+and pnpm, not a browser; CI is to run it after the static build,
+and until the workflow step below lands no document may claim CI
+repeats it yet. The first CI run is also the first proof that a
+hosted runner's headless Chrome sounds an audio context with no
+sound card; the run's failure words state the context's state and
+rate either way
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol pointer and key events, injected analyser tap, stated
+conditions polled to stated timeouts; examples for the pure
+readings
+
+**Where:** `scripts/browser-smoke.mts`,
+`scripts/browser-smoke-helpers.mts`,
+`scripts/tests/browser-smoke-helpers.test.mts`
+
+The workflow step, exact, to stand in `.github/workflows/ci.yml`
+after the static export is checked. Hosted Ubuntu runners carry
+Google Chrome installed (the runner image states it under Browsers
+and Drivers), so nothing is downloaded or cached; the version is
+printed because the browser is the runner's, not the lockfile's,
+and the stated path means a runner without Chrome fails by name
+instead of testing something else:
+
+```yaml
+      - name: Browser smoke test (static export in headless Chrome)
+        timeout-minutes: 5
+        run: |
+          google-chrome --version
+          CHROMIUM_PATH="$(command -v google-chrome)" pnpm smoke:browser
+```
+
+## Song and mixer settings
+
+### W20
+
+The settings readings, pure, and the one domain command they needed.
+A field is read into the one command its gesture means or refused in
+words: tempo 40 to 240 as written, never clamped or rounded; title
+judged by the domain, an empty author or comment clearing it; a
+meter whose change under chord slots written to the old bar line the
+domain refuses whole; a stated key and no key. Sections: a fresh
+four-bar marker at the end or after a section under the first name
+nobody holds, rename, and a resize whose stated chords follow the
+bars in the same command - bars gained continuing the state before
+them, bars lost taking their chords, an unstated section unstated.
+The chord lane is the JSON notation's own parser, one bar a field:
+one slot whole or one per beat, slash bass and sharps round-tripping
+through the lane spelling, a flat read as the sounding chord and
+shown sharp, two slots in 4/4 and garbage refused in the notation's
+words naming the section, an unstated section and a bar it does not
+hold refused here because no command states them. One mixer or
+effect field at a time, the rest as it stood, roles and delay
+divisions read from their pickers and nothing else. Clips: duplicate
+whole under a fresh name, a rename refused where no identifier holds
+the name, uses counted over placements and scenes, and a delete in
+use refused by those uses rather than by the dangling reference
+validation would report. `rename-clip` itself is domain-tested: the
+clip and every placement and scene reference move in one command,
+the material untouched, an unknown clip and another clip's name
+refused exactly, and the stateful command generator states it too,
+its completeness left to the compiler. Open joins ADR 0025's rule as
+a pure decision: freely over an untouched demo, asking first over an
+edit, an undone edit, or guarded work, naming the file, the song,
+and the autosave. Limits: readings, not screens - that a field
+commits once, a slider on release, and a refusal puts the field back
+is W21; the file picker itself is not driven, so Open's confirmation
+is the decision tested here and the same `window.confirm` New and the
+demos already use, not a picked file end to end
+
+**Method:** Examples, 16 settings tests and 3 file-load tests, domain
+examples and the stateful command property
+
+**Where:** `apps/web/tests/settings.test.ts`,
+`apps/web/tests/demos.test.ts`, `packages/domain/tests/commands.test.ts`,
+`packages/domain/tests/verification-stateful.test.ts`
+
+### W21
+
+The panels in headless Chromium over the static export, 31 checks on
+the demo and 5 from empty, no console or page errors. Playing Soda
+Pop Heart non-silently at an analyser tap, the transport tempo moved
+148 to 132 by field and Enter while it played and it kept sounding; a
+tempo of 300 was refused in words and the field put back. The Song
+panel retitled the song, stated author, comment, and A minor, and a
+meter change to 3/4 under the written song was refused naming the
+clip a note would fall outside, the meter standing. A section was
+added (60 to 64 bars), renamed, resized to two bars, its chords
+stated whole and one bar written per beat (`Am . F G7`); `Am F` was
+refused in the notation's words and the field put back, and undo and
+redo walked the chord. The Mixer panel stated volume, pan, both
+sends, a track name the arrangement then showed, a role, the delay
+division, feedback, and the reverb level, still playing. A clip in
+use refused deletion by its placement and scene, duplicated
+unplaced, and renamed. Credits named the MIT code and demos,
+Virtuosity Drums, VCSL, CC0, and the modifications. A reload restored
+title, tempo, bars, key, clip, mixer, and effects from the autosave.
+From empty: 3/4, then 6/8 with six chord slots a bar (a flat shown
+sharp), and deleting the last section refused. Limits, plainly: a
+one-off headless harness, not yet a path in the committed smoke run
+of W19, so CI does not repeat it; fields were stated through the DOM
+with real key events for Enter, not a person's typing and dragging
+whole, and a slider's feel is unchecked; non-silent after a tempo
+change is not inaudible, dropouts and tail cuts are listening still
+owed; Chromium only, so Safari, Firefox, and touch are unchecked
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol, analyser tap, screenshot
+
+**Where:** No committed test yet; growing W19 toward these paths is
+the shape change ADR 0026 names

@@ -74,6 +74,7 @@ import {
   DEMO_SONGS,
   demoById,
   demoLoadDecision,
+  fileLoadDecision,
   FIRST_RUN_DEMO,
   openingStanding,
 } from '../state/demos';
@@ -97,6 +98,8 @@ import { LoopMachine } from './loop-machine';
 import type { PianoRollSession } from './piano-roll';
 import { PianoRoll } from './piano-roll';
 import { PresetEditor } from './preset-editor';
+import { ClipActions, CreditsPanel, DraftField, MixerPanel, SongPanel } from './song-settings';
+import { tempoCommand } from '../settings/settings';
 import styles from './studio.module.css';
 
 /**
@@ -285,6 +288,7 @@ export const Studio = () => {
   const [mode, setMode] = useState<StudioMode>('arrange');
   const [standing, setStanding] = useState<ProjectStanding>({ kind: 'guarded' });
   const [demoChoice, setDemoChoice] = useState<DemoId>(FIRST_RUN_DEMO.id);
+  const [panel, setPanel] = useState<'none' | 'song' | 'mixer' | 'credits'>('none');
   const [loopBeforeEditor, setLoopBeforeEditor] = useState<LoopSetting | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -774,7 +778,14 @@ export const Studio = () => {
     }
   };
 
-  /** Opens a picked file, judged by content; refusals stated whole. */
+  /**
+   * Opens a picked file, judged by content; refusals stated whole.
+   * The file is parsed before anything is asked, so a file that does
+   * not open never asks, and then the demo rule decides (ADR 0025):
+   * freely over an untouched demo, after the same confirmation over
+   * edited or stored work, a cancel leaving the project and the
+   * autosave exactly as they stood.
+   */
   const openFile = async (): Promise<void> => {
     const picked = await pickProjectFile();
     if (O.isNone(picked)) {
@@ -788,6 +799,10 @@ export const Studio = () => {
     const opened = openProjectBytes(catalog.right, picked.value.bytes);
     if (E.isLeft(opened)) {
       setNotice({ kind: 'error', message: `${picked.value.name}: ${opened.left.message}` });
+      return;
+    }
+    const decision = fileLoadDecision(standing, editor, picked.value.name);
+    if (decision.kind === 'confirm-first' && !window.confirm(decision.message)) {
       return;
     }
     openSong(opened.right.project, `Opened ${picked.value.name} (${opened.right.format}).`, {
@@ -1122,6 +1137,20 @@ export const Studio = () => {
         >
           Stop
         </button>
+        <DraftField
+          label="BPM"
+          field="transport-tempo"
+          shape="short"
+          value={String(project.tempo)}
+          onCommit={(text) => {
+            const reading = tempoCommand(text);
+            if (E.isLeft(reading)) {
+              setNotice({ kind: 'error', message: reading.left });
+              return 'refused';
+            }
+            return apply(reading.right);
+          }}
+        />
         <span className={styles['divider']} aria-hidden="true" />
         <span className={styles['modeGroup']} role="group" aria-label="Mode">
           <button
@@ -1198,6 +1227,28 @@ export const Studio = () => {
           }}
         >
           Presets
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="song-panel"
+          aria-pressed={panel === 'song'}
+          onClick={() => {
+            setPanel(panel === 'song' ? 'none' : 'song');
+          }}
+        >
+          Song
+        </button>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="mixer-panel"
+          aria-pressed={panel === 'mixer'}
+          onClick={() => {
+            setPanel(panel === 'mixer' ? 'none' : 'mixer');
+          }}
+        >
+          Mixer
         </button>
         {mode === 'loop' ? null : (
           <>
@@ -1349,6 +1400,14 @@ export const Studio = () => {
                   : 'Piano roll'
               : `Placing ${paletteClip.id}: click a track. Escape cancels.`))}
       </p>
+
+      {panel === 'song' ? (
+        <SongPanel project={project} onCommand={apply} onNotice={setNotice} />
+      ) : panel === 'mixer' ? (
+        <MixerPanel project={project} onCommand={apply} onNotice={setNotice} />
+      ) : panel === 'credits' ? (
+        <CreditsPanel />
+      ) : null}
 
       {presetScreen === 'open' ? (
         <PresetEditor
@@ -1660,6 +1719,15 @@ export const Studio = () => {
               ))}
             </ul>
           )}
+          {paletteClip === undefined ? null : (
+            <ClipActions
+              project={project}
+              clip={paletteClip}
+              onCommand={apply}
+              onNotice={setNotice}
+              onSelect={setPaletteId}
+            />
+          )}
           <h2 className={styles['paletteHeading']}>Block</h2>
           {selected === undefined ? (
             <p className={styles['paletteEmpty']}>None selected.</p>
@@ -1704,6 +1772,17 @@ export const Studio = () => {
       <footer className={styles['footer']}>
         Arrange, piano roll, drums, presets, and the loop machine. Code and
         demo songs MIT; drum recordings CC0.{' '}
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="credits-panel"
+          aria-pressed={panel === 'credits'}
+          onClick={() => {
+            setPanel(panel === 'credits' ? 'none' : 'credits');
+          }}
+        >
+          Credits
+        </button>{' '}
         <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </footer>
     </main>

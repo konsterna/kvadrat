@@ -3,9 +3,11 @@ import { defineConfig } from 'vitest/config';
 /**
  * Vitest configuration for the pure packages and the pure script logic.
  *
- * Coverage is measured over package sources and the English guard's pure
- * module. The process entry points (the CLI's `main.ts` and
- * `scripts/check-english.mts`) are the imperative shells that wire
+ * Coverage is measured over package sources and the pure script
+ * modules (the English guard, and the browser smoke readings of
+ * ADR 0026). The process entry points (the CLI's `main.ts`,
+ * `scripts/check-english.mts`, and `scripts/browser-smoke.mts`,
+ * whose check is the browser run itself) are the imperative shells that wire
  * `process` into tested functions, so they are excluded here rather than
  * tested through a fake process.
  */
@@ -28,6 +30,7 @@ export default defineConfig({
       include: [
         'packages/*/src/**/*.ts',
         'scripts/english-guard.mts',
+        'scripts/browser-smoke-helpers.mts',
         'apps/web/src/audio/worklet-core.ts',
         'apps/web/src/audio/display.ts',
         'apps/web/src/audio/audio-support.ts',
@@ -41,6 +44,7 @@ export default defineConfig({
         'apps/web/src/piano-roll/*.ts',
         'apps/web/src/drums/*.ts',
         'apps/web/src/presets/*.ts',
+        'apps/web/src/settings/*.ts',
       ],
       exclude: ['packages/*/src/**/*.test.ts', 'packages/cli/src/main.ts'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },

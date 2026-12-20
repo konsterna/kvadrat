@@ -101,9 +101,31 @@ export const openingStanding = (
     : { kind: 'guarded' };
 
 /**
- * Whether a demo may replace what stands. An untouched demo - no
- * snapshot either way, so an undone edit counts as work, its redo
- * branch being exactly what a load would lose - switches freely.
+ * Whether nothing has been done to what stands: no snapshot either
+ * way, so an undone edit counts as work, its redo branch being
+ * exactly what a load would lose.
+ */
+const untouched = (editor: EditorState): boolean =>
+  editor.past.length === 0 && editor.future.length === 0;
+
+/**
+ * The confirmation every guarded replacement asks, in one wording:
+ * what is coming, the song standing, and the autosave it replaces.
+ */
+const confirmFirst = (
+  editor: EditorState,
+  opening: string,
+): { readonly kind: 'confirm-first'; readonly message: string } => ({
+  kind: 'confirm-first',
+  message:
+    `${opening} It replaces the current project ` +
+    `("${editor.project.title}") and the autosave. Save .kvadrat first ` +
+    'to keep the current project.',
+});
+
+/**
+ * Whether a demo may replace what stands. An untouched demo
+ * switches freely.
  * Everything else asks first, because a confirmed load replaces
  * the autosave at once, as New and Open already do: a reload then
  * shows the demo that was chosen, never the project it replaced.
@@ -113,15 +135,26 @@ export const demoLoadDecision = (
   editor: EditorState,
   wanted: DemoSong,
 ): DemoLoadDecision => {
-  const untouched = editor.past.length === 0 && editor.future.length === 0;
-  if (standing.kind === 'pristine-demo' && untouched) {
+  if (standing.kind === 'pristine-demo' && untouched(editor)) {
     return standing.demo === wanted.id ? { kind: 'already-standing' } : { kind: 'load' };
   }
-  return {
-    kind: 'confirm-first',
-    message:
-      `Load the demo "${wanted.title}"? It replaces the current project ` +
-      `("${editor.project.title}") and the autosave. Save .kvadrat first ` +
-      'to keep the current project.',
-  };
+  return confirmFirst(editor, `Load the demo "${wanted.title}"?`);
 };
+
+/**
+ * Whether a picked file may replace what stands: the demo rule,
+ * because the loss is the same one. An untouched demo opens freely;
+ * edited, restored, or refused work asks first, naming the file, the
+ * song standing, and the autosave a confirmed open replaces at once.
+ * The screen parses the file before asking, so a file that does not
+ * open never asks, and a cancel leaves the project and the autosave
+ * exactly as they stood.
+ */
+export const fileLoadDecision = (
+  standing: ProjectStanding,
+  editor: EditorState,
+  fileName: string,
+): { readonly kind: 'load' } | { readonly kind: 'confirm-first'; readonly message: string } =>
+  standing.kind === 'pristine-demo' && untouched(editor)
+    ? { kind: 'load' }
+    : confirmFirst(editor, `Open "${fileName}"?`);

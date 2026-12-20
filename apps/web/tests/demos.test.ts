@@ -15,6 +15,7 @@ import {
   DEMO_SONGS,
   demoById,
   demoLoadDecision,
+  fileLoadDecision,
   FIRST_RUN_DEMO,
   openingStanding,
 } from '../src/state/demos';
@@ -124,5 +125,33 @@ describe('loading a demo over what stands', () => {
     expect(openingStanding('first-run', O.none)).toEqual({ kind: 'guarded' });
     expect(openingStanding('restored', O.some('soda-pop-heart'))).toEqual({ kind: 'guarded' });
     expect(openingStanding('refused', O.some('soda-pop-heart'))).toEqual({ kind: 'guarded' });
+  });
+});
+
+describe('opening a file over what stands', () => {
+  const project = unwrap(createEmptyProject('Mine'));
+  const pristine = { kind: 'pristine-demo', demo: 'soda-pop-heart' } as const;
+
+  it('opens freely over an untouched demo, the one standing nobody can lose', () => {
+    expect(fileLoadDecision(pristine, editorStateOf(project), 'song.kvadrat')).toEqual({
+      kind: 'load',
+    });
+  });
+
+  it('asks first where an edit stands, an undone edit included', () => {
+    const edited = { project, past: [project], future: [] };
+    const undone = { project, past: [], future: [project] };
+    [edited, undone].forEach((editor) => {
+      expect(fileLoadDecision(pristine, editor, 'song.kvadrat').kind).toBe('confirm-first');
+    });
+  });
+
+  it('asks first over guarded work, naming the file, the song, and the autosave', () => {
+    expect(fileLoadDecision({ kind: 'guarded' }, editorStateOf(project), 'song.json')).toEqual({
+      kind: 'confirm-first',
+      message:
+        'Open "song.json"? It replaces the current project ("Mine") ' +
+        'and the autosave. Save .kvadrat first to keep the current project.',
+    });
   });
 });

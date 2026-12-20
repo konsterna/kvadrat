@@ -163,6 +163,22 @@ export default defineConfig(
     },
   },
   {
+    // The browser smoke shell, by ADR 0026: a browser run is a
+    // process, a socket, a table of calls awaiting their answers,
+    // and errors arriving unasked, and those handles are mutable by
+    // platform design. Every reading that can be pure is pure in
+    // `scripts/browser-smoke-helpers.mts`, under the whole rule set
+    // and tested; every other rule still applies here, loops
+    // included, and no other file may join this block without its
+    // own ADR.
+    files: ['scripts/browser-smoke.mts'],
+    rules: {
+      'functional/no-let': 'off',
+      'functional/immutable-data': 'off',
+      'functional/prefer-readonly-type': 'off',
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.spec.ts', '**/*.test.mts'],
     // Tests wire mutable in-memory sinks into ports; production code stays immutable.
     rules: { 'functional/immutable-data': 'off', 'functional/prefer-readonly-type': 'off' },

@@ -215,9 +215,11 @@ specific artist or song.
   recorded with them, not claimed here. A checkout without them refuses
   an acoustic render naming every missing file; a sample at the wrong
   rate, mono, empty, silent, or undecodable is refused by name rather
-  than repaired quietly. No test reads the real binaries yet, so the
-  suite proves the contract and the wiring with synthetic bytes and
-  nothing about the samples themselves.
+  than repaired quietly. The committed binaries are read by an
+  asset-presence test (verification A20): exactly the twelve files,
+  the manifest's SHA-256 for each, and the contract whole, so a clean
+  clone with a missing or replaced sample fails there; how they sound
+  is listening, not a test.
 - The electronic kit is analog drum machine style synthesis, twelve
   sounds as recipe data: a pitch-enveloped sine kick with a beater
   click, a shell-and-noise snare, a clap of repeated noise bursts,
@@ -421,7 +423,7 @@ uncommitted.
 - **Privacy.** Projects stay on the user's machine. No analytics or
   network calls are required to compose, play, save, or export.
 - **Quality gates.** TypeScript strict, strict TDD, Vitest, fast-check
-  properties, Playwright smoke tests, coverage floor 80%, English-only
+  properties, a committed DevTools-protocol browser smoke test (ADR 0026), coverage floor 80%, English-only
   guard, documentation-comment check, CI on every pull request, actions
   pinned by full SHA, exact dependency versions with a 7-day minimum
   release age.
