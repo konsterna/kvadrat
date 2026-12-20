@@ -1,6 +1,6 @@
 # ADR 0011: Free clip placement is the canonical arrangement
 
-- Status: Accepted
+- Status: Superseded by [ADR 0028](0028-sections-are-reusable-parts.md)
 - Date: 2026-12-19
 
 ## Context

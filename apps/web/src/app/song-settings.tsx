@@ -236,8 +236,8 @@ export type SongPanelProps = SettingsProps & {
  * stepped at the domain's own bounds, the key picked, and the
  * sections with their chord bars as presses into the arrange
  * dialogs. Nothing musical is typed here; a name is the only text.
- * Sections are markers, so no edit here shifts a placement, and a
- * shrink past one is the domain's refusal, shown in the dialog.
+ * Sections are parts (ADR 0028), so an edit changes every appearance,
+ * and a shrink past a placement is the domain's refusal.
  *
  * @param props - The project, the command route, and the notice.
  * @returns The song panel.

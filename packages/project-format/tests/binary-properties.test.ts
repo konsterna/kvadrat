@@ -10,7 +10,7 @@ import {
   parseVelocity,
 } from '@kvadrat/domain/primitives';
 import type { Clip, Placement, Project, Section, Track } from '@kvadrat/domain/project';
-import { createProject, PRESET_SLOT_COUNT } from '@kvadrat/domain/project';
+import { arrangementFromAbsolute, createProject, PRESET_SLOT_COUNT } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
@@ -279,6 +279,7 @@ const placementsOf = (
   clips: readonly Clip[],
   bar: number,
   songTicks: number,
+  ends: readonly number[] = [songTicks],
 ): readonly Placement[] =>
   spec.placements.flatMap((stated, track) => {
     const usable = clips.filter((clip) =>
@@ -298,7 +299,7 @@ const placementsOf = (
         const offset = within(placement.offset, clipTicks - 1);
         const length = Math.min(
           1 + within(placement.length, clipTicks - offset - 1),
-          songTicks - start,
+          (ends.find((end) => end > start) ?? songTicks) - start,
         );
         return {
           cursor: start + length,
@@ -397,8 +398,20 @@ const projectFrom = (spec: ProjectSpec): Project => {
     drumKit: spec.kit === 0 ? 'acoustic' : 'electronic',
     tracks: tracksOf(spec),
     clips,
-    sections,
-    placements: placementsOf(spec, clips, bar, songTicks),
+    ...arrangementFromAbsolute(
+      timeSignature,
+      sections,
+      placementsOf(
+        spec,
+        clips,
+        bar,
+        songTicks,
+        sections.map(
+          (_, index) =>
+            sections.slice(0, index + 1).reduce((total, section) => total + section.bars, 0) * bar,
+        ),
+      ),
+    ),
     scenes: spec.scenes.map((bits, index) => ({
       name: `Scene ${String(index + 1)}`,
       clips: Array.from({ length: 8 }, (_unused, track) => track)
@@ -493,7 +506,7 @@ describe('round-trip identity', () => {
     // All 19 chord qualities, on stated roots, with and without a bass.
     const chords = projectOf({
       ...base,
-      sections: QUALITIES.map((quality, index) => ({
+      ...arrangementFromAbsolute(base.timeSignature, QUALITIES.map((quality, index) => ({
         name: `S${String(index)}`,
         bars: barsCountOf(1),
         chords: O.some([
@@ -508,7 +521,7 @@ describe('round-trip identity', () => {
             },
           ],
         ]),
-      })),
+      })), []),
     });
     expect(decodeBinaryProject(rightOf(encodeBinaryProject(chords)))).toEqual(E.right(chords));
     // Every delay division, kit, key mode, and mixer state.
@@ -590,19 +603,22 @@ describe('round-trip identity', () => {
     const project = projectOf({
       ...base,
       clips,
-      sections: Array.from({ length: 64 }, (_unused, index) => ({
-        name: `Section ${String(index)}`,
-        bars: barsCountOf(8),
-        chords: O.none,
-      })),
-      placements: Array.from({ length: 4096 }, (_unused, index) => ({
+      ...arrangementFromAbsolute(
+        base.timeSignature,
+        Array.from({ length: 64 }, (_unused, index) => ({
+          name: `Section ${String(index)}`,
+          bars: barsCountOf(8),
+          chords: O.none,
+        })),
+        Array.from({ length: 4096 }, (_unused, index) => ({
         id: idOf(`p${String(index)}`),
         track: trackOf(Math.floor(index / 512)),
         clip: idOf(Math.floor(index / 512) === 7 ? 'drums-max' : 'clip-0'),
         start: tickOf((index % 512) * 1920),
         offset: tickOf(0),
         length: durationOf(1920),
-      })),
+        })),
+      ),
       scenes: Array.from({ length: 32 }, (_unused, index) => ({
         name: `Scene ${String(index)}`,
         clips: Array.from({ length: 8 }, (_t, track) => ({
@@ -644,7 +660,7 @@ describe('hostile bytes', () => {
     // are fuzzed the way a hostile writer reaches them: payload bytes
     // changed, CRC rebuilt, structure intact.
     const base = rightOf(encodeBinaryProject(richProject()));
-    const types = ['SONG', 'TRKS', 'CLPS', 'SECT', 'PLAC', 'SCEN', 'PRST'] as const;
+    const types = ['SONG', 'TRKS', 'CLPS', 'SECT', 'SEQU', 'SCEN', 'PRST'] as const;
     const accepted: number[] = [];
     await fc.assert(
       fc.property(

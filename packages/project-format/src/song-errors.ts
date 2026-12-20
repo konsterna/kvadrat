@@ -157,6 +157,10 @@ export type SemanticErrorDetail =
       readonly firstBar: number;
       readonly secondBar: number;
     }
+  | { readonly kind: 'duplicate-section-name'; readonly name: string }
+  | { readonly kind: 'unknown-section'; readonly name: string; readonly suggestions: readonly string[] }
+  | { readonly kind: 'override-on-silenced-track'; readonly track: string }
+  | { readonly kind: 'duplicate-silenced-track'; readonly track: string }
   | { readonly kind: 'song-too-long'; readonly bars: number; readonly max: number }
   | { readonly kind: 'domain-rejected'; readonly error: DomainError };
 
@@ -327,6 +331,14 @@ export const renderSemanticErrorDetail = (detail: SemanticErrorDetail): string =
       return `bar ${String(detail.bar)} plus the ${bars(detail.clipBars)} of "${detail.clip}" runs past the end of the ${String(detail.sectionBars)}-bar section; an override fits entirely inside its section.`;
     case 'overrides-overlap':
       return `the overrides on track "${detail.track}" starting at bars ${String(detail.firstBar)} and ${String(detail.secondBar)} overlap; overrides on one track in one section never overlap.`;
+    case 'duplicate-section-name':
+      return `section name "${detail.name}" is stated twice; sections are defined once and the sequence names them, so names are unique.`;
+    case 'unknown-section':
+      return `unknown section "${detail.name}"; no section of that name is defined.${closest('section', detail.suggestions)}`;
+    case 'override-on-silenced-track':
+      return `track "${detail.track}" is silenced for this instance, so an override on it would never sound; remove one of the two.`;
+    case 'duplicate-silenced-track':
+      return `track "${detail.track}" is silenced twice for this instance.`;
     case 'song-too-long':
       return `the song is ${bars(detail.bars)}; a song is at most ${bars(detail.max)} across all of its sections.`;
     case 'domain-rejected':
@@ -403,6 +415,10 @@ export const renderSongErrorDetail = (detail: SongErrorDetail): string => {
     case 'override-outside-section':
     case 'override-past-section-end':
     case 'overrides-overlap':
+    case 'duplicate-section-name':
+    case 'unknown-section':
+    case 'override-on-silenced-track':
+    case 'duplicate-silenced-track':
     case 'song-too-long':
     case 'domain-rejected':
       return renderSemanticErrorDetail(detail);

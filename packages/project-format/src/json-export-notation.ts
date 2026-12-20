@@ -475,7 +475,7 @@ export const renderChords = (
   project: Project,
 ): readonly Option<readonly string[]>[] => {
   const spelling = spellingOf(project.key);
-  return project.sections.reduce<{
+  return project.sectionDefinitions.reduce<{
     readonly carried: Option<ChordState>;
     readonly sections: readonly Option<readonly string[]>[];
   }>(
@@ -529,7 +529,7 @@ export const renderChords = (
                 .join(' ');
           return { carried: O.some(last), bars: [...barState.bars, text] };
         },
-        { carried: state.carried, bars: [] },
+        { carried: O.none, bars: [] },
       );
       return { carried: rendered.carried, sections: [...state.sections, O.some(rendered.bars)] };
     },

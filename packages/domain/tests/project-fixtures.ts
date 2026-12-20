@@ -12,8 +12,8 @@ import {
   parseTick,
   parseVelocity,
 } from '../src/primitives.ts';
-import type { Clip, Note, Placement, Project, ProjectData, Section } from '../src/project.ts';
-import { createEmptyProject, createProject } from '../src/project.ts';
+import type { Arrangement, Clip, Note, Placement, Project, ProjectData, Section } from '../src/project.ts';
+import { arrangementFromAbsolute, createEmptyProject, createProject } from '../src/project.ts';
 import type { TrackIndex } from '../src/track-index.ts';
 import { parseTrackIndex } from '../src/track-index.ts';
 
@@ -123,3 +123,29 @@ export const emptyData = (): ProjectData => unwrap(createEmptyProject('Test Song
 
 /** A validated project from fixture data, failing loudly when invalid. */
 export const projectOf = (data: ProjectData): Project => unwrap(createProject(data));
+
+/** Section parts from markers and absolute placements, 4/4 unless stated. */
+export const parts = (
+  sections: readonly Section[],
+  placements: readonly Placement[] = [],
+  timeSignature: ProjectData['timeSignature'] = { numerator: 4, denominator: 4 },
+): Arrangement => arrangementFromAbsolute(timeSignature, sections, placements);
+
+/** Data with its placements replaced flat, keeping its section markers in song order. */
+export const withPlacements = (
+  data: ProjectData,
+  placements: readonly Placement[],
+): ProjectData => ({
+  ...data,
+  ...arrangementFromAbsolute(
+    data.timeSignature,
+    data.sequence.map((instance) => {
+      const section = data.sectionDefinitions.find((candidate) => candidate.id === instance.section);
+      if (section === undefined) {
+        throw new Error('fixture instance names no section');
+      }
+      return { name: section.name, bars: section.bars, chords: section.chords };
+    }),
+    placements,
+  ),
+});

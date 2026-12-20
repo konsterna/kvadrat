@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-20
+- Note: [ADR 0028](0028-sections-are-reusable-parts.md) makes exactness mean the parts and the sequence, never copies of a return; the exact-or-refused rule here stands.
 
 ## Context
 

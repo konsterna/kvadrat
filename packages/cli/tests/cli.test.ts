@@ -118,13 +118,19 @@ const handWrittenBinary = (): Uint8Array =>
 const nudgedBinary = (): Uint8Array => {
   const project = rightOf(parseJsonSongBytes(SHIPPED_FACTORY_CATALOG, HAND_WRITTEN));
   const first = project.placements[0];
-  if (first === undefined) {
+  if (first === undefined || first.start < 0) {
     throw new Error('The fixture states placements');
   }
   const nudged = rightOf(
     createProject({
       ...project,
-      placements: [{ ...first, start: rightOf(parseTick(100)) }],
+      sectionDefinitions: project.sectionDefinitions.map((section, index) => ({
+        ...section,
+        placements:
+          index === 0 && section.placements[0] !== undefined
+            ? [{ ...section.placements[0], start: rightOf(parseTick(100)) }]
+            : [],
+      })),
     }),
   );
   return rightOf(encodeBinaryProject(nudged));

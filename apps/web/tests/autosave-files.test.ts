@@ -91,13 +91,13 @@ describe('project files', () => {
       .slice(1)
       .reduce(
         (state, placement) =>
-          unwrap(dispatchCommand(state, { kind: 'remove-placement', placement: placement.id })),
+          unwrap(dispatchCommand(state, { kind: 'remove-placement', placement: O.isSome(placement.source) ? placement.source.value : placement.id })),
         editorStateOf(project),
       );
     const moved = unwrap(
       dispatchCommand(trimmed, {
         kind: 'move-placement',
-        placement: first.id,
+        placement: O.isSome(first.source) ? first.source.value : first.id,
         track: first.track,
         start: unwrap(parseTick(1)),
       }),

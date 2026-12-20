@@ -14,7 +14,7 @@ import {
   parseVelocity,
 } from '@kvadrat/domain/primitives';
 import type { Project, ProjectData } from '@kvadrat/domain/project';
-import { createEmptyProject, createProject, PRESET_SLOT_COUNT } from '@kvadrat/domain/project';
+import { arrangementFromAbsolute, createEmptyProject, createProject, PRESET_SLOT_COUNT } from '@kvadrat/domain/project';
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as O from 'fp-ts/lib/Option.js';
 
@@ -205,7 +205,7 @@ export const richProject = (): Project => {
         })),
       },
     ],
-    sections: [
+    ...arrangementFromAbsolute({ numerator: 7, denominator: 8 }, [
       {
         name: 'Intro',
         bars: barsCountOf(2),
@@ -233,8 +233,7 @@ export const richProject = (): Project => {
         ]),
       },
       { name: 'Outro', bars: barsCountOf(1), chords: O.none },
-    ],
-    placements: [
+    ], [
       {
         id: idOf('p-lead-1'),
         track: trackOf(0),
@@ -244,13 +243,13 @@ export const richProject = (): Project => {
         length: durationOf(2000),
       },
       {
-        // Touching the placement before it, and crossing into Verse.
+        // Touching the placement before it, closed at the Intro end.
         id: idOf('p-lead-2'),
         track: trackOf(0),
         clip: idOf('lead-a'),
         start: tickOf(2123),
         offset: tickOf(0),
-        length: durationOf(3360),
+        length: durationOf(1237),
       },
       {
         id: idOf('p-drums-1'),
@@ -268,7 +267,7 @@ export const richProject = (): Project => {
         offset: tickOf(1679),
         length: durationOf(1),
       },
-    ],
+    ]),
     scenes: [
       {
         name: 'Drop',

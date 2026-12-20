@@ -110,7 +110,8 @@ schema; the parser judges its type and length, then ignores it.
 | `tracks` | 1-8, drums included | required |
 | `presets` | custom presets by name | absent |
 | `clips` | 1-256 clips by name | required |
-| `sections` | 1-64, at most 512 bars total | required |
+| `sections` | 1-64 parts, names unique | required |
+| `sequence` | 1-512 instances, at most 512 bars total | parts once each |
 | `scenes` | up to 32 | absent |
 | `effects` | delay and reverb, below | stated defaults |
 
@@ -319,11 +320,18 @@ kicks.
 
 ## Sections, chords, repetition, overrides
 
-A section is `name`, `bars` (1-64), optional `chords`, optional base
-`clips`, optional `overrides`. Sections play in array order with no
-gaps. There is no bar-level timeline, no placements, and no raw ticks
-in JSON; import expands what follows into free placements exactly,
-and the binary stays canonical.
+A section is a part defined once: `name` (unique), `bars` (1-64),
+optional `chords`, optional base `clips`, optional `overrides`. The
+`sequence` says how parts play; without it, once each in array order.
+An entry is a name, or an object with exceptions: `{"section":
+"chorus", "name": "chorus-2", "overrides": [{"bar": 8, "track":
+"drums", "clip": "drums-fill"}]}`, or `"silencedTracks": ["drums"]`
+for the dropped chorus. Never copy a section to bring it back:
+sequence it again and state what differs. There is no per-instance
+chord override, so a reharmonized final chorus is its own part. There
+is no bar-level timeline, no placements, and no raw ticks in JSON;
+import expands a part into its placements exactly, and the binary
+stays canonical.
 
 ### Chords, per beat
 
@@ -339,10 +347,9 @@ half-note slots in `2/2`. There is no other slot count. `"Am F"` in
   previous chord through the whole bar.
 - `N.C.` is no chord, and it is a state like any chord, so `.` after
   it continues having no chord.
-- Continuation runs in song order across bar and section boundaries,
-  with two limits: the very first chord slot of the song must be a
-  real chord or `N.C.`, and a section that omits `chords` breaks the
-  chain, so the next stated section starts with a real chord again.
+- Continuation runs across bars inside a part, never across parts:
+  a part is self-contained, so its first stated slot is a real chord
+  or `N.C.`, never `.`.
 - Qualities: `m`, `maj7`, `m7`, `7`, `m7b5`, `dim`, `dim7`, `aug`,
   `sus2`, `sus4`, `6`, `m6`, `9`, `m9`, `maj9`, `add9`, `5`, `mMaj7`,
   or none for a major triad; slash basses work (`C/E`, `Bbmaj7`,
@@ -699,11 +706,12 @@ mix levels in this format.
 
 **Soda Pop Heart** ([`demos/soda-pop-heart.json`](../demos/soda-pop-heart.json)):
 C major, 148 BPM, acoustic kit, swing 8, 60 bars, 34 clips, five
-scenes. Ten sections - intro, verse, pre-chorus, chorus, interlude,
-verse-2, chorus-2, bridge, final-chorus, outro - over `C Am F G` and
-a chorus of `F G Em Am F G C C`. Factory presets only. Its chorus
-section shows the whole vocabulary in one place: eight tracks, a crash
-override at bar 1, a fill at bar 8. Its outro drops the arp for the
+scenes. Seven parts sequenced ten times - intro, verse, pre-chorus,
+chorus, interlude, verse-2, chorus-2, bridge, final-chorus, outro -
+over `C Am F G` and a chorus of `F G Em Am F G C C`. Factory presets
+only. Its chorus part shows the vocabulary in one place: eight tracks
+and a crash override at bar 1, with the first return's fill stated as
+an instance override in the sequence. Its outro drops the arp for the
 last bar with `"clip": null`. The verse arp leaves space where the
 chorus arp does not, quoted exactly:
 
@@ -760,7 +768,7 @@ presets only. Both validate through the shipped catalog.
     `placements`, `ticks`, `automation`, `tempoChanges`).
 12. A custom preset shadowing a factory name, `duty` on a triangle,
     an envelope `loopStart` past its values, volume values over 15.
-13. Expecting JSON to hold what it cannot: free placements, off-grid
+13. Expecting JSON to hold what it cannot: raw placements, off-grid
     notes, per-note pan, automation, tempo or meter changes, lyrics,
     samples. Those are binary project data, later versions, or
     decisions, and json-format.md section 13 lists them.

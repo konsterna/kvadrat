@@ -12,7 +12,8 @@ import type {
   Placement,
   Project,
   Scene,
-  Section,
+  SectionDefinition,
+  SectionInstance,
   Track,
 } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
@@ -51,9 +52,9 @@ import { CURRENT_FORMAT_VERSION } from './format-version.ts';
  * Writing a project as a `.kvadrat` file, specified byte for byte in
  * `docs/binary-format.md`. The binary is canonical and exact: every
  * field the domain holds is stated, in the order the project holds it,
- * with placements at their absolute ticks and no section base clips or
+ * with part placements at relative ticks and no section base clips or
  * overrides anywhere, because those are JSON's authoring shorthand and
- * exist nowhere else (ADR 0011).
+ * exist nowhere else (ADR 0028).
  *
  * Writing is deterministic by construction. There is no clock, no
  * random identifier, no map iteration, and no sorting: sorting would
@@ -232,18 +233,39 @@ const chordSlotBytes = (slot: ChordSlot): readonly number[] => {
  * One section marker: name, bars, and its chord lane where one is
  * stated, one bar of slots per section bar.
  */
-const sectionBytes = (section: Section): readonly number[] => [
+const sectionBytes = (section: SectionDefinition): readonly number[] => [
+  ...stringBytes(section.id),
   ...stringBytes(section.name),
   ...u8Bytes(section.bars),
   ...optionBytes(section.chords, (bars) => [
     ...u32Bytes(bars.length),
     ...bars.flatMap((bar) => [...u32Bytes(bar.length), ...bar.flatMap(chordSlotBytes)]),
   ]),
+  ...u32Bytes(section.placements.length),
+  ...section.placements.flatMap(placementBytes),
+];
+
+/**
+ * One sequence instance: id, section, optional label, overrides, and
+ * silenced tracks.
+ */
+const instanceBytes = (instance: SectionInstance): readonly number[] => [
+  ...stringBytes(instance.id),
+  ...stringBytes(instance.section),
+  ...optionBytes(instance.name, stringBytes),
+  ...u32Bytes(instance.overrides.length),
+  ...instance.overrides.flatMap((override) => [
+    ...u8Bytes(override.track),
+    ...u8Bytes(override.bar),
+    ...optionBytes(override.clip, stringBytes),
+  ]),
+  ...u32Bytes(instance.silencedTracks.length),
+  ...instance.silencedTracks.flatMap((track) => u8Bytes(track)),
 ];
 
 /**
  * One placement, exactly as the domain holds it: id, track, clip,
- * absolute tick start, offset into the clip, and played length.
+ * relative tick start, offset into the clip, and played length.
  */
 const placementBytes = (placement: Placement): readonly number[] => [
   ...stringBytes(placement.id),
@@ -381,7 +403,7 @@ const denseClip = (project: Project): Either<BinaryEncodeError, Project> => {
 
 /**
  * A project as `.kvadrat` bytes: the header, SONG, TRKS, CLPS, SECT,
- * PLAC, SCEN, and PRST in registry order, and an empty TAIL. Pure:
+ * SEQU, SCEN, and PRST in registry order, and an empty TAIL. Pure:
  * bytes out, no file system, no clock. The shells own saving.
  *
  * Exact, with one stated normalization: integer fields are mathematical
@@ -403,8 +425,8 @@ export const encodeBinaryProject = (
       ...songChunk(project),
       ...listChunk('TRKS', project.tracks, trackBytes),
       ...listChunk('CLPS', project.clips, clipBytes),
-      ...listChunk('SECT', project.sections, sectionBytes),
-      ...listChunk('PLAC', project.placements, placementBytes),
+      ...listChunk('SECT', project.sectionDefinitions, sectionBytes),
+      ...listChunk('SEQU', project.sequence, instanceBytes),
       ...listChunk('SCEN', project.scenes, sceneBytes),
       ...listChunk('PRST', project.presets, presetSlotBytes),
       ...chunkOf('TAIL', []),

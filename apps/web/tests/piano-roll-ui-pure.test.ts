@@ -3,7 +3,7 @@ import { FACTORY_PRESETS } from '@kvadrat/audio-core/factory-presets';
 import { applyCommand } from '@kvadrat/domain/commands';
 import { parseBarCount } from '@kvadrat/domain/primitives';
 import type { Placement, Project } from '@kvadrat/domain/project';
-import { createEmptyProject, createProject } from '@kvadrat/domain/project';
+import { createEmptyProject, arrangementFromAbsolute, createProject } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
@@ -30,7 +30,7 @@ const placement = (id: string, track: number, start: number, length = 3840): Pla
 
 /** A valid four-bar project holding the riff and the stated placements. */
 const projectWith = (placements: readonly Placement[]): Project =>
-  unwrap(createProject({ ...unwrap(createEmptyProject('Riff')), clips: [riff], placements }));
+  unwrap(createProject({ ...unwrap(createEmptyProject('Riff')), clips: [riff], ...arrangementFromAbsolute({ numerator: 4, denominator: 4 }, [{ name: 'Section 1', bars: unwrap(parseBarCount(4)), chords: O.none }], placements) }));
 
 describe('a free placement for a new clip', () => {
   it('states bar one of the first chip track in an empty song, whole clip', () => {

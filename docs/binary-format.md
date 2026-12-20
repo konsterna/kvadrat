@@ -12,17 +12,17 @@ and reasoning: [ADR 0003](adr/0003-custom-chunked-binary-format.md) for
 a custom chunked format at all,
 [ADR 0013](adr/0013-binary-layout-versioning-and-strings.md) for the
 layout, versioning, and strings below, and
-[ADR 0011](adr/0011-free-clip-placement-canonical-arrangement.md) for
+[ADR 0028](adr/0028-sections-are-reusable-parts.md) for
 what the arrangement is.
 
 ## 1. What this format is, and is not
 
 The `.kvadrat` file is the canonical, exact project: everything the
-domain holds, in the order it holds it, with placements at absolute
+domain holds, in the order it holds it, with part placements at relative
 ticks. JSON is the composition language and may be unable to say a
 project; this format has no such case inside its limits, and no
 section base clips or overrides anywhere, because those are JSON's
-authoring shorthand (ADR 0011). It is not an interchange format anyone
+authoring shorthand (ADR 0028); instance overrides are domain data and are stored. It is not an interchange format anyone
 else's tool reads, not a container for arbitrary attachments, and not
 compressed in version 1: a large project is mostly ten-byte notes, and
 compression would put a decompressor and its limits between a hostile
@@ -186,8 +186,8 @@ that many elements in project order.
 | `SONG` | Metadata, tempo, meter, key, swing, drum kit, effects |
 | `TRKS` | The eight tracks, in project order |
 | `CLPS` | Clips and their notes or hits |
-| `SECT` | Section markers and chord lanes |
-| `PLAC` | Placements at absolute ticks |
+| `SECT` | Section definitions, chord lanes, relative placements |
+| `SEQU` | The sequence of section instances |
 | `SCEN` | Loop mode scenes |
 | `PRST` | The 256 preset slots |
 | `TAIL` | Nothing. Empty, critical, last |
@@ -226,19 +226,27 @@ sounding pitch.
 
 ### SECT
 
-Each section: `string` name, `u8` bars, `option(chord lane)`. A lane is
+Each definition: `string` id, `string` name, `u8` bars,
+`option(chord lane)`, then a count and its placements. A lane is
 a count of bars, each a count of slots and that many slots. A slot is a
 `u8` kind: 0 a chord, 1 a continuation, 2 no chord. A chord is a `u8`
 root pitch class, a `u8` quality code, and `option(u8)` slash bass
 pitch class. Whether a bar holds one slot or one per beat, and whether
 a continuation has anything to continue, are the project's rules.
 
-### PLAC
+A placement, inside its definition: `string` id, `u8` track index,
+`string` clip id, `u32` tick start relative to the part, `u32` offset
+into the clip, `u32` played length. Any tick, trimmed at either end, no
+looping inside a placement, closed inside the part (ADR 0028).
 
-Each placement: `string` id, `u8` track index, `string` clip id, `u32`
-absolute tick start, `u32` offset into the clip, `u32` played length.
-Any tick, trimmed at either end, no looping inside a placement, exactly
-the domain's arrangement (ADR 0011).
+### SEQU
+
+Each instance: `string` id, `string` section id, `option(string)`
+label, a count of overrides, a count of silenced tracks. An override is
+a `u8` track index, a `u8` 1-based bar, and `option(string)` clip id,
+absent meaning silence for that bar. A silenced track is a `u8` index.
+The format was unfrozen when ADR 0028 replaced `PLAC` with this chunk,
+before v1.0.0, so no released file states the old layout.
 
 ### SCEN
 

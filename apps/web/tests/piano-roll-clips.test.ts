@@ -1,7 +1,7 @@
 import { applyCommand } from '@kvadrat/domain/commands';
 import { parseBarCount, parsePresetSlot } from '@kvadrat/domain/primitives';
 import type { Placement, Project } from '@kvadrat/domain/project';
-import { createEmptyProject, createProject } from '@kvadrat/domain/project';
+import { createEmptyProject, arrangementFromAbsolute, createProject } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
@@ -44,7 +44,7 @@ const projectWith = (placements: readonly Placement[]): Project =>
     createProject({
       ...unwrap(createEmptyProject('Riff')),
       clips: [riff, { kind: 'drum', id: idOf('beat'), bars: unwrap(parseBarCount(1)), hits: [] }],
-      placements,
+      ...arrangementFromAbsolute({ numerator: 4, denominator: 4 }, [{ name: 'Section 1', bars: unwrap(parseBarCount(4)), chords: O.none }], placements),
     }),
   );
 
@@ -201,15 +201,18 @@ describe('clip loop playback', () => {
       placement({ id: 'late', start: 3840 }),
       placement({ id: 'early', track: 1, start: 0, length: 1920 }),
     ]);
-    const opened = clipLoopPlan(project, riff, O.some(idOf('late')));
-    expect(opened).toMatchObject({ kind: 'placed', placement: { id: 'late' } });
+    const late = project.placements.find(
+      (placement) => O.isSome(placement.source) && placement.source.value === 'late',
+    );
+    const opened = clipLoopPlan(project, riff, O.fromNullable(late?.id));
+    expect(opened).toMatchObject({ kind: 'placed', placement: { source: O.some('late') } });
     const earliest = clipLoopPlan(project, riff, O.none);
-    expect(earliest).toMatchObject({ kind: 'placed', placement: { id: 'early' } });
+    expect(earliest).toMatchObject({ kind: 'placed', placement: { source: O.some('early') } });
     // A context that no longer stands, or names another clip's block,
     // falls back to the earliest rather than refusing to play.
     expect(clipLoopPlan(project, riff, O.some(idOf('gone')))).toMatchObject({
       kind: 'placed',
-      placement: { id: 'early' },
+      placement: { source: O.some('early') },
     });
   });
 });

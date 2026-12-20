@@ -12,7 +12,7 @@ import {
   parseVelocity,
 } from '@kvadrat/domain/primitives';
 import type { Project, ProjectData } from '@kvadrat/domain/project';
-import { createEmptyProject, createProject } from '@kvadrat/domain/project';
+import { arrangementFromAbsolute, createEmptyProject, createProject } from '@kvadrat/domain/project';
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -101,9 +101,7 @@ export const songOf = (song: FixtureSong): Project => {
         tempo: unwrap(parseTempo(song.tempo)),
         swing: unwrap(parseSwing(song.swing)),
         drumKit: song.kit,
-        sections: [
-          { name: 'Only', bars: unwrap(parseBarCount(song.bars)), chords: O.none },
-        ],
+
         presets: slots,
         tracks: empty.tracks.map((track) =>
           track.kind === 'chip' ? { ...track, preset: unwrap(parsePresetSlot(0)) } : track,
@@ -131,7 +129,11 @@ export const songOf = (song: FixtureSong): Project => {
             })),
           },
         ],
-        placements: [placement('p-notes', 0, 'notes'), placement('p-hits', 7, 'hits')],
+        ...arrangementFromAbsolute(
+          empty.timeSignature,
+          [{ name: 'Only', bars: unwrap(parseBarCount(song.bars)), chords: O.none }],
+          [placement('p-notes', 0, 'notes'), placement('p-hits', 7, 'hits')],
+        ),
       }),
     ),
   );

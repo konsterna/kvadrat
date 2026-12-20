@@ -19,7 +19,7 @@ pnpm kvadrat render demos/square-heart.json square-heart.wav
   at 138 BPM, synthesized electronic drums, 60 bars, five loop
   scenes.
 
-Both use all eight tracks, sections with a chord lane, and factory
+Both use all eight tracks, section parts sequenced with per-appearance overrides (ADR 0028; rewritten from copies with byte-identical renders), a chord lane, and factory
 presets, so Arrange, Edit, and Loop modes all have something real
 to show. The picker and what a load may replace are ADR 0025.
 

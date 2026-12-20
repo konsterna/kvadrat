@@ -9,6 +9,7 @@ import type { ChordSlot } from '../src/music.ts';
 import { barTicks, parsePitchClass, parseTimeSignature } from '../src/music.ts';
 import type { Effects, MixerSettings, PresetSlotState } from '../src/preset.ts';
 import {
+  parseBarNumber,
   parsePan,
   parsePercent,
   parsePresetSlot,
@@ -25,6 +26,7 @@ import {
   id,
   noteClip,
   noteOf,
+  parts,
   placementOf,
   projectOf,
   sectionOf,
@@ -91,6 +93,18 @@ const ACTIONS = [
   'set-placement-span',
   'duplicate-placement',
   'remove-placement',
+  'add-section-definition',
+  'update-section-definition',
+  'remove-section-definition',
+  'place-in-section',
+  'update-section-placement',
+  'remove-section-placement',
+  'insert-instance',
+  'remove-instance',
+  'move-instance',
+  'set-instance-override',
+  'clear-instance-override',
+  'set-instance-silence',
   'add-scene',
   'update-scene',
   'remove-scene',
@@ -180,8 +194,9 @@ const startingProject = (): Project =>
         ['crash', 2880],
       ]),
     ],
-    sections: [
-      {
+    ...parts(
+      [
+        {
         ...sectionOf('Verse', 8),
         chords: O.some(
           Array.from({ length: 8 }, (_, index): readonly ChordSlot[] => [
@@ -191,14 +206,15 @@ const startingProject = (): Project =>
           ]),
         ),
       },
-      sectionOf('Chorus', 4),
-    ],
-    placements: [
+        sectionOf('Chorus', 4),
+      ],
+      [
       placementOf('lead-1', 0, 'note-a', 0, 3840),
       placementOf('lead-2', 0, 'note-b', 7680, 1920),
       placementOf('bass-1', 3, 'note-a', 1920, 1920, 1920),
-      placementOf('drums-1', 7, 'drums-a', 0, 3840),
-    ],
+        placementOf('drums-1', 7, 'drums-a', 0, 3840),
+      ],
+    ),
     scenes: [
       {
         name: 'Verse',
@@ -499,6 +515,117 @@ const commandOf = (project: Project, step: number, spec: CommandSpec): Command =
       };
     case 'remove-placement':
       return { kind: 'remove-placement', placement: namedPlacement };
+    case 'add-section-definition':
+      return {
+        kind: 'add-section-definition',
+        section: {
+          id: id(`part-${String(step)}`),
+          ...statedSection(`Part ${String(step)}`, spec),
+          placements: [],
+        },
+      };
+    case 'update-section-definition': {
+      const section = project.sectionDefinitions[spec.first % project.sectionDefinitions.length];
+      return {
+        kind: 'update-section-definition',
+        section:
+          section === undefined
+            ? { id: id('missing'), ...statedSection('Missing', spec), placements: [] }
+            : { ...section, name: `Part ${String(step)}` },
+      };
+    }
+    case 'remove-section-definition':
+      return {
+        kind: 'remove-section-definition',
+        section:
+          project.sectionDefinitions[spec.first % project.sectionDefinitions.length]?.id ??
+          id('missing'),
+      };
+    case 'place-in-section': {
+      const section = project.sectionDefinitions[spec.first % project.sectionDefinitions.length];
+      const track = spec.second % 8;
+      const clip = clipAt(project, spec.first, track === 7 ? 'drum' : 'note');
+      return {
+        kind: 'place-in-section',
+        section: section?.id ?? id('missing'),
+        placement: placementOf(
+          `p-${String(step)}`,
+          track,
+          clip?.id ?? 'missing',
+          (spec.second % (section?.bars ?? 1)) * bar,
+          Math.min(bar, (clip?.bars ?? 1) * bar),
+        ),
+      };
+    }
+    case 'update-section-placement': {
+      const section = project.sectionDefinitions.find((candidate) => candidate.placements.length > 0);
+      const current = section?.placements[0];
+      return {
+        kind: 'update-section-placement',
+        section: section?.id ?? id('missing'),
+        placement: current ?? placementOf('missing', 0, 'missing', 0, bar),
+      };
+    }
+    case 'remove-section-placement': {
+      const section = project.sectionDefinitions.find((candidate) => candidate.placements.length > 0);
+      return {
+        kind: 'remove-section-placement',
+        section: section?.id ?? id('missing'),
+        placement: section?.placements[0]?.id ?? id('missing'),
+      };
+    }
+    case 'insert-instance':
+      return {
+        kind: 'insert-instance',
+        instance: {
+          id: id(`inst-${String(step)}`),
+          section:
+            project.sectionDefinitions[spec.first % project.sectionDefinitions.length]?.id ??
+            id('missing'),
+          name: spec.third % 3 === 0 ? O.some(`Again ${String(step)}`) : O.none,
+          overrides: [],
+          silencedTracks: [],
+        },
+        at: spec.third % 3 === 0 ? O.none : O.some(spec.first % (project.sequence.length + 1)),
+      };
+    case 'remove-instance':
+      return {
+        kind: 'remove-instance',
+        instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
+      };
+    case 'move-instance':
+      return {
+        kind: 'move-instance',
+        instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
+        to: spec.second % project.sequence.length,
+      };
+    case 'set-instance-override': {
+      const track = spec.second % 8;
+      const clip = clipAt(project, spec.first, track === 7 ? 'drum' : 'note');
+      return {
+        kind: 'set-instance-override',
+        instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
+        override: {
+          track: trackIndex(track),
+          bar: unwrap(parseBarNumber(1 + (spec.second % 4))),
+          clip: spec.third % 3 === 0 || clip === undefined ? O.none : O.some(clip.id),
+        },
+      };
+    }
+    case 'clear-instance-override':
+      return {
+        kind: 'clear-instance-override',
+        instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
+        track: trackIndex(spec.second % 8),
+        bar: unwrap(parseBarNumber(1 + (spec.second % 4))),
+      };
+    case 'set-instance-silence':
+      return {
+        kind: 'set-instance-silence',
+        instance: project.sequence[spec.first % project.sequence.length]?.id ?? id('missing'),
+        track: trackIndex(spec.second % 8),
+        state: spec.third % 2 === 0 ? 'silenced' : 'sounding',
+      };
     case 'add-scene':
       return { kind: 'add-scene', scene: statedScene(project, `Scene ${String(step)}`, spec) };
     case 'update-scene':

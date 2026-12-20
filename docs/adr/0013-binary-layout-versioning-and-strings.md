@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-20
+- Note: [ADR 0028](0028-sections-are-reusable-parts.md) changed the unfrozen version 1 arrangement chunks (`SECT` definitions, `SEQU` for `PLAC`) before v1.0.0; the layout rules here stand.
 
 ## Context
 

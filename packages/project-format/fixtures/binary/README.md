@@ -6,11 +6,11 @@ through text-only tooling and shows up in diffs, and tests decode the
 text before use. To inspect one, decode it first, for example
 `base64 -d v1-rich.kvadrat.b64 > /tmp/v1-rich.kvadrat`.
 
-`v1-rich.kvadrat.b64` is the version 1 golden file (1,401 bytes
+`v1-rich.kvadrat.b64` is the version 1 golden file (1,560 bytes
 decoded): the rich project of
 `tests/binary-fixtures.ts` (7/8, trimmed any-tick placements, chord
 lanes, scenes, and pulse, triangle, and noise presets), written by the
-version 1 encoder when the format landed. Loading it and re-encoding
+version 1 encoder, regenerated once before v1.0.0 when ADR 0028 made sections parts and replaced `PLAC` with `SEQU`; the format was unfrozen and no released file stated the old layout. Loading it and re-encoding
 it byte for byte is a test that never gets deleted, per ADR 0003. A
 future version adds its own golden file beside this one and keeps
 reading this one through a tested migration, or rejects it explicitly

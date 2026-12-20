@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import type { ChordSlot } from '@kvadrat/domain/music';
 import { parseDurationTicks, parsePitch, parseTick, parseVelocity } from '@kvadrat/domain/primitives';
 import type { DurationTicks, Pitch, Tick, Velocity } from '@kvadrat/domain/primitives';
-import type { Project, Section } from '@kvadrat/domain/project';
-import { createProject } from '@kvadrat/domain/project';
+import type { Placement, Project, ProjectData, Section } from '@kvadrat/domain/project';
+import { arrangementFromAbsolute, createProject } from '@kvadrat/domain/project';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { SchemaObject } from 'ajv/dist/2020.js';
 import * as O from 'fp-ts/lib/Option.js';
@@ -48,8 +48,21 @@ export const projectOf = (patch: Readonly<Record<string, unknown>> = {}): Projec
  * a test can state domain data JSON import would never produce (an
  * off-grid note, a trimmed placement) without leaving the domain.
  */
-export const edited = (project: Project, patch: Partial<Project>): Project =>
-  rightOf(createProject({ ...project, ...patch }));
+export const edited = (
+  project: Project,
+  patch: Partial<ProjectData> & { readonly placements?: readonly Placement[] },
+): Project => {
+  const { placements, ...rest } = patch;
+  return rightOf(
+    createProject({
+      ...project,
+      ...rest,
+      ...(placements === undefined
+        ? {}
+        : arrangementFromAbsolute(project.timeSignature, project.sections, placements)),
+    }),
+  );
+};
 
 /** One resolved chord state: a symbol, or no chord. */
 type ChordState = Exclude<ChordSlot, { readonly kind: 'continuation' }>;
@@ -178,6 +191,22 @@ export const canonical = (project: Project): unknown => {
         (a, b) =>
           compareNumbers(a.track - b.track, a.start - b.start, a.clip < b.clip ? -1 : a.clip > b.clip ? 1 : 0),
       ),
+    parts: project.sectionDefinitions.map((section) => ({
+      name: section.name,
+      bars: section.bars,
+      placements: section.placements
+        .map(({ track, clip, start, offset, length }) => ({ track, clip, start, offset, length }))
+        .toSorted((a, b) => compareNumbers(a.track - b.track, a.start - b.start)),
+    })),
+    sequence: project.sequence.map((instance) => ({
+      section: project.sectionDefinitions.find((candidate) => candidate.id === instance.section)
+        ?.name,
+      name: instance.name,
+      overrides: [...instance.overrides].toSorted(
+        (a, b) => compareNumbers(a.bar - b.bar, a.track - b.track),
+      ),
+      silencedTracks: instance.silencedTracks,
+    })),
     scenes: project.scenes.map((scene) => ({
       name: scene.name,
       clips: [...scene.clips].toSorted((a, b) => a.track - b.track),

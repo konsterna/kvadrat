@@ -38,7 +38,7 @@ import { freshIdentifier, renderDomainError } from '../state/editor-state';
  * them, and a clip in use refused by its uses rather than by the
  * dangling reference validation would report.
  *
- * Sections are markers (ADR 0011), so no reading here shifts a
+ * Sections are parts (ADR 0028); no reading here shifts a
  * placement: adding or resizing one moves the later markers over
  * music that stays where it was, and shrinking the song past a
  * placement is the domain's refusal, shown.

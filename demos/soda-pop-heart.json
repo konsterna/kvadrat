@@ -340,11 +340,6 @@
           "bar": 1,
           "clip": "drums-crash",
           "track": "drums"
-        },
-        {
-          "bar": 8,
-          "clip": "drums-fill",
-          "track": "drums"
         }
       ]
     },
@@ -362,65 +357,6 @@
         "drums": "drums-verse"
       },
       "name": "interlude"
-    },
-    {
-      "bars": 8,
-      "chords": [
-        "C",
-        "Am",
-        "F",
-        "G",
-        "C",
-        "Am",
-        "F",
-        "G"
-      ],
-      "clips": {
-        "arp": "arp-verse",
-        "bass": "bass-verse",
-        "blip": "blip-verse",
-        "drums": "drums-verse",
-        "lead": "lead-verse2"
-      },
-      "name": "verse-2",
-      "overrides": [
-        {
-          "bar": 8,
-          "clip": "drums-fill",
-          "track": "drums"
-        }
-      ]
-    },
-    {
-      "bars": 8,
-      "chords": [
-        "F",
-        "G",
-        "Em",
-        "Am",
-        "F",
-        "G",
-        "C",
-        "C"
-      ],
-      "clips": {
-        "arp": "arp-chorus",
-        "bass": "bass-chorus",
-        "blip": "blip-chorus",
-        "drums": "drums-pop",
-        "harmony": "harmony-chorus",
-        "keys": "keys-chorus",
-        "lead": "lead-chorus",
-        "pad": "pad-chorus"
-      },
-      "name": "chorus-2",
-      "overrides": [
-        {
-          "bar": 1,
-          "clip": "drums-crash",
-          "track": "drums"
-        }
-      ]
     },
     {
       "bars": 4,
@@ -442,37 +378,6 @@
         {
           "bar": 4,
           "clip": "drums-fill",
-          "track": "drums"
-        }
-      ]
-    },
-    {
-      "bars": 8,
-      "chords": [
-        "F",
-        "G",
-        "Em",
-        "Am",
-        "F",
-        "G",
-        "C",
-        "C"
-      ],
-      "clips": {
-        "arp": "arp-chorus",
-        "bass": "bass-chorus",
-        "blip": "blip-chorus",
-        "drums": "drums-pop",
-        "harmony": "harmony-chorus",
-        "keys": "keys-chorus",
-        "lead": "lead-chorus",
-        "pad": "pad-chorus"
-      },
-      "name": "final-chorus",
-      "overrides": [
-        {
-          "bar": 1,
-          "clip": "drums-crash",
           "track": "drums"
         }
       ]
@@ -505,6 +410,48 @@
         }
       ]
     }
+  ],
+  "sequence": [
+    "intro",
+    "verse",
+    "pre-chorus",
+    {
+      "overrides": [
+        {
+          "bar": 8,
+          "clip": "drums-fill",
+          "track": "drums"
+        }
+      ],
+      "section": "chorus"
+    },
+    "interlude",
+    {
+      "name": "verse-2",
+      "overrides": [
+        {
+          "bar": 1,
+          "clip": "lead-verse2",
+          "track": "lead"
+        },
+        {
+          "bar": 8,
+          "clip": "drums-fill",
+          "track": "drums"
+        }
+      ],
+      "section": "verse"
+    },
+    {
+      "name": "chorus-2",
+      "section": "chorus"
+    },
+    "bridge",
+    {
+      "name": "final-chorus",
+      "section": "chorus"
+    },
+    "outro"
   ],
   "swing": 8,
   "tempo": 148,

@@ -13,27 +13,29 @@ import {
   id,
   noteClip,
   noteOf,
+  parts,
   placementOf,
   sectionOf,
   trackIndex,
   unwrap,
+  withPlacements as replaced,
 } from './project-fixtures.ts';
 
 /** The empty project with one section replaced, plus optional clips. */
 const withSection = (section: Section, clips: ProjectData['clips'] = []): ProjectData => ({
   ...emptyData(),
   clips,
-  sections: [section],
+  ...parts([section]),
 });
 
 /** One 4/4 bar in ticks, the meter every fixture here uses. */
 const BAR = 1920;
 
 /** A lead clip placed whole at the start of a four-bar song. */
-const placed = (): ProjectData => ({
-  ...withSection(sectionOf('Verse', 4), [noteClip('lead-a', 2, [noteOf(0, 480)])]),
-  placements: [placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR)],
-});
+const placed = (): ProjectData =>
+  replaced(withSection(sectionOf('Verse', 4), [noteClip('lead-a', 2, [noteOf(0, 480)])]), [
+    placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR),
+  ]);
 
 describe('createEmptyProject', () => {
   it('is eight tracks, drums last, one section, no clips or placements, 256 empty preset slots', () => {
@@ -73,20 +75,22 @@ describe('createProject counts and metadata', () => {
     const data: ProjectData = {
       ...placed(),
       clips: [noteClip('lead-a', 2, [noteOf(0, 480)]), drumClip('drums-a', 1, [['kick', 0]])],
-      sections: [
-        {
-          ...sectionOf('Verse', 4),
+      ...parts(
+        [
+          {
+            ...sectionOf('Verse', 4),
           chords: O.some([[aMinor], [{ kind: 'continuation' }], [aMinor, { kind: 'continuation' }, fMajor, { kind: 'continuation' }], [{ kind: 'no-chord' }]]),
-        },
-      ],
-      // Repetition is more placements, touching end to start; the lead
-      // is silent for the last bar because nothing is placed there.
-      placements: [
+          },
+        ],
+        // Repetition is more placements, touching end to start; the lead
+        // is silent for the last bar because nothing is placed there.
+        [
         placementOf('lead-1', 0, 'lead-a', 0, 2 * BAR),
         placementOf('lead-2', 0, 'lead-a', 2 * BAR, BAR),
         placementOf('drums-1', 7, 'drums-a', 0, BAR),
-        placementOf('drums-2', 7, 'drums-a', BAR, BAR),
-      ],
+          placementOf('drums-2', 7, 'drums-a', BAR, BAR),
+        ],
+      ),
       scenes: [{ name: 'Chorus', clips: [{ track: trackIndex(0), clip: id('lead-a') }] }],
     };
     expect(E.isRight(createProject(data))).toBe(true);
@@ -125,19 +129,19 @@ describe('createProject counts and metadata', () => {
         clips: Array.from({ length: 257 }, (_, index) => noteClip(`clip-${String(index)}`, 1)),
       }),
     ).toEqual(E.left({ kind: 'clip-count', count: 257 }));
-    expect(createProject({ ...base, sections: [] })).toEqual(
+    expect(createProject({ ...base, ...parts([]) })).toEqual(
       E.left({ kind: 'section-count', count: 0 }),
     );
     expect(
       createProject({
         ...base,
-        sections: Array.from({ length: 65 }, (_, index) => sectionOf(`S${String(index)}`, 1)),
+        ...parts(Array.from({ length: 65 }, (_, index) => sectionOf(`S${String(index)}`, 1))),
       }),
     ).toEqual(E.left({ kind: 'section-count', count: 65 }));
     expect(
       createProject({
         ...base,
-        sections: Array.from({ length: 9 }, (_, index) => sectionOf(`S${String(index)}`, 64)),
+        ...parts(Array.from({ length: 9 }, (_, index) => sectionOf(`S${String(index)}`, 64))),
       }),
     ).toEqual(E.left({ kind: 'song-too-long', bars: 576 }));
     expect(
@@ -154,8 +158,11 @@ describe('createProject counts and metadata', () => {
       createProject({
         ...base,
         clips: [noteClip('lead-a', 1)],
-        placements: Array.from({ length: 4097 }, (_, index) =>
-          placementOf(`p-${String(index)}`, 0, 'lead-a', 0, BAR),
+        ...parts(
+          [sectionOf('Verse', 4)],
+          Array.from({ length: 4097 }, (_, index) =>
+            placementOf(`p-${String(index)}`, 0, 'lead-a', 0, BAR),
+          ),
         ),
       }),
     ).toEqual(E.left({ kind: 'placement-count', count: 4097 }));
@@ -167,7 +174,7 @@ describe('createProject counts and metadata', () => {
         createProject({
           ...emptyData(),
           clips: Array.from({ length: 256 }, (_, index) => noteClip(`clip-${String(index)}`, 1)),
-          sections: Array.from({ length: 8 }, (_, index) => sectionOf(`S${String(index)}`, 64)),
+          ...parts(Array.from({ length: 8 }, (_, index) => sectionOf(`S${String(index)}`, 64))),
         }),
       ),
     ).toBe(true);
@@ -278,16 +285,15 @@ describe('createProject tracks and clips', () => {
 describe('createProject references', () => {
   it('rejects a placement naming an unknown clip or the wrong kind', () => {
     expect(
-      createProject({ ...placed(), placements: [placementOf('lead-1', 0, 'missing', 0, BAR)] }),
+      createProject(replaced(placed(), [placementOf('lead-1', 0, 'missing', 0, BAR)])),
     ).toEqual(E.left({ kind: 'not-found', field: 'clip', value: 'missing' }));
     expect(
-      createProject({ ...placed(), placements: [placementOf('lead-1', 7, 'lead-a', 0, BAR)] }),
+      createProject(replaced(placed(), [placementOf('lead-1', 7, 'lead-a', 0, BAR)])),
     ).toEqual(E.left({ kind: 'wrong-clip-kind', track: 7, clip: 'lead-a' }));
     expect(
       createProject({
-        ...emptyData(),
+        ...replaced(emptyData(), [placementOf('drums-1', 0, 'drums-a', 0, BAR)]),
         clips: [drumClip('drums-a', 1)],
-        placements: [placementOf('drums-1', 0, 'drums-a', 0, BAR)],
       }),
     ).toEqual(E.left({ kind: 'wrong-clip-kind', track: 0, clip: 'drums-a' }));
   });
@@ -367,19 +373,21 @@ describe('createProject chords', () => {
     ).toBe(true);
   });
 
-  it('continuation crosses sections, but an unstated section breaks the chain', () => {
+  it('a part is self-contained: continuation never crosses into a definition', () => {
     const stated = { ...sectionOf('Verse', 1), chords: O.some([[aMinor]]) };
     const continuing = {
       ...sectionOf('Chorus', 1),
       chords: O.some([[{ kind: 'continuation' } as const]]),
     };
-    expect(E.isRight(createProject({ ...emptyData(), sections: [stated, continuing] }))).toBe(
-      true,
+    // ADR 0028: a chorus means the same music wherever it is sequenced,
+    // so its first slot cannot reach into the previous instance.
+    expect(createProject({ ...emptyData(), ...parts([stated, continuing]) })).toEqual(
+      E.left({ kind: 'chord-chain-broken' }),
     );
     expect(
       createProject({
         ...emptyData(),
-        sections: [stated, sectionOf('Break', 1), continuing],
+        ...parts([stated, sectionOf('Break', 1), continuing]),
       }),
     ).toEqual(E.left({ kind: 'chord-chain-broken' }));
   });
@@ -387,21 +395,25 @@ describe('createProject chords', () => {
 
 describe('createProject placements', () => {
   /** A four-bar song, a two-bar lead clip and a fill, with the given placements. */
-  const withPlacements = (placements: ProjectData['placements']): ProjectData => ({
+  const withPlacements = (placements: Parameters<typeof parts>[1]): ProjectData => ({
     ...emptyData(),
     clips: [noteClip('lead-a', 2), noteClip('lead-fill', 1), drumClip('drums-a', 1)],
-    sections: [sectionOf('Verse', 4)],
-    placements,
+    ...parts([sectionOf('Verse', 4)], placements),
   });
 
-  it('a placement starts at any tick and may cross a section boundary', () => {
-    // Sections are markers: they tile the song and give it its length,
-    // but no placement is confined to one, and the domain does not snap.
+  it('a placement starts at any tick but is closed inside its section', () => {
+    // ADR 0028: placements live in a part, so one crossing its end is
+    // refused; the domain still does not snap inside the part.
     const data: ProjectData = {
-      ...withPlacements([placementOf('lead-1', 0, 'lead-a', BAR + 123, 2 * BAR)]),
-      sections: [sectionOf('Intro', 2), sectionOf('Verse', 2)],
+      ...withPlacements([]),
+      ...parts(
+        [sectionOf('Intro', 2), sectionOf('Verse', 2)],
+        [placementOf('lead-1', 0, 'lead-a', BAR + 123, 2 * BAR)],
+      ),
     };
-    expect(E.isRight(createProject(data))).toBe(true);
+    expect(createProject(data)).toEqual(
+      E.left({ kind: 'placement-outside-song', placement: 'lead-1' }),
+    );
     expect(
       E.isRight(
         createProject(withPlacements([placementOf('lead-1', 0, 'lead-a', 480, 480)])),
@@ -438,8 +450,11 @@ describe('createProject placements', () => {
     expect(
       E.isRight(
         createProject({
-          ...withPlacements([placementOf('lead-1', 0, 'lead-a', 4 * BAR, 2 * BAR)]),
-          sections: [sectionOf('Intro', 2), sectionOf('Verse', 4)],
+          ...withPlacements([]),
+          ...parts(
+            [sectionOf('Intro', 2), sectionOf('Verse', 4)],
+            [placementOf('lead-1', 0, 'lead-a', 4 * BAR, 2 * BAR)],
+          ),
         }),
       ),
     ).toBe(true);
@@ -533,8 +548,9 @@ describe('createProject placements', () => {
     const data: ProjectData = {
       ...emptyData(),
       clips: [noteClip('lead-a', 1), drumClip('drums-a', 1)],
-      sections: Array.from({ length: 8 }, (_, index) => sectionOf(`S${String(index)}`, 64)),
-      placements: Array.from({ length: 8 }, (_, track) => track).flatMap((track) =>
+      ...parts(
+        Array.from({ length: 8 }, (_, index) => sectionOf(`S${String(index)}`, 64)),
+        Array.from({ length: 8 }, (_, track) => track).flatMap((track) =>
         Array.from({ length: 512 }, (_, bar) =>
           placementOf(
             `p-${String(track)}-${String(bar)}`,
@@ -544,9 +560,12 @@ describe('createProject placements', () => {
             BAR,
           ),
         ),
+        ),
       ),
     };
-    expect(data.placements).toHaveLength(MAX_PLACEMENTS);
+    expect(data.sectionDefinitions.flatMap((section) => section.placements)).toHaveLength(
+      MAX_PLACEMENTS,
+    );
     expect(E.isRight(createProject(data))).toBe(true);
   });
 
@@ -559,11 +578,14 @@ describe('createProject placements', () => {
         fc.integer({ min: 1, max: 1920 }),
         (firstStart, firstLength, secondStart, secondLength) => {
           const result = createProject({
-            ...withPlacements([
-              placementOf('lead-1', 0, 'lead-a', firstStart, firstLength),
-              placementOf('lead-2', 0, 'lead-a', secondStart, secondLength),
-            ]),
-            sections: [sectionOf('Verse', 8)],
+            ...withPlacements([]),
+            ...parts(
+              [sectionOf('Verse', 8)],
+              [
+                placementOf('lead-1', 0, 'lead-a', firstStart, firstLength),
+                placementOf('lead-2', 0, 'lead-a', secondStart, secondLength),
+              ],
+            ),
           });
           const overlaps =
             firstStart < secondStart + secondLength && secondStart < firstStart + firstLength;

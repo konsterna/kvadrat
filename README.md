@@ -73,8 +73,10 @@ the chord lane in the JSON notation, track names, roles, volume, pan,
 sends, and the send delay and reverb - clips duplicate, rename, and
 delete beside the palette, **Open** asks before replacing edited or
 stored work, and **Credits** names the licenses and sample sources.
-Sections are markers, so no setting shifts a placement, and a meter
-change under music written to the old bar line is refused whole. WAV
+Sections are reusable parts sequenced into the song (ADR 0028); the
+timeline still draws the expanded song, with the parts interface the
+next slice, and a meter change under music written to the old bar line
+is refused whole. WAV
 export blocks the page while it renders. A subpath deployment does not
 work as the export stands. [docs/user-guide.md](docs/user-guide.md) states
 the limits whole.
@@ -116,11 +118,12 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
 
 ## Features
 
-- **Arrange** — an 8-track timeline with section markers and a per-beat
-  chord lane, and reusable clips placed freely: any position, trimmed at
-  either end, duplicated to repeat, snapping to bars or beats in the UI
-  over a domain that allows any tick. Sections are markers, not
-  containers, so dropping a part for a bar is one drag (ADR 0011).
+- **Arrange** — an 8-track timeline with a per-beat chord lane over
+  reusable section parts: a chorus defined once, sequenced with
+  per-appearance overrides and silenced tracks, never copied, clips
+  placed at any tick inside a part and trimmed at either end
+  (ADR 0028). The dedicated parts and sequence modes are the next
+  slice; the timeline draws the expanded song today.
 - **Piano roll** — one note clip on Canvas: draw and select, marquee,
   move, resize, duplicate, delete, quantize, a velocity lane,
   computer-keyboard audition by physical key position, and step input.
