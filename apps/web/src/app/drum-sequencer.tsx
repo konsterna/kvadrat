@@ -47,6 +47,8 @@ import {
 } from '../drums/steps';
 import { clipLoopPlan, clipTickAtSongTick } from '../piano-roll/clips';
 import { freshIdentifier } from '../state/editor-state';
+import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './drum-sequencer.module.css';
 import type { EditorNotice } from './piano-roll';
 
@@ -289,16 +291,14 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
      */
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLSelectElement ||
-        target instanceof HTMLTextAreaElement
-      ) {
+      const standing = focusStandingOf(event.target);
+      const overlay = overlayStandingNow();
+      if (!screenShortcutsApply(standing, overlay)) {
         return;
       }
       const command = event.metaKey || event.ctrlKey;
       const onCell = target instanceof HTMLElement && target.dataset['cell'] !== undefined;
-      if (event.key === ' ' && !command) {
+      if (event.key === ' ' && !command && spaceTogglesTransport(standing, overlay)) {
         event.preventDefault();
         props.onTogglePlay();
         return;

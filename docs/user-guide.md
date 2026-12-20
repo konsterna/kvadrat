@@ -88,23 +88,27 @@ them, remix them, ship the remix.
 A good first ten minutes: play Soda Pop Heart, drag across a few
 bars of the ruler to loop the chorus, mute tracks with **M** to hear
 the parts, double-click a lead block to open the piano roll, go back
-with **Arrange**, then press **Loop machine** and launch scenes with
+with **Arrange**, then press the **Loop** tab and launch scenes with
 the digit keys `1` to `5`.
 
 ## The screens at a glance
 
-The toolbar is always there: **Play** / **Pause**, **Stop**, the
-**Arrange** and **Loop machine** mode buttons, the arrangement loop
-toggle, **Undo**, **Redo**, **Presets**, **Snap** and zoom in arrange
-mode, the **Demo** picker and **Load demo**, and the file buttons
-**New**, **Open**, **Save .kvadrat**, **Export JSON**, and
-**Export WAV**. A status line under the toolbar states what happened,
+The menubar and the transport are always there. **File** holds **New**,
+**Open...**, the **Demo songs**, **Save .kvadrat**, **Export JSON**, and
+**Export WAV**; **Edit** holds undo, redo, and the selected block's
+verbs; **Song** the song settings, mixer, presets, and loop range;
+**View** the mode, snap, and zoom; **Help** the keyboard shortcuts and
+credits. Under it, the transport: play or pause, stop, the position,
+the tempo, the arrangement loop toggle, the **Arrange** and **Loop**
+tabs, undo and redo, **Snap** and zoom in arrange mode, and the presets,
+song, and mixer toggles. Every icon states its name and shortcut in a
+tooltip. A status line under the transport states what happened,
 or a refusal in words. Read it: Kvadrat refuses illegal edits by
 name instead of silently doing something else.
 
 One editor stands at a time. Opening a clip, a pattern, or the
 presets replaces the timeline; **Arrange** in the editor brings it
-back. Switching between **Arrange** and **Loop machine** stops
+back. Switching between **Arrange** and **Loop** stops
 playback and closes editors.
 
 Every accepted edit is one undoable command and is autosaved. A drag
@@ -118,9 +122,21 @@ such as `intro`, `verse`, `chorus`), the **Chords** lane (the chord
 on each beat, labeled where it fits), the **Bars** ruler, and the
 eight track rows. Each track header states its number, name, and
 detail (preset or kit), with **M** (mute) and **S** (solo) buttons.
-Sections and chords are display in this build: they come from the
-song file, and the page does not edit them yet (see
-[Known limits](#known-limits)).
+Both lanes are presses, not labels. Click a section marker for its
+dialog: name, bars stepped or picked (2, 4, 8, 16), a section
+inserted before or after it, deletion, and its chord bars. Click any
+beat of the **Chords** lane for the chord picker: the **Whole bar**
+or one **Beat**, a root of twelve (the flat name stands beside the
+sharp), every quality the song format holds, an optional **Slash
+bass**, **N.C.**, and **Continue .**, with the symbol you are
+assembling stated large before you set it. The arrows beside it move
+to the bar before or after, setting a chord you picked on the way,
+so a progression is written in a run. Nothing musical is typed;
+a name is the only text in these dialogs, and a refusal - a section
+shrunk past a block, a continuation with nothing before it - is
+stated in the dialog itself. While a dialog stands the transport
+cannot be pressed, though a playing song keeps playing and the edit
+lands in it like any other.
 
 ### Blocks
 
@@ -153,26 +169,57 @@ block, and no overlap on a track. The domain allows any tick;
   sequencer.
 - **Zoom** with the **-** and **+** buttons.
 
-### The clip palette
+### The clip dock
 
-The **Clips** panel lists every clip with its kind and bar count,
-placed or not.
+Kvadrat fills the window, and the page itself never scrolls: the
+menubar, transport, and status line stand, the timeline and the
+**Clips** dock under it share the height that is left, and each
+scrolls inside itself where a song holds more than the window shows.
+The section, chord, and bar lanes stand while the tracks scroll
+under them, as the track headers stand while the bars scroll past.
+An editor, the loop machine, and the Song and Mixer panels take the
+same height on the same terms.
 
-- Click a clip name, then click a track row to place it there. The
-  status line states that you are placing it; Escape cancels.
-- **Edit** beside a clip opens it without a placement.
-- **New note clip** and **New drum pattern** make a two-bar clip,
-  place it in the first free bar-aligned gap where one stands, and
-  open it. That is two commands, so two undo steps, and the status
-  line says so. Where no gap fits the clip whole, it opens unplaced
-  and says so instead.
+The dock lists every clip, placed or not, by name in columns of
+one-line rows: a chip in the color of the track its first block
+stands on (a square for notes, a disc for drums, dim where nothing
+places it), the name, its bars, and how many placements and scenes
+use it. A demo song's clips stand whole in an ordinary window, with
+nothing to scroll. **Filter** narrows the dock by a piece of a name,
+or by `drum` and `note`.
+
+- Click a clip, then click a track row to place it there. The clip
+  stands red and the status line states that you are placing it;
+  clicking it again, or Escape, cancels.
+- Double-click a clip to edit it - the piano roll for notes, the
+  step sequencer for drums - placed or not. Enter on a focused clip
+  does the same, and either way placing is put down first, so the
+  editor never opens over a placing gesture left standing.
+- **...** at the end of a row is that clip's whole menu, and the only
+  button beside its name: **Place on track**, its editor,
+  **Duplicate** as the variation to edit next, **Rename...** (its
+  dialog: what uses it, the name, placements and scenes following),
+  and **Delete clip**, refused in words by its uses where anything
+  uses it.
+- **New note clip...** and **New drum pattern...** ask first: a name
+  (or none, for the first fresh one), bars stepped or picked, the
+  track whose first free bar-aligned gap takes it - or **Not placed
+  yet** - and whether the editor opens. Placed, that is two commands,
+  so two undo steps, and the status line says so. A track with no gap
+  for the whole clip leaves it unplaced and says so; another track is
+  never substituted.
+- A selected block's verbs stand at the end of the dock's bar while
+  it is selected; **Block...** moves it between tracks and steps its
+  start and length by whole bars without a drag, keeping the place
+  inside the bar it already stands at; dragging stays the fine
+  gesture.
 
 ### Loop range, seek, mute, and solo
 
 - Click the **Bars** ruler to seek. Drag across the ruler to loop
   whole bars.
-- The toolbar loop button states its range (**Loop bars 9-16**) or
-  **Loop off**. Turning it on restores the range you last used, or
+- The transport loop button states its range (**bars 9-16**) or
+  **off**. Turning it on restores the range you last used, or
   the first bars where there is none.
 - **M** and **S** on a track header are project data here: they undo,
   autosave, and travel into exports. If any track is solo, only solo
@@ -389,7 +436,7 @@ stereo-linked master limiter, always on, ceiling 0.98, leaving a mix
 already under it untouched. Playback and WAV export run the same
 rendering code, effect tails included.
 
-**Mixer** in the toolbar opens the panel: every track's name, role,
+**Mixer**, in the Song menu or the transport, opens the panel: every track's name, role,
 volume, pan, delay and reverb sends, mute, and solo, and the delay
 (time as a note value, feedback, level) and reverb (size, level)
 they feed. A slider commits once, on release, so one drag is one
@@ -515,22 +562,22 @@ section, acoustic kit, seven chip tracks (lead, harmony, arp, bass,
 pad, noise, other) and drums, the factory presets in the first 64
 slots, and every chip track naming slot 0, `square-lead`. Set each
 track's preset in the piano roll's **Preset** menu or with **Assign
-to track** in the presets, then write with **New note clip** and
-**New drum pattern**.
+to track** in the presets, then write with **New note clip...** and
+**New drum pattern...**.
 
-**Song** in the toolbar is where the song itself is set: title,
-author, comment, tempo (the transport's **BPM** field is the same
-tempo), meter, key, and the sections - add one at the end or after
-any section, rename, resize, delete, and write the chord lane one
-field a bar in the JSON notation (`Am . F G7` is one slot a beat,
-`Am` the whole bar, `.` continues, `N.C.` is no chord; a section
-states chords whole before a bar is edited, and a flat written in
-is shown sharp, as the lane labels it). Sections are markers:
+**Song settings**, in the Song menu or the transport, is where the song itself is set: title,
+author, comment, tempo stepped (the transport's **BPM** stepper is
+the same tempo, with -10 and +10 beside the single steps), meter
+stepped, key picked, and the sections, each a press into its dialog
+with its chord bars as presses into the picker. Setting a chord in a
+section that states none states the section around it, the other
+bars `N.C.`. The JSON chord notation (`Am . F G7`) is the agents'
+composition language and stays in JSON; the page picks. Sections are markers:
 adding or resizing one never shifts a placement, and shrinking the
 song past a placement, or changing the meter under clips and chord
 slots written to the old bar line, is refused in words rather than
 the music being re-read - so set the meter before writing, or start
-that song in JSON. A clip in the palette duplicates whole as the
+that song in JSON. A clip in the dock duplicates whole as the
 variation to edit next, renames with its placements and scenes
 following (a clip name is an identifier: lowercase, digits, dash),
 and deletes where nothing uses it, its uses stated either way.
@@ -542,14 +589,18 @@ skeleton to copy.
 ## Keyboard shortcuts
 
 Ctrl/Cmd means Control on Windows and Linux, Command on macOS.
-Typing in a field is never intercepted, on any screen. Enter works
-every button.
+Typing in a field is never intercepted, on any screen, and an open
+menu or dialog owns the keyboard whole. Enter works every button, and
+a focused button, tab, or menu item keeps Space for itself: Space
+plays from the page itself, so after pressing a button with the
+pointer, Space presses that button again until focus returns to the
+page. Undo and the other shortcuts still work from a button.
 
 ### Everywhere
 
 | Key | What it does |
 | --- | --- |
-| Space | Play or pause |
+| Space | Play or pause, from the page itself |
 | Ctrl/Cmd+Z | Undo |
 | Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y | Redo |
 | Escape | Discard a drag in flight |
@@ -632,11 +683,13 @@ released and its acceptance is not claimed.
 **Settings, with their walls stated.** The **Song** and **Mixer**
 panels state title, author, comment, tempo, meter, key, sections,
 the chord lane, track names and roles, volume, pan, sends, and the
-delay and reverb, and the palette duplicates, renames, and deletes
+delay and reverb, and the clip dock duplicates, renames, and deletes
 clips. One meter and one tempo a song still: a meter change under
 music written to the old bar line is refused whole, sections never
-shift placements (no ripple editing in v1), a chord bar is text in
-the JSON notation rather than a picker, and there is no master
+shift placements (no ripple editing in v1), a chord cannot be
+auditioned from inside its picker (the dialog holds the keyboard and
+the transport; a playing song keeps playing and takes the edit), the
+chord lane is a tab stop a beat, and there is no master
 volume, metronome, or count-in.
 
 **Files and safety.** **Open** asks before replacing edited or

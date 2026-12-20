@@ -47,6 +47,8 @@ import {
 } from '../presets/presets';
 import { renderDomainError } from '../state/editor-state';
 import type { EditorNotice } from './piano-roll';
+import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './preset-editor.module.css';
 
 /**
@@ -627,16 +629,13 @@ export const PresetEditor = (props: PresetEditorProps) => {
      * the envelope's own.
      */
     const onKey = (event: KeyboardEvent): void => {
-      const targetElement = event.target;
-      if (
-        targetElement instanceof HTMLInputElement ||
-        targetElement instanceof HTMLSelectElement ||
-        targetElement instanceof HTMLTextAreaElement
-      ) {
+      const focus = focusStandingOf(event.target);
+      const overlay = overlayStandingNow();
+      if (!screenShortcutsApply(focus, overlay)) {
         return;
       }
       const command = event.metaKey || event.ctrlKey;
-      if (event.key === ' ' && !command) {
+      if (event.key === ' ' && !command && spaceTogglesTransport(focus, overlay)) {
         event.preventDefault();
         props.onTogglePlay();
       } else if (command && event.key.toLowerCase() === 'z') {

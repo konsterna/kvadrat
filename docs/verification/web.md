@@ -708,3 +708,148 @@ protocol, analyser tap, screenshot
 
 **Where:** No committed test yet; growing W19 toward these paths is
 the shape change ADR 0026 names
+
+### W22
+
+The application shell (ADR 0027), and who owns the keyboard. The pure
+guard is stated exhaustively over its two small unions: Space toggles
+the transport in exactly one of the twenty-four focus and overlay
+pairings (the page itself, nothing open), an open menu or dialog
+stands every screen shortcut down whole, typing, a select, editable
+content, and a menu item are never intercepted, and a button, a tab,
+and a link still answer the other shortcuts, so undo right after a
+pointer press works. In headless Chromium over the static export, a
+one-off DevTools harness (21 checks, no console or page errors)
+drove the real controls: the five menus in order, mode-loop a real
+button carrying the tab role, every transport button visible, Space
+from the page playing, Space on a focused mute button muting and not
+playing with Control-Z from that button undoing it, the File menu's
+items with lossy export disabled until offered, Space under an open
+menu and under an open dialog not playing, Escape closing both, the
+shortcuts and credits dialogs stating their content, Song and Mixer
+docked with the transport reachable and no dialog standing, the
+presets in a docked frame whose close returns to the arrangement, a
+tooltip on hover, and the demo submenu switching Soda Pop Heart to
+Square Heart. The committed smoke run of W19 passed unchanged, 13
+checks, which is the claim that the shell change preserved its
+contract rather than renegotiating it: the title in the header, play,
+stop, undo, redo, and mode-loop always visible, the play button's
+word in its text, the position by its label. Limits, plainly: the
+shell harness is one-off and not committed, so CI repeats W19 only;
+arrow-key travel through the menubar, typeahead, focus trapping
+under Tab, and a screen reader's reading of the menus, tabs (whose
+triggers name no panel element, ADR 0027), and dialogs are Radix's
+behavior taken on trust and unchecked here; the piano roll and drum
+frames were not driven, only the presets'; Chromium only, so Safari,
+Firefox, and touch are unchecked, and no person has used the shell.
+
+**Method:** Exhaustive unit tests over the guard's unions; headless
+Chromium over the static export, DevTools protocol, real pointer and
+key events; the committed smoke run unchanged
+
+**Where:** `apps/web/tests/keyboard-guard.test.ts`;
+`scripts/browser-smoke.mts` for W19; the shell harness is not
+committed yet
+
+### W23
+
+The arrange dialogs (ADR 0027, addendum): nothing musical is typed.
+The pure picker module is tested over the choices and the commands:
+the twelve pitch classes sharp with the flat name beside, every
+domain quality exactly once, an absolute bar read into its section,
+a whole-bar slot expanded to beats without changing what sounds and
+folded back where every later beat continues, one slot set whole or
+a beat at a time with a slash bass, an unstated section stated
+around the pick, no chord and continuation as states, a section,
+bar, or beat that is not there refused in words, a stepper stopping
+at its bounds, a new clip named or fresh with a taken name, an
+illegal name, and bars past a clip refused, the first free gap on
+the track picked and only there, a block moved and resized by bars
+keeping its place inside the bar, and a section's name and bars in
+one command with the chords following. Commands are applied through
+the domain in the tests, so a picker reading the domain would refuse
+fails there. In headless Chromium over the static export, a one-off
+DevTools harness (22 checks, no page errors) drove the real controls
+with pointer and key events: 240 chord-lane beats and the section
+markers as buttons, the transport tempo a stepper stepping 148 to
+149, the picker opened from the lane with twelve roots, nineteen
+qualities, a bass grid, and no text input, F sharp m7 over C sharp
+previewed and set and then labeled in the lane, Space under the
+dialog not playing, a beat press opening that beat and setting
+N.C. there, a section renamed and grown in one save, deleting a
+used clip refused in the dialog in the domain's words, Escape
+closing, a four-bar clip created unplaced under the name written, a
+block dialog whose +1 bar was refused in the dialog for the overlap
+it would make, the Song panel's only text inputs title, author, and
+comment, and the loop machine standing after. The committed smoke
+run of W19 passed unchanged, 13 checks. Limits, plainly: the dialog
+harness is one-off and not committed, so CI repeats W19 only; the
+harness's Control-A did not select the section name, so the rename
+it proved appended to the standing name rather than replacing it
+whole; insert before and after, section deletion, clearing a
+section's chords, clip duplicate and rename, a placed new clip, a
+drum pattern dialog, and an accepted block move were not driven in
+the browser, only tested purely or not at all where the command is
+the domain's own; a chord is not auditioned in the picker and no
+person has used the dialogs; focus trapping under Tab and a screen
+reader's reading are Radix's behavior and the buttons' names,
+unchecked with a reader; the chord lane is a tab stop a beat, stated
+as a cost in ADR 0027; Chromium only, so Safari, Firefox, and touch
+are unchecked.
+
+**Method:** Unit tests over the pure picker module, commands applied
+through the domain; headless Chromium over the static export,
+DevTools protocol, real pointer and key events, screenshots; the
+committed smoke run unchanged
+
+**Where:** `apps/web/tests/arrange-pickers.test.ts`;
+`scripts/browser-smoke.mts` for W19; the dialog harness is not
+committed yet
+
+### W24
+
+The window whole and the clip dock (ADR 0027, second addendum). The
+pure dock reading is tested: every clip by name whatever order it
+was added in, uses counted over placements and scenes, the earliest
+placement's track as the row's color and none where nothing places
+the clip, the filter by a piece of a name with case and spaces aside,
+by kind so a pattern not named drums is found, and nothing for a
+song with no clips. In headless Chromium over the static export, a
+one-off DevTools harness drove the real controls with pointer and
+key events at 1440 by 900 and 1280 by 720, measuring the document
+against the window at every step: the page scrolls neither way in
+the arrangement, the piano roll, the drums, the presets, the loop
+machine, with the Song and Mixer panels open, or under a dialog
+(document scroll height the window's exactly, both sizes). At 1440
+by 900 the demo's 34 clips stand whole - five columns of 27-pixel
+one-line rows, no name truncated, the dock and the timeline each
+showing everything they hold, eight tracks and all; at 1280 by 720
+four columns and both frames scrolling inside themselves. A click
+picked a clip up for placing beside a selected block's verbs in the
+dock's bar; the ellipsis opened place, edit, duplicate, rename, and
+delete and Escape closed it; double-clicking the picked clip opened
+the piano roll with placing put down; the filter left the seven drum
+patterns; Enter opened the step sequencer; duplicate added the copy
+unplaced and said so; deleting a used clip was refused in the status
+line with its uses; the clip dialog stood inside a 720-pixel window;
+and the timeline scrolled 163 pixels down and 600 across with the
+section, chord, and bar lanes standing at its top and the track
+headers at its left. No page errors. Limits, plainly: the harness is
+one-off and not committed, so CI repeats W19 only, and W19 states no
+layout; two window sizes in one Chromium, so Safari, Firefox, a
+phone, a window shorter than 720, and browser zoom are unchecked,
+and `100dvh` under a phone's moving toolbar is the platform's
+promise, not a measurement here; a song of a hundred clips was not
+stood in the dock, only the cap and the internal scroll it would
+meet; rename from the menu was opened, not committed; the ellipsis
+menu's roles say menubar, unchecked with a screen reader; and no
+person has yet worked in the dock.
+
+**Method:** Unit tests over the pure dock reading; headless Chromium
+over the static export, DevTools protocol, real pointer and key
+events, measured layout at two window sizes, screenshots; the
+committed smoke run unchanged
+
+**Where:** `apps/web/tests/clip-palette.test.ts`;
+`scripts/browser-smoke.mts` for W19; the dock harness is not
+committed yet

@@ -88,8 +88,24 @@ rule is in the wrong place.
 
 ## Styling
 
-- CSS Modules with design tokens. No component library, no utility CSS
-  framework, no inline style objects for theme values.
+- CSS Modules with design tokens. No styled component library, no
+  utility CSS framework, no inline style objects for theme values.
+  ADR 0027 admits Radix unstyled primitives (menubar, dialog, tabs,
+  tooltip) and Lucide icons only: behavior borrowed, appearance
+  never, every surface dressed from the tokens, no project state in
+  a primitive, and a further primitive argues its own case. Modal is
+  for reading (credits, shortcuts) and for one short question about
+  one thing already pointed at (the arrange dialogs: section, chord
+  bar, clip, new clip, block); anything worked in while the song
+  plays is docked with the transport reachable. Arrange input is
+  picked, not typed: button grids, steppers at the domain's bounds,
+  native selects, text only for a name, a domain refusal shown in
+  the dialog, never only behind the overlay. The JSON notation is
+  the agents' language; do not put it back in a field. An icon never carries
+  meaning alone: an accessible name and a tooltip stating the
+  shortcut where one exists. Menus state shortcuts in their items,
+  because a menu is where shortcuts are learned, and a disabled item
+  stays in place rather than moving the menu's shape.
 - Visual direction: dark hardware panel with constructivist red, cream,
   and black. Readability first. Track colors are chosen for
   color-vision diversity, and color is never the only carrier of
@@ -116,6 +132,18 @@ rule is in the wrong place.
   implying full accessibility.
 - Focus is visible and predictable after dialogs, mode switches, and
   file operations.
+- The keyboard has one owner at a time (`state/keyboard-guard.ts`,
+  pure, read from the DOM in `app/keyboard-standing.ts`): an open
+  menu or dialog owns it whole, fields and editable content are
+  never intercepted, Space plays only from the page itself because a
+  focused button, tab, or menu item is promised Space, and the other
+  shortcuts still apply from a button so undo after a pointer press
+  works. A new screen asks the guard; it never restates its own list
+  of element kinds.
+- The browser smoke contract survives a shell change or the change
+  says why not: the song title in the header, `data-action` play,
+  stop, undo, redo, and mode-loop always visible as real buttons,
+  the play button's word in its text, the position by its label.
 
 ## Tests and verification
 

@@ -1,0 +1,111 @@
+'use client';
+
+import styles from './shortcuts.module.css';
+
+/**
+ * The keyboard shortcuts, as the dialog states them. The user guide
+ * carries the same table in prose; a key changed in a handler is
+ * changed in both, in the same change, or one of them lies.
+ */
+
+/** One shortcut: the keys, and what they do. */
+type Shortcut = {
+  readonly keys: string;
+  readonly does: string;
+};
+
+/** One screen's shortcuts, under its name. */
+type ShortcutGroup = {
+  readonly screen: string;
+  readonly shortcuts: readonly Shortcut[];
+};
+
+/** Every shortcut the screens answer, grouped where it answers. */
+const GROUPS: readonly ShortcutGroup[] = [
+  {
+    screen: 'Everywhere',
+    shortcuts: [
+      { keys: 'Space', does: 'Play or pause, from the page itself' },
+      { keys: 'Ctrl/Cmd+Z', does: 'Undo' },
+      { keys: 'Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y', does: 'Redo' },
+      { keys: 'Escape', does: 'Discard a drag in flight; close a menu or dialog' },
+    ],
+  },
+  {
+    screen: 'Arrange',
+    shortcuts: [
+      { keys: 'Ctrl/Cmd+D', does: 'Duplicate the selected block where it ends' },
+      { keys: 'Delete, Backspace', does: 'Delete the selected block' },
+      { keys: 'Left, Right', does: 'Move the selected block by the snap step' },
+      { keys: 'Shift+Left, Shift+Right', does: 'Move it by a bar' },
+      { keys: 'Up, Down', does: 'Move it one track row' },
+      { keys: 'Home', does: 'Cue the start' },
+      { keys: 'Alt/Option+drag', does: 'Copy a block instead of moving it' },
+    ],
+  },
+  {
+    screen: 'Piano roll',
+    shortcuts: [
+      { keys: 'Z-M row, Q-P row', does: 'Audition; write in step input' },
+      { keys: '[ and ]', does: 'Octave down, octave up' },
+      { keys: 'Ctrl/Cmd+A', does: 'Select all notes' },
+      { keys: 'Ctrl/Cmd+D', does: 'Duplicate the selection' },
+      { keys: 'Delete', does: 'Delete the selection' },
+      { keys: 'Backspace', does: 'Delete; in step input, step back and delete that step' },
+      { keys: 'Arrows', does: 'Nudge the selection; walk the step cursor in step input' },
+      { keys: 'Shift+arrows', does: 'Nudge by a bar, or by an octave' },
+    ],
+  },
+  {
+    screen: 'Drum step sequencer',
+    shortcuts: [
+      { keys: 'Arrows', does: 'Walk the grid, from a focused step' },
+      { keys: 'Home, End', does: 'First, last step of the page' },
+      { keys: 'Enter', does: 'Toggle the step with the brush' },
+      { keys: 'X, A, G', does: 'Strike normal, accent, ghost' },
+      { keys: 'Delete, Backspace', does: 'Erase the step' },
+      { keys: 'Right-drag', does: 'Erase' },
+    ],
+  },
+  {
+    screen: 'Loop machine',
+    shortcuts: [
+      { keys: '1 to 9', does: 'Launch that scene at the next bar' },
+      { keys: '0', does: 'Stop everything at the next bar' },
+    ],
+  },
+];
+
+/**
+ * The shortcuts table. Ctrl/Cmd is Control on Windows and Linux,
+ * Command on macOS; typing in a field is never intercepted, and a
+ * focused button, tab, or menu item keeps Space for itself.
+ *
+ * @returns The table, grouped by screen.
+ */
+export const ShortcutsTable = () => (
+  <div className={styles['groups']}>
+    <p className={styles['note']}>
+      Ctrl/Cmd is Control on Windows and Linux, Command on macOS. Typing in a field is never
+      intercepted; a focused button, tab, or menu item keeps Space, so Space plays from the page
+      itself.
+    </p>
+    {GROUPS.map((group) => (
+      <section key={group.screen} aria-label={group.screen}>
+        <h3 className={styles['screen']}>{group.screen}</h3>
+        <table className={styles['table']}>
+          <tbody>
+            {group.shortcuts.map((shortcut) => (
+              <tr key={shortcut.keys}>
+                <th scope="row" className={styles['keys']}>
+                  {shortcut.keys}
+                </th>
+                <td className={styles['does']}>{shortcut.does}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    ))}
+  </div>
+);

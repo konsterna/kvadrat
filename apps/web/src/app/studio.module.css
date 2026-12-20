@@ -1,21 +1,47 @@
 .shell {
-  min-height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 0.9rem 1.1rem 0.7rem;
-  gap: 0.55rem;
+  padding: 0.6rem 0.8rem 0.45rem;
+  gap: 0.4rem;
 }
 
 .header {
   display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: none;
+}
+
+.menuRow {
+  display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.9rem;
   flex-wrap: wrap;
 }
 
+.barRight {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.loopText {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.lossyPrompt {
+  display: flex;
+}
+
 .square {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.25rem;
+  height: 1.25rem;
   background: var(--ink);
   border: 1px solid var(--line);
   box-shadow: 0.32rem 0.32rem 0 var(--red);
@@ -23,7 +49,7 @@
 }
 
 .wordmark {
-  font-size: 1.7rem;
+  font-size: 1.3rem;
   line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -31,6 +57,7 @@
 }
 
 .songTitle {
+  margin-left: auto;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -47,9 +74,8 @@
 }
 
 .counter {
-  margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 2rem;
+  font-size: 1.55rem;
   line-height: 1;
   letter-spacing: 0.08em;
   background: var(--ink);
@@ -138,14 +164,41 @@
   padding: 0.4rem;
 }
 
+/* The status strip: what stands, the song in one line, and the way
+   to the source. The licenses the old footer stated stand whole in
+   Credits; an application window spends its height on the song. */
+.statusBar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: none;
+  min-height: 1.4rem;
+  font-size: 0.78rem;
+}
+
+.statusBar .meta {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.statusBar a {
+  color: var(--cream-dim);
+  flex: none;
+}
+
 .notice,
 .noticeError {
   margin: 0;
+  flex: 1;
+  min-width: 0;
   min-height: 1.4rem;
   font-family: var(--font-mono);
   font-size: 0.82rem;
   color: var(--cream-dim);
   overflow-wrap: anywhere;
+  flex: none;
+  max-height: 3.4rem;
+  overflow-y: auto;
 }
 
 .noticeError {
@@ -155,17 +208,26 @@
   padding: 0.45rem 0.7rem;
 }
 
+/* The timeline over the clip dock, the two of them the whole height
+   the header leaves: the timeline takes what the dock does not, and
+   each scrolls inside itself. A dock across the window, not a column
+   beside the tracks, because a song's clips are dozens of short
+   names - columns of one-line rows show a demo song whole, where a
+   narrow sidebar showed a sixth of it and stole timeline width. */
 .work {
   display: flex;
-  gap: 0.7rem;
+  flex-direction: column;
+  gap: 0.45rem;
   align-items: stretch;
   flex: 1;
   min-height: 0;
+  min-width: 0;
 }
 
 .scroller {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   background: var(--ink);
   border: 1px solid var(--line);
@@ -199,6 +261,9 @@
 }
 
 .lane,
+.laneSections,
+.laneChords,
+.laneBars,
 .trackRow {
   display: flex;
   border-bottom: 1px solid var(--line);
@@ -230,7 +295,7 @@
 .ruler {
   position: relative;
   flex: none;
-  height: 28px;
+  height: 26px;
 }
 
 .ruler {
@@ -278,18 +343,18 @@
 }
 
 .trackRow {
-  height: 56px;
+  height: 48px;
 }
 
 /* Okabe-Ito, lightened for the dark panel. Labels carry the meaning too. */
-.trackRow[data-track="0"] { --track: #e69f00; }
-.trackRow[data-track="1"] { --track: #56b4e9; }
-.trackRow[data-track="2"] { --track: #1dbb8e; }
-.trackRow[data-track="3"] { --track: #f0e442; }
-.trackRow[data-track="4"] { --track: #4d9fd8; }
-.trackRow[data-track="5"] { --track: #e8762b; }
-.trackRow[data-track="6"] { --track: #cc79a7; }
-.trackRow[data-track="7"] { --track: #b9b0a0; }
+.trackRow[data-track="0"], .clipRow[data-clip-track="0"] { --track: #e69f00; }
+.trackRow[data-track="1"], .clipRow[data-clip-track="1"] { --track: #56b4e9; }
+.trackRow[data-track="2"], .clipRow[data-clip-track="2"] { --track: #1dbb8e; }
+.trackRow[data-track="3"], .clipRow[data-clip-track="3"] { --track: #f0e442; }
+.trackRow[data-track="4"], .clipRow[data-clip-track="4"] { --track: #4d9fd8; }
+.trackRow[data-track="5"], .clipRow[data-clip-track="5"] { --track: #e8762b; }
+.trackRow[data-track="6"], .clipRow[data-clip-track="6"] { --track: #cc79a7; }
+.trackRow[data-track="7"], .clipRow[data-clip-track="7"] { --track: #b9b0a0; }
 
 .trackHeader {
   display: flex;
@@ -363,8 +428,8 @@
 .placement,
 .placementSelected {
   position: absolute;
-  top: 6px;
-  height: 44px;
+  top: 5px;
+  height: 38px;
   z-index: 2;
   text-align: left;
   padding: 0.2rem 0.45rem;
@@ -394,83 +459,211 @@
 
 .ghost {
   position: absolute;
-  top: 6px;
-  height: 44px;
+  top: 5px;
+  height: 38px;
   z-index: 3;
   border: 2px dashed var(--cream);
   background: color-mix(in srgb, var(--track) 22%, transparent);
   pointer-events: none;
 }
 
+/* The clip dock: one bar of verbs and the filter, then the clips as
+   one-line rows read down a column and into the next. It stands as
+   tall as its clips need, to a share of the work area, and scrolls
+   inside itself past that - the timeline keeps the rest of the
+   window either way. */
 .palette {
-  width: 13rem;
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(17.5rem, 42%);
+  display: flex;
+  flex-direction: column;
   background: var(--ink);
   border: 1px solid var(--line);
-  padding: 0.7rem;
-  overflow: auto;
+  border-top: 0.3rem solid var(--red);
+}
+
+.paletteBar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  flex: none;
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-raised);
 }
 
 .paletteHeading {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--cream-dim);
-  margin: 0.4rem 0 0.55rem;
+  margin: 0;
 }
 
-.paletteEmpty,
-.inspectorText {
+.paletteCount {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--cream-dim);
+  white-space: nowrap;
+}
+
+.paletteKey {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.6rem;
+  min-height: 1.9rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+.paletteKey:hover {
+  border-color: var(--cream-dim);
+}
+
+.paletteFilter {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.paletteFilter input {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  width: 9.5rem;
+  min-height: 1.9rem;
+  background: var(--ink);
+  color: var(--cream);
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.5rem;
+}
+
+.clipScroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0.35rem 0.6rem 0.45rem;
+}
+
+.paletteEmpty {
   font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--cream-dim);
-  margin: 0 0 0.6rem;
+  margin: 0.2rem 0;
 }
 
+/* Columns, not a grid of cards: a name stands where the alphabet
+   puts it, down one column and into the next, and the column width
+   is a whole one-line row - chip, name, bars, uses, ellipsis. */
 .clipList {
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0;
   padding: 0;
-  display: grid;
-  gap: 0.35rem;
+  columns: 15.5rem;
+  column-gap: 1.1rem;
+}
+
+.clipRow {
+  display: flex;
+  align-items: stretch;
+  break-inside: avoid;
+  border-bottom: 1px solid var(--grid-beat);
 }
 
 .clip,
 .clipSelected {
-  width: 100%;
-  display: grid;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   text-align: left;
-  gap: 0.1rem;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
-  padding: 0.5rem 0.6rem;
+  font-size: 0.8rem;
+  height: 1.68rem;
+  padding: 0 0.3rem;
   cursor: pointer;
-  border: 1px solid var(--line);
-  border-left: 0.3rem solid var(--cream-dim);
+  border: 0;
+  background: transparent;
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+.clip:hover {
   background: var(--panel-raised);
+}
+
+/* Placing stands red, like every other armed thing on the panel. */
+.clipSelected {
+  background: var(--red);
+}
+
+/* The earliest placement's track color; a square for notes, a disc
+   for drums, dim where nothing places the clip yet. */
+.clipChip {
+  width: 0.62rem;
+  height: 0.62rem;
+  flex: none;
+  background: var(--track, var(--cream-dim));
+}
+
+.clipChip[data-kind="drum"] {
+  border-radius: 50%;
+}
+
+.clipName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clipMeta,
+.clipUses {
+  flex: none;
+  font-size: 0.68rem;
+  color: var(--cream-dim);
+}
+
+.clipSelected .clipMeta,
+.clipSelected .clipUses {
   color: var(--cream);
 }
 
-.clipSelected {
-  border-left-color: var(--red);
-  outline: 2px solid var(--cream);
-  outline-offset: -2px;
+.clipUses {
+  min-width: 1.6rem;
+  text-align: right;
 }
 
-.clipMeta {
-  font-size: 0.7rem;
-  color: var(--cream-dim);
-}
-
+/* The block in hand, at the end of the dock's bar: it stands only
+   while a block is selected, so the dock is clips the rest of the
+   time. */
 .inspector {
-  display: grid;
-  gap: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  min-width: 0;
 }
 
-.footer {
+.inspectorText {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
   color: var(--cream-dim);
-  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16rem;
 }
 
 .shell button:focus-visible,
@@ -480,13 +673,15 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 56rem) {
-  .work {
-    flex-direction: column;
+@media (max-width: 72rem) {
+  .meta {
+    display: none;
   }
+}
 
-  .palette {
-    width: auto;
+@media (max-width: 56rem) {
+  .inspectorText {
+    display: none;
   }
 }
 
@@ -497,3 +692,71 @@
     scroll-behavior: auto;
   }
 }
+
+/* The section and chord lanes are presses, not labels: a section
+   opens its dialog, a beat of the chord lane the picker. */
+button.section {
+  cursor: pointer;
+  border: 0;
+  border-right: 2px solid var(--ink);
+  text-align: left;
+}
+
+button.section:hover {
+  background: var(--red);
+  color: var(--cream);
+}
+
+button.chord,
+.chordQuiet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--cream);
+  background: transparent;
+  border: 0;
+  padding: 0 0 0 0.3rem;
+  white-space: nowrap;
+  overflow: visible;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.chord {
+  border-left: 2px solid var(--red);
+}
+
+button.chord:hover,
+.chordQuiet:hover {
+  background: rgb(211 58 44 / 35%);
+}
+
+button.section:focus-visible,
+button.chord:focus-visible,
+.chordQuiet:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: -2px;
+  z-index: 3;
+}
+
+button.chord { z-index: 1; }
+
+
+/* The lanes stand while the tracks scroll under them, the way the
+   track headers stand while the bars scroll past: sections, chords,
+   and the ruler are the timeline's headings, and a heading scrolled
+   away leaves the blocks unlabeled. Each lane is 26 pixels and a
+   border, so the three stack at 0, 27, and 54. */
+.laneSections,
+.laneChords,
+.laneBars {
+  position: sticky;
+  z-index: 6;
+  background: var(--ink);
+}
+
+.laneSections { top: 0; }
+.laneChords { top: 27px; }
+.laneBars { top: 54px; }

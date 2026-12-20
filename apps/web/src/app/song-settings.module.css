@@ -6,7 +6,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  max-height: 34rem;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(34rem, 40dvh);
   overflow-y: auto;
 }
 
@@ -69,6 +71,23 @@
 
 .inputShort {
   width: 5.5rem;
+}
+
+/* The transport tempo: label beside the field, one row high. */
+.fieldInline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.fieldInline input {
+  width: 4.2rem;
+  text-align: center;
 }
 
 .textarea {
@@ -205,4 +224,60 @@
   .panel {
     scroll-behavior: auto;
   }
+}
+
+.sectionName {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.sectionMeta {
+  font-size: 0.72rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.barChip {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  min-height: 2.5rem;
+  min-width: 4.4rem;
+  padding: 0.3rem 0.5rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--red);
+  background: var(--panel-raised);
+  color: var(--cream);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  line-height: 1.2;
+}
+
+.barChip:hover,
+.sectionName:hover {
+  border-color: var(--cream);
+}
+
+.barChip:focus-visible,
+.sectionName:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+.barChipValue {
+  font-size: 0.74rem;
+  color: var(--cream-dim);
 }

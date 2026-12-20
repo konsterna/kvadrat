@@ -22,6 +22,8 @@ import {
   newSceneCommand,
   renameSceneCommand,
 } from '../loop/scenes';
+import { screenShortcutsApply } from '../state/keyboard-guard';
+import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './loop-machine.module.css';
 import type { EditorNotice } from './piano-roll';
 
@@ -161,15 +163,12 @@ export const LoopMachine = (props: LoopMachineProps) => {
      * field or editing scenes is never intercepted.
      */
     const onKey = (event: KeyboardEvent): void => {
-      const target = event.target;
       if (
         view === 'edit' ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLSelectElement ||
-        target instanceof HTMLTextAreaElement
+        !screenShortcutsApply(focusStandingOf(event.target), overlayStandingNow())
       ) {
         return;
       }

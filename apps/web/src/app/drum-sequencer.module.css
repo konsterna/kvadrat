@@ -103,6 +103,8 @@
    thirty-second page or a long meter stays one pattern, not a crop. */
 .grid16,
 .grid32 {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   background: var(--ink);
   border: 1px solid var(--line);

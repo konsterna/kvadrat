@@ -64,7 +64,7 @@ What exists, stated against its evidence:
 - **Two demo songs**, original Kvadrat JSON in [`demos/`](demos/README.md),
   MIT like the code: Soda Pop Heart (acoustic drums, 148 BPM, C major,
   the first run) and Square Heart (electronic, 138 BPM, D major), 60 bars
-  and five loop scenes each, picked from the toolbar and asking before
+  and five loop scenes each, picked from the File menu and asking before
   replacing edited or stored work (ADR 0025).
 
 The **Song** and **Mixer** panels state the song itself - title,
