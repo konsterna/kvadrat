@@ -1,0 +1,151 @@
+{
+    "clips": {
+        "bass-a": {
+            "bars": 2,
+            "notes": "C2 2n G2 2n | F2 2n C2 2n"
+        },
+        "bass-b": {
+            "bars": 2,
+            "notes": "F2 2n C2 2n | G2 2n C2 2n"
+        },
+        "bass-c": {
+            "bars": 2,
+            "notes": "C2 2n F2 2n | C2 2n G2 2n"
+        },
+        "drums-soft": {
+            "bars": 1,
+            "steps": {
+                "hat": "..x...x...x...x.",
+                "kick": "x.......x.......",
+                "rim": "....x.......x..."
+            }
+        },
+        "melody-a": {
+            "bars": 2,
+            "notes": "C5 4n C5 G5 G5 | A5 4n A5 G5 2n"
+        },
+        "melody-b": {
+            "bars": 2,
+            "notes": "F5 4n F5 E5 E5 | D5 4n D5 C5 2n"
+        },
+        "melody-c": {
+            "bars": 2,
+            "notes": "G5 4n G5 F5 F5 | E5 4n E5 D5 2n"
+        }
+    },
+    "comment": "The Kvadrat tutorial song. Traditional public-domain melody, three two-bar parts sequenced without copies.",
+    "drumKit": "acoustic",
+    "format": "kvadrat",
+    "key": "C major",
+    "presets": {
+        "star-bell": {
+            "duty": 25,
+            "vibrato": {
+                "delayFrames": 24,
+                "depthCents": 25,
+                "rateHz": 5
+            },
+            "volumeEnvelope": {
+                "values": [
+                    15,
+                    14,
+                    13,
+                    12,
+                    11,
+                    10,
+                    10,
+                    9,
+                    9,
+                    8
+                ]
+            },
+            "waveform": "pulse"
+        }
+    },
+    "sections": [
+        {
+            "bars": 2,
+            "chords": [
+                "C",
+                "F . C ."
+            ],
+            "clips": {
+                "bass": "bass-a",
+                "drums": "drums-soft",
+                "lead": "melody-a"
+            },
+            "name": "a"
+        },
+        {
+            "bars": 2,
+            "chords": [
+                "F . C .",
+                "G . C ."
+            ],
+            "clips": {
+                "bass": "bass-b",
+                "drums": "drums-soft",
+                "lead": "melody-b"
+            },
+            "name": "b"
+        },
+        {
+            "bars": 2,
+            "chords": [
+                "C . F .",
+                "C . G ."
+            ],
+            "clips": {
+                "bass": "bass-c",
+                "drums": "drums-soft",
+                "lead": "melody-c"
+            },
+            "name": "c"
+        }
+    ],
+    "sequence": [
+        "a",
+        "b",
+        "c",
+        "c",
+        "a",
+        {
+            "name": "ending",
+            "section": "b",
+            "silencedTracks": [
+                "drums"
+            ]
+        }
+    ],
+    "swing": 0,
+    "tempo": 120,
+    "timeSignature": "4/4",
+    "title": "Twinkle Twinkle Little Star",
+    "tracks": [
+        {
+            "id": "lead",
+            "mixer": {
+                "reverbSend": 24,
+                "volume": 90
+            },
+            "preset": "star-bell",
+            "role": "lead"
+        },
+        {
+            "id": "bass",
+            "mixer": {
+                "volume": 90
+            },
+            "preset": "triangle-bass",
+            "role": "bass"
+        },
+        {
+            "id": "drums",
+            "mixer": {
+                "volume": 80
+            },
+            "role": "drums"
+        }
+    ],
+    "version": 1
+}

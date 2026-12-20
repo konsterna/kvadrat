@@ -203,6 +203,7 @@ The full scope is in [docs/specification.md](docs/specification.md) and
 
 | Document | What it is |
 | --- | --- |
+| [docs/tutorial.md](docs/tutorial.md) | Twinkle Twinkle Little Star from zero: sound, clips, parts, song, WAV |
 | [docs/user-guide.md](docs/user-guide.md) | Using the page: every screen, files, autosave, shortcuts, known limits |
 | [docs/ai-composition-guide.md](docs/ai-composition-guide.md) | Writing a song as JSON in one pass, for an AI agent or a person, with validated examples |
 | [docs/json-format.md](docs/json-format.md) | The JSON composition format, exactly |
