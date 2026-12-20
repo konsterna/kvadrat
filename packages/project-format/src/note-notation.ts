@@ -30,10 +30,10 @@ export type NoteNotationContext = {
  */
 export const MAX_CHORD_PITCHES = 8;
 
-const PITCHED_PATTERN =
-  /^([A-G](?:#|b)?[0-8](?:\+[A-G](?:#|b)?[0-8])*)(?:!([0-9]+))?$/;
 // The schema's velocity: 1 to 127, no leading zeros, so the parser and the
-// pattern accept exactly the same strings.
+// pattern accept exactly the same strings. A bounded spelling of the
+// format's own grammar, and only ever shown at most three characters:
+// the length is judged before the pattern is.
 const VELOCITY_PATTERN = /^([1-9][0-9]?|1[01][0-9]|12[0-7])$/;
 
 /**
@@ -119,30 +119,89 @@ type SyntaxFold = {
 };
 
 /**
+ * A pitched token decomposed into what it states: the pitch names of the
+ * chord, in the order written, and the velocity digits as written, absent
+ * when the token states no velocity. Whether the count and the digits are
+ * allowed is judged afterwards, so a chord past the limit with a bad
+ * velocity can state both errors.
+ */
+type PitchedSpelling = {
+  readonly names: readonly string[];
+  readonly written: Option<string>;
+};
+
+/**
+ * Whether text is one or more ASCII digits and nothing else. A velocity
+ * is written in ASCII, so a digit of another script is an invalid token
+ * exactly as a letter would be, and an empty velocity is no velocity
+ * spelling at all.
+ */
+const isAsciiDigits = (text: string): boolean =>
+  text.length > 0 &&
+  Array.from(text).every((character) => '0123456789'.includes(character));
+
+/**
+ * Whether text is one pitch name, `C4` or `F#4`. The length is judged
+ * first, so the bounded pitch-name pattern in `musical-names.ts` only ever
+ * sees two or three characters, however long the token it came from was.
+ */
+const isPitchSpelling = (name: string): boolean =>
+  (name.length === 2 || name.length === 3) && O.isSome(spelledPitch(name));
+
+/**
+ * One token as a pitched spelling, absent when it is not one. The grammar
+ * of `docs/json-format.md` section 4 is a chord of pitch names joined by
+ * `+`, with an optional `!` and velocity digits, and neither separator
+ * can occur inside a pitch name, so the structure decomposes directly:
+ * at most one `!`, digits alone after it, and a pitch name on each side
+ * of every `+`. An empty side, a second `!`, or anything but digits after
+ * the first is not a pitched token. Splitting is linear in the token, and
+ * uncontrolled notation never meets a quantified regular expression here.
+ * A duration is never part of this token: it is the next token, read by
+ * table lookup in {@link syntaxStep}.
+ */
+const pitchedSpellingOf = (token: string): Option<PitchedSpelling> => {
+  const [chord, written, ...extra] = token.split('!');
+  if (
+    chord === undefined ||
+    extra.length > 0 ||
+    (written !== undefined && !isAsciiDigits(written))
+  ) {
+    return O.none;
+  }
+  const names = chord.split('+');
+  return names.every(isPitchSpelling)
+    ? O.some({ names, written: O.fromNullable(written) })
+    : O.none;
+};
+
+/**
  * A pitched token, or the structural errors it carries. A chord of nine with
  * a bad velocity states both, because both are true.
  */
 const pitchedEvent = (
   path: ErrorPath,
   token: string,
-  match: RegExpExecArray,
+  spelling: PitchedSpelling,
 ): { readonly event: Option<NotationEvent>; readonly errors: readonly NotationError[] } => {
-  const names = (match[1] ?? '').split('+');
-  const written = match[2];
+  const { names, written } = spelling;
   const countErrors =
     names.length > MAX_CHORD_PITCHES
       ? [notationError(path, { kind: 'too-many-pitches', token, count: names.length })]
       : [];
-  const stated = written === undefined ? 0 : Number(written);
+  // A velocity spelling is at most three digits, so a longer one is the
+  // invalid-velocity error below without the pattern or a number parser
+  // ever reading it whole.
+  const stated = O.isSome(written) && written.value.length <= 3 ? Number(written.value) : 0;
   const velocity: Option<Velocity> =
-    written === undefined
+    O.isNone(written)
       ? O.some(DEFAULT_VELOCITY)
-      : VELOCITY_PATTERN.test(written) && isVelocity(stated)
+      : written.value.length <= 3 && VELOCITY_PATTERN.test(written.value) && isVelocity(stated)
         ? O.some(stated)
         : O.none;
   const velocityErrors =
-    written !== undefined && O.isNone(velocity)
-      ? [notationError(path, { kind: 'invalid-velocity', token, written })]
+    O.isSome(written) && O.isNone(velocity)
+      ? [notationError(path, { kind: 'invalid-velocity', token, written: written.value })]
       : [];
   const errors = [...countErrors, ...velocityErrors];
   return {
@@ -201,18 +260,18 @@ const syntaxStep = (
   if (token === '|') {
     return { items: [...flushed(fold), { kind: 'barline' }], errors: fold.errors, pending: { kind: 'none' } };
   }
-  const match = PITCHED_PATTERN.exec(token);
+  const spelling = pitchedSpellingOf(token);
   const read: { readonly event: Option<NotationEvent>; readonly errors: readonly NotationError[] } =
     token === '.'
       ? { event: O.some({ kind: 'rest' }), errors: [] }
       : token === '-'
         ? { event: O.some({ kind: 'tie' }), errors: [] }
-        : match === null
+        : O.isNone(spelling)
           ? {
               event: O.none,
               errors: [notationError(path, { kind: 'invalid-token', token, tokenIndex })],
             }
-          : pitchedEvent(path, token, match);
+          : pitchedEvent(path, token, spelling.value);
   return {
     items: flushed(fold),
     errors: [...fold.errors, ...read.errors],
