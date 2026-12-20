@@ -1185,3 +1185,67 @@ over the static export, DevTools protocol, real pointer and key
 events, an analyser tap, the autosave compared whole, no page error
 
 **Where:** `apps/web/tests/modes.test.ts`, `scripts/browser-smoke.mts`
+
+## Basic editing operations
+
+### W33
+
+The basic editing operations (ADR 0032), purely and in the committed
+smoke run. The pure readings, seen failing first (twenty tests, the
+clipboard and drag modules absent at the red): selected notes copied by
+relative offset and pasted whole at a stated tick with pitches standing
+and the copies the selection, a fragment past the clip end or before it
+refused by name with nothing pasted, an empty and a wrong-kind clipboard
+each refused as itself; a drum bar anchored to the bar, a row and the
+pattern anchored to the clip, hits replacing their own cell at the
+copied velocity while hits nobody copied over stand, a bar, a row, and
+the pattern cleared, a bar duplicated to the next and refused at the
+last; a clip pasted as new unplaced material under a fresh identity;
+blocks pasted at a tick and track as one shape, fresh identities past
+the project and past the fragment itself, the part end and the eight
+tracks refused whole, overlap left to the domain on the one command, a
+copied clip placing the clip itself and refused by name where it was
+deleted since; an instance pasted with its exceptions under a fresh
+identity, its label the first fresh copy, a deleted part refused; a
+part pasted unused with fresh placement identities; clipboard keys read
+only under the command modifier, and the native menu kept in fields,
+selects, and editable text by the same guard that owns Space. The drag
+readings: a threshold before a press is a drag, insertion places from
+chip centers with the dragged chip's own place no command, drop rows by
+the pointer alone, cues held inside their timeline, and a ghost judged
+by the domain itself - legal standing, an overlap refused - so no
+screen keeps a second copy of the rules to color a preview.
+
+The browser paths, in the committed smoke run, 47 checks where 36 stood,
+every gesture real pointer and key events and nothing weakened: a
+right-click on a sequence chip stands the instance's own menu with Copy
+and Paste after this, Escape closes it, Copy then Paste after this takes
+the demo from ten instances to eleven, and one undo takes the paste back
+whole; the first chip dragged past the second reorders the sequence and
+undo restores the order whole; the playhead handle dragged in the ruler
+stopped stands at tick 5760 with the counter stating 004.1, the bar snap
+governing it as the ruler's; in a fresh part a four-bar note clip dragged
+from the dock lands placed on the first track, its block copied from its
+menu and pasted on the track below exactly where that track's menu
+pointed; the part ruler dragged moves the part's cue; the clip opened
+from the block's menu, select all, copy, and paste by keyboard taking it
+from sixteen notes to thirty-two; and a right-click on the roll itself
+stands its menu, Escape closing it, no page error in the whole run.
+Limits, plainly: the sounding scrub, a part or clip audition restarted
+under a drag, a drum step's menu against its right-drag erase, a refusal
+earned at a drop, the ghost's colors, a menu at a window edge, the
+ContextMenu key, a field's native menu, and focus order with a screen
+reader are the pure readings, construction, and the primitive, not
+browser presses here; the menus say menubar in their roles; one demo, one
+window size, one headless Chromium, so a phone size, Safari, Firefox,
+touch, a drag under load, and whether a hand finds the playhead handle
+grabbable are unchecked, and nothing has been heard: a scrub measured by
+its tick is never a claim about its sound.
+
+**Method:** Unit tests over the pure clipboard and drag modules, seen
+failing first; the committed smoke run, grown - headless Chromium over
+the static export, DevTools protocol, real pointer and key events
+including right-clicks and held drags in steps, no page error
+
+**Where:** `apps/web/tests/editing-clipboard.test.ts`,
+`apps/web/tests/editing-drag.test.ts`, `scripts/browser-smoke.mts`

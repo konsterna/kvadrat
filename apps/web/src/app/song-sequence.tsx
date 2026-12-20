@@ -6,7 +6,7 @@ import type { Project, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { ChevronLeft, ChevronRight, Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { InstanceRow } from '../sections/sequence';
 import {
@@ -19,7 +19,15 @@ import {
   removeInstanceCommand,
   silenceInstanceCommands,
 } from '../sections/sequence';
+import {
+  clipboardWords,
+  copyInstance,
+  pasteInstance,
+  renderClipboardError,
+} from '../editing/clipboard';
+import { dragStanding, insertionIndexAt, moveIndexForInsertion } from '../editing/drag';
 import type { CommandOutcome } from './arrange-dialogs';
+import { useEditing } from './editing-shell';
 import styles from './song-sequence.module.css';
 import { ToggleButton } from './shell';
 
@@ -49,7 +57,25 @@ export type SequenceProps = {
   readonly onCommands: (commands: readonly Command[]) => CommandOutcome;
   readonly onNotice: (message: string) => void;
   readonly onOpenSection: (id: Identifier) => void;
+  readonly onInfo: (message: string) => void;
 };
+
+/** How far a pointer travels before a chip press is a reorder, in pixels. */
+const DRAG_THRESHOLD_PIXELS = 4;
+
+/** A chip carried along the sequence, or none. */
+type ChipDrag =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'chip';
+      readonly id: Identifier;
+      readonly index: number;
+      readonly startX: number;
+      readonly startY: number;
+      readonly currentX: number;
+      readonly currentY: number;
+      readonly insertion: number;
+    };
 
 /** A track's name as shown: the stated name, or its identifier. */
 const trackName = (track: Track): string => (O.isSome(track.name) ? track.name.value : track.id);
@@ -68,6 +94,10 @@ const orderedTracks = (project: Project): readonly Track[] =>
  */
 export const SequenceBar = (props: SequenceProps) => {
   const { project } = props;
+  const editing = useEditing();
+  const [drag, setDrag] = useState<ChipDrag>({ kind: 'none' });
+  const chips = useRef<HTMLDivElement>(null);
+  const [dragged, setDragged] = useState<'dragged' | 'pressed'>('pressed');
   const rows = instanceRows(project);
   const [adding, setAdding] = useState<string>(project.sectionDefinitions[0]?.id ?? '');
   const selected = rows.find((row) => row.instance.id === props.selectedId);
@@ -88,10 +118,138 @@ export const SequenceBar = (props: SequenceProps) => {
       props.onSelect(made.instance.id);
     }
   };
+  /** One appearance copied, exceptions and all. */
+  const copy = (row: InstanceRow): void => {
+    editing.onClipboard(copyInstance(row.instance));
+    props.onInfo(`Copied ${clipboardWords(copyInstance(row.instance))}: ${row.label}.`);
+  };
+  /** One appearance cut: held only where the song kept another. */
+  const cut = (row: InstanceRow): void => {
+    const command = removeInstanceCommand(project, row.instance.id);
+    if (E.isLeft(command)) {
+      props.onNotice(command.left);
+      return;
+    }
+    if (props.onCommand(command.right).kind === 'accepted') {
+      editing.onClipboard(copyInstance(row.instance));
+      props.onSelect(undefined);
+    }
+  };
+  /** The held appearance sequenced at a position, and in hand. */
+  const paste = (at: O.Option<number>): void => {
+    const made = pasteInstance(project, editing.clipboard, at);
+    if (E.isLeft(made)) {
+      props.onNotice(renderClipboardError(made.left));
+      return;
+    }
+    if (props.onCommand(made.right.command).kind === 'accepted') {
+      props.onSelect(made.right.instance.id);
+    }
+  };
+  /** One appearance again right after itself. */
+  const duplicate = (row: InstanceRow): void => {
+    const made = duplicateInstance(project, row.instance.id);
+    if (E.isLeft(made)) {
+      props.onNotice(made.left);
+    } else if (props.onCommand(made.right.command).kind === 'accepted') {
+      props.onSelect(made.right.instance.id);
+    }
+  };
+  /** One appearance removed, where the song keeps another. */
+  const remove = (row: InstanceRow): void => {
+    const command = removeInstanceCommand(project, row.instance.id);
+    if (E.isLeft(command)) {
+      props.onNotice(command.left);
+    } else if (props.onCommand(command.right).kind === 'accepted') {
+      props.onSelect(undefined);
+    }
+  };
+
+  useEffect(() => {
+    if (drag.kind === 'none') {
+      return undefined;
+    }
+    /** The carried chip followed on the window; the insertion place is the pure reading. */
+    const move = (event: PointerEvent): void => {
+      const centers = [...(chips.current?.querySelectorAll<HTMLElement>('[data-instance]') ?? [])].map(
+        (element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.left + rect.width / 2;
+        },
+      );
+      setDrag({
+        ...drag,
+        currentX: event.clientX,
+        currentY: event.clientY,
+        insertion: insertionIndexAt(centers, event.clientX),
+      });
+    };
+    /**
+     * Released: the one `move-instance` the insertion means, or no
+     * command where the chip stands in its own place - a reorder is
+     * one undo step, and a click that wandered is none.
+     */
+    const up = (event: PointerEvent): void => {
+      const finished = { ...drag, currentX: event.clientX, currentY: event.clientY };
+      setDrag({ kind: 'none' });
+      if (
+        dragStanding(
+          { x: finished.startX, y: finished.startY },
+          { x: finished.currentX, y: finished.currentY },
+          DRAG_THRESHOLD_PIXELS,
+        ) !== 'drag'
+      ) {
+        return;
+      }
+      setDragged('dragged');
+      const to = moveIndexForInsertion(finished.index, finished.insertion, project.sequence.length);
+      if (O.isSome(to)) {
+        props.onCommand({ kind: 'move-instance', instance: finished.id, to: to.value });
+        props.onSelect(finished.id);
+      }
+    };
+    /** A cancelled pointer: the chip put down where it stood. */
+    const cancel = (): void => {
+      setDrag({ kind: 'none' });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  });
+
+  const carried =
+    drag.kind === 'chip' &&
+    dragStanding(
+      { x: drag.startX, y: drag.startY },
+      { x: drag.currentX, y: drag.currentY },
+      DRAG_THRESHOLD_PIXELS,
+    ) === 'drag'
+      ? drag
+      : undefined;
   return (
     <div className={styles['strip']} data-sequence="true">
       <span className={styles['stripLabel']}>Song</span>
-      <div className={styles['chips']}>
+      <div
+        className={styles['chips']}
+        ref={chips}
+        data-insertion={carried?.insertion}
+        onContextMenu={(event) => {
+          editing.openMenu(event, 'Song sequence', [
+            {
+              kind: 'action',
+              label: 'Paste instance at end',
+              shortcut: 'Ctrl/Cmd+V',
+              standing: editing.clipboard.kind === 'instance' ? 'enabled' : 'disabled',
+              onSelect: () => { paste(O.none); },
+            },
+          ]);
+        }}
+      >
         {rows.map((row) => (
           <button
             key={row.instance.id}
@@ -99,8 +257,61 @@ export const SequenceBar = (props: SequenceProps) => {
             className={row.instance.id === props.selectedId ? styles['chipSelected'] : styles['chip']}
             data-instance={row.instance.id}
             aria-pressed={row.instance.id === props.selectedId}
-            aria-label={`Instance ${String(row.index + 1)}, ${row.label}, bar ${String(row.startBar)}${row.badges.length === 0 ? '' : `, ${row.badges.join(', ')}`}`}
+            aria-label={`Instance ${String(row.index + 1)}, ${row.label}, bar ${String(row.startBar)}${row.badges.length === 0 ? '' : `, ${row.badges.join(', ')}`}. Drag to reorder`}
+            data-drop={
+              carried === undefined
+                ? undefined
+                : carried.insertion === row.index
+                  ? 'before'
+                  : carried.insertion === rows.length && row.index === rows.length - 1
+                    ? 'after'
+                    : undefined
+            }
+            style={carried?.id === row.instance.id ? { opacity: 0.4 } : undefined}
+            onFocus={() => {
+              props.onSelect(row.instance.id);
+            }}
+            onPointerDown={(event) => {
+              if (event.button === 0) {
+                setDragged('pressed');
+                setDrag({
+                  kind: 'chip',
+                  id: row.instance.id,
+                  index: row.index,
+                  startX: event.clientX,
+                  startY: event.clientY,
+                  currentX: event.clientX,
+                  currentY: event.clientY,
+                  insertion: row.index,
+                });
+              }
+            }}
+            onContextMenu={(event) => {
+              props.onSelect(row.instance.id);
+              editing.openMenu(event, `Instance ${row.label}`, [
+                { kind: 'action', label: 'Edit section', onSelect: () => { props.onOpenSection(row.definition.id); } },
+                { kind: 'rule' },
+                { kind: 'action', label: 'Cut', shortcut: 'Ctrl/Cmd+X', onSelect: () => { cut(row); } },
+                { kind: 'action', label: 'Copy', shortcut: 'Ctrl/Cmd+C', onSelect: () => { copy(row); } },
+                {
+                  kind: 'action',
+                  label: 'Paste after this',
+                  shortcut: 'Ctrl/Cmd+V',
+                  standing: editing.clipboard.kind === 'instance' ? 'enabled' : 'disabled',
+                  onSelect: () => { paste(O.some(row.index + 1)); },
+                },
+                { kind: 'action', label: 'Duplicate', shortcut: 'Ctrl/Cmd+D', onSelect: () => { duplicate(row); } },
+                { kind: 'rule' },
+                { kind: 'action', label: 'Move earlier', standing: row.index === 0 ? 'disabled' : 'enabled', onSelect: () => { props.onCommand({ kind: 'move-instance', instance: row.instance.id, to: row.index - 1 }); } },
+                { kind: 'action', label: 'Move later', standing: row.index >= rows.length - 1 ? 'disabled' : 'enabled', onSelect: () => { props.onCommand({ kind: 'move-instance', instance: row.instance.id, to: row.index + 1 }); } },
+                { kind: 'action', label: 'Remove', shortcut: 'Delete', onSelect: () => { remove(row); } },
+              ]);
+            }}
             onClick={() => {
+              if (dragged === 'dragged') {
+                setDragged('pressed');
+                return;
+              }
               props.onSelect(row.instance.id);
             }}
             onDoubleClick={() => {

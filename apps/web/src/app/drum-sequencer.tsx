@@ -2,7 +2,7 @@
 
 import type { Command } from '@kvadrat/domain/commands';
 import type { DrumKit, DrumSound } from '@kvadrat/domain/music';
-import { DRUM_SOUNDS } from '@kvadrat/domain/music';
+import { barTicks, DRUM_SOUNDS } from '@kvadrat/domain/music';
 import type { Identifier, Tick } from '@kvadrat/domain/primitives';
 import { parseBarCount, parseSwing } from '@kvadrat/domain/primitives';
 import type { DrumHit, Project } from '@kvadrat/domain/project';
@@ -42,7 +42,23 @@ import {
   toggleStep,
 } from '../drums/steps';
 import { clipLoopPlan, clipTickAtSongTick } from '../piano-roll/clips';
+import { tickOfProven } from '../arrange/geometry';
+import {
+  clearDrumBar,
+  clearDrumClip,
+  clearDrumRow,
+  clipboardKeyOf,
+  clipboardWords,
+  copyDrumAll,
+  copyDrumBar,
+  copyDrumRow,
+  duplicateDrumBar,
+  pasteDrumHits,
+  renderClipboardError,
+} from '../editing/clipboard';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import type { ContextItem } from './editing-shell';
+import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './drum-sequencer.module.css';
 import { SegmentedControl } from './shell';
@@ -139,6 +155,7 @@ export type DrumSequencerProps = {
  */
 export const DrumSequencer = (props: DrumSequencerProps) => {
   const { project, clip, player } = props;
+  const editing = useEditing();
   const signature = project.timeSignature;
   const [resolution, setResolution] = useState<StepResolution>('sixteenth');
   const [brush, setBrush] = useState<StepBrush>('normal');
@@ -148,6 +165,16 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
   const [swingPreview, setSwingPreview] = useState<number | undefined>(undefined);
   const [samples, setSamples] = useState<KitSamples>({ kind: 'synth' });
   const grid = useRef<HTMLDivElement>(null);
+  const [rightPress, setRightPress] = useState<
+    | {
+        readonly sound: DrumSound;
+        readonly tick: Tick;
+        readonly xPixels: number;
+        readonly yPixels: number;
+      }
+    | undefined
+  >(undefined);
+  const [rightAnswered, setRightAnswered] = useState<'answered' | 'open'>('open');
 
   const plan = clipLoopPlan(project, clip, props.session.placement);
   const pages = stepPages(clip);
@@ -266,6 +293,112 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
     }
   };
 
+  /** One fragment copied, or its refusal stated. */
+  const copyFragment = (fragment: ReturnType<typeof copyDrumBar>): void => {
+    if (E.isLeft(fragment)) {
+      props.onNotice({ kind: 'error', message: renderClipboardError(fragment.left) });
+      return;
+    }
+    editing.onClipboard(fragment.right);
+    props.onNotice({ kind: 'info', message: `Copied ${clipboardWords(fragment.right)}.` });
+  };
+
+  /** One bar cut: held only where the clearing was accepted, one undo step. */
+  const cutBar = (barIndex: number): void => {
+    const fragment = copyDrumBar(signature, clip, barIndex);
+    if (E.isLeft(fragment)) {
+      props.onNotice({ kind: 'error', message: renderClipboardError(fragment.left) });
+      return;
+    }
+    const cleared = clearDrumBar(signature, clip, barIndex);
+    if (O.isSome(cleared) && props.onCommand(cleared.value.command) === 'accepted') {
+      editing.onClipboard(fragment.right);
+    }
+  };
+
+  /**
+   * The held hits pasted: a bar fragment at the bar pointed at, a row
+   * or a whole pattern at the clip start, as the fragment's own anchor
+   * states. Whole or refused.
+   */
+  const pasteHits = (barIndex: number): void => {
+    const at =
+      editing.clipboard.kind === 'drum-hits' && editing.clipboard.anchor === 'bar'
+        ? tickOfProven(barIndex * barTicks(signature))
+        : tickOfProven(0);
+    const edit = pasteDrumHits(signature, clip, editing.clipboard, at);
+    if (E.isLeft(edit)) {
+      props.onNotice({ kind: 'error', message: renderClipboardError(edit.left) });
+      return;
+    }
+    props.onCommand(edit.right.command);
+  };
+
+  /** One bar again in the next, or the refusal where no next bar stands. */
+  const duplicateBar = (barIndex: number): void => {
+    const edit = duplicateDrumBar(signature, clip, barIndex);
+    if (E.isLeft(edit)) {
+      props.onNotice({ kind: 'error', message: renderClipboardError(edit.left) });
+      return;
+    }
+    props.onCommand(edit.right.command);
+  };
+
+  /**
+   * One step's verbs (ADR 0032): its bar, its sound's row, and the
+   * pattern whole. The grid holds no selection - a step is a button,
+   * not a marquee - so the fragment a hand copies is the musical one
+   * it pointed into, stated in the item itself.
+   */
+  const stepItems = (sound: DrumSound, tick: Tick): readonly ContextItem[] => {
+    const barIndex = Math.floor(tick / barTicks(signature));
+    const bar = String(barIndex + 1);
+    return [
+      { kind: 'action', label: `Cut bar ${bar}`, shortcut: 'Ctrl/Cmd+X', onSelect: () => { cutBar(barIndex); } },
+      { kind: 'action', label: `Copy bar ${bar}`, shortcut: 'Ctrl/Cmd+C', onSelect: () => { copyFragment(copyDrumBar(signature, clip, barIndex)); } },
+      {
+        kind: 'action',
+        label: 'Paste hits',
+        shortcut: 'Ctrl/Cmd+V',
+        standing: editing.clipboard.kind === 'drum-hits' ? 'enabled' : 'disabled',
+        onSelect: () => { pasteHits(barIndex); },
+      },
+      { kind: 'action', label: `Duplicate bar ${bar} to the next`, shortcut: 'Ctrl/Cmd+D', onSelect: () => { duplicateBar(barIndex); } },
+      { kind: 'action', label: `Clear bar ${bar}`, onSelect: () => { commit(clearDrumBar(signature, clip, barIndex)); } },
+      { kind: 'rule' },
+      { kind: 'action', label: `Copy ${soundLabel(sound)} row`, onSelect: () => { copyFragment(copyDrumRow(clip, sound)); } },
+      { kind: 'action', label: `Clear ${soundLabel(sound)} row`, onSelect: () => { commit(clearDrumRow(clip, sound)); } },
+      { kind: 'rule' },
+      { kind: 'action', label: 'Copy all hits', onSelect: () => { copyFragment(copyDrumAll(clip)); } },
+      { kind: 'action', label: 'Clear pattern', onSelect: () => { commit(clearDrumClip(clip)); } },
+    ];
+  };
+
+  useEffect(() => {
+    /**
+     * A right press released: the menu, where the press never became
+     * the erase drag it also could have been. The platform's own
+     * context menu event arrives before the release on one system and
+     * after it on another, so the gesture decides here and that event
+     * is answered, never obeyed twice.
+     */
+    const up = (event: PointerEvent): void => {
+      const press = rightPress;
+      if (event.button !== 2 || press === undefined) {
+        return;
+      }
+      setRightPress(undefined);
+      setRightAnswered('answered');
+      if (gesture.kind === 'none') {
+        editing.openMenuAt(press.xPixels, press.yPixels, 'Drum step', stepItems(press.sound, press.tick));
+      }
+    };
+    window.addEventListener('pointerup', up);
+    return () => {
+      window.removeEventListener('pointerup', up);
+    };
+  });
+
   /** A page or resolution stated: focus back to its first step. */
   const showPage = (nextPage: number, nextResolution: StepResolution): void => {
     const held = Math.min(Math.max(0, nextPage), pages.length - 1);
@@ -325,6 +458,24 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
       if (command && event.key.toLowerCase() === 'y') {
         event.preventDefault();
         props.onRedo();
+        return;
+      }
+      const clipboardKey = clipboardKeyOf(event.key, command ? 'command' : 'none');
+      if (clipboardKey !== 'none' && clipboardKey !== 'select-all') {
+        // The bar the focused step stands in, as the step's menu
+        // states it; the pattern's first bar where no step stands.
+        const tick = tickOfStep(focus.step);
+        const barIndex = tick === undefined ? 0 : Math.floor(tick / barTicks(signature));
+        event.preventDefault();
+        if (clipboardKey === 'copy') {
+          copyFragment(copyDrumBar(signature, clip, barIndex));
+        } else if (clipboardKey === 'cut') {
+          cutBar(barIndex);
+        } else if (clipboardKey === 'paste') {
+          pasteHits(barIndex);
+        } else {
+          duplicateBar(barIndex);
+        }
         return;
       }
       if (event.key === 'Escape') {
@@ -655,16 +806,55 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
                       event.currentTarget.releasePointerCapture(event.pointerId);
                     }
                     event.currentTarget.focus();
-                    const mode: GestureMode =
-                      event.button === 2
-                        ? { kind: 'erase' }
-                        : gestureModeFor(clip, sound, position.tick, brush);
+                    if (event.button === 2) {
+                      // Not a gesture yet: a right press is a menu, a
+                      // right drag the erase it always was, and only
+                      // the release knows which (ADR 0032).
+                      setRightAnswered('open');
+                      setRightPress({
+                        sound,
+                        tick: position.tick,
+                        xPixels: event.clientX,
+                        yPixels: event.clientY,
+                      });
+                      return;
+                    }
+                    const mode: GestureMode = gestureModeFor(clip, sound, position.tick, brush);
                     setGesture({ kind: 'steps', mode, cells: [{ sound, tick: position.tick }] });
                     if (mode.kind === 'paint') {
                       audition(sound, mode.level);
                     }
                   }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (rightAnswered === 'answered') {
+                      setRightAnswered('open');
+                      return;
+                    }
+                    if (rightPress === undefined) {
+                      // No pointer stood here: the ContextMenu key,
+                      // answered at the step itself.
+                      editing.openMenu(event, 'Drum step', stepItems(sound, position.tick));
+                    }
+                  }}
                   onPointerEnter={() => {
+                    const press = rightPress;
+                    if (
+                      press !== undefined &&
+                      gesture.kind === 'none' &&
+                      (press.sound !== sound || press.tick !== position.tick)
+                    ) {
+                      setGesture({
+                        kind: 'steps',
+                        mode: { kind: 'erase' },
+                        cells: [
+                          { sound: press.sound, tick: press.tick },
+                          { sound, tick: position.tick },
+                        ],
+                      });
+                      return;
+                    }
                     if (
                       gesture.kind === 'steps' &&
                       !gesture.cells.some(
@@ -730,7 +920,7 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
       ) : null}
 
       <p className={styles['help']}>
-        Drag paints, right drag erases. Enter toggles, X/A/G level, Delete erases, arrows move.
+        Drag paints, right drag erases, right-click states the bar's verbs. Enter toggles, X/A/G level, Delete erases, arrows move.
         Space plays.
       </p>
     </section>

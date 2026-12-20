@@ -156,6 +156,13 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   and auditioned, the sounds in use grouped first with their tracks,
   or the project's one drum kit (ADR 0031). Enabling a
   loop range brings a playhead outside it to its start.
+- **Basic editing everywhere** — a right-click stands the surface's own
+  menu, fields keeping the browser's; one typed clipboard for notes,
+  drum hits, clips, blocks, instances, and parts, cut, copy, and paste
+  one undo step each and refused whole where a fragment does not fit; a
+  clip dragged onto a part's tracks, the sequence reordered by its
+  chips, and the playhead dragged in the ruler to scrub while the ruler
+  beside it still loops bars (ADR 0032).
 - **One control language** — selection (one of many) is a connected
   segmented control with the standing choice filled; a toggle (an
   independent on/off) is a standalone button with a lit LED; a plain

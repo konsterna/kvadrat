@@ -24,7 +24,7 @@ can delete without anyone noticing what was lost.
 - [Web shell state](web.md) — editor history, autosave, files, arrange
   geometry and gestures, the editors, the loop screen as built and
   then deferred to v2 (ADR 0030), the four modes, transport
-  ownership, and the headless browser checks (W1 to W32).
+  ownership, and the headless browser checks (W1 to W33).
 - [Obligations](obligations.md) — propositions owed by the slices
   that come next.
 

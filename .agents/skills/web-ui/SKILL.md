@@ -118,6 +118,15 @@ rule is in the wrong place.
   a playhead outside it to its start by the pure entry reading; never
   fix that affordance in the engine, which rightly never loops an
   explicit seek past the end.
+- Basic editing (ADR 0032): a right-click stands the surface's own
+  menu through the editing shell (the menubar primitive at a point, no
+  context-menu dependency; the pure keyboard guard keeps fields
+  native), one typed clipboard in `src/editing/`, whole or refused,
+  one gesture one existing command; drags are pointer gestures whose
+  ghosts the domain itself judges, never HTML5 drag and drop or a
+  second copy of the rules; the playhead handle scrubs in the ruler
+  while the ruler beside it drags the loop. A block in Song answers
+  for its instance only.
 - Visual direction: dark hardware panel with constructivist red, cream,
   and black. Readability first. Track colors are chosen for
   color-vision diversity, and color is never the only carrier of

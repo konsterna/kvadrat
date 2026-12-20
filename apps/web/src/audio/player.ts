@@ -40,6 +40,7 @@ import type { LoopBarProgress } from '../loop/grid';
 import { formatLoopCounter, loopBarProgress } from '../loop/grid';
 import type { DemoSong } from '../state/demos';
 import { formatPosition } from './display';
+import { cueTickInside } from '../editing/drag';
 
 /**
  * The page side of the audio shell: one `AudioContext`, one worklet
@@ -162,7 +163,11 @@ export type Player = {
     sound: DrumSound,
     velocity: Velocity,
   ) => Promise<E.Either<string, 'sounding'>>;
-  readonly playClipAudition: (audition: ClipAudition) => Promise<E.Either<string, 'sounding'>>;
+  readonly playClipAudition: (
+    audition: ClipAudition,
+    start: Tick,
+  ) => Promise<E.Either<string, 'sounding'>>;
+  readonly seekClipAudition: (tick: Tick) => void;
   readonly stopClipAudition: () => void;
   readonly clipAuditionTick: () => Option<number>;
 };
@@ -311,6 +316,9 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   let clipAsked = 0;
   let clipTicks = 0;
   let clipTempo: Project['tempo'] | undefined;
+  let clipBuffer: AudioBuffer | undefined;
+  let clipLoopStart = 0;
+  let clipLoopEnd = 0;
   const listeners = new Set<(report: PositionReport) => void>();
   const loopListeners = new Set<(report: LoopReport) => void>();
   const refusalListeners = new Set<(message: string) => void>();
@@ -646,8 +654,41 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
     clipAsked += 1;
     clipSource?.stop();
     clipSource = undefined;
+    clipBuffer = undefined;
     clipTicks = 0;
     clipTempo = undefined;
+  };
+
+  /**
+   * The standing audition buffer sounded from a tick inside it, the
+   * one route a first play and a scrub both take (ADR 0032). A buffer
+   * source cannot be moved, so the source is stated again at the cue -
+   * the second pass plus the cue, so tails still cross the join - and
+   * the clock reading moves with it, which is what the playhead reads.
+   * Scrubbing is therefore a restart at each stated tick, not a tape
+   * dragged under a head; the song transport's seek is the engine's
+   * own and finer.
+   */
+  const soundClipFrom = (tick: Tick): void => {
+    if (context === undefined || clipBuffer === undefined || clipTempo === undefined) {
+      return;
+    }
+    const rate = parseSampleRate(context.sampleRate);
+    if (E.isLeft(rate)) {
+      return;
+    }
+    const cue = cueTickInside(tick, clipTicks);
+    const seconds = tickToSample(cue, clipTempo, rate.right) / context.sampleRate;
+    clipSource?.stop();
+    const source = context.createBufferSource();
+    source.buffer = clipBuffer;
+    source.loop = true;
+    source.loopStart = clipLoopStart;
+    source.loopEnd = clipLoopEnd;
+    source.connect(context.destination);
+    clipSource = source;
+    clipStartedAt = context.currentTime - seconds;
+    source.start(0, clipLoopStart + seconds);
   };
 
   return {
@@ -798,7 +839,7 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         soundBuffer(standing.right, drumAuditionChannels(kit.right, sound, velocity, rate.right)),
       );
     },
-    playClipAudition: async (audition) => {
+    playClipAudition: async (audition, start) => {
       // The throwaway two-pass project rendered by the core's own
       // offline renderer - the same engine playback runs - and looped
       // over its second pass as one buffer beside the worklet, so
@@ -844,21 +885,22 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       );
       buffer.getChannelData(0).set(rendered.right.left.subarray(0, rendered.right.songSamples));
       buffer.getChannelData(1).set(rendered.right.right.subarray(0, rendered.right.songSamples));
-      const source = standing.right.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const pass =
-        tickToSample(audition.clipTicks, audition.project.tempo, rate.right) /
-        standing.right.sampleRate;
-      source.loopStart = pass;
-      source.loopEnd = rendered.right.songSamples / standing.right.sampleRate;
-      source.connect(standing.right.destination);
-      clipSource = source;
+      clipBuffer = buffer;
       clipTicks = audition.clipTicks;
       clipTempo = audition.project.tempo;
-      clipStartedAt = standing.right.currentTime;
-      source.start(0, pass);
+      clipLoopStart =
+        tickToSample(audition.clipTicks, audition.project.tempo, rate.right) /
+        standing.right.sampleRate;
+      clipLoopEnd = rendered.right.songSamples / standing.right.sampleRate;
+      soundClipFrom(start);
       return E.right('sounding' as const);
+    },
+    seekClipAudition: (tick) => {
+      // A cue where an audition sounds; where none does, the screen's
+      // own cue is what the next play states, so nothing is kept here.
+      if (clipSource !== undefined) {
+        soundClipFrom(tick);
+      }
     },
     stopClipAudition,
     clipAuditionTick: () => {

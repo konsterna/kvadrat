@@ -748,3 +748,35 @@ button.sectionSelected {
   text-align: left;
   overflow-wrap: anywhere;
 }
+
+/* The playhead's handle in the ruler (ADR 0032): the line made
+   grabbable where the bars stand, wide enough for a hand, the ruler
+   beside it still dragging the loop range. */
+.playheadHandle {
+  position: absolute;
+  top: 0;
+  left: -8px;
+  width: 18px;
+  height: 26px;
+  z-index: 8;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+  will-change: transform;
+}
+
+.playheadHandle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 3px;
+  border: 6px solid transparent;
+  border-top: 9px solid var(--red);
+}
+
+.playheadHandle:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: -2px;
+}

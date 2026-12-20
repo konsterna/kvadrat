@@ -69,3 +69,26 @@ export const screenShortcutsApply = (focus: FocusStanding, overlay: OverlayStand
       return false;
   }
 };
+
+/**
+ * Whether the application's own context menu may answer a right-click
+ * (ADR 0032). Fields keep the native menu whole - spelling, paste,
+ * and the platform's own verbs belong to text, and a DAW menu over a
+ * name being typed would take them away - and a menu item is a menu
+ * already standing. Everywhere else the surface under the pointer
+ * states its own verbs.
+ */
+export const contextMenuApplies = (focus: FocusStanding): boolean => {
+  switch (focus) {
+    case 'page':
+    case 'button':
+    case 'tab':
+    case 'link':
+      return true;
+    case 'text-entry':
+    case 'select':
+    case 'content-editable':
+    case 'menu-item':
+      return false;
+  }
+};

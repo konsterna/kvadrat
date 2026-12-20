@@ -263,8 +263,9 @@ export const ShellSubmenu = (props: { readonly label: string; readonly children:
 /** What a menu item states: its words, its shortcut, its standing. */
 type MenuActionProps = {
   readonly label: string;
-  readonly shortcut?: string;
-  readonly standing?: ControlStanding;
+  readonly shortcut?: string | undefined;
+  readonly standing?: ControlStanding | undefined;
+  readonly mark?: string | undefined;
   readonly onSelect: () => void;
 };
 
@@ -280,6 +281,7 @@ export const MenuAction = (props: MenuActionProps) => (
   <Menubar.Item
     className={styles['menuItem']}
     disabled={props.standing === 'disabled'}
+    data-menu-item={props.mark}
     onSelect={props.onSelect}
   >
     <span className={styles['menuMark']} aria-hidden="true" />
@@ -500,4 +502,67 @@ export const DockedFrame = (props: DockedFrameProps) => (
     </div>
     {props.children}
   </section>
+);
+
+/** What a menu at a point states: whose verbs, where, and the way out. */
+type PointMenuProps = {
+  readonly label: string;
+  readonly xPixels: number;
+  readonly yPixels: number;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+};
+
+/**
+ * One menu standing at a point: the context menu a right-click asks
+ * for (ADR 0032). It is the menubar primitive ADR 0027 already admits,
+ * standing alone and controlled open over a one-pixel trigger at the
+ * pointer, rather than a context-menu primitive argued in for the
+ * same behavior family - arrow keys, typeahead, Escape, an outside
+ * press closing it, the roles, and a menu near a window edge opening
+ * back inside it. The trigger is a place, not a control a hand can
+ * reach: it stands only while the menu does, takes no tab stop, and
+ * focus returns where the caller states rather than to a pixel. The
+ * cost, stated plainly: the roles say menubar where a reader might
+ * expect a plain menu, the same price the overflow menu already pays,
+ * and a menu that must nest submenus over a canvas would be the moment
+ * to argue the dedicated primitive properly.
+ *
+ * @returns The open menu at the point.
+ */
+export const PointMenu = (props: PointMenuProps) => (
+  <Menubar.Root
+    className={styles['pointMenu']}
+    aria-label={props.label}
+    value="context"
+    onValueChange={(value) => {
+      if (value === '') {
+        props.onClose();
+      }
+    }}
+  >
+    <Menubar.Menu value="context">
+      <Menubar.Trigger
+        className={styles['pointTrigger']}
+        aria-label={props.label}
+        tabIndex={-1}
+        style={{ left: `${String(props.xPixels)}px`, top: `${String(props.yPixels)}px` }}
+      />
+      <Menubar.Portal>
+        <Menubar.Content
+          className={styles['menuContent']}
+          align="start"
+          side="bottom"
+          sideOffset={0}
+          collisionPadding={8}
+          data-context-menu={props.label}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+        >
+          {props.children}
+        </Menubar.Content>
+      </Menubar.Portal>
+    </Menubar.Menu>
+  </Menubar.Root>
 );

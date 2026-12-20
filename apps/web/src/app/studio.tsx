@@ -5,7 +5,7 @@ import type { LoopSetting } from '@kvadrat/audio-core/transport';
 import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
 import type { MixerState } from '@kvadrat/domain/preset';
-import type { Identifier } from '@kvadrat/domain/primitives';
+import type { Identifier, Tick } from '@kvadrat/domain/primitives';
 import type { Clip, Placement, Project, Track } from '@kvadrat/domain/project';
 import { songBars, songTicks } from '@kvadrat/domain/timeline';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
@@ -90,6 +90,15 @@ import { DrumSequencer } from './drum-sequencer';
 import type { PianoRollSession } from './piano-roll';
 import { PianoRoll } from './piano-roll';
 import { PresetEditor } from './preset-editor';
+import {
+  clipboardKeyOf,
+  clipboardWords,
+  copyInstance,
+  pasteInstance,
+  renderClipboardError,
+} from '../editing/clipboard';
+import type { ContextItem } from './editing-shell';
+import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import {
   IconButton,
@@ -213,7 +222,8 @@ type Drag =
       readonly anchorPixels: number;
       readonly originX: number;
       readonly currentPixels: number;
-    };
+    }
+  | { readonly kind: 'scrub'; readonly originX: number };
 
 /** A track's name as shown: the stated name, or its identifier. */
 const trackName = (track: Track): string =>
@@ -249,6 +259,7 @@ const clipOf = (project: Project, placement: Placement): Clip | undefined =>
  * @returns The arrange screen.
  */
 export const Studio = () => {
+  const editing = useEditing();
   const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
   const [player] = useState(() => createPlayer(setStatus));
   const [editor, setEditor] = useState<EditorState | undefined>(undefined);
@@ -271,6 +282,7 @@ export const Studio = () => {
   const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
   const [openSectionId, setOpenSectionId] = useState<string | undefined>(undefined);
   const [partLoop, setPartLoop] = useState<string | undefined>(undefined);
+  const [partCue, setPartCue] = useState<Tick>(tickOfProven(0));
   const [standing, setStanding] = useState<ProjectStanding>({ kind: 'guarded' });
   const [panel, setPanel] = useState<DockedSongPanel>('none');
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
@@ -278,6 +290,7 @@ export const Studio = () => {
   const [soundTrack, setSoundTrack] = useState<TrackIndex | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
+  const playheadHandle = useRef<HTMLButtonElement>(null);
 
   const project = editor?.project;
   const scale = scaleAtZoomLevel(zoom);
@@ -458,6 +471,14 @@ export const Studio = () => {
           HEADER_PIXELS + playheadPixels(scale, player.currentTick(), songTicks(project));
         playhead.current.style.setProperty('transform', `translateX(${String(pixels)}px)`);
       }
+      if (playheadHandle.current !== null && project !== undefined) {
+        const tick = player.currentTick();
+        playheadHandle.current.style.setProperty(
+          'transform',
+          `translateX(${String(playheadPixels(scale, tick, songTicks(project)))}px)`,
+        );
+        playheadHandle.current.setAttribute('data-tick', String(Math.round(tick)));
+      }
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
@@ -536,7 +557,7 @@ export const Studio = () => {
         return;
       }
       player.stop();
-      void player.playClipAudition(made.right).then((done) => {
+      void player.playClipAudition(made.right, partCue).then((done) => {
         if (E.isLeft(done)) {
           setPartLoop(undefined);
           setNotice({ kind: 'error', message: done.left });
@@ -563,13 +584,13 @@ export const Studio = () => {
       return;
     }
     player.stop();
-    void player.playClipAudition(made.right).then((done) => {
+    void player.playClipAudition(made.right, tickOfProven(0)).then((done) => {
       if (E.isLeft(done)) {
         setAudition('stopped');
         setNotice({ kind: 'error', message: done.left });
       }
     });
-  }, [audition, editor, sound, session, drumSession, player, project, partLoop]);
+  }, [audition, editor, sound, session, drumSession, player, project, partLoop, partCue]);
 
   /**
    * A loop setting, shown and sent; a transport refusal is stated.
@@ -639,6 +660,48 @@ export const Studio = () => {
     }
   };
 
+  /** The selected appearance copied, exceptions and all. */
+  const copySelected = (): void => {
+    if (selected !== undefined) {
+      editing.onClipboard(copyInstance(selected.instance));
+      setNotice({
+        kind: 'info',
+        message: `Copied ${clipboardWords(copyInstance(selected.instance))}: ${selected.label}.`,
+      });
+    }
+  };
+
+  /** The selected appearance cut: held only where the song kept another. */
+  const cutSelected = (): void => {
+    if (project === undefined || selected === undefined) {
+      return;
+    }
+    const command = removeInstanceCommand(project, selected.instance.id);
+    if (E.isLeft(command)) {
+      setNotice({ kind: 'error', message: command.left });
+    } else if (apply(command.right) === 'accepted') {
+      editing.onClipboard(copyInstance(selected.instance));
+      setSelectedId(undefined);
+    }
+  };
+
+  /** The held appearance sequenced after the one in hand, or at the end. */
+  const pasteSelected = (): void => {
+    if (project === undefined) {
+      return;
+    }
+    const made = pasteInstance(
+      project,
+      editing.clipboard,
+      selected === undefined ? O.none : O.some(selected.index + 1),
+    );
+    if (E.isLeft(made)) {
+      setNotice({ kind: 'error', message: renderClipboardError(made.left) });
+    } else if (apply(made.right.command) === 'accepted') {
+      setSelectedId(made.right.instance.id);
+    }
+  };
+
   useEffect(() => {
     /**
      * Keyboard operation: space plays or pauses (Enter still works
@@ -692,6 +755,15 @@ export const Studio = () => {
       } else if (command && event.key.toLowerCase() === 'd') {
         event.preventDefault();
         duplicateSelected();
+      } else if (clipboardKeyOf(event.key, command ? 'command' : 'none') === 'copy') {
+        event.preventDefault();
+        copySelected();
+      } else if (clipboardKeyOf(event.key, command ? 'command' : 'none') === 'cut') {
+        event.preventDefault();
+        cutSelected();
+      } else if (clipboardKeyOf(event.key, command ? 'command' : 'none') === 'paste') {
+        event.preventDefault();
+        pasteSelected();
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
         deleteSelected();
@@ -734,6 +806,16 @@ export const Studio = () => {
      * commits while moving.
      */
     const move = (event: PointerEvent): void => {
+      if (drag.kind === 'scrub') {
+        // The playhead itself, dragged: the engine's own seek at
+        // every stated tick, playing or stopped, snapped as the
+        // ruler is. A loop range standing keeps the engine's rule -
+        // an explicit seek past its end is a hand asking for what
+        // stands there (ADR 0031) - and the ruler beside the handle
+        // still drags the range, as it always did.
+        player.seek(seekTickAtPixels(grid, event.clientX - drag.originX, songTicks(project)));
+        return;
+      }
       setDrag({ ...drag, currentPixels: event.clientX - drag.originX });
     };
     /**
@@ -742,6 +824,10 @@ export const Studio = () => {
      */
     const up = (event: PointerEvent): void => {
       setDrag({ kind: 'none' });
+      if (drag.kind === 'scrub') {
+        player.seek(seekTickAtPixels(grid, event.clientX - drag.originX, songTicks(project)));
+        return;
+      }
       const current = event.clientX - drag.originX;
       if (Math.abs(current - drag.anchorPixels) < DRAG_THRESHOLD_PIXELS) {
         const done = player.seek(seekTickAtPixels(grid, current, songTicks(project)));
@@ -876,6 +962,82 @@ export const Studio = () => {
       apply(command.value);
     }
   };
+
+  /**
+   * One appearance's verbs where the timeline shows it (ADR 0032):
+   * the instance is the Song level's to copy, duplicate, and remove,
+   * and its part opens in Sections - the expanded blocks under it
+   * still edit nothing, because no block gesture may guess which
+   * level it edits (ADR 0028).
+   */
+  const instanceItems = (row: (typeof rows)[number]): readonly ContextItem[] => [
+    { kind: 'action', label: 'Edit section', onSelect: () => { openSection(row.definition.id); } },
+    { kind: 'rule' },
+    {
+      kind: 'action',
+      label: 'Cut instance',
+      shortcut: 'Ctrl/Cmd+X',
+      onSelect: () => {
+        const command = removeInstanceCommand(project, row.instance.id);
+        if (E.isLeft(command)) {
+          setNotice({ kind: 'error', message: command.left });
+        } else if (apply(command.right) === 'accepted') {
+          editing.onClipboard(copyInstance(row.instance));
+          setSelectedId(undefined);
+        }
+      },
+    },
+    {
+      kind: 'action',
+      label: 'Copy instance',
+      shortcut: 'Ctrl/Cmd+C',
+      onSelect: () => {
+        editing.onClipboard(copyInstance(row.instance));
+        setNotice({ kind: 'info', message: `Copied an instance: ${row.label}.` });
+      },
+    },
+    {
+      kind: 'action',
+      label: 'Paste instance after this',
+      shortcut: 'Ctrl/Cmd+V',
+      standing: editing.clipboard.kind === 'instance' ? 'enabled' : 'disabled',
+      onSelect: () => {
+        const made = pasteInstance(project, editing.clipboard, O.some(row.index + 1));
+        if (E.isLeft(made)) {
+          setNotice({ kind: 'error', message: renderClipboardError(made.left) });
+        } else if (apply(made.right.command) === 'accepted') {
+          setSelectedId(made.right.instance.id);
+        }
+      },
+    },
+    {
+      kind: 'action',
+      label: 'Duplicate instance',
+      shortcut: 'Ctrl/Cmd+D',
+      onSelect: () => {
+        const made = duplicateInstance(project, row.instance.id);
+        if (E.isLeft(made)) {
+          setNotice({ kind: 'error', message: made.left });
+        } else if (apply(made.right.command) === 'accepted') {
+          setSelectedId(made.right.instance.id);
+        }
+      },
+    },
+    { kind: 'rule' },
+    {
+      kind: 'action',
+      label: 'Remove instance',
+      shortcut: 'Delete',
+      onSelect: () => {
+        const command = removeInstanceCommand(project, row.instance.id);
+        if (E.isLeft(command)) {
+          setNotice({ kind: 'error', message: command.left });
+        } else if (apply(command.right) === 'accepted') {
+          setSelectedId(undefined);
+        }
+      },
+    },
+  ];
 
   /**
    * Opens a picked file, judged by content; refusals stated whole.
@@ -1344,6 +1506,8 @@ export const Studio = () => {
       onDelete={deletePaletteClip}
       onNewClip={newClip}
       onNewPattern={newPattern}
+      onCommand={apply}
+      onNotice={setNotice}
     >
       {children}
     </ClipLibrary>
@@ -1360,6 +1524,9 @@ export const Studio = () => {
       setNotice({ kind: 'error', message });
     },
     onOpenSection: openSection,
+    onInfo: (message: string) => {
+      setNotice({ kind: 'info', message });
+    },
   };
 
   return (
@@ -1437,6 +1604,28 @@ export const Studio = () => {
                     openSection(selected.definition.id);
                   }
                 }}
+              />
+              <MenuAction
+                label="Cut instance"
+                shortcut="Ctrl/Cmd+X"
+                standing={selectedStanding}
+                onSelect={cutSelected}
+              />
+              <MenuAction
+                label="Copy instance"
+                shortcut="Ctrl/Cmd+C"
+                standing={selectedStanding}
+                onSelect={copySelected}
+              />
+              <MenuAction
+                label="Paste instance"
+                shortcut="Ctrl/Cmd+V"
+                standing={
+                  mode === 'song' && editing.clipboard.kind === 'instance'
+                    ? 'enabled'
+                    : 'disabled'
+                }
+                onSelect={pasteSelected}
               />
               <MenuAction
                 label="Duplicate instance"
@@ -1729,9 +1918,22 @@ export const Studio = () => {
           onChord={(sectionId, barIndex, target) => {
             setArrangeDialog({ kind: 'chord', sectionId, barIndex, target });
           }}
-          onToggleAudition={(id) => {
+          onToggleAudition={(id, cue) => {
             setAudition('stopped');
+            setPartCue(cue);
             setPartLoop(partLoop === id ? undefined : id);
+          }}
+          onInfo={(message) => {
+            setNotice({ kind: 'info', message });
+          }}
+          player={player}
+          onCue={(cue) => {
+            // Kept for the next play, Space included; while the part
+            // sounds the player is seeked directly, and restating the
+            // cue here would render the audition again per pixel.
+            if (partLoop === undefined) {
+              setPartCue(cue);
+            }
           }}
         />
       ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound?.kind === 'drums' ? (
@@ -1893,6 +2095,10 @@ export const Studio = () => {
                       left: `${String(tickToPixels(scale, row.startTick))}px`,
                       width: `${String(tickToPixels(scale, row.definition.bars * barTicks(project.timeSignature)))}px`,
                     }}
+                    onContextMenu={(event) => {
+                      setSelectedId(row.instance.id);
+                      editing.openMenu(event, `Instance ${row.label}`, instanceItems(row));
+                    }}
                     onClick={() => {
                       setSelectedId(row.instance.id);
                     }}
@@ -1956,9 +2162,23 @@ export const Studio = () => {
               <div
                 className={styles['ruler']}
                 data-ruler="true"
-                aria-label="Ruler: click to seek, drag to loop bars"
+                aria-label="Ruler: click to seek, drag to loop bars, drag the playhead to scrub"
                 style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
+                onContextMenu={(event) => {
+                  editing.openMenu(event, 'Ruler', [
+                    { kind: 'action', label: 'Cue the start', shortcut: 'Home', onSelect: () => { player.seek(tickOfProven(0)); } },
+                    {
+                      kind: 'toggle',
+                      label: 'Loop range',
+                      checked: loop.kind === 'range' ? 'checked' : 'unchecked',
+                      onSelect: toggleLoop,
+                    },
+                  ]);
+                }}
                 onPointerDown={(event) => {
+                  if (event.button !== 0) {
+                    return;
+                  }
                   const rect = event.currentTarget.getBoundingClientRect();
                   event.currentTarget.setPointerCapture(event.pointerId);
                   setDrag({
@@ -1983,6 +2203,38 @@ export const Studio = () => {
                       {line.kind === 'bar' ? String(line.bar) : ''}
                     </span>
                   ))}
+                <button
+                  type="button"
+                  className={styles['playheadHandle']}
+                  ref={playheadHandle}
+                  data-playhead-handle="true"
+                  aria-label="Playhead: drag to scrub, arrows move a bar"
+                  title="Drag to scrub"
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) {
+                      return;
+                    }
+                    event.stopPropagation();
+                    const ruler = event.currentTarget.parentElement;
+                    setDrag({ kind: 'scrub', originX: ruler?.getBoundingClientRect().left ?? 0 });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      const bar = barTicks(project.timeSignature);
+                      const at = Math.round(player.currentTick() / bar) * bar;
+                      player.seek(
+                        tickOfProven(
+                          Math.min(
+                            Math.max(0, at + (event.key === 'ArrowLeft' ? 0 - bar : bar)),
+                            songTicks(project),
+                          ),
+                        ),
+                      );
+                    }
+                  }}
+                />
               </div>
             </div>
 
@@ -1999,6 +2251,24 @@ export const Studio = () => {
                       aria-haspopup="dialog"
                       aria-label={`Track ${String(track.index + 1)} ${trackName(track)}, ${trackDetail(project, track)}. Choose its sound`}
                       title="Choose this track's sound"
+                      onContextMenu={(event) => {
+                        editing.openMenu(event, `Track ${trackName(track)}`, [
+                          { kind: 'action', label: 'Choose sound...', onSelect: () => { setSoundTrack(track.index); } },
+                          { kind: 'rule' },
+                          {
+                            kind: 'toggle',
+                            label: 'Mute',
+                            checked: track.mixer.state === 'muted' ? 'checked' : 'unchecked',
+                            onSelect: () => { mixer(track, 'muted'); },
+                          },
+                          {
+                            kind: 'toggle',
+                            label: 'Solo',
+                            checked: track.mixer.state === 'solo' ? 'checked' : 'unchecked',
+                            onSelect: () => { mixer(track, 'solo'); },
+                          },
+                        ]);
+                      }}
                       onClick={() => {
                         setSoundTrack(track.index);
                       }}
@@ -2034,7 +2304,17 @@ export const Studio = () => {
                     data-row={track.index}
                     style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
                     onPointerDown={(event) => {
-                      rowClick(event);
+                      if (event.button === 0) {
+                        rowClick(event);
+                      }
+                    }}
+                    onContextMenu={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const row = instanceAtTick(pixelsToTicks(scale, event.clientX - rect.left));
+                      if (row !== undefined) {
+                        setSelectedId(row.instance.id);
+                        editing.openMenu(event, `Instance ${row.label}`, instanceItems(row));
+                      }
                     }}
                   >
                     {project.placements
@@ -2064,6 +2344,12 @@ export const Studio = () => {
                           style={{
                             left: `${String(tickToPixels(scale, placement.start))}px`,
                             width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
+                          }}
+                          onContextMenu={(event) => {
+                            if (row !== undefined) {
+                              setSelectedId(row.instance.id);
+                              editing.openMenu(event, `Instance ${row.label}`, instanceItems(row));
+                            }
                           }}
                           onPointerDown={(event) => {
                             event.stopPropagation();

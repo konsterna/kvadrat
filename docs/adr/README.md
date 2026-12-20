@@ -39,6 +39,7 @@ to say so.
 | [0029](0029-five-modes-in-hierarchy-order.md) | Five modes in hierarchy order, and the song timeline displays | Superseded in part by 0030 | 2026-12-20 |
 | [0030](0030-four-modes-transport-ownership-selection-vs-toggle.md) | Four modes, transport ownership, selection versus toggle | Accepted | 2026-12-20 |
 | [0031](0031-two-hierarchies-and-entering-a-loop.md) | Two hierarchies, and entering a loop range | Accepted | 2026-12-20 |
+| [0032](0032-basic-editing-operations.md) | Basic editing operations - own menus, a typed clipboard, drags, and a grabbable playhead | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

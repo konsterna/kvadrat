@@ -376,6 +376,23 @@ save, import, and export through ports. Keyboard operation at the
 important points, visible focus, and track colors chosen for
 color-vision diversity, with color never the only carrier of meaning.
 
+The basic editing operations a hand expects at every level
+(ADR 0032): a right-click stands the surface's own menu - note, step,
+clip, block, track, part, instance, ruler - fields keeping the native
+one; one typed clipboard inside the song holding notes, drum hits, a
+clip, blocks, an instance, or a part, cut, copy, and paste by menu and
+keyboard, one gesture one command one undo, a fragment that does not
+fit refused whole in words rather than pasted in part; a clip dragged
+from a part's dock onto its tracks under a ghost the domain itself
+judges, the sequence reordered by dragging its chips, notes and blocks
+copied under Alt; and the playhead grabbable in the Song ruler,
+scrubbing playing or stopped while the ruler beside it still drags the
+loop range, a part and a clip cued and scrubbed by their own rulers.
+No domain command or format change stands under any of it. The levels
+keep their meanings throughout: a block in Song answers for its
+instance, blocks paste in Sections, and the expanded timeline still
+displays only.
+
 Visual direction: dark hardware panel with constructivist red, cream,
 and black; readability first; minimal explanatory text, because the UI
 expresses its own state. The shell is an application, not a toolbar of

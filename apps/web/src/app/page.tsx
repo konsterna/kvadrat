@@ -1,3 +1,4 @@
+import { EditingShell } from './editing-shell';
 import { Studio } from './studio';
 
 /**
@@ -7,6 +8,10 @@ import { Studio } from './studio';
  *
  * @returns The arrange screen.
  */
-const HomePage = () => <Studio />;
+const HomePage = () => (
+  <EditingShell>
+    <Studio />
+  </EditingShell>
+);
 
 export default HomePage;

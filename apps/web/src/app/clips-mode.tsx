@@ -1,7 +1,9 @@
 'use client';
 
+import type { Command } from '@kvadrat/domain/commands';
 import { isPresetSlot } from '@kvadrat/domain/primitives';
 import type { Clip, Project } from '@kvadrat/domain/project';
+import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { Play, Square, X } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -10,7 +12,17 @@ import { clipPaletteRows } from '../arrange/clip-palette';
 import type { TemporarySound } from '../audio/clip-audition';
 import { temporarySoundStanding } from '../audio/clip-audition';
 import { chipTracks } from '../piano-roll/clips';
+import {
+  clipboardKeyOf,
+  clipboardWords,
+  copyClip,
+  pasteClip,
+  renderClipboardError,
+} from '../editing/clipboard';
+import { removeClipCommand } from '../settings/settings';
 import styles from './clips-mode.module.css';
+import type { ContextItem } from './editing-shell';
+import { useEditing } from './editing-shell';
 import { MenuAction, MenuRule, OverflowMenu, ToggleButton } from './shell';
 
 /**
@@ -41,6 +53,11 @@ export type ClipLibraryProps = {
   readonly onDelete: (clip: Clip) => void;
   readonly onNewClip: () => void;
   readonly onNewPattern: () => void;
+  readonly onCommand: (command: Command) => 'accepted' | 'refused';
+  readonly onNotice: (notice: {
+    readonly kind: 'info' | 'error';
+    readonly message: string;
+  }) => void;
   readonly children?: ReactNode;
 };
 
@@ -55,7 +72,56 @@ export type ClipLibraryProps = {
  */
 export const ClipLibrary = (props: ClipLibraryProps) => {
   const { project } = props;
+  const editing = useEditing();
   const rows = clipPaletteRows(project, props.filter);
+  /** One clip copied whole, stated in the status line. */
+  const copy = (clip: Clip): void => {
+    editing.onClipboard(copyClip(clip));
+    props.onNotice({ kind: 'info', message: `Copied ${clipboardWords(copyClip(clip))}.` });
+  };
+  /** One clip cut: held only where its deletion was accepted, uses refusing in words. */
+  const cut = (clip: Clip): void => {
+    const command = removeClipCommand(project, clip);
+    if (E.isLeft(command)) {
+      props.onNotice({ kind: 'error', message: command.left });
+      return;
+    }
+    if (props.onCommand(command.right) === 'accepted') {
+      editing.onClipboard(copyClip(clip));
+    }
+  };
+  /** The held clip pasted as new unplaced material, and picked up. */
+  const paste = (): void => {
+    const made = pasteClip(project, editing.clipboard);
+    if (E.isLeft(made)) {
+      props.onNotice({ kind: 'error', message: renderClipboardError(made.left) });
+      return;
+    }
+    if (props.onCommand(made.right.command) === 'accepted') {
+      props.onPick(made.right.clip);
+    }
+  };
+  /** The paste item, standing only where a clip is held. */
+  const pasteItem: ContextItem = {
+    kind: 'action',
+    label: 'Paste clip',
+    shortcut: 'Ctrl/Cmd+V',
+    standing: editing.clipboard.kind === 'clip' ? 'enabled' : 'disabled',
+    onSelect: paste,
+  };
+  /** One row's verbs, the ellipsis menu's and the right-click's alike. */
+  const clipItems = (clip: Clip): readonly ContextItem[] => [
+    { kind: 'action', label: clip.kind === 'drum' ? 'Edit pattern' : 'Edit notes', shortcut: 'Enter', onSelect: () => { props.onEdit(clip); } },
+    { kind: 'action', label: 'Place in a section', onSelect: () => { props.onPlace(clip); } },
+    { kind: 'rule' },
+    { kind: 'action', label: 'Cut', shortcut: 'Ctrl/Cmd+X', onSelect: () => { cut(clip); } },
+    { kind: 'action', label: 'Copy', shortcut: 'Ctrl/Cmd+C', onSelect: () => { copy(clip); } },
+    pasteItem,
+    { kind: 'action', label: 'Duplicate', shortcut: 'Ctrl/Cmd+D', onSelect: () => { props.onDuplicate(clip); } },
+    { kind: 'rule' },
+    { kind: 'action', label: 'Rename...', onSelect: () => { props.onRename(clip); } },
+    { kind: 'action', label: 'Delete clip', shortcut: 'Delete', onSelect: () => { props.onDelete(clip); } },
+  ];
   return (
     <aside
       className={props.standing === 'mode' ? styles['library'] : styles['palette']}
@@ -99,7 +165,17 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
         </label>
         {props.children}
       </div>
-      <div className={styles['clipScroll']}>
+      <div
+        className={styles['clipScroll']}
+        onContextMenu={(event) => {
+          editing.openMenu(event, 'Clips', [
+            { kind: 'action', label: 'New note clip...', onSelect: props.onNewClip },
+            { kind: 'action', label: 'New drum pattern...', onSelect: props.onNewPattern },
+            { kind: 'rule' },
+            pasteItem,
+          ]);
+        }}
+      >
         {project.clips.length === 0 ? (
           <p className={styles['paletteEmpty']}>No clips yet.</p>
         ) : rows.length === 0 ? (
@@ -122,6 +198,9 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
                     aria-pressed={clip.id === props.selected}
                     aria-label={`${facts}. ${props.standing === 'dock' ? 'Click to place it, double' : 'Double'}-click or Enter to edit it`}
                     title={facts}
+                    onContextMenu={(event) => {
+                      editing.openMenu(event, `Clip ${clip.id}`, clipItems(clip));
+                    }}
                     onClick={() => {
                       props.onPick(clip);
                     }}
@@ -129,9 +208,28 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
                       props.onEdit(clip);
                     }}
                     onKeyDown={(event) => {
+                      const key = clipboardKeyOf(
+                        event.key,
+                        event.metaKey || event.ctrlKey ? 'command' : 'none',
+                      );
                       if (event.key === 'Enter') {
                         event.preventDefault();
                         props.onEdit(clip);
+                      } else if (key === 'copy') {
+                        event.preventDefault();
+                        copy(clip);
+                      } else if (key === 'cut') {
+                        event.preventDefault();
+                        cut(clip);
+                      } else if (key === 'paste') {
+                        event.preventDefault();
+                        paste();
+                      } else if (key === 'duplicate') {
+                        event.preventDefault();
+                        props.onDuplicate(clip);
+                      } else if (event.key === 'Delete' || event.key === 'Backspace') {
+                        event.preventDefault();
+                        props.onDelete(clip);
                       }
                     }}
                   >
@@ -160,7 +258,15 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
                     />
                     <MenuRule />
                     <MenuAction
+                      label="Copy"
+                      shortcut="Ctrl/Cmd+C"
+                      onSelect={() => {
+                        copy(clip);
+                      }}
+                    />
+                    <MenuAction
                       label="Duplicate"
+                      shortcut="Ctrl/Cmd+D"
                       onSelect={() => {
                         props.onDuplicate(clip);
                       }}
