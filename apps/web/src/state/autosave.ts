@@ -142,7 +142,7 @@ export const parseAutosave = (text: string): Either<AutosaveError, Project> => {
 
 /**
  * The opening decision, pure: stored text or its absence, and the
- * fallback a first run or a refusal opens on (the example song, or
+ * fallback a first run or a refusal opens on (the demo song, or
  * an empty project where even that did not arrive).
  */
 export const restoreAutosave = (stored: Option<string>, fallback: Project): AutosaveRestore => {

@@ -488,3 +488,67 @@ protocol pointer and key events, analyser tap, screenshot
 
 **Where:** No committed test yet; the obligation is stated in
 [obligations.md](obligations.md)
+
+## The demo songs
+
+### W17
+
+The demo catalog and the load decision, pure (ADR 0025). The
+catalog holds exactly the JSON files committed in `demos/`, no
+more and no fewer, and both songs parse whole through the public
+JSON format with the factory catalog the page ships: Soda Pop
+Heart acoustic at 148 BPM, Square Heart electronic at 138, eight
+tracks, 60 bars, five scenes, note and drum clips placed, the
+catalog's titles held against the parsed files so neither can
+drift. A first run opens on Soda Pop Heart. The decision: an
+untouched demo switches freely and the demo already standing goes
+nowhere; an edit, and an undone edit with its redo branch, ask
+first; guarded work asks first in words naming both songs and the
+autosave; and an opening is pristine only where a first run
+actually opened a demo - a restore, a refused autosave still
+stored, and an empty fallback are all guarded. Limits: the songs
+are judged as projects, not as music - that either sounds good is
+the maintainer's audition, not a test; no test reads the acoustic
+binaries, so Soda Pop Heart sounding its kit is the browser check
+below, not this one; and a demo file renamed in the catalog alone
+is caught here, while the prepare script's own copy of the names
+is caught by the build refusing the missing file
+
+**Method:** Examples, 7 tests, the committed demo files read whole
+
+**Where:** `apps/web/tests/demos.test.ts`
+
+### W18
+
+The demos in headless Chromium over the static export, real
+pointer events through the DevTools protocol, an analyser tap on
+the destination, 25 assertions and no console or page errors. A
+fresh profile opened on Soda Pop Heart (148 BPM, acoustic, 60
+bars, eight tracks, 88 placements) with no autosave written, and
+played non-silently through the sampled kit (peak RMS about 0.18
+at 44100 hertz), playing writing no autosave either. Loading the
+demo already standing stated so with no dialog; switching to
+Square Heart untouched asked nothing, replaced the autosave, and
+played non-silently (peak RMS about 0.27); a reload restored the
+chosen Square Heart, not the song it replaced. A mute edit made
+the next switch ask, naming both songs and the autosave, and the
+cancel preserved the title, the edit, and the stored autosave
+text byte for byte; confirming loaded Soda Pop Heart, which
+played again and stood after a reload. A restored autosave asked
+before switching even though it held a demo, and a refused
+autosave opened on the demo beside its refusal with the stored
+text guarded, not destroyed. The build refusing a missing demo
+file by name was checked by removing one. Limits, plainly: one
+off headless harness, not a committed Playwright smoke test, so CI
+does not repeat it - that obligation stays open; headless Chromium
+only, so Safari, Firefox, and touch are unchecked; the analyser
+proves the output is not silence over the opening bars, not that a
+whole song plays without dropouts, that the mix is right, or that
+anything was heard - M2's acceptance is a demo song listened to on
+real hardware and is not established by this check
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol pointer events and dialogs, analyser tap, screenshot
+
+**Where:** No committed test yet; the obligation is stated in
+[obligations.md](obligations.md)

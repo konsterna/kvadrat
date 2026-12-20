@@ -32,6 +32,11 @@ rule is in the wrong place.
 - Autosave is a shell concern with a versioned stored format. A corrupt
   or old autosave must never prevent the app from opening; offer the
   recovery choice and keep the user's file untouched.
+- The demo songs are JSON in `demos/` (ADR 0025): an untouched demo
+  switches freely, everything else asks before a load replaces it
+  and the autosave, and a load that happens replaces the autosave at
+  once, as New and Open do. Never resurrect a replaced project on
+  reload, and never guess that a restored autosave is only a demo.
 
 ## State
 

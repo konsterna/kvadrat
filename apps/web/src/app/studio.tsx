@@ -47,7 +47,7 @@ import {
   trimPlacementStartCommand,
 } from '../arrange/gestures';
 import type { PlayerStatus, StudioMode } from '../audio/player';
-import { createPlayer, loadExampleSong, renderPlayerTransportError } from '../audio/player';
+import { createPlayer, loadDemoSong, renderPlayerTransportError } from '../audio/player';
 import { downloadFile, exportWavFile, pickProjectFile } from '../files/browser-files';
 import {
   binaryProjectFile,
@@ -69,6 +69,14 @@ import {
   noteClips,
 } from '../piano-roll/clips';
 import { restoreAutosave, saveAutosave } from '../state/autosave';
+import type { DemoId, ProjectStanding } from '../state/demos';
+import {
+  DEMO_SONGS,
+  demoById,
+  demoLoadDecision,
+  FIRST_RUN_DEMO,
+  openingStanding,
+} from '../state/demos';
 import { localAutosaveStorage } from '../state/browser-storage';
 import type { EditorState } from '../state/editor-state';
 import {
@@ -275,6 +283,8 @@ export const Studio = () => {
   const [drumSession, setDrumSession] = useState<DrumSession | undefined>(undefined);
   const [presetScreen, setPresetScreen] = useState<'closed' | 'open'>('closed');
   const [mode, setMode] = useState<StudioMode>('arrange');
+  const [standing, setStanding] = useState<ProjectStanding>({ kind: 'guarded' });
+  const [demoChoice, setDemoChoice] = useState<DemoId>(FIRST_RUN_DEMO.id);
   const [loopBeforeEditor, setLoopBeforeEditor] = useState<LoopSetting | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -322,8 +332,14 @@ export const Studio = () => {
     return 'accepted';
   };
 
-  /** A different song, whole: fresh history, no selection, no loop. */
-  const openSong = (song: Project, message: string): void => {
+  /**
+   * A different song, whole: fresh history, no selection, no loop,
+   * and the autosave replaced at once by the commit, so a reload
+   * shows the song that was chosen (ADR 0025). Its standing says
+   * whether a demo may later replace it without asking.
+   */
+  const openSong = (song: Project, message: string, next: ProjectStanding): void => {
+    setStanding(next);
     setSelectedId(undefined);
     setPaletteId(undefined);
     setDrag({ kind: 'none' });
@@ -341,17 +357,18 @@ export const Studio = () => {
 
   useEffect(() => {
     /**
-     * Opening: the example song as fallback (an empty project where
-     * even that did not arrive), the autosave restored over it where
-     * one stands, a refused autosave stated beside the fallback.
-     * Nothing is autosaved here: a stored song stays untouched until
-     * the first accepted edit or load.
+     * Opening: the first run's demo as fallback (an empty project
+     * where even that did not arrive), the autosave restored over it
+     * where one stands, a refused autosave stated beside the
+     * fallback. Nothing is autosaved here: a stored song stays
+     * untouched, and an untouched first run writes nothing, until
+     * the first accepted edit or load (ADR 0025).
      */
     const open = async (): Promise<void> => {
-      const example = await loadExampleSong();
+      const demo = await loadDemoSong(FIRST_RUN_DEMO);
       const empty = newProjectWithFactoryPresets('Untitled', FACTORY_PRESETS);
-      const fallback = E.isRight(example)
-        ? example.right
+      const fallback = E.isRight(demo)
+        ? demo.right
         : E.isRight(empty)
           ? empty.right
           : undefined;
@@ -362,18 +379,24 @@ export const Studio = () => {
       const stored = localAutosaveStorage().read();
       const restore = restoreAutosave(E.isRight(stored) ? stored.right : O.none, fallback);
       setEditor(editorStateOf(restore.project));
+      setStanding(
+        openingStanding(restore.kind, E.isRight(demo) ? O.some(FIRST_RUN_DEMO.id) : O.none),
+      );
       tellPlayer(restore.project);
       if (restore.kind === 'refused') {
         setNotice({
           kind: 'error',
-          message: `${restore.message} Opened the example song; the stored autosave stays until you edit.`,
+          message:
+            `${restore.message} Opened ` +
+            `${E.isRight(demo) ? `the demo "${FIRST_RUN_DEMO.title}"` : 'an empty project'}; ` +
+            'the stored autosave stays until you edit or load something.',
         });
       } else if (E.isLeft(stored)) {
         setNotice({ kind: 'error', message: `Autosave storage: ${stored.left}` });
       } else if (restore.kind === 'restored') {
         setNotice({ kind: 'info', message: 'Autosave restored.' });
-      } else if (E.isLeft(example)) {
-        setNotice({ kind: 'error', message: `Example song: ${example.left}` });
+      } else if (E.isLeft(demo)) {
+        setNotice({ kind: 'error', message: `Demo song: ${demo.left}` });
       }
     };
     void open();
@@ -767,7 +790,9 @@ export const Studio = () => {
       setNotice({ kind: 'error', message: `${picked.value.name}: ${opened.left.message}` });
       return;
     }
-    openSong(opened.right.project, `Opened ${picked.value.name} (${opened.right.format}).`);
+    openSong(opened.right.project, `Opened ${picked.value.name} (${opened.right.format}).`, {
+      kind: 'guarded',
+    });
   };
 
   /** JSON export: exact first; a refusal offers the explicit lossy one. */
@@ -819,7 +844,46 @@ export const Studio = () => {
       setNotice({ kind: 'error', message: renderDomainError(empty.left) });
       return;
     }
-    openSong(empty.right, 'Empty project, factory presets in the first 64 slots. New note clip or drum pattern starts writing.');
+    openSong(
+      empty.right,
+      'Empty project, factory presets in the first 64 slots. New note clip or drum pattern starts writing.',
+      { kind: 'guarded' },
+    );
+  };
+
+  /**
+   * The picked demo, where the pure decision allows it: freely over
+   * an untouched demo, after the same confirmation New asks over
+   * anything else, and nowhere for the demo already standing. A
+   * cancel and a demo that does not arrive both leave the project
+   * and the autosave exactly as they stood; a load replaces the
+   * autosave at once, as New and Open do (ADR 0025).
+   */
+  const loadDemo = async (): Promise<void> => {
+    const wanted = demoById(demoChoice);
+    if (O.isNone(wanted)) {
+      return;
+    }
+    const decision = demoLoadDecision(standing, editor, wanted.value);
+    if (decision.kind === 'already-standing') {
+      setNotice({
+        kind: 'info',
+        message: `The demo "${wanted.value.title}" already stands, untouched.`,
+      });
+      return;
+    }
+    if (decision.kind === 'confirm-first' && !window.confirm(decision.message)) {
+      return;
+    }
+    const song = await loadDemoSong(wanted.value);
+    if (E.isLeft(song)) {
+      setNotice({ kind: 'error', message: `Demo song: ${song.left}` });
+      return;
+    }
+    openSong(song.right, `Demo "${wanted.value.title}" (${wanted.value.detail}).`, {
+      kind: 'pristine-demo',
+      demo: wanted.value.id,
+    });
   };
 
   /** The loop toggle: off, or the remembered range, or the first bars. */
@@ -1174,6 +1238,37 @@ export const Studio = () => {
           </button>
           </>
         )}
+        <span className={styles['divider']} aria-hidden="true" />
+        <label className={styles['field']}>
+          Demo
+          <select
+            className={styles['select']}
+            data-action="demo-picker"
+            value={demoChoice}
+            onChange={(event) => {
+              const picked = demoById(event.currentTarget.value);
+              if (O.isSome(picked)) {
+                setDemoChoice(picked.value.id);
+              }
+            }}
+          >
+            {DEMO_SONGS.map((demo) => (
+              <option key={demo.id} value={demo.id}>
+                {demo.title} ({demo.detail})
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="load-demo"
+          onClick={() => {
+            void loadDemo();
+          }}
+        >
+          Load demo
+        </button>
         <span className={styles['divider']} aria-hidden="true" />
         <button type="button" className={styles['key']} onClick={newSong}>
           New
@@ -1607,8 +1702,8 @@ export const Studio = () => {
       )}
 
       <footer className={styles['footer']}>
-        Arrange, piano roll, drums, presets, and the loop machine. Code MIT;
-        drum recordings CC0.{' '}
+        Arrange, piano roll, drums, presets, and the loop machine. Code and
+        demo songs MIT; drum recordings CC0.{' '}
         <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </footer>
     </main>

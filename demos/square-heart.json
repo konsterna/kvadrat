@@ -1,0 +1,616 @@
+{
+  "clips": {
+    "arp-bridge": {
+      "bars": 8,
+      "notes": "B4 16n F#4 D4 F#4 B4 F#4 D4 F#4 B4 F#4 D4 F#4 B4 F#4 D4 F#4 | G4 16n D4 B3 D4 G4 D4 B3 D4 G4 D4 B3 D4 G4 D4 B3 D4 | D5 16n A4 F#4 A4 D5 A4 F#4 A4 D5 A4 F#4 A4 D5 A4 F#4 A4 | A4 16n E4 C#4 E4 A4 E4 C#4 E4 A4 E4 C#4 E4 A4 E4 C#4 E4 | B4 16n F#4 D4 F#4 B4 F#4 D4 F#4 B4 F#4 D4 F#4 B4 F#4 D4 F#4 | G4 16n D4 B3 D4 G4 D4 B3 D4 G4 D4 B3 D4 G4 D4 B3 D4 | E4 16n B3 G3 B3 E4 B3 G3 B3 E4 B3 G3 B3 E4 B3 G3 B3 | A4 16n E4 C#4 E4 A4 E4 C#4 E4 A4 E4 C#4 E4 A4 E4 C#4 E4"
+    },
+    "arp-chorus": {
+      "bars": 8,
+      "notes": "G3 16n B3 D4 G4 D4 B3 D4 G4 G3 B3 D4 G4 D4 B3 D4 G4 | A3 16n C#4 E4 A4 E4 C#4 E4 A4 A3 C#4 E4 A4 E4 C#4 E4 A4 | F#3 16n A3 C#4 F#4 C#4 A3 C#4 F#4 F#3 A3 C#4 F#4 C#4 A3 C#4 F#4 | B3 16n D4 F#4 B4 F#4 D4 F#4 B4 B3 D4 F#4 B4 F#4 D4 F#4 B4 | G3 16n B3 D4 G4 D4 B3 D4 G4 G3 B3 D4 G4 D4 B3 D4 G4 | A3 16n C#4 E4 A4 E4 C#4 E4 A4 A3 C#4 E4 A4 E4 C#4 E4 A4 | D4 16n F#4 A4 D5 A4 F#4 A4 D5 D4 F#4 A4 D5 A4 F#4 A4 D5 | D4 16n F#4 A4 D5 A4 F#4 A4 D5 D4 F#4 A4 D5 A4 F#4 A4 D5"
+    },
+    "arp-intro": {
+      "bars": 4,
+      "notes": "D4 16n F#4 A4 D5 A4 F#4 A4 D5 D4 F#4 A4 D5 A4 F#4 A4 D5 | B3 16n D4 F#4 B4 F#4 D4 F#4 B4 B3 D4 F#4 B4 F#4 D4 F#4 B4 | G3 16n B3 D4 G4 D4 B3 D4 G4 G3 B3 D4 G4 D4 B3 D4 G4 | A3 16n C#4 E4 A4 E4 C#4 E4 A4 A3 C#4 E4 A4 E4 C#4 E4 A4"
+    },
+    "arp-verse": {
+      "bars": 8,
+      "notes": "D4 16n F#4 A4 D5 A4 F#4 A4 D5 D4 F#4 A4 D5 A4 F#4 A4 D5 | F#3 16n A3 C#4 F#4 C#4 A3 C#4 F#4 F#3 A3 C#4 F#4 C#4 A3 C#4 F#4 | G3 16n B3 D4 G4 D4 B3 D4 G4 G3 B3 D4 G4 D4 B3 D4 G4 | A3 16n C#4 E4 A4 E4 C#4 E4 A4 A3 C#4 E4 A4 E4 C#4 E4 A4 | D4 16n F#4 A4 D5 A4 F#4 A4 D5 D4 F#4 A4 D5 A4 F#4 A4 D5 | F#3 16n A3 C#4 F#4 C#4 A3 C#4 F#4 F#3 A3 C#4 F#4 C#4 A3 C#4 F#4 | G3 16n B3 D4 G4 D4 B3 D4 G4 G3 B3 D4 G4 D4 B3 D4 G4 | A3 16n C#4 E4 A4 E4 C#4 E4 A4 A3 C#4 E4 A4 E4 C#4 E4 A4"
+    },
+    "bass-bridge": {
+      "bars": 8,
+      "notes": "B1 4n . 8n B1 F#2 4n B1 8n . | G1 4n . 8n G1 D2 4n G1 8n . | D2 4n . 8n D2 A1 4n D2 8n . | A1 4n . 8n A1 E2 4n A1 8n . | B1 4n . 8n B1 F#2 4n B1 8n . | G1 4n . 8n G1 D2 4n G1 8n . | E1 4n . 8n E1 B1 4n E1 8n . | A1 4n . 8n A1 E2 4n A1 8n ."
+    },
+    "bass-chorus": {
+      "bars": 8,
+      "notes": "G1 8n G1 G1 G1 G1 G1 D2 G1 | A1 8n A1 A1 A1 A1 A1 E2 A1 | F#1 8n F#1 F#1 F#1 F#1 F#1 C#2 F#1 | B1 8n B1 B1 B1 B1 B1 F#2 B1 | G1 8n G1 G1 G1 G1 G1 D2 G1 | A1 8n A1 A1 A1 A1 A1 E2 A1 | D2 8n D2 D2 D2 D2 D2 A1 D2 | D2 8n D2 D2 D2 D2 D2 A1 D2"
+    },
+    "bass-intro": {
+      "bars": 4,
+      "notes": "D2 4n . 8n D2 A1 4n D2 8n . | B1 4n . 8n B1 F#2 4n B1 8n . | G1 4n . 8n G1 D2 4n G1 8n . | A1 4n . 8n A1 E2 4n A1 8n ."
+    },
+    "bass-verse": {
+      "bars": 8,
+      "notes": "D2 4n . 8n D2 A1 4n D2 8n . | F#1 4n . 8n F#1 C#2 4n F#1 8n . | G1 4n . 8n G1 D2 4n G1 8n . | A1 4n . 8n A1 E2 4n A1 8n . | D2 4n . 8n D2 A1 4n D2 8n . | F#1 4n . 8n F#1 C#2 4n F#1 8n . | G1 4n . 8n G1 D2 4n G1 8n . | A1 4n . 8n A1 E2 4n A1 8n ."
+    },
+    "drums-bridge": {
+      "bars": 1,
+      "steps": {
+        "hat": "x.......x.......",
+        "kick": "x.........x.....",
+        "rim": "..x...x...x...x.",
+        "snare": "....x.......o..."
+      }
+    },
+    "drums-chorus": {
+      "bars": 2,
+      "steps": {
+        "clap": "....o.......o...",
+        "hat": "x.x.x.x.x.x.x.x>",
+        "kick": "x...x...x...x...",
+        "open-hat": "..............x.",
+        "shaker": "o.o.o.o.o.o.o.o.",
+        "snare": "....x.......x..."
+      }
+    },
+    "drums-crash": {
+      "bars": 1,
+      "steps": {
+        "crash": "x...............",
+        "hat": "x.x.x.x.x.x.x.x.",
+        "kick": "x...x...x...x...",
+        "snare": "....x.......x..."
+      }
+    },
+    "drums-fill": {
+      "bars": 1,
+      "steps": {
+        "hat": "x.x.x.x.........",
+        "kick": "x.......x.......",
+        "snare": "....x.....o.x.x>",
+        "tom-high": "............x...",
+        "tom-low": "..............x>",
+        "tom-mid": ".............x.."
+      }
+    },
+    "drums-intro": {
+      "bars": 1,
+      "steps": {
+        "hat": "..x...x...x...x.",
+        "kick": "x.......x.......",
+        "snare": "....o.......o..."
+      }
+    },
+    "drums-outro": {
+      "bars": 1,
+      "steps": {
+        "crash": "x...............",
+        "kick": "x..............."
+      }
+    },
+    "drums-verse": {
+      "bars": 2,
+      "steps": {
+        "hat": "x.x.x.x.x.x.x.x.",
+        "kick": "x.....x...x.....",
+        "shaker": "..o...o...o...o.",
+        "snare": [
+          "....x.......x...",
+          "....x.......x.o."
+        ]
+      }
+    },
+    "fx-riser": {
+      "bars": 1,
+      "notes": "A3 1n"
+    },
+    "harmony-chorus": {
+      "bars": 8,
+      "notes": "B4 2n D5 2n | C#5 2n E5 2n | A4 2n C#5 2n | B4 1n | B4 2n D5 2n | C#5 2n E5 2n | F#4 2n A4 2n | D5 1n"
+    },
+    "keys-chorus": {
+      "bars": 8,
+      "notes": ". 8n G3+B3+D4 . G3+B3+D4 . G3+B3+D4 . G3+B3+D4 | . 8n A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4 | . 8n F#3+A3+C#4 . F#3+A3+C#4 . F#3+A3+C#4 . F#3+A3+C#4 | . 8n B3+D4+F#4 . B3+D4+F#4 . B3+D4+F#4 . B3+D4+F#4 | . 8n G3+B3+D4 . G3+B3+D4 . G3+B3+D4 . G3+B3+D4 | . 8n A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4 | . 8n D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4 | . 8n D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4"
+    },
+    "keys-verse": {
+      "bars": 8,
+      "notes": ". 8n D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4 | . 8n F#3+A3+C#4 . F#3+A3+C#4 . F#3+A3+C#4 . F#3+A3+C#4 | . 8n G3+B3+D4 . G3+B3+D4 . G3+B3+D4 . G3+B3+D4 | . 8n A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4 | . 8n D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4 . D4+F#4+A4 | . 8n F#3+A3+C#4 . F#3+A3+C#4 . F#3+A3+C#4 . F#3+A3+C#4 | . 8n G3+B3+D4 . G3+B3+D4 . G3+B3+D4 . G3+B3+D4 | . 8n A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4 . A3+C#4+E4"
+    },
+    "lead-bridge": {
+      "bars": 8,
+      "notes": "F#4 4n D4 8n F#4 B4 2n | A4 8n B4 D5 4n B4 2n | A4 4n F#4 8n A4 D5 2n | C#5 2n. . 4n | D5 8n F#5 D5 B4 4n A4 8n B4 D5 8n | B4 2n D5 8n B4 G4 4n | E5 4n D5 8n B4 E5 4n G5 8n F#5 | E5 2n. . 4n"
+    },
+    "lead-chorus": {
+      "bars": 8,
+      "notes": "D5!112 8n B4 D5 G5 4n F#5 8n E5 D5 8n | E5 4n C#5 8n E5 A5 4n F#5 8n E5 | F#5 2n E5 8n D5 C#5 4n | D5 8n B4 F#4 B4 D5 4n . 4n | D5 8n B4 D5 G5 4n A5 8n G5 F#5 8n | E5 8n C#5 E5 A5 4n F#5 8n E5 C#5 8n | D5 2n F#5 8n E5 D5 4n | A4 8n D5 F#5 2n . 4n"
+    },
+    "lead-verse": {
+      "bars": 8,
+      "notes": "F#4 8n A4 D5 4n C#5 8n B4 A4 4n | A4 8n . F#4 E4 F#4 4n . 4n | G4 8n B4 D5 4n B4 8n A4 B4 4n | C#5 2n B4 8n A4 E4 4n | F#4 8n A4 D5 4n E5 8n F#5 E5 4n | D5 8n C#5 A4 4n B4 8n C#5 D5 4n | B4 4n D5 8n B4 G4 4n A4 8n B4 | C#5 2n. . 4n"
+    },
+    "lead-verse2": {
+      "bars": 8,
+      "notes": "A4 8n D5 F#5 4n E5 8n D5 B4 4n | A4 8n . C#5 B4 A4 4n F#4 8n . | G4 8n B4 D5 4n G5 8n F#5 E5 4n | C#5 2n B4 8n A4 E4 4n | F#4 8n A4 D5 4n E5 8n F#5 E5 4n | D5 8n C#5 A4 4n B4 8n C#5 D5 4n | G5 4n F#5 8n E5 D5 4n B4 8n D5 | E5 2n. . 4n"
+    },
+    "pad-bridge": {
+      "bars": 8,
+      "notes": "B2+D3+F#3 1n | G2+B2+D3 1n | D3+F#3+A3 1n | A2+C#3+E3 1n | B2+D3+F#3 1n | G2+B2+D3 1n | E2+G2+B2 1n | A2+C#3+E3 1n"
+    },
+    "pad-chorus": {
+      "bars": 8,
+      "notes": "G2+B2+D3 1n | A2+C#3+E3 1n | F#2+A2+C#3 1n | B2+D3+F#3 1n | G2+B2+D3 1n | A2+C#3+E3 1n | D3+F#3+A3 1n | D3+F#3+A3 1n"
+    },
+    "pad-intro": {
+      "bars": 4,
+      "notes": "D3+F#3+A3 1n | B2+D3+F#3 1n | G2+B2+D3 1n | A2+C#3+E3 1n"
+    },
+    "pad-verse": {
+      "bars": 8,
+      "notes": "D3+F#3+A3 1n | F#2+A2+C#3 1n | G2+B2+D3 1n | A2+C#3+E3 1n | D3+F#3+A3 1n | F#2+A2+C#3 1n | G2+B2+D3 1n | A2+C#3+E3 1n"
+    }
+  },
+  "comment": "Original built-in demo song, composed in Kvadrat JSON. Technopop chiptune pop in D major.",
+  "drumKit": "electronic",
+  "effects": {
+    "delay": {
+      "division": "8n.",
+      "feedback": 32,
+      "level": 46
+    },
+    "reverb": {
+      "level": 42,
+      "size": 58
+    }
+  },
+  "format": "kvadrat",
+  "key": "D major",
+  "presets": {
+    "demo-lead": {
+      "duty": 25,
+      "pitchEnvelope": {
+        "values": [
+          -60,
+          -30,
+          -10,
+          0,
+          0
+        ]
+      },
+      "vibrato": {
+        "delayFrames": 18,
+        "depthCents": 38,
+        "rateHz": 5.5
+      },
+      "volumeEnvelope": {
+        "values": [
+          15,
+          14,
+          13,
+          12,
+          12,
+          11,
+          11,
+          11,
+          10
+        ]
+      },
+      "waveform": "pulse"
+    },
+    "glassy-sequence": {
+      "duty": 12.5,
+      "volumeEnvelope": {
+        "values": [
+          12,
+          10,
+          8,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ]
+      },
+      "waveform": "pulse"
+    }
+  },
+  "scenes": [
+    {
+      "clips": {
+        "arp": "arp-intro",
+        "bass": "bass-intro",
+        "drums": "drums-intro",
+        "pad": "pad-intro"
+      },
+      "name": "intro"
+    },
+    {
+      "clips": {
+        "arp": "arp-verse",
+        "bass": "bass-verse",
+        "drums": "drums-verse",
+        "lead": "lead-verse",
+        "pad": "pad-verse"
+      },
+      "name": "verse"
+    },
+    {
+      "clips": {
+        "arp": "arp-chorus",
+        "bass": "bass-chorus",
+        "drums": "drums-chorus",
+        "harmony": "harmony-chorus",
+        "keys": "keys-chorus",
+        "lead": "lead-chorus",
+        "pad": "pad-chorus"
+      },
+      "name": "chorus"
+    },
+    {
+      "clips": {
+        "arp": "arp-bridge",
+        "bass": "bass-bridge",
+        "drums": "drums-bridge",
+        "lead": "lead-bridge",
+        "pad": "pad-bridge"
+      },
+      "name": "bridge"
+    },
+    {
+      "clips": {
+        "bass": "bass-chorus",
+        "drums": "drums-fill"
+      },
+      "name": "fill"
+    }
+  ],
+  "sections": [
+    {
+      "bars": 4,
+      "chords": [
+        "D",
+        "Bm",
+        "G",
+        "A"
+      ],
+      "clips": {
+        "arp": "arp-intro",
+        "drums": "drums-intro",
+        "pad": "pad-intro"
+      },
+      "name": "intro",
+      "overrides": [
+        {
+          "bar": 4,
+          "clip": "drums-fill",
+          "track": "drums"
+        }
+      ]
+    },
+    {
+      "bars": 8,
+      "chords": [
+        "D",
+        "F#m",
+        "G",
+        "A",
+        "D",
+        "F#m",
+        "G",
+        "A"
+      ],
+      "clips": {
+        "arp": "arp-verse",
+        "bass": "bass-verse",
+        "drums": "drums-verse",
+        "lead": "lead-verse",
+        "pad": "pad-verse"
+      },
+      "name": "verse",
+      "overrides": [
+        {
+          "bar": 8,
+          "clip": "drums-fill",
+          "track": "drums"
+        },
+        {
+          "bar": 8,
+          "clip": "fx-riser",
+          "track": "fx"
+        }
+      ]
+    },
+    {
+      "bars": 8,
+      "chords": [
+        "G",
+        "A . . E",
+        "F#m",
+        "Bm",
+        "G",
+        "A . . E",
+        "D",
+        "D . G A"
+      ],
+      "clips": {
+        "arp": "arp-chorus",
+        "bass": "bass-chorus",
+        "drums": "drums-chorus",
+        "harmony": "harmony-chorus",
+        "keys": "keys-chorus",
+        "lead": "lead-chorus",
+        "pad": "pad-chorus"
+      },
+      "name": "chorus",
+      "overrides": [
+        {
+          "bar": 1,
+          "clip": "drums-crash",
+          "track": "drums"
+        },
+        {
+          "bar": 8,
+          "clip": "drums-fill",
+          "track": "drums"
+        }
+      ]
+    },
+    {
+      "bars": 4,
+      "chords": [
+        "D",
+        "Bm",
+        "G",
+        "A"
+      ],
+      "clips": {
+        "arp": "arp-intro",
+        "bass": "bass-intro",
+        "drums": "drums-verse",
+        "pad": "pad-intro"
+      },
+      "name": "interlude"
+    },
+    {
+      "bars": 8,
+      "chords": [
+        "D",
+        "F#m",
+        "G",
+        "A",
+        "D",
+        "F#m",
+        "G",
+        "A"
+      ],
+      "clips": {
+        "arp": "arp-verse",
+        "bass": "bass-verse",
+        "drums": "drums-verse",
+        "keys": "keys-verse",
+        "lead": "lead-verse2",
+        "pad": "pad-verse"
+      },
+      "name": "verse-2",
+      "overrides": [
+        {
+          "bar": 8,
+          "clip": "drums-fill",
+          "track": "drums"
+        },
+        {
+          "bar": 8,
+          "clip": "fx-riser",
+          "track": "fx"
+        }
+      ]
+    },
+    {
+      "bars": 8,
+      "chords": [
+        "G",
+        "A . . E",
+        "F#m",
+        "Bm",
+        "G",
+        "A . . E",
+        "D",
+        "D . G A"
+      ],
+      "clips": {
+        "arp": "arp-chorus",
+        "bass": "bass-chorus",
+        "drums": "drums-chorus",
+        "harmony": "harmony-chorus",
+        "keys": "keys-chorus",
+        "lead": "lead-chorus",
+        "pad": "pad-chorus"
+      },
+      "name": "chorus-2",
+      "overrides": [
+        {
+          "bar": 1,
+          "clip": "drums-crash",
+          "track": "drums"
+        },
+        {
+          "bar": 8,
+          "clip": "drums-fill",
+          "track": "drums"
+        }
+      ]
+    },
+    {
+      "bars": 8,
+      "chords": [
+        "Bm",
+        "G",
+        "D",
+        "A",
+        "Bm",
+        "G",
+        "Em",
+        "A"
+      ],
+      "clips": {
+        "arp": "arp-bridge",
+        "bass": "bass-bridge",
+        "drums": "drums-bridge",
+        "lead": "lead-bridge",
+        "pad": "pad-bridge"
+      },
+      "name": "bridge",
+      "overrides": [
+        {
+          "bar": 8,
+          "clip": "drums-fill",
+          "track": "drums"
+        },
+        {
+          "bar": 8,
+          "clip": "fx-riser",
+          "track": "fx"
+        }
+      ]
+    },
+    {
+      "bars": 8,
+      "chords": [
+        "G",
+        "A . . E",
+        "F#m",
+        "Bm",
+        "G",
+        "A . . E",
+        "D",
+        "D"
+      ],
+      "clips": {
+        "arp": "arp-chorus",
+        "bass": "bass-chorus",
+        "drums": "drums-chorus",
+        "harmony": "harmony-chorus",
+        "keys": "keys-chorus",
+        "lead": "lead-chorus",
+        "pad": "pad-chorus"
+      },
+      "name": "final-chorus",
+      "overrides": [
+        {
+          "bar": 1,
+          "clip": "drums-crash",
+          "track": "drums"
+        }
+      ]
+    },
+    {
+      "bars": 4,
+      "chords": [
+        "D",
+        "Bm",
+        "G",
+        "A"
+      ],
+      "clips": {
+        "arp": "arp-intro",
+        "bass": "bass-intro",
+        "drums": "drums-intro",
+        "pad": "pad-intro"
+      },
+      "name": "outro",
+      "overrides": [
+        {
+          "bar": 4,
+          "clip": "drums-outro",
+          "track": "drums"
+        },
+        {
+          "bar": 4,
+          "clip": null,
+          "track": "arp"
+        }
+      ]
+    }
+  ],
+  "swing": 0,
+  "tempo": 138,
+  "timeSignature": "4/4",
+  "title": "Square Heart",
+  "tracks": [
+    {
+      "id": "lead",
+      "mixer": {
+        "delaySend": 26,
+        "reverbSend": 18,
+        "volume": 88
+      },
+      "preset": "demo-lead",
+      "role": "lead"
+    },
+    {
+      "id": "harmony",
+      "mixer": {
+        "pan": -22,
+        "reverbSend": 24,
+        "volume": 52
+      },
+      "preset": "soft-square",
+      "role": "harmony"
+    },
+    {
+      "id": "arp",
+      "mixer": {
+        "delaySend": 18,
+        "pan": 24,
+        "volume": 58
+      },
+      "preset": "glassy-sequence",
+      "role": "arp"
+    },
+    {
+      "id": "keys",
+      "mixer": {
+        "pan": -14,
+        "reverbSend": 16,
+        "volume": 50
+      },
+      "preset": "electric-keys",
+      "role": "pad"
+    },
+    {
+      "id": "pad",
+      "mixer": {
+        "reverbSend": 42,
+        "volume": 48
+      },
+      "preset": "string-pad",
+      "role": "pad"
+    },
+    {
+      "id": "bass",
+      "mixer": {
+        "volume": 86
+      },
+      "preset": "pulse-bass",
+      "role": "bass"
+    },
+    {
+      "id": "fx",
+      "mixer": {
+        "reverbSend": 30,
+        "volume": 55
+      },
+      "preset": "riser",
+      "role": "other"
+    },
+    {
+      "id": "drums",
+      "mixer": {
+        "reverbSend": 10,
+        "volume": 90
+      },
+      "role": "drums"
+    }
+  ],
+  "version": 1
+}

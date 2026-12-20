@@ -35,6 +35,7 @@ export default defineConfig({
         'apps/web/src/state/editor-state.ts',
         'apps/web/src/state/new-project.ts',
         'apps/web/src/state/autosave.ts',
+        'apps/web/src/state/demos.ts',
         'apps/web/src/files/project-files.ts',
         'apps/web/src/arrange/*.ts',
         'apps/web/src/piano-roll/*.ts',

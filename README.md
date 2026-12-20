@@ -37,7 +37,7 @@ song.wav`, all tested headlessly with synthetic samples. The acoustic
 sample binaries are committed separately from the code that reads
 them; a checkout without them refuses an acoustic render by name.
 The page plays the JSON example song live through an AudioWorklet
-(ADR 0016 and 0017), verified in headless Chromium. The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). The drum step sequencer exists too: a pattern opens from the arrangement as twelve rows of real buttons - sixteenths or thirty-seconds, two bars a page, normal, accent, and ghost painted or erased by drag as one command a gesture, hits off the stated grid kept, marked, and listed rather than lost, the kit switched per project with the sampled kit refused by name where a sample did not arrive, the song's swing, a sound auditioned through the core's own hit, a new pattern added and placed from an empty project, and a placed pattern looped through the one transport (ADR 0020, verification W11 and W12). The preset browser and editor exist too: all 256 slots as real buttons - search, factory categories only while a slot holds a factory preset whole, custom and empty filings, stepped SVG envelopes over the domain's exact 1/60-second frames painted by drag as one command a gesture with a numeric route to the same frames, loop starts, waveform and base duty, arpeggio and vibrato, duplicate, rename, a referenced clear warned about, track assignment, and audition through the core's own chip voice alone (ADR 0021, verification W13 and W14). The loop machine exists too: a pure bar-quantized scheduler, a grid plan over the scenes' clips, an engine that lands launches, scenes, and edits on the exact boundary sample with performance mute as a ramped gain stage, the worklet in loop mode (ADR 0022 and 0023, verification A16 to A19), and the screen - eight tracks by scenes as real buttons, queued, armed, and playing stated in words, scene launch by button or digit, performance mute and solo never written to the project, a waiting edit stated while it waits, and scene editing as domain commands on the grid's other face - driven in headless Chromium (ADR 0024, verification W15 and W16). What does not exist yet: the built-in demo song, and no switch has been listened to on real hardware, so M3 is not done and M4 is not either.
+(ADR 0016 and 0017), verified in headless Chromium. The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). The drum step sequencer exists too: a pattern opens from the arrangement as twelve rows of real buttons - sixteenths or thirty-seconds, two bars a page, normal, accent, and ghost painted or erased by drag as one command a gesture, hits off the stated grid kept, marked, and listed rather than lost, the kit switched per project with the sampled kit refused by name where a sample did not arrive, the song's swing, a sound auditioned through the core's own hit, a new pattern added and placed from an empty project, and a placed pattern looped through the one transport (ADR 0020, verification W11 and W12). The preset browser and editor exist too: all 256 slots as real buttons - search, factory categories only while a slot holds a factory preset whole, custom and empty filings, stepped SVG envelopes over the domain's exact 1/60-second frames painted by drag as one command a gesture with a numeric route to the same frames, loop starts, waveform and base duty, arpeggio and vibrato, duplicate, rename, a referenced clear warned about, track assignment, and audition through the core's own chip voice alone (ADR 0021, verification W13 and W14). The loop machine exists too: a pure bar-quantized scheduler, a grid plan over the scenes' clips, an engine that lands launches, scenes, and edits on the exact boundary sample with performance mute as a ramped gain stage, the worklet in loop mode (ADR 0022 and 0023, verification A16 to A19), and the screen - eight tracks by scenes as real buttons, queued, armed, and playing stated in words, scene launch by button or digit, performance mute and solo never written to the project, a waiting edit stated while it waits, and scene editing as domain commands on the grid's other face - driven in headless Chromium (ADR 0024, verification W15 and W16). The two built-in demo songs exist too: original Kvadrat JSON in `demos/` - Soda Pop Heart (acoustic drums, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), MIT like the code - picked from the toolbar, switching freely while untouched and asking before replacing edited or stored work, a load replacing the autosave at once (ADR 0025, verification W17 and W18). What does not exist yet is real-hardware listening: no demo, switch, or edit has been heard outside headless checks, so M3 is not done and M4 is not either.
 M2 is not done until playback is listened to on real hardware
 without dropouts.
 
@@ -98,10 +98,10 @@ pass in CI and in the real browser, not when its code merely exists.
 | --- | --- | --- |
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
-| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, 64 presets, kit contract, and CLI render exist; sample binaries land separately, the page plays the example song headless-verified, real-hardware listening owed |
+| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, 64 presets, kit contract, and CLI render exist; sample binaries land separately, both demo songs play headless-verified (W18), real-hardware listening owed |
 | M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | In progress: arrange, piano roll, drum step sequencer, and preset browser and editor exist, headless-checked (W8, W10, W12, W14) |
 | M4 | Loop machine: quantized clip and scene launching | In progress: core and screen exist, headless-checked (A16 to A19, W15, W16); no switch listened to on real hardware yet |
-| M5 | v1.0.0 release: demo song, guides, static deployment, audit | Planned |
+| M5 | v1.0.0 release: demo songs, guides, static deployment, audit | Planned; the two demo songs landed ahead of it (ADR 0025) |
 | v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |
 | v2.0.0 | User-imported samples embedded in the project file | Planned |
 
@@ -117,6 +117,7 @@ packages/
   audio-core/          Pure DSP and rendering
   project-format/      Binary and JSON formats, schema, validation
   cli/                 Command-line shell over the pure packages
+demos/                 The two built-in demo songs, Kvadrat JSON, MIT
 docs/
   specification.md     Planned product specification
   MILESTONES.md        Milestones and acceptance criteria
@@ -149,8 +150,9 @@ pnpm build     # produce the static build
 ```
 
 `pnpm verify` must pass before a change is called done. `pnpm dev`
-opens the arrange screen on the example song, or the browser autosave
-where one stands.
+opens the arrange screen on the demo song Soda Pop Heart, or the
+browser autosave where one stands; Square Heart is in the demo
+picker.
 
 ## Contributing
 
@@ -163,7 +165,11 @@ the current milestone before implementing it.
 
 ## License
 
-Code is licensed under the [MIT License](LICENSE). The acoustic drum
+Code is licensed under the [MIT License](LICENSE), and so are the
+two demo songs in [`demos/`](demos/README.md) - original songs,
+AI-composed in Kvadrat JSON for this project, no existing song
+copied or imitated; use them, remix them, sell the remix, under the
+MIT terms. The acoustic drum
 recordings in `packages/audio-core/assets/acoustic-kit/` are not MIT
 and are not relicensed: they are CC0 1.0 Universal (CC0-1.0) source
 recordings from Virtuosity Drums and the Versilian Community Sample
@@ -172,5 +178,7 @@ documented. CC0 requires no credit, including in music made with
 Kvadrat; courtesy credits, pinned source commits, per-sample
 provenance, processing, and checksums are in the
 [kit manifest](packages/audio-core/assets/acoustic-kit/README.md).
-Any future bundled asset follows the same rule: CC0 in principle,
-provenance and license recorded individually alongside it.
+Any future bundled third-party asset follows the same rule: CC0 in
+principle, provenance and license recorded individually alongside
+it. The project's own work, the demos included, carries the
+project's MIT license instead of a second one.
