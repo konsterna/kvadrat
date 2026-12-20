@@ -9,7 +9,7 @@ import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { tickOfProven } from '../arrange/geometry';
@@ -93,7 +93,16 @@ import {
   TRACK_COLORS,
   VELOCITY_PIXELS,
 } from './piano-roll-drawing';
+import {
+  clipboardKeyOf,
+  clipboardWords,
+  copyNotes,
+  pasteNotes,
+  renderClipboardError,
+} from '../editing/clipboard';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import type { ContextItem } from './editing-shell';
+import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
 import { SegmentedControl, ToggleButton } from './shell';
@@ -141,6 +150,7 @@ type Gesture =
       readonly kind: 'move';
       readonly origin: NoteClip;
       readonly selection: NoteSelection;
+      readonly copy: 'copy' | 'move';
       readonly anchor: PixelPoint;
       readonly anchorTick: Tick;
       readonly preview: NoteEdit | undefined;
@@ -168,7 +178,8 @@ type Gesture =
       readonly anchor: PixelPoint;
       readonly current: PixelPoint;
       readonly base: NoteSelection;
-    };
+    }
+  | { readonly kind: 'ruler' };
 
 /** How far a pointer travels before an add is a drag for length, in pixels. */
 const DRAG_PIXELS = 4;
@@ -227,6 +238,7 @@ export type PianoRollProps = {
  */
 export const PianoRoll = (props: PianoRollProps) => {
   const { project, clip, track, player } = props;
+  const editing = useEditing();
   const signature = project.timeSignature;
   const [tool, setTool] = useState<'draw' | 'select'>('draw');
   const [snap, setSnap] = useState<NoteSnap>(DEFAULT_NOTE_SNAP);
@@ -254,7 +266,9 @@ export const PianoRoll = (props: PianoRollProps) => {
   const plan = clipLoopPlan(project, clip, props.session.placement);
   const held = selectionInClip(clip, selection);
   const preview =
-    gesture.kind === 'none' || gesture.kind === 'marquee' ? undefined : gesture.preview;
+    gesture.kind === 'none' || gesture.kind === 'marquee' || gesture.kind === 'ruler'
+      ? undefined
+      : gesture.preview;
   const shownClip = preview?.clip ?? clip;
   const shownSelection =
     gesture.kind === 'marquee'
@@ -405,7 +419,7 @@ export const PianoRoll = (props: PianoRollProps) => {
 
   /** A pointer as clip pixels, and where on the canvas it stands. */
   const pointOf = (
-    event: ReactPointerEvent<HTMLCanvasElement>,
+    event: ReactPointerEvent<HTMLCanvasElement> | ReactMouseEvent<HTMLCanvasElement>,
   ): { readonly canvasX: number; readonly canvasY: number; readonly clip: PixelPoint } => {
     const rect = event.currentTarget.getBoundingClientRect();
     const canvasX = event.clientX - rect.left;
@@ -424,8 +438,33 @@ export const PianoRoll = (props: PianoRollProps) => {
   const laneVelocity = (canvasY: number): Velocity =>
     velocityAtPixels(VELOCITY_PIXELS - 10, canvasY - laneTop - 5);
 
+  /**
+   * The ruler cue at a pixel, snapped as the roll is: the step cursor
+   * stands there, a sounding clip audition restarts there, and where
+   * no audition sounds a placed clip cues the song transport at the
+   * same music. A drag states it again at every pixel, so the playhead
+   * follows the hand playing or stopped (ADR 0032).
+   */
+  const cueAt = (xPixels: number): void => {
+    const tick = cellTickAtPixels(layout, snap, signature, xPixels);
+    setStep((standing) => stepInputCursorAt(signature, clip, standing, tick));
+    if (O.isSome(player.clipAuditionTick())) {
+      player.seekClipAudition(tick);
+      return;
+    }
+    const song = songTickAtClipTick(plan, tick);
+    if (O.isSome(song)) {
+      player.seek(song.value);
+    }
+  };
+
   /** A press: gutter auditions, ruler seeks, lane edits velocity, roll edits notes. */
   const down = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (event.button !== 0) {
+      // The right button is the context menu's (ADR 0032), never a
+      // note drawn or dragged by the press that asked for a menu.
+      return;
+    }
     event.currentTarget.focus();
     event.currentTarget.setPointerCapture(event.pointerId);
     const at = pointOf(event);
@@ -437,12 +476,8 @@ export const PianoRoll = (props: PianoRollProps) => {
       return;
     }
     if (at.canvasY < RULER_PIXELS) {
-      const tick = cellTickAtPixels(layout, snap, signature, at.clip.xPixels);
-      setStep((standing) => stepInputCursorAt(signature, clip, standing, tick));
-      const song = songTickAtClipTick(plan, tick);
-      if (O.isSome(song)) {
-        player.seek(song.value);
-      }
+      setGesture({ kind: 'ruler' });
+      cueAt(at.clip.xPixels);
       return;
     }
     if (at.canvasY >= laneTop) {
@@ -478,6 +513,7 @@ export const PianoRoll = (props: PianoRollProps) => {
           kind: 'move',
           origin: clip,
           selection: chosen,
+          copy: event.altKey ? 'copy' : 'move',
           anchor: at.clip,
           anchorTick: hit.value.note.start,
           preview: undefined,
@@ -536,6 +572,10 @@ export const PianoRoll = (props: PianoRollProps) => {
   /** A drag: the preview is the pure edit read from the whole delta. */
   const move = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
     const at = pointOf(event);
+    if (gesture.kind === 'ruler') {
+      cueAt(at.clip.xPixels);
+      return;
+    }
     if (gesture.kind === 'marquee') {
       setGesture({ ...gesture, current: at.clip });
       return;
@@ -569,10 +609,15 @@ export const PianoRoll = (props: PianoRollProps) => {
       const edit =
         deltaTicks === 0 && deltaPitch === 0
           ? undefined
-          : moveSelectedNotes(signature, gesture.origin, gesture.selection, {
-              deltaTicks,
-              deltaPitch,
-            });
+          : gesture.copy === 'copy'
+            ? duplicateSelectedNotes(signature, gesture.origin, gesture.selection, {
+                deltaTicks,
+                deltaPitch,
+              })
+            : moveSelectedNotes(signature, gesture.origin, gesture.selection, {
+                deltaTicks,
+                deltaPitch,
+              });
       setGesture({
         ...gesture,
         preview: edit !== undefined && E.isRight(edit) ? edit.right : undefined,
@@ -617,7 +662,7 @@ export const PianoRoll = (props: PianoRollProps) => {
   const up = (): void => {
     if (gesture.kind === 'marquee') {
       setSelection(shownSelection);
-    } else if (gesture.kind !== 'none') {
+    } else if (gesture.kind !== 'none' && gesture.kind !== 'ruler') {
       if (gesture.preview !== undefined) {
         commitEdit(gesture.preview);
       } else if (gesture.refusal !== undefined) {
@@ -627,19 +672,130 @@ export const PianoRoll = (props: PianoRollProps) => {
     setGesture({ kind: 'none' });
   };
 
-  /** Duplicates the selection one span later, where the clip holds the copies. */
-  const duplicate = (): void => {
-    const bounds = selectedNotesBounds(clip, held);
+  /** Duplicates a selection one span later, where the clip holds the copies. */
+  const duplicateSelection = (chosen: NoteSelection): void => {
+    const bounds = selectedNotesBounds(clip, chosen);
     if (O.isNone(bounds)) {
       props.onNotice({ kind: 'error', message: 'No notes are selected.' });
       return;
     }
     applyEdit(
-      duplicateSelectedNotes(signature, clip, held, {
+      duplicateSelectedNotes(signature, clip, chosen, {
         deltaTicks: bounds.value.endTick - bounds.value.startTick,
         deltaPitch: 0,
       }),
     );
+  };
+
+  /** Duplicates the selection standing. */
+  const duplicate = (): void => {
+    duplicateSelection(held);
+  };
+
+  /** A selection copied, or its refusal stated; the clipboard stands either way it was. */
+  const copySelection = (chosen: NoteSelection): void => {
+    const heldNotes = copyNotes(clip, chosen);
+    if (E.isLeft(heldNotes)) {
+      props.onNotice({ kind: 'error', message: 'No notes are selected.' });
+      return;
+    }
+    editing.onClipboard(heldNotes.right);
+    props.onNotice({ kind: 'info', message: `Copied ${clipboardWords(heldNotes.right)}.` });
+  };
+
+  /** A selection cut: held only where the deletion was accepted, one undo step. */
+  const cutSelection = (chosen: NoteSelection): void => {
+    const heldNotes = copyNotes(clip, chosen);
+    if (E.isLeft(heldNotes)) {
+      props.onNotice({ kind: 'error', message: 'No notes are selected.' });
+      return;
+    }
+    if (applyEdit(deleteSelectedNotes(clip, chosen)) === 'accepted') {
+      editing.onClipboard(heldNotes.right);
+    }
+  };
+
+  /** The held notes pasted at a tick, whole or refused in words. */
+  const pasteAt = (tick: Tick): void => {
+    const edit = pasteNotes(signature, clip, editing.clipboard, tick);
+    if (E.isLeft(edit)) {
+      props.onNotice({ kind: 'error', message: renderClipboardError(edit.left) });
+      return;
+    }
+    commitEdit(edit.right);
+  };
+
+  /**
+   * The roll's own menu (ADR 0032): on a note, that note's selection
+   * and its verbs - a note outside the selection becomes the selection
+   * first, so the menu never acts on music elsewhere; on empty grid,
+   * a note here, the held notes here, and the whole clip in hand.
+   */
+  const rollMenu = (event: ReactMouseEvent<HTMLCanvasElement>): void => {
+    const at = pointOf(event);
+    if (at.canvasX < GUTTER_PIXELS || at.canvasY < RULER_PIXELS || at.canvasY >= laneTop) {
+      return;
+    }
+    const tick = cellTickAtPixels(layout, snap, signature, at.clip.xPixels);
+    const paste: ContextItem = {
+      kind: 'action',
+      label: 'Paste here',
+      shortcut: 'Ctrl/Cmd+V',
+      standing: editing.clipboard.kind === 'notes' ? 'enabled' : 'disabled',
+      onSelect: () => {
+        pasteAt(tick);
+      },
+    };
+    const selectAll: ContextItem = {
+      kind: 'action',
+      label: 'Select all notes',
+      shortcut: 'Ctrl/Cmd+A',
+      onSelect: () => {
+        setSelection(allNotesSelection(clip));
+      },
+    };
+    const hit = noteAtPixels(layout, clip, at.clip);
+    if (O.isSome(hit)) {
+      const chosen = selectionIncludes(held, hit.value.index)
+        ? held
+        : singleNoteSelection(hit.value.index);
+      setSelection(chosen);
+      editing.openMenu(event, 'Notes', [
+        { kind: 'action', label: 'Cut', shortcut: 'Ctrl/Cmd+X', onSelect: () => { cutSelection(chosen); } },
+        { kind: 'action', label: 'Copy', shortcut: 'Ctrl/Cmd+C', onSelect: () => { copySelection(chosen); } },
+        paste,
+        { kind: 'action', label: 'Duplicate', shortcut: 'Ctrl/Cmd+D', onSelect: () => { duplicateSelection(chosen); } },
+        { kind: 'rule' },
+        { kind: 'action', label: 'Quantize starts', onSelect: () => { applyEdit(quantizeSelectedStarts(signature, clip, chosen, snap)); } },
+        { kind: 'action', label: 'Delete', shortcut: 'Delete', onSelect: () => { applyEdit(deleteSelectedNotes(clip, chosen)); } },
+        { kind: 'rule' },
+        selectAll,
+      ]);
+      return;
+    }
+    const pitch = pitchAtPixels(layout, at.clip.yPixels);
+    editing.openMenu(event, 'Piano roll', [
+      {
+        kind: 'action',
+        label: 'Add note here',
+        standing: O.isSome(pitch) ? 'enabled' : 'disabled',
+        onSelect: () => {
+          if (O.isSome(pitch)) {
+            applyEdit(
+              addNote(signature, clip, {
+                pitch: pitch.value,
+                start: tick,
+                duration: noteSnapStepTicks(duration, signature),
+                velocity: DEFAULT_VELOCITY,
+              }),
+            );
+          }
+        },
+      },
+      paste,
+      { kind: 'rule' },
+      selectAll,
+    ]);
   };
 
   useEffect(() => {
@@ -697,6 +853,17 @@ export const PianoRoll = (props: PianoRollProps) => {
       } else if (command && event.key.toLowerCase() === 'd') {
         event.preventDefault();
         duplicate();
+      } else if (clipboardKeyOf(event.key, command ? 'command' : 'none') === 'copy') {
+        event.preventDefault();
+        copySelection(held);
+      } else if (clipboardKeyOf(event.key, command ? 'command' : 'none') === 'cut') {
+        event.preventDefault();
+        cutSelection(held);
+      } else if (clipboardKeyOf(event.key, command ? 'command' : 'none') === 'paste') {
+        // At the cursor the ruler states, so a paste lands where the
+        // hand last pointed, never on top of its own originals.
+        event.preventDefault();
+        pasteAt(step.cursorTick);
       } else if (event.key === 'Escape') {
         // A gesture or selection standing is discarded first; an
         // idle editor closes, as its frame promises.
@@ -959,6 +1126,7 @@ export const PianoRoll = (props: PianoRollProps) => {
           data-canvas="piano-roll"
           tabIndex={0}
           aria-label={`Piano roll canvas for clip ${clip.id}: ${String(clip.notes.length)} notes over ${String(clip.bars)} bars. Notes are drawn, not listed; the keyboard auditions and writes here, and the toolbars carry the same edits.`}
+          onContextMenu={rollMenu}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}

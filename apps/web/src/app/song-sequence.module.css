@@ -26,3 +26,6 @@
 .exception { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--font-mono); font-size: 0.74rem; border: 1px solid var(--red); padding: 0.2rem 0.25rem 0.2rem 0.55rem; background: var(--ink); }
 .clear { display: inline-flex; cursor: pointer; border: 0; background: transparent; color: var(--cream); padding: 0.2rem; }
 .strip button:focus-visible, .inspector button:focus-visible, .strip select:focus-visible, .inspector select:focus-visible, .inspector input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.chip, .chipSelected { touch-action: none; user-select: none; }
+.chip[data-drop="before"], .chipSelected[data-drop="before"] { box-shadow: -4px 0 0 var(--cream); }
+.chip[data-drop="after"], .chipSelected[data-drop="after"] { box-shadow: 4px 0 0 var(--cream); }

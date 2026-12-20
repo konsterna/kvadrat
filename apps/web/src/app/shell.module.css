@@ -419,3 +419,22 @@
   opacity: 0.35;
   cursor: default;
 }
+
+/* A context menu's trigger is a place, not a control: one pixel at
+   the pointer, only while the menu stands (ADR 0032). */
+.pointMenu {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.pointTrigger {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}

@@ -53,3 +53,8 @@
 .clipPicked { background: var(--red); border-color: var(--red); }
 .inspector { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .sections button:focus-visible, .sections select:focus-visible, .sections input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.ruler { position: relative; flex: none; height: 26px; cursor: ew-resize; touch-action: none; }
+.playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--red); z-index: 4; pointer-events: none; will-change: transform; }
+.ghostRefused { position: absolute; top: 4px; height: 36px; z-index: 3; border: 2px dashed var(--red); background: rgb(211 58 44 / 25%); pointer-events: none; }
+.carried { position: fixed; z-index: 70; pointer-events: none; font-family: var(--font-mono); font-size: 0.74rem; padding: 0.25rem 0.55rem; border: 1px solid var(--cream); background: var(--ink); color: var(--cream); }
+.clip, .clipPicked { touch-action: none; user-select: none; }

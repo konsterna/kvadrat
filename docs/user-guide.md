@@ -144,6 +144,27 @@ menubar, control row, and status line stand, and every work area takes
 the height that is left and scrolls inside itself where a song holds
 more than the window shows.
 
+## Editing, everywhere
+
+Right-click the thing itself - a note or the empty roll, a drum step,
+a clip, a block, an empty track, a track header, a part, an instance,
+the ruler - and its own menu stands where the pointer is, shortcuts
+stated in the items. Escape or a press outside closes it, the arrows
+walk it, and the ContextMenu key answers at the focused element.
+Text fields keep the browser's own menu, spelling and paste included.
+
+One clipboard holds one fragment at a time: selected notes, a drum
+bar, row, or pattern, a clip, blocks, an instance with its exceptions,
+or a part whole. Ctrl/Cmd+X, C, and V cut, copy, and paste the material
+in hand, and the menus state the same verbs where you pointed. A paste
+is one undo step, whole or refused in words: a fragment past a clip or
+part end, off the eight tracks, overlapping a block, or naming a clip
+deleted since pastes nothing rather than the part that fit. Pitches
+stand as copied - pasting at a row does not transpose - drum hits
+replace their own cell, and a cut is held only where its deletion was
+accepted. The clipboard is screen state inside one song: not autosaved,
+gone on reload, and material between songs travels as a file.
+
 ## Song
 
 The song is a sequence of instances of parts, never copies
@@ -155,7 +176,12 @@ part **After this** instance, or **At end** where none stands
 selected. A click selects an instance; a double-click, on the chip,
 the section lane, a chord, or a block, opens the part itself in
 **Sections**. Left and Right walk the sequence; they never move an
-instance by accident.
+instance by accident. Drag a chip along the strip to reorder the
+sequence - the cream edge states where it would land, and its own
+place is no command - and right-click a chip, the section lane, or a
+block for the instance's verbs: edit its part, cut, copy, paste after
+it, duplicate, move, remove. A block here answers for its instance,
+never for the block, because the expanded timeline displays only.
 
 Under the strip, the expanded timeline displays what sounds: the
 **Sections** lane, the **Chords** lane, the **Bars** ruler, and the
@@ -194,7 +220,11 @@ last bar reharmonizes is its own part.
 ### Loop range, seek, mute, and solo
 
 - Click the **Bars** ruler to seek. Drag across the ruler to loop
-  whole bars.
+  whole bars. Drag the red playhead handle in the ruler to scrub,
+  playing or stopped, snapped as **Snap** is set - a bar snap scrubs
+  by bars, **Off** by the tick - and the arrows move the focused
+  handle a bar. Scrubbing past a loop range hears what stands there;
+  the loop never drags an explicit seek back.
 - The transport loop button states its range (**bars 9-16**) or
   **off**. Turning it on restores the range you last used, or
   the first bars where there is none. Enabling a range - the button
@@ -236,6 +266,8 @@ The parts, each a row: name, bars, placements, and where it returns
 over the list. An unused part is allowed; deleting a sequenced one is
 refused naming its uses. A duplicate is a real second part, fresh
 identifiers and all - the one honest copy, asked for by name.
+Right-click a part to copy it whole, paste a held part as a new one,
+add it to the song, duplicate, or delete it.
 
 Click a part to open it on its own relative timeline, bars numbered
 from 1. **All sections** and the close at the end of the bar bring the
@@ -271,8 +303,18 @@ Placements are free inside the part - any tick, trimmed at either
 end, no looping inside a block, no overlap on a track. **Snap**
 (**Bar**, **Beat**, **Off**) is a screen behavior over that.
 
-- The clips stand under the timeline: pick one, then click a track to
-  place it there. Pick it again to put it down.
+- The clips stand under the timeline: drag one onto a track - the
+  ghost states where it would land, red where the domain would refuse
+  it - or pick one, then click a track to place it there. Pick it
+  again to put it down.
+- The part's playhead stands on its timeline, and its **Bars** ruler
+  cues by click or drag: a sounding part restarts where you drag, a
+  stopped one keeps the cue for **Loop part** or Space.
+- Right-click a block to edit, cut, copy, paste after it, duplicate,
+  or delete it, and to copy its track's blocks or the part's whole;
+  right-click empty track to paste exactly there or clear the track.
+  Blocks select one at a time; there is no marquee here, so a track's
+  or a part's blocks are the larger fragments a menu copies.
 - **Select** a block by clicking it; its **Edit clip**, **Duplicate**,
   and **Delete** stand under the clips while it stands selected.
 - **Move** by dragging the body, across tracks too. A drum clip only
@@ -297,6 +339,10 @@ nothing places it), the name, its bars, and how many placements and
 reserved scenes use it. **Filter** narrows it by a piece of a name, or by `drum`
 and `note`.
 
+- Right-click a clip for its verbs - cut, copy, paste a held clip as
+  new unplaced material, duplicate, rename, delete - and the library
+  itself for a new clip or a paste. A copied clip pasted into a part
+  places the clip itself, shared as clips are.
 - Double-click a clip to edit it, placed or not; Enter on a focused
   clip does the same.
 - **...** at the end of a row is that clip's whole menu: its editor,
@@ -351,10 +397,14 @@ the block's, not the clip's.
   as you write.
 - **Select**: drag on empty roll for a marquee; Shift adds to the
   standing selection. Shift-click a note toggles it in the selection.
-- Drag a note's body to move the selection; drag either end to resize
-  it. Clicking a note auditions it.
-- Click the pitch gutter on the left to hear a pitch. Click the ruler
-  to seek and to put the step-input cursor there.
+- Drag a note's body to move the selection, Alt/Option held to copy
+  it instead; drag either end to resize it. Clicking a note auditions
+  it. Right-click a note for cut, copy, paste, duplicate, quantize,
+  and delete; right-click empty roll to add a note or paste there.
+  Ctrl/Cmd+V pastes at the cursor the ruler states.
+- Click the pitch gutter on the left to hear a pitch. Click or drag
+  the ruler to cue and scrub - a sounding clip audition restarts
+  where you drag - and to put the step-input cursor there.
 - The velocity lane: press or drag a note's stem to set velocity, for
   the whole selection where the note is in it.
 - **Snap**: **Off**, **Bar**, **Beat**, **1/8**, **1/16**, **1/32**.
@@ -401,7 +451,12 @@ the brush, the resolution, paging, and **Swing (song)**.
   (55), and **Erase** - the JSON step characters' own numbers, so a
   pattern written here exports as the characters it looks like.
 - Drag paints with the brush, right-drag erases, one command a
-  gesture. Enter on a focused step toggles it with the brush.
+  gesture. Enter on a focused step toggles it with the brush. A
+  right-click that never becomes a drag states the step's bar: cut,
+  copy, or clear the bar, paste held hits there, duplicate the bar to
+  the next, and the sound's row or the pattern whole. The grid holds
+  no selection, so the bar, the row, and the pattern are the fragments;
+  Ctrl/Cmd+X, C, V, and D act on the focused step's bar.
 - **1/16** or **1/32**, two bars a page, with the previous- and
   next-bars buttons beside the page readout.
 - Click a sound's name to audition it through the core's own hit.
@@ -675,6 +730,8 @@ page. Undo and the other shortcuts still work from a button.
 | Ctrl/Cmd+Z | Undo |
 | Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y | Redo |
 | Escape | Discard a drag or selection; close a clip editor, menu, or dialog |
+| Right-click | The verbs of the thing pointed at; fields keep the native menu |
+| Ctrl/Cmd+X, C, V | Cut, copy, paste the material in hand, one undo step |
 
 ### Song
 
@@ -685,6 +742,8 @@ page. Undo and the other shortcuts still work from a button.
 | Left, Right | Select the instance beside this one |
 | Home | Cue the start |
 | Double-click | Open the part itself in Sections |
+| Drag the playhead | Scrub in the ruler, playing or stopped; the ruler beside it drags the loop |
+| Drag a chip | Reorder the sequence |
 
 ### Sections
 
@@ -694,6 +753,8 @@ page. Undo and the other shortcuts still work from a button.
 | Delete, Backspace | Delete the focused block |
 | Alt/Option+drag | Copy a block instead of moving it |
 | Double-click | Open the clip a block plays |
+| Drag a clip | Drop it on a track of the part |
+| Drag the ruler | Cue the part, sounding or stopped |
 
 
 ### Piano roll
@@ -712,6 +773,8 @@ page. Undo and the other shortcuts still work from a button.
 | Shift+Up, Shift+Down | Nudge one octave |
 | Escape | Cancel a gesture or the selection |
 | Shift+click, Shift+marquee | Add to the selection |
+| Alt/Option+drag | Copy the notes instead of moving them |
+| Drag the ruler | Cue or scrub the clip |
 
 ### Drum step sequencer
 
@@ -725,7 +788,8 @@ slider keeps its own arrows.
 | Enter | Toggle the step with the brush |
 | X, A, G | Strike normal, accent, ghost |
 | Delete, Backspace | Erase the step |
-| Right-drag | Erase |
+| Right-drag | Erase; a right-click states the bar |
+| Ctrl/Cmd+D | Duplicate the focused bar to the next |
 
 ### Sounds
 
@@ -760,6 +824,17 @@ auditioned from inside its picker (the dialog holds the keyboard), the
 chord lanes are a tab stop a beat, clip and part audition are the
 material alone rather than the mix, and there is no master volume,
 metronome, or count-in.
+
+**Editing, with its edges.** One clipboard fragment, inside one song,
+gone on reload, with no history; a part's blocks select one at a time
+(a track's or a part's blocks copy whole from a menu), a drum pattern
+copies by bar, row, or whole, and a chord lane, a preset slot, and a
+track's sound have no clipboard. The sequence drags by its chips, not
+by the section lane. Scrubbing snaps as the ruler is set, and a clip
+or part audition scrub restarts a rendered buffer at each stated tick
+rather than bending one. No drag auto-scrolls a long timeline. A
+sounding scrub and a menu under a real hand are owed real hardware,
+like every switch here.
 
 **Files and safety.** **Open** asks before replacing edited or
 stored work, and a confirmed open is final for the song it replaced.

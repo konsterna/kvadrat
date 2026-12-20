@@ -2,13 +2,14 @@
 
 import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
-import type { Identifier } from '@kvadrat/domain/primitives';
-import type { Placement, Project, SectionDefinition, Track } from '@kvadrat/domain/project';
+import type { Identifier, Tick } from '@kvadrat/domain/primitives';
+import type { Clip, Placement, Project, SectionDefinition, Track } from '@kvadrat/domain/project';
+import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { ArrowLeft, Copy, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
 import {
@@ -21,6 +22,7 @@ import {
   pixelsToTicks,
   scaleAtZoomLevel,
   snapTick,
+  tickOfProven,
   tickToPixels,
   timelineWidthPixels,
   zoomLevelIn,
@@ -50,7 +52,23 @@ import {
 } from '../sections/parts';
 import { insertInstance } from '../sections/sequence';
 import { chordBarText } from '../settings/settings';
+import type { Player } from '../audio/player';
+import {
+  clipboardKeyOf,
+  clipboardWords,
+  copyPlacements,
+  copySection,
+  pasteIntoSection,
+  pasteSection,
+  renderClipboardError,
+} from '../editing/clipboard';
+import type { DropPlace } from '../editing/drag';
+import { commandStanding, cueTickInside, dragStanding, dropRowAt } from '../editing/drag';
 import { freshIdentifier } from '../state/editor-state';
+import { screenShortcutsApply } from '../state/keyboard-guard';
+import type { ContextItem } from './editing-shell';
+import { useEditing } from './editing-shell';
+import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import type { CommandOutcome } from './arrange-dialogs';
 import { Stepper } from './arrange-dialogs';
 import styles from './sections-mode.module.css';
@@ -93,7 +111,10 @@ export type SectionsModeProps = {
   readonly onNotice: (message: string) => void;
   readonly onEditPlacement: (placement: Placement) => void;
   readonly onChord: (sectionId: Identifier, barIndex: number, target: ChordSlotTarget) => void;
-  readonly onToggleAudition: (id: Identifier) => void;
+  readonly onToggleAudition: (id: Identifier, cue: Tick) => void;
+  readonly onInfo: (message: string) => void;
+  readonly player: Player;
+  readonly onCue: (cue: Tick) => void;
 };
 
 /** A track's name as shown: the stated name, or its identifier. */
@@ -102,6 +123,19 @@ const trackName = (track: Track): string => (O.isSome(track.name) ? track.name.v
 /** The tracks in track order. */
 const orderedTracks = (project: Project): readonly Track[] =>
   [...project.tracks].sort((first, second) => first.index - second.index);
+
+/** A clip carried from the dock toward the timeline, or none. */
+type ClipDrag =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'clip';
+      readonly clip: Clip;
+      readonly startX: number;
+      readonly startY: number;
+      readonly currentX: number;
+      readonly currentY: number;
+      readonly drop: DropPlace | undefined;
+    };
 
 /** A placement drag in flight inside one part, or none. */
 type PartDrag =
@@ -155,6 +189,7 @@ const dragCommand = (
  */
 const SectionList = (props: SectionsModeProps) => {
   const { project } = props;
+  const editing = useEditing();
   const rows = sectionDefinitionRows(project);
   /** A fresh part, opened at once where the domain accepted it. */
   const create = (): void => {
@@ -181,6 +216,30 @@ const SectionList = (props: SectionsModeProps) => {
       props.onCommand(command.right);
     }
   };
+  /** The held part pasted as a new part, opened where it was accepted. */
+  const paste = (): void => {
+    const made = pasteSection(project, editing.clipboard);
+    if (E.isLeft(made)) {
+      props.onNotice(renderClipboardError(made.left));
+      return;
+    }
+    if (props.onCommand(made.right.command).kind === 'accepted') {
+      props.onOpen(made.right.definition.id);
+    }
+  };
+  /** One part copied whole. */
+  const copy = (definition: SectionDefinition): void => {
+    editing.onClipboard(copySection(definition));
+    props.onInfo(`Copied ${clipboardWords(copySection(definition))}.`);
+  };
+  /** The paste item, standing only where a part is held. */
+  const pasteItem: ContextItem = {
+    kind: 'action',
+    label: 'Paste section',
+    shortcut: 'Ctrl/Cmd+V',
+    standing: editing.clipboard.kind === 'section' ? 'enabled' : 'disabled',
+    onSelect: paste,
+  };
   return (
     <section className={styles['sections']} aria-label="Sections" data-sections="true">
       <div className={styles['bar']}>
@@ -195,7 +254,15 @@ const SectionList = (props: SectionsModeProps) => {
           </button>
         </span>
       </div>
-      <div className={styles['scroll']}>
+      <div
+        className={styles['scroll']}
+        onContextMenu={(event) => {
+          editing.openMenu(event, 'Sections', [
+            { kind: 'action', label: 'New section', onSelect: create },
+            pasteItem,
+          ]);
+        }}
+      >
         <ul className={styles['list']}>
           {rows.map((row) => {
             const uses = definitionUsage(project, row.definition.id);
@@ -206,6 +273,34 @@ const SectionList = (props: SectionsModeProps) => {
                   className={styles['name']}
                   data-section-open={row.definition.id}
                   aria-label={`Open section ${row.definition.name}`}
+                  onContextMenu={(event) => {
+                    editing.openMenu(event, `Section ${row.definition.name}`, [
+                      { kind: 'action', label: 'Open section', shortcut: 'Enter', onSelect: () => { props.onOpen(row.definition.id); } },
+                      { kind: 'action', label: 'Add to song', onSelect: () => { props.onCommand(insertInstance(project, row.definition.id, O.none).command); } },
+                      { kind: 'rule' },
+                      { kind: 'action', label: 'Copy section', shortcut: 'Ctrl/Cmd+C', onSelect: () => { copy(row.definition); } },
+                      pasteItem,
+                      { kind: 'action', label: 'Duplicate section', shortcut: 'Ctrl/Cmd+D', onSelect: () => { duplicate(row.definition.id); } },
+                      { kind: 'rule' },
+                      { kind: 'action', label: 'Delete section', shortcut: 'Delete', onSelect: () => { remove(row.definition.id); } },
+                    ]);
+                  }}
+                  onKeyDown={(event) => {
+                    const key = clipboardKeyOf(event.key, event.metaKey || event.ctrlKey ? 'command' : 'none');
+                    if (key === 'copy') {
+                      event.preventDefault();
+                      copy(row.definition);
+                    } else if (key === 'paste') {
+                      event.preventDefault();
+                      paste();
+                    } else if (key === 'duplicate') {
+                      event.preventDefault();
+                      duplicate(row.definition.id);
+                    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+                      event.preventDefault();
+                      remove(row.definition.id);
+                    }
+                  }}
                   onClick={() => {
                     props.onOpen(row.definition.id);
                   }}
@@ -273,11 +368,18 @@ const SectionList = (props: SectionsModeProps) => {
  */
 const SectionEditor = (props: SectionsModeProps & { readonly definition: SectionDefinition }) => {
   const { project, definition } = props;
+  const editing = useEditing();
   const [name, setName] = useState(definition.name);
   const [snap, setSnap] = useState<SnapMode>('bar');
   const [zoom, setZoom] = useState<ArrangeZoomLevel>(DEFAULT_ARRANGE_ZOOM);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [drag, setDrag] = useState<PartDrag>({ kind: 'none' });
+  const [clipDrag, setClipDrag] = useState<ClipDrag>({ kind: 'none' });
+  const [cue, setCue] = useState<Tick>(tickOfProven(0));
+  const [scrub, setScrub] = useState<'idle' | 'scrubbing'>('idle');
+  const timeline = useRef<HTMLDivElement>(null);
+  const playhead = useRef<HTMLDivElement>(null);
+  const [clipDragged, setClipDragged] = useState<'dragged' | 'pressed'>('pressed');
   const scale = scaleAtZoomLevel(zoom);
   const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
   const width = timelineWidthPixels(scale, project.timeSignature, definition.bars);
@@ -320,6 +422,215 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       props.onOpen(undefined);
     }
   };
+
+  const partTicks = definition.bars * barTicks(project.timeSignature);
+
+  /** Blocks copied, or the empty refusal stated. */
+  const copyBlocks = (placements: readonly Placement[]): void => {
+    const held = copyPlacements(placements);
+    if (E.isLeft(held)) {
+      props.onNotice(renderClipboardError(held.left));
+      return;
+    }
+    editing.onClipboard(held.right);
+    props.onInfo(`Copied ${clipboardWords(held.right)}.`);
+  };
+  /** One block cut: held only where the removal was accepted. */
+  const cutBlock = (placement: Placement): void => {
+    const held = copyPlacements([placement]);
+    if (E.isLeft(held)) {
+      return;
+    }
+    const done = props.onCommand({
+      kind: 'remove-section-placement',
+      section: definition.id,
+      placement: placement.id,
+    });
+    if (done.kind === 'accepted') {
+      editing.onClipboard(held.right);
+      setSelectedId(undefined);
+    }
+  };
+  /**
+   * The held blocks or clip pasted at a place, one command whole or
+   * refused in words; the first block pasted stands in hand.
+   */
+  const pasteBlocks = (start: Tick, track: O.Option<Track['index']>): void => {
+    const made = pasteIntoSection(project, definition.id, editing.clipboard, { start, track });
+    if (E.isLeft(made)) {
+      props.onNotice(renderClipboardError(made.left));
+      return;
+    }
+    if (props.onCommand(made.right.command).kind === 'accepted') {
+      setSelectedId(made.right.placements[0]?.id);
+    }
+  };
+  /** Whether a paste stands for this part at all. */
+  const pasteStanding =
+    editing.clipboard.kind === 'placements' || editing.clipboard.kind === 'clip'
+      ? ('enabled' as const)
+      : ('disabled' as const);
+  /** One track's blocks gone in one command, the part otherwise standing. */
+  const clearTrack = (track: Track): void => {
+    props.onCommand({
+      kind: 'update-section-definition',
+      section: {
+        ...definition,
+        placements: definition.placements.filter((placement) => placement.track !== track.index),
+      },
+    });
+    setSelectedId(undefined);
+  };
+  /** The blocks one track holds in this part. */
+  const blocksOn = (track: Track): readonly Placement[] =>
+    definition.placements.filter((placement) => placement.track === track.index);
+
+  /**
+   * The cue at a ruler pixel, snapped as blocks are and held inside
+   * the part: a sounding part audition restarts there at every pixel
+   * of a drag, and a stopped one keeps the cue for its next play.
+   */
+  const cueAt = (xPixels: number): void => {
+    const tick = cueTickInside(
+      snapTick(snap, project.timeSignature, pixelsToTicks(scale, xPixels)),
+      partTicks,
+    );
+    setCue(tick);
+    props.onCue(tick);
+    if (props.audition === 'playing') {
+      props.player.seekClipAudition(tick);
+    }
+  };
+
+  useEffect(() => {
+    const stopped = new AbortController();
+    /** One playhead write, straight to the DOM: never React state. */
+    const draw = (): void => {
+      if (stopped.signal.aborted) {
+        return;
+      }
+      if (playhead.current !== null) {
+        const sounding = props.audition === 'playing' ? props.player.clipAuditionTick() : O.none;
+        const tick = O.isSome(sounding) ? sounding.value : cue;
+        playhead.current.style.setProperty(
+          'transform',
+          `translateX(${String(HEADER_PIXELS + tickToPixels(scale, tick))}px)`,
+        );
+        playhead.current.setAttribute('data-cue-tick', String(cue));
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+    return () => {
+      stopped.abort();
+    };
+  });
+
+  useEffect(() => {
+    /**
+     * The clipboard keys for the block in hand: copy, cut, and paste
+     * where the block ends - or at the cue where none stands - while
+     * fields and open menus keep the keyboard whole.
+     */
+    const onKey = (event: KeyboardEvent): void => {
+      if (!screenShortcutsApply(focusStandingOf(event.target), overlayStandingNow())) {
+        return;
+      }
+      const key = clipboardKeyOf(event.key, event.metaKey || event.ctrlKey ? 'command' : 'none');
+      if (key === 'copy' && selected !== undefined) {
+        event.preventDefault();
+        copyBlocks([selected]);
+      } else if (key === 'cut' && selected !== undefined) {
+        event.preventDefault();
+        cutBlock(selected);
+      } else if (key === 'paste') {
+        event.preventDefault();
+        pasteBlocks(
+          selected === undefined ? cue : tickOfProven(selected.start + selected.length),
+          O.none,
+        );
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  });
+
+  useEffect(() => {
+    if (clipDrag.kind === 'none') {
+      return undefined;
+    }
+    /** The carried clip followed on the window, its row read from the DOM it hangs over. */
+    const move = (event: PointerEvent): void => {
+      const rows = [...(timeline.current?.querySelectorAll<HTMLElement>('[data-section-row]') ?? [])].flatMap(
+        (element) => {
+          const track = parseTrackIndex(Number(element.dataset['sectionRow']));
+          const rect = element.getBoundingClientRect();
+          return E.isRight(track)
+            ? [{ track: track.right, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }]
+            : [];
+        },
+      );
+      const drop = dropRowAt(rows, event.clientX, event.clientY);
+      setClipDrag({
+        ...clipDrag,
+        currentX: event.clientX,
+        currentY: event.clientY,
+        drop: O.isSome(drop) ? drop.value : undefined,
+      });
+    };
+    /**
+     * Released: one placement command where a row stood under a real
+     * drag - the domain refusing overlap, kind, or the part end in
+     * the status line - and nothing where the clip was merely picked
+     * up or dropped outside the timeline.
+     */
+    const up = (event: PointerEvent): void => {
+      const finished = { ...clipDrag, currentX: event.clientX, currentY: event.clientY };
+      setClipDrag({ kind: 'none' });
+      if (
+        dragStanding(
+          { x: finished.startX, y: finished.startY },
+          { x: finished.currentX, y: finished.currentY },
+          DRAG_THRESHOLD_PIXELS,
+        ) !== 'drag'
+      ) {
+        return;
+      }
+      setClipDragged('dragged');
+      if (finished.drop === undefined) {
+        return;
+      }
+      const start = snapTick(
+        snap,
+        project.timeSignature,
+        pixelsToTicks(scale, finished.drop.xPixels),
+      );
+      const command = placeClipInSectionCommand(
+        project,
+        definition.id,
+        finished.clip.id,
+        finished.drop.track,
+        start,
+      );
+      if (command !== undefined && props.onCommand(command).kind === 'accepted') {
+        setSelectedId(command.kind === 'place-in-section' ? command.placement.id : undefined);
+      }
+    };
+    /** A cancelled pointer: the clip put down, never placed. */
+    const cancel = (): void => {
+      setClipDrag({ kind: 'none' });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  });
 
   useEffect(() => {
     if (drag.kind === 'none') {
@@ -367,6 +678,9 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
 
   /** A press on a block: select it, remember the zone, Option copies. */
   const placementDown = (placement: Placement, event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (event.button !== 0) {
+      return;
+    }
     event.stopPropagation();
     setSelectedId(placement.id);
     const rect = event.currentTarget.getBoundingClientRect();
@@ -385,6 +699,9 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   };
   /** A press on empty track: place the clip in hand, or deselect. */
   const rowDown = (track: Track, event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (event.button !== 0) {
+      return;
+    }
     if (paletteClip === undefined) {
       setSelectedId(undefined);
       return;
@@ -396,6 +713,30 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       props.onCommand(command);
     }
   };
+  const carried =
+    clipDrag.kind === 'clip' &&
+    dragStanding(
+      { x: clipDrag.startX, y: clipDrag.startY },
+      { x: clipDrag.currentX, y: clipDrag.currentY },
+      DRAG_THRESHOLD_PIXELS,
+    ) === 'drag'
+      ? clipDrag
+      : undefined;
+  const dropCommand =
+    carried?.drop === undefined
+      ? undefined
+      : placeClipInSectionCommand(
+          project,
+          definition.id,
+          carried.clip.id,
+          carried.drop.track,
+          snapTick(snap, project.timeSignature, pixelsToTicks(scale, carried.drop.xPixels)),
+        );
+  const dropGhost =
+    dropCommand?.kind === 'place-in-section'
+      ? { placement: dropCommand.placement, standing: commandStanding(project, dropCommand) }
+      : undefined;
+
   /** The 1-based bar of the part a tick stands in. */
   const barOf = (tick: number): number => Math.floor(tick / barTicks(project.timeSignature)) + 1;
 
@@ -447,7 +788,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           action="audition-section"
           pressed={props.audition === 'playing' ? 'pressed' : 'unpressed'}
           onPress={() => {
-            props.onToggleAudition(definition.id);
+            props.onToggleAudition(definition.id, cue);
           }}
         >
           {props.audition === 'playing' ? <Square size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
@@ -499,8 +840,9 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           : `x${String(uses.length)} in song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
       </p>
 
-      <div className={styles['timeline']}>
+      <div className={styles['timeline']} ref={timeline}>
         <div className={styles['canvas']} style={{ width: `${String(HEADER_PIXELS + width)}px` }}>
+          <div className={styles['playhead']} ref={playhead} data-section-playhead="true" aria-hidden="true" />
           <div className={styles['lane']}>
             <div className={styles['laneLabel']}>Chords</div>
             <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
@@ -534,7 +876,31 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           </div>
           <div className={styles['lane']}>
             <div className={styles['laneLabel']}>Bars</div>
-            <div className={styles['laneArea']} style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}>
+            <div
+              className={styles['ruler']}
+              data-section-ruler="true"
+              aria-label="Part ruler: click or drag to cue the part"
+              style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
+              onPointerDown={(event) => {
+                if (event.button !== 0) {
+                  return;
+                }
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setScrub('scrubbing');
+                cueAt(event.clientX - event.currentTarget.getBoundingClientRect().left);
+              }}
+              onPointerMove={(event) => {
+                if (scrub === 'scrubbing') {
+                  cueAt(event.clientX - event.currentTarget.getBoundingClientRect().left);
+                }
+              }}
+              onPointerUp={() => {
+                setScrub('idle');
+              }}
+              onPointerCancel={() => {
+                setScrub('idle');
+              }}
+            >
               {gridLines(scale, project.timeSignature, definition.bars)
                 .filter((line) => line.kind === 'bar')
                 .map((line) => (
@@ -546,7 +912,17 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           </div>
           {orderedTracks(project).map((track) => (
             <div key={track.id} className={styles['trackRow']} data-section-track={track.index}>
-              <div className={styles['trackHeader']}>
+              <div
+                className={styles['trackHeader']}
+                onContextMenu={(event) => {
+                  editing.openMenu(event, `Track ${trackName(track)}`, [
+                    { kind: 'action', label: 'Copy this track\'s blocks', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { copyBlocks(blocksOn(track)); } },
+                    { kind: 'action', label: 'Paste at the part start', standing: pasteStanding, onSelect: () => { pasteBlocks(tickOfProven(0), O.some(track.index)); } },
+                    { kind: 'rule' },
+                    { kind: 'action', label: 'Clear this track', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { clearTrack(track); } },
+                  ]);
+                }}
+              >
                 {String(track.index + 1)} {trackName(track)}
                 <span className={styles['trackDetail']}>{track.kind === 'drums' ? `drums / ${project.drumKit}` : track.role}</span>
               </div>
@@ -557,7 +933,45 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                 onPointerDown={(event) => {
                   rowDown(track, event);
                 }}
+                onContextMenu={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const start = snapTick(snap, project.timeSignature, pixelsToTicks(scale, event.clientX - rect.left));
+                  editing.openMenu(event, `${trackName(track)} in ${definition.name}`, [
+                    {
+                      kind: 'action',
+                      label: 'Paste here',
+                      shortcut: 'Ctrl/Cmd+V',
+                      standing: pasteStanding,
+                      onSelect: () => { pasteBlocks(start, O.some(track.index)); },
+                    },
+                    ...(paletteClip === undefined
+                      ? []
+                      : [{
+                          kind: 'action' as const,
+                          label: `Place ${paletteClip.id} here`,
+                          onSelect: () => {
+                            const command = placeClipInSectionCommand(project, definition.id, paletteClip.id, track.index, start);
+                            if (command !== undefined) {
+                              props.onCommand(command);
+                            }
+                          },
+                        }]),
+                    { kind: 'rule' },
+                    { kind: 'action', label: 'Copy this track\'s blocks', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { copyBlocks(blocksOn(track)); } },
+                    { kind: 'action', label: 'Copy all blocks in part', standing: definition.placements.length === 0 ? 'disabled' : 'enabled', onSelect: () => { copyBlocks(definition.placements); } },
+                    { kind: 'rule' },
+                    { kind: 'action', label: 'Clear this track', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { clearTrack(track); } },
+                  ]);
+                }}
               >
+                {dropGhost?.placement.track !== track.index ? null : (
+                  <span
+                    className={dropGhost.standing === 'legal' ? styles['ghost'] : styles['ghostRefused']}
+                    data-drop-ghost={dropGhost.standing}
+                    aria-hidden="true"
+                    style={{ left: `${String(tickToPixels(scale, dropGhost.placement.start))}px`, width: `${String(Math.max(6, tickToPixels(scale, dropGhost.placement.length)))}px` }}
+                  />
+                )}
                 {preview?.track !== track.index ? null : (
                   <span
                     className={styles['ghost']}
@@ -580,6 +994,21 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                         left: `${String(tickToPixels(scale, placement.start))}px`,
                         width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
                         opacity: standing?.placement.id === placement.id && standing.copy === 'move' ? 0.35 : 1,
+                      }}
+                      onContextMenu={(event) => {
+                        setSelectedId(placement.id);
+                        editing.openMenu(event, `Block ${placement.clip}`, [
+                          { kind: 'action', label: 'Edit clip', onSelect: () => { props.onEditPlacement(placement); } },
+                          { kind: 'rule' },
+                          { kind: 'action', label: 'Cut', shortcut: 'Ctrl/Cmd+X', onSelect: () => { cutBlock(placement); } },
+                          { kind: 'action', label: 'Copy', shortcut: 'Ctrl/Cmd+C', onSelect: () => { copyBlocks([placement]); } },
+                          { kind: 'action', label: 'Paste after this block', shortcut: 'Ctrl/Cmd+V', standing: pasteStanding, onSelect: () => { pasteBlocks(tickOfProven(placement.start + placement.length), O.none); } },
+                          { kind: 'action', label: 'Duplicate', shortcut: 'Ctrl/Cmd+D', onSelect: () => { props.onCommand(duplicateSectionPlacementCommand(project, definition.id, placement)); } },
+                          { kind: 'action', label: 'Delete', shortcut: 'Delete', onSelect: () => { setSelectedId(undefined); props.onCommand({ kind: 'remove-section-placement', section: definition.id, placement: placement.id }); } },
+                          { kind: 'rule' },
+                          { kind: 'action', label: 'Copy this track\'s blocks', onSelect: () => { copyBlocks(blocksOn(track)); } },
+                          { kind: 'action', label: 'Copy all blocks in part', onSelect: () => { copyBlocks(definition.placements); } },
+                        ]);
                       }}
                       onPointerDown={(event) => {
                         placementDown(placement, event);
@@ -613,7 +1042,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
 
       <div className={styles['dock']}>
         <span className={styles['count']}>
-          {paletteClip === undefined ? 'Clips: pick one, then click a track.' : `Placing ${paletteClip.id}: click a track. Pick it again to put it down.`}
+          {paletteClip === undefined ? 'Clips: drag one onto a track, or pick one and click a track.' : `Placing ${paletteClip.id}: click a track. Pick it again to put it down.`}
         </span>
         <div className={styles['clips']}>
           {[...project.clips]
@@ -625,7 +1054,26 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                 className={clip.id === props.paletteId ? styles['clipPicked'] : styles['clip']}
                 data-section-clip={clip.id}
                 aria-pressed={clip.id === props.paletteId}
+                title="Click to pick up, or drag onto a track"
+                onPointerDown={(event) => {
+                  if (event.button === 0) {
+                    setClipDragged('pressed');
+                    setClipDrag({
+                      kind: 'clip',
+                      clip,
+                      startX: event.clientX,
+                      startY: event.clientY,
+                      currentX: event.clientX,
+                      currentY: event.clientY,
+                      drop: undefined,
+                    });
+                  }
+                }}
                 onClick={() => {
+                  if (clipDragged === 'dragged') {
+                    setClipDragged('pressed');
+                    return;
+                  }
                   props.onPalette(clip.id === props.paletteId ? undefined : clip.id);
                 }}
               >
@@ -658,6 +1106,16 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           </div>
         )}
       </div>
+      {carried === undefined ? null : (
+        <span
+          className={styles['carried']}
+          data-carried-clip={carried.clip.id}
+          aria-hidden="true"
+          style={{ left: `${String(carried.currentX + 10)}px`, top: `${String(carried.currentY + 10)}px` }}
+        >
+          {carried.clip.id}
+        </span>
+      )}
     </section>
   );
 };

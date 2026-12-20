@@ -489,6 +489,110 @@ const run = async (): Promise<void> => {
       await page('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
     };
 
+
+    /** A point the page states, read whole or refused by name. */
+    const pointOf = async (
+      name: string,
+      expression: string,
+    ): Promise<{ readonly x: number; readonly y: number }> => {
+      const at = await read(expression);
+      const x = numberFieldOf(at, 'x');
+      const y = numberFieldOf(at, 'y');
+      if (x === undefined || y === undefined) {
+        throw new Error(`${name} stands with no point`);
+      }
+      return { x, y };
+    };
+
+    /** A real right-click at a point the page states (ADR 0032). */
+    const rightPressPoint = async (name: string, expression: string): Promise<void> => {
+      const { x, y } = await pointOf(name, expression);
+      await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      await page('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x,
+        y,
+        button: 'right',
+        buttons: 2,
+        clickCount: 1,
+      });
+      await page('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x,
+        y,
+        button: 'right',
+        buttons: 0,
+        clickCount: 1,
+      });
+    };
+
+    /** A real right-click at the middle of the one element a selector names. */
+    const rightPress = async (name: string, selector: string): Promise<void> => {
+      await waitFor(`${name} to stand`, `document.querySelector(${JSON.stringify(selector)}) !== null`);
+      await rightPressPoint(
+        name,
+        `(() => { const e = document.querySelector(${JSON.stringify(selector)}); ` +
+          `e.scrollIntoView({ block: 'center', behavior: 'instant' }); ` +
+          `const b = e.getBoundingClientRect(); ` +
+          `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+      );
+    };
+
+    /**
+     * A real drag between two points the page states, in steps with the
+     * button held, so the gesture's own threshold, preview, and release
+     * all stand as a hand states them - never a scripted drop.
+     */
+    const dragBetween = async (
+      name: string,
+      fromExpression: string,
+      toExpression: string,
+    ): Promise<void> => {
+      const from = await pointOf(`${name}, its start`, fromExpression);
+      const to = await pointOf(`${name}, its end`, toExpression);
+      await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x, y: from.y });
+      await page('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: from.x,
+        y: from.y,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      });
+      const steps = [0.25, 0.5, 0.75, 1];
+      /** The held pointer, step by step to the end. */
+      const walk = async (rest: readonly number[]): Promise<void> => {
+        const [first, ...later] = rest;
+        if (first === undefined) {
+          return;
+        }
+        await page('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          x: from.x + (to.x - from.x) * first,
+          y: from.y + (to.y - from.y) * first,
+          button: 'left',
+          buttons: 1,
+        });
+        await pause(60);
+        return walk(later);
+      };
+      await walk(steps);
+      await page('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: to.x,
+        y: to.y,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      });
+    };
+
+    /** One key as real events, modifiers stated where a shortcut asks. */
+    const keyPress = async (key: string, code: string, modifiers = 0): Promise<void> => {
+      await page('Input.dispatchKeyEvent', { type: 'keyDown', key, code, modifiers });
+      await page('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers });
+    };
+
     /** The measured audio since the tap was last reset. */
     const audio = async (): Promise<unknown> =>
       read(
@@ -989,6 +1093,167 @@ const run = async (): Promise<void> => {
         `document.querySelector('[data-track-sound="7"]').textContent.includes('drums / acoustic')`,
     );
     check('a reload restores the edits from the autosave', true, chosenName);
+
+
+    // The basic editing operations (ADR 0032), after the reload so no
+    // check above depends on them: the application's own context menu,
+    // copy and paste as one undo step, a sequence drag, the playhead
+    // dragged in the ruler, a clip dropped into a fresh part, a block
+    // pasted where a menu pointed, and notes copied and pasted whole.
+    // Every gesture is real pointer and key events; what each fragment
+    // refuses is the pure clipboard's proposition, not this run's.
+    const chipCount = `document.querySelectorAll('[data-sequence] [data-instance]').length`;
+    const chipsBefore = await read(chipCount);
+    await rightPress('the first instance, right-clicked', '[data-sequence] [data-instance]');
+    await waitFor(
+      'the instance context menu',
+      `document.querySelector('[data-context-menu]') !== null && ` +
+        `document.querySelector('[data-menu-item="Copy"]') !== null && ` +
+        `document.querySelector('[data-menu-item="Paste after this"]') !== null`,
+    );
+    check('a right-click stands the surface its own menu, not the browser one', true);
+    await keyPress('Escape', 'Escape');
+    await waitFor('Escape closing the menu', `document.querySelector('[data-context-menu]') === null`);
+    check('Escape closes the context menu', true);
+    await rightPress('the first instance again', '[data-sequence] [data-instance]');
+    await waitFor('the menu again', `document.querySelector('[data-menu-item="Copy"]') !== null`);
+    await press('Copy, in the menu', '[data-menu-item="Copy"]');
+    await waitFor('the menu closed after Copy', `document.querySelector('[data-context-menu]') === null`);
+    await rightPress('the first instance, for the paste', '[data-sequence] [data-instance]');
+    await waitFor('the paste standing', `document.querySelector('[data-menu-item="Paste after this"]') !== null`);
+    await press('Paste after this', '[data-menu-item="Paste after this"]');
+    await waitFor(
+      'the pasted instance in the sequence',
+      `${chipCount} === ${String(typeof chipsBefore === 'number' ? chipsBefore + 1 : -1)}`,
+    );
+    check('an instance copies and pastes through its menu', true, `${String(chipsBefore)} to ${String(await read(chipCount))} instances`);
+    await press('Undo, after the paste', '[data-action="undo"]');
+    await waitFor('one undo taking the paste back whole', `${chipCount} === ${String(chipsBefore)}`);
+    check('the paste was one undo step', true);
+
+    const orderBefore = await read(
+      `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => e.dataset.instance).join(',')`,
+    );
+    await dragBetween(
+      'the first chip, past the second',
+      `(() => { const e = document.querySelectorAll('[data-sequence] [data-instance]')[0]; ` +
+        `e.scrollIntoView({ block: 'center', inline: 'start', behavior: 'instant' }); ` +
+        `const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+      `(() => { const e = document.querySelectorAll('[data-sequence] [data-instance]')[1]; ` +
+        `const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2 + 12, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the sequence reordered by the drag',
+      `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => e.dataset.instance).join(',') !== ${JSON.stringify(orderBefore)}`,
+    );
+    check('a sequence chip drags to a new place', true, String(await read(chipCount)));
+    await press('Undo, after the reorder', '[data-action="undo"]');
+    await waitFor(
+      'the order restored',
+      `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => e.dataset.instance).join(',') === ${JSON.stringify(orderBefore)}`,
+    );
+
+    // The playhead itself, dragged in the ruler while stopped: the
+    // handle states the tick it stands at, and the counter agrees a
+    // cue moved. The sounding scrub is the same engine seek, owed real
+    // hardware like every other switch heard.
+    await dragBetween(
+      'the playhead handle',
+      `(() => { const e = document.querySelector('[data-playhead-handle]'); ` +
+        `e.scrollIntoView({ block: 'center', inline: 'start', behavior: 'instant' }); ` +
+        `const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+      `(() => { const r = document.querySelector('[data-ruler]').getBoundingClientRect(); ` +
+        `return { x: r.left + 300, y: r.top + r.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the playhead scrubbed past the start',
+      `Number(document.querySelector('[data-playhead-handle]').dataset.tick) > 0`,
+    );
+    check(
+      'the playhead drags in the ruler',
+      true,
+      `tick ${String(await read(`document.querySelector('[data-playhead-handle]').dataset.tick`))}, ` +
+        String(await read(`document.querySelector('[aria-label="Position"]').textContent.trim()`)),
+    );
+
+    // A fresh part, a clip dropped onto its first track, and the block
+    // copied and pasted onto the track below where a menu pointed.
+    await press('the sections mode, for editing', '[data-action="mode-sections"]');
+    await waitFor('the parts again', `document.querySelector('[data-action="new-section"]') !== null`);
+    await press('a new section', '[data-action="new-section"]');
+    await waitFor(
+      'the fresh part open and empty',
+      `document.querySelector('[data-section-editor]') !== null && document.querySelectorAll('[data-section-placement]').length === 0`,
+    );
+    const shortNoteClip = `[...document.querySelectorAll('[data-section-clip]')].find((e) => e.textContent.includes('4b note'))`;
+    await dragBetween(
+      'a note clip, onto the first track',
+      `(() => { const e = ${shortNoteClip}; e.scrollIntoView({ block: 'center', behavior: 'instant' }); ` +
+        `const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+      `(() => { const r = document.querySelector('[data-section-row="0"]').getBoundingClientRect(); ` +
+        `return { x: r.left + 12, y: r.top + r.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the dropped clip placed in the part',
+      `document.querySelectorAll('[data-section-placement]').length === 1`,
+    );
+    check('a clip drags from the dock onto a track', true);
+    await rightPress('the placed block', '[data-section-placement]');
+    await waitFor('the block menu', `document.querySelector('[data-menu-item="Copy"]') !== null`);
+    await press('Copy the block', '[data-menu-item="Copy"]');
+    await rightPressPoint(
+      'the empty track below',
+      `(() => { const r = document.querySelector('[data-section-row="1"]').getBoundingClientRect(); ` +
+        `return { x: r.left + 12, y: r.top + r.height / 2 }; })()`,
+    );
+    await waitFor('the track menu', `document.querySelector('[data-menu-item="Paste here"]') !== null`);
+    await press('Paste here', '[data-menu-item="Paste here"]');
+    await waitFor(
+      'the block pasted on the track pointed at',
+      `document.querySelectorAll('[data-section-placement]').length === 2 && ` +
+        `document.querySelector('[data-section-row="1"] [data-section-placement]') !== null`,
+    );
+    check('a block copies and pastes where the menu pointed', true);
+
+    // The part ruler cues the part, dragged, stopped.
+    await dragBetween(
+      'the part ruler',
+      `(() => { const r = document.querySelector('[data-section-ruler]').getBoundingClientRect(); ` +
+        `return { x: r.left + 6, y: r.top + r.height / 2 }; })()`,
+      `(() => { const r = document.querySelector('[data-section-ruler]').getBoundingClientRect(); ` +
+        `return { x: r.left + 200, y: r.top + r.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the part cue moved',
+      `Number(document.querySelector('[data-section-playhead]').dataset.cueTick) > 0`,
+    );
+    check('the part timeline cues by dragging its ruler', true);
+
+    // Notes whole: select all, copy, paste at the cursor, the clip
+    // holding twice the notes, one undo taking the paste back.
+    await rightPress('a placed block, to edit its clip', '[data-section-placement]');
+    await waitFor('the block menu again', `document.querySelector('[data-menu-item="Edit clip"]') !== null`);
+    await press('Edit clip', '[data-menu-item="Edit clip"]');
+    await waitFor('the piano roll', `document.querySelector('[data-piano-roll]') !== null`);
+    const notesBefore = await read(`Number(document.querySelector('[data-piano-roll]').dataset.noteCount)`);
+    await read(`document.querySelector('[data-canvas="piano-roll"]').focus(); true`);
+    await keyPress('a', 'KeyA', 2);
+    await keyPress('c', 'KeyC', 2);
+    await keyPress('v', 'KeyV', 2);
+    await waitFor(
+      'the notes pasted whole',
+      `Number(document.querySelector('[data-piano-roll]').dataset.noteCount) === ${String(typeof notesBefore === 'number' ? notesBefore * 2 : -1)}`,
+    );
+    check('notes select, copy, and paste by keyboard', true, `${String(notesBefore)} to ${String(await read(`document.querySelector('[data-piano-roll]').dataset.noteCount`))} notes`);
+    await rightPressPoint(
+      'the roll itself',
+      `(() => { const r = document.querySelector('[data-canvas="piano-roll"]').getBoundingClientRect(); ` +
+        `return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
+    );
+    await waitFor('the roll menu', `document.querySelector('[data-context-menu]') !== null`);
+    check('the piano roll answers a right-click with its own menu', true);
+    await keyPress('Escape', 'Escape');
+    await waitFor('the roll menu closed', `document.querySelector('[data-context-menu]') === null`);
 
     check(
       'no console, exception, log, or dialog error in the whole run',
