@@ -20,8 +20,9 @@ pnpm kvadrat render demos/square-heart.json square-heart.wav
   scenes.
 
 Both use all eight tracks, section parts sequenced with per-appearance overrides (ADR 0028; rewritten from copies with byte-identical renders), a chord lane, and factory
-presets, so Arrange, Edit, and Loop modes all have something real
-to show. The picker and what a load may replace are ADR 0025.
+presets, so the four composition modes all have something real
+to show; the scenes stay reserved data for the v2 performance axis
+(ADR 0030). The picker and what a load may replace are ADR 0025.
 
 ## Provenance and license
 

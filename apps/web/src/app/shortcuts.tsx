@@ -72,6 +72,16 @@ const GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    screen: 'Sounds',
+    shortcuts: [
+      { keys: 'Z-M row, Q-P row', does: 'Play the preset alone, as the keyboard under the panel does' },
+      { keys: '[ and ]', does: 'Octave down, octave up' },
+      { keys: 'Space', does: 'The last note again' },
+      { keys: 'Arrows on a slider', does: 'One step, committed when the key is let go' },
+      { keys: 'Double-click a slot', does: 'Audition it' },
+    ],
+  },
+  {
     screen: 'Drum step sequencer',
     shortcuts: [
       { keys: 'Arrows', does: 'Walk the grid, from a focused step' },

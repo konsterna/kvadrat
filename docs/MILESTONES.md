@@ -176,5 +176,9 @@ own axis, a scene editor, and acceptance heard on real hardware.
 
 ## Later, uncommitted
 
+The direction after the DAW itself is finished - making a finished
+song exist faster, from chord-lane drafts to structure templates -
+is recorded in [future.md](future.md), as direction rather than plan.
+
 - Electron desktop build. v1 keeps this possible by isolating file I/O and platform concerns behind ports, but ships no Electron code.
 - AI composition tooling beyond the format itself, such as composition skills that write validated JSON.

@@ -1,0 +1,115 @@
+# Kvadrat — Future direction
+
+Status: direction, not a commitment, recorded 2026-12-21. Nothing in
+this file exists, none of it is in v1.0.0, and no date or version is
+promised for any of it. [MILESTONES.md](MILESTONES.md) is the plan;
+this file is where the product should grow once the DAW itself is
+finished properly, so the reasoning is not lost between releases.
+
+## The argument
+
+A browser chiptune DAW is not rare, and the established trackers and
+editors are free. Completeness as a DAW is the entry fee, not the
+difference. The difference Kvadrat can honestly aim at is **how fast a
+finished song exists**: the distance from an empty project to the
+first thing worth hearing, and from a loop worth hearing to a whole
+arranged song.
+
+The model already points that way. A song is reusable section parts
+sequenced with exceptions ([ADR 0028](adr/0028-sections-are-reusable-parts.md)),
+every part carries a per-beat chord lane, clips hold no sound and
+tracks own it ([ADR 0031](adr/0031-two-hierarchies-and-entering-a-loop.md)),
+and the whole project is also a validated JSON document an AI agent
+can write in one pass. The ideas below are ordered by how much of that
+distance each one removes, not by how interesting each is to build.
+
+## 1. A draft band from the chord lane
+
+The largest gap today is the empty part: chords chosen, nothing
+sounding. From a part's chord lane, key, meter, and tempo, generate
+an ordinary, editable first draft — a bass line following the roots,
+an arpeggio, a pad, and a drum pattern — as normal clips placed on
+normal tracks, never as a special generated layer the editor cannot
+touch.
+
+Rules it would have to keep:
+
+- Generated material is data in the one project model: clips a person
+  can open, move, delete, and undo as one gesture. No hidden state, no
+  regeneration overwriting edits without being asked.
+- It refuses or states what it cannot read — N.C. beats, continuations,
+  chords outside the qualities it knows — rather than guessing
+  silently.
+- A few named feels (for example four-on-the-floor technopop, an
+  eight-beat pop band, a sparse ballad) beat a parameter panel. The
+  point is a starting point to react to, not a composer.
+
+## 2. Structure templates
+
+A whole song skeleton in one press: parts and a sequence in a common
+pop shape — intro, verse, pre-chorus, chorus, verse, pre-chorus,
+chorus, bridge, a dropped chorus, final chorus — with sensible bar
+counts and the dropped chorus expressed the way the model already
+expresses it, the chorus instance with tracks silenced, not a copy.
+Templates would state structure only, or structure plus a chord
+progression to replace; either way they land as ordinary parts.
+
+This and the draft band compose: a template gives the shape, the chord
+lane gives the harmony, the draft gives something to hear. That path,
+empty project to a whole song playing, is the product claim worth
+making eventually.
+
+## 3. A drum pattern library
+
+Named patterns and fills — four-on-the-floor, eight-beat, half-time,
+fills of one and two bars — dropped onto the drum track as ordinary
+pattern clips, in either kit, since the kits share one layout. Fills
+matter most: they are the per-bar override a sequenced part most often
+wants, and the hardest thing for a beginner to write cold.
+
+## 4. Melody assistance in the piano roll
+
+The piano roll knows the clip; the part knows the chords. Show them
+together: the chord standing over each bar, chord tones marked, notes
+outside the key or the chord dimmed rather than forbidden. Assistance,
+not correction — a chiptune melody may go anywhere, and the editor's
+job is to make the harmony visible while a person decides. A musical
+lint (out-of-chord warnings and the like) was deferred early and
+belongs here if it ever lands, as information a person can ignore.
+
+## 5. The AI composition entrance
+
+The format is the strength no comparable editor has: a strict schema,
+compact notation, and errors that name the path and the fix. What is
+missing is the doorway. Paste JSON into the page and hear it; example
+prompts that produce valid songs; validation errors shown where the
+text was pasted, in the author's own names; composition skills beyond
+the format itself. The page stays static and accountless: the agent is
+the person's own, Kvadrat is the instrument and the judge of the
+document.
+
+## 6. Playing feel
+
+Held-note audition — a note that sounds while the key is down and stops
+when it lifts, in Sounds and the piano roll — and editing that stays
+smooth while the song plays. Audition today is a fixed rendered buffer
+([ADR 0019](adr/0019-marked-canvas-drawing-and-buffer-audition.md),
+[ADR 0033](adr/0033-sounds-is-a-synth-panel.md)); a held note needs a
+one-shot voice in the worklet protocol, which is its own slice with its
+own acceptance heard on real hardware. Small beside the ideas above,
+and felt in every minute of use.
+
+## What this does not change
+
+- v1.0.0 is the DAW finished properly: one complete song made end to
+  end with the four composition modes alone. None of this file delays
+  it or sneaks into it.
+- The performance axis (Loop) and user-imported samples stay v2 as
+  decided ([ADR 0030](adr/0030-four-modes-transport-ownership-selection-vs-toggle.md));
+  this file does not reorder them.
+- No vocal or audio-recording track, at any version. No account, no
+  server, no upload: generation that needs a server is a different
+  product.
+- Anything generated is ordinary project data under the person's
+  hands, and anything claimed is checked the way the rest of the
+  project is checked.

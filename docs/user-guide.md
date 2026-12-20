@@ -501,21 +501,32 @@ factory set.
   preset whole; edit it and the slot reads `custom`, because category
   is catalog metadata, not song data. The panel also states which
   tracks use the slot.
-- An empty slot offers **New preset**. An occupied one offers **Name**
-  and **Rename**, **Waveform** (**Pulse**, **Triangle**, **Noise**),
-  **Base duty** for pulse (12.5, 25, 50, or 75 percent),
-  **Clear slot**, and **Save as...**: a name, then **Save copy** into the first empty
+- An empty slot offers **New preset**. An occupied one stands in the
+  panel's modules - **Oscillator**, **Envelope**, **Arpeggio**,
+  **Vibrato** - with its name and **Rename** in the header, beside
+  **Duplicate** (whole, into the first empty slot), **Clear**, and
+  **Save as...**: a name, then **Save copy** into the first empty
   slot, the source untouched - the way to keep a factory preset and
   edit your own beside it. A taken or unparsable name is refused in
   words. Clearing a slot a track names warns first, naming the track,
   because it leaves silence there. Which tracks name a slot stands on
   its row and beside the editor - what an edit or a clear would change,
   stated, never a control here - and picking a slot to look at changes
-  nothing.
-- **Audition** sounds the preset alone for 0.7 seconds at a chosen
-  **Pitch** (C2 to C6): no mixer, no sends, no limiter, and the
-  screen says so. A preset that sounds right alone may still need its
-  track level set in the song file.
+  nothing. A slot's right-click states its own verbs - audition,
+  duplicate, save as, clear - and a double-click auditions it.
+- The **Oscillator** draws the voice two cycles wide, a pulse high
+  for exactly its duty; **Waveform** (**Pulse**, **Triangle**,
+  **Noise**) and **Base duty** (12.5, 25, 50, or 75 percent, pulse
+  only) are picked by their drawings. Noise draws a fixed shape,
+  because a preset carries no register state.
+- The keyboard under the panel sounds the preset alone: two octaves
+  of keys, the octave stepped, **Velocity** on a slider, a pointer
+  gliding across keys, and the computer keyboard's two rows (Z-M and
+  Q-P, brackets for the octave, Space for the last note) playing the
+  same notes. Every note is a fixed 0.7 seconds - no mixer, no sends,
+  no limiter, and no note-off, so a long loop is judged in the song.
+  A preset that sounds right alone may still need its track level set
+  in the song file.
 
 ### Envelopes, arpeggio, vibrato
 
@@ -529,21 +540,27 @@ while the note is held - there is no release in the model, so a
 sustained preset ends where the note ends and a percussive one decays
 to zero on its own.
 
-Drag on the envelope to paint frames, one command a gesture, Escape
-discarding it. The pointer is never the only route: the frame values
-stand in text, and **Frame**, **Value** (or **Duty**), **Set frame**,
-**Insert frame**, **Delete frame**, **No loop**, **Loop from frame**,
-and **Remove envelope** state the same frames numerically, pitch to
-one cent where a drag states ten.
+The envelope stands against its axes - levels, octaves of cents, or
+the four duty cycles at the left, frames under a short one and seconds
+under a long one, the loop region in red. Drag to paint frames, one
+command a gesture, Escape discarding it. The pointer is never the
+only route: the frame values stand in text, sliders state the held
+**Frame**, its value, and **Loop from**, **Exact** states what a
+slider step cannot (pitch to one cent, where a drag states ten),
+**+ Frame** and **- Frame** insert and delete, **Loop** is an LED
+toggle, and each module's **On** toggle states or takes away the
+whole thing - undo holds what stood. Every slider previews while it
+travels and commits once when the hand lets go, so a drag is one undo
+step, and its readout is exact, in its own unit.
 
-**Add arpeggio** states **Arpeggio semitones** (2 to 16 offsets,
--24 to 24, cycled while held) and **Frames/step**, then **Apply
-arpeggio**; 2 frames a step is the classic chip blur. Remember an
-arpeggio preset decides the chord quality of every note written
-through it. **Add vibrato** states delay frames, rate, and depth in
-cents, then **Apply vibrato**; the factory leads take vibrato only
-after a delay, so a note starts straight and moves once held.
-**Remove** takes either away.
+The **Arpeggio** is semitone steps against a zero axis (2 to 16
+offsets, -24 to 24, cycled while held), painted by drag, the held
+step and **Frames / step** on sliders; 2 frames a step is the classic
+chip blur. Remember an arpeggio preset decides the chord quality of
+every note written through it. The **Vibrato** is **Delay**, **Rate**,
+and **Depth** on sliders, the curve the oscillator states drawn over
+them and moving as a slider travels; the factory leads take vibrato
+only after a delay, so a note starts straight and moves once held.
 
 There is no per-preset noise mode in version 1: long or short LFSR
 mode is render-wide character, and adding a field would be a format
@@ -793,9 +810,16 @@ slider keeps its own arrows.
 
 ### Sounds
 
+| Key | What it does |
+| --- | --- |
+| Z-M row, Q-P row | Play the preset alone, by physical key position |
+| [ and ] | Octave down, octave up |
+| Space | The last note again |
+| Arrows on a slider | One step, committed when the key is let go |
+| Double-click a slot | Audition it |
+
 Tab reaches the whole mode; every envelope edit a drag can do, the
-numeric fields can do. Space, undo, redo, and Escape during an
-envelope drag are the keys.
+sliders and fields can do. Escape discards a drag in hand.
 
 
 ## Known limits

@@ -49,8 +49,7 @@ What exists, stated against its evidence:
   the song sounding, an edit with undo and redo, an instance's
   exceptions, a part open, the autosave over a reload, no page error
   (its loop-machine path retired with the mode, ADR 0030). It runs
-  after a build, not inside `pnpm verify`, and its CI step is still owed
-  to the workflow, so CI may not yet be claimed to repeat it. Headless is
+  after a build, not inside `pnpm verify`, and CI repeats it on every pull request. Headless is
   headless either way.
 - **The sound engine.** Pure chip DSP in the adopted middle character
   (pulse with selectable duty, stepped triangle, LFSR noise, 4-bit volume
@@ -148,9 +147,12 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   thirty-seconds, normal, accent, and ghost painted by drag, the song's
   swing, and hits off the stated grid kept and listed rather than lost.
 - **Sounds** — 256 editable slots where sounds are made, 64 factory
-  presets among them, save-as a named copy, stepped envelopes over the
-  exact 1/60-second frames the project stores, arpeggio and vibrato,
-  and audition through the core's own chip voice alone. It assigns
+  presets among them, a synth panel of modules - oscillator drawn at
+  its duty, stepped envelopes against their axes over the exact
+  1/60-second frames the project stores, arpeggio and vibrato on
+  sliders at the domain's bounds - duplicate and save-as, and a
+  two-octave keyboard, on screen and on the computer keyboard,
+  auditioning the core's own chip voice alone (ADR 0033). It assigns
   nothing: SONG over SECTION over CLIP, and SONG over TRACK over SOUND,
   so a track's sound is chosen on its header in Song — a slot searched
   and auditioned, the sounds in use grouped first with their tracks,
@@ -206,6 +208,7 @@ The full scope is in [docs/specification.md](docs/specification.md) and
 | [docs/factory-presets.md](docs/factory-presets.md) | The 64 factory presets, a draft for audition |
 | [docs/specification.md](docs/specification.md) | Product specification and planned scope |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Milestones, acceptance criteria, and what is not met |
+| [docs/future.md](docs/future.md) | Future direction after v1: making songs faster, uncommitted |
 | [docs/deployment.md](docs/deployment.md) | Static deployment, HTTPS, headers, and the subpath problem |
 | [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md) | Draft release notes, unreleased, blockers first |
 | [docs/verification/](docs/verification/README.md) | What is claimed, how it is checked, and what none of it establishes |
@@ -220,10 +223,10 @@ pass in CI and in the real browser, not when its code merely exists.
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
+| M0 | Repository foundation: monorepo, tooling, CI, rules, static page | Done |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: core, worklet, kits, presets, render, and both demos exist and are headless-checked; real-hardware listening owed |
-| M3 | Editing UI: the four modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test whose CI step is owed |
+| M3 | Editing UI: the four modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test CI repeats |
 | M4 | Loop machine: quantized clip and scene launching | v2, the performance axis (ADR 0030): domain and audio code exist and are tested, scenes reserved in the formats, not shipped in the v1 interface, acceptance not claimed |
 | M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress: demos and guides exist; deployment, audit, and acceptance owed |
 | v1.1 | Candidate: MIDI keyboard input and MIDI file import/export | Candidate |

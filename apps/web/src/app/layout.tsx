@@ -9,7 +9,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Kvadrat',
   description:
-    'Kvadrat is a planned 8-track chiptune DAW in the browser: sounds, clips, sections, and song, with a validated JSON format for AI composition.',
+    'Kvadrat is an 8-track chiptune DAW in the browser: sounds, clips, sections, and song, with a validated JSON format for AI composition.',
 };
 
 /**
