@@ -50,6 +50,7 @@ import type { EditorNotice } from './piano-roll';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './preset-editor.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
 
 /**
  * The preset browser and editor: all 256 slots as real buttons, one
@@ -113,7 +114,6 @@ export type PresetEditorProps = {
   readonly player: Player;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: EditorNotice) => void;
-  readonly onTogglePlay: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
 };
@@ -287,26 +287,24 @@ const EnvelopeSection = (props: SectionProps & { readonly kind: EnvelopeKind }) 
           />
         </label>
         {kind === 'duty' ? (
-          <label className={styles['field']}>
-            Duty
-            <select
-              className={styles['select']}
+          <>
+            <span className={styles['field']}>Duty</span>
+            <SegmentedControl
+              label="Duty"
+              field="frame-duty"
               value={String(values[held] ?? 50)}
-              data-field="frame-duty"
-              onChange={(event) => {
-                const duty = Number(event.currentTarget.value);
+              options={DUTY_CYCLES.map((duty) => ({
+                value: String(duty),
+                label: `${String(duty)}%`,
+              }))}
+              onValue={(value) => {
+                const duty = Number(value);
                 if (isDutyCycle(duty)) {
                   state({ ...envelope, values: paintFrames(envelope.values, [{ frame: held, value: duty }]) });
                 }
               }}
-            >
-              {DUTY_CYCLES.map((duty) => (
-                <option key={duty} value={duty}>
-                  {String(duty)}%
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </>
         ) : (
           <>
             <label className={styles['field']}>
@@ -622,12 +620,29 @@ export const PresetEditor = (props: PresetEditorProps) => {
   const tracks = chipTracks(project);
   const target = tracks.find((track) => track.index === trackIndex) ?? tracks[0];
 
+  /** The standing preset sounded alone, a refusal stated. */
+  const audition = (): void => {
+    const standing = view?.state.kind === 'occupied' ? view.state.preset : undefined;
+    const parsed = parsePitch(pitch);
+    if (standing === undefined || E.isLeft(parsed)) {
+      return;
+    }
+    void player.audition(standing, parsed.right, AUDITION_VELOCITY).then((done) => {
+      props.onNotice(
+        E.isLeft(done)
+          ? { kind: 'error', message: done.left }
+          : { kind: 'info', message: `Auditioning ${standing.name}: preset alone, no mixer or effects.` },
+      );
+    });
+  };
+
   useEffect(() => {
     /**
-     * The keyboard: space plays, undo and redo pass through. Fields
-     * are never intercepted, and every control is a real element, so
-     * tab reaches the whole screen; Escape during an envelope drag is
-     * the envelope's own.
+     * The keyboard: Space sounds the standing preset alone - never
+     * the song, whose transport stands in Song - and undo and redo
+     * pass through. Fields are never intercepted, and every control
+     * is a real element, so tab reaches the whole screen; Escape
+     * during an envelope drag is the envelope's own.
      */
     const onKey = (event: KeyboardEvent): void => {
       const focus = focusStandingOf(event.target);
@@ -638,7 +653,7 @@ export const PresetEditor = (props: PresetEditorProps) => {
       const command = event.metaKey || event.ctrlKey;
       if (event.key === ' ' && !command && spaceTogglesTransport(focus, overlay)) {
         event.preventDefault();
-        props.onTogglePlay();
+        audition();
       } else if (command && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) {
@@ -679,21 +694,6 @@ export const PresetEditor = (props: PresetEditorProps) => {
       return;
     }
     props.onCommand(presetCommand(slot, result.right));
-  };
-
-  /** The standing preset sounded alone, a refusal stated. */
-  const audition = (): void => {
-    const parsed = parsePitch(pitch);
-    if (preset === undefined || E.isLeft(parsed)) {
-      return;
-    }
-    void player.audition(preset, parsed.right, AUDITION_VELOCITY).then((done) => {
-      props.onNotice(
-        E.isLeft(done)
-          ? { kind: 'error', message: done.left }
-          : { kind: 'info', message: `Auditioning ${preset.name}: preset alone, no mixer or effects.` },
-      );
-    });
   };
 
   /**
@@ -952,53 +952,48 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 >
                   Rename
                 </button>
-                <label className={styles['field']}>
-                  Waveform
-                  <select
-                    className={styles['select']}
-                    value={preset.voice.kind}
-                    data-field="waveform"
-                    onChange={(event) => {
-                      const value = event.currentTarget.value;
-                      const next = value === 'triangle' || value === 'noise' ? value : 'pulse';
-                      const dropsDuty =
-                        preset.voice.kind === 'pulse' &&
-                        next !== 'pulse' &&
-                        O.isSome(preset.voice.dutyEnvelope);
-                      if (props.onCommand(presetCommand(slot, withVoiceKind(preset, next))) === 'accepted' && dropsDuty) {
-                        props.onNotice({
-                          kind: 'info',
-                          message: 'Duty and its envelope dropped: duty belongs to a pulse. Undo holds them.',
-                        });
-                      }
-                    }}
-                  >
-                    <option value="pulse">Pulse</option>
-                    <option value="triangle">Triangle</option>
-                    <option value="noise">Noise</option>
-                  </select>
-                </label>
+                <span className={styles['field']}>Waveform</span>
+                <SegmentedControl
+                  label="Waveform"
+                  field="waveform"
+                  value={preset.voice.kind}
+                  options={[
+                    { value: 'pulse', label: 'Pulse' },
+                    { value: 'triangle', label: 'Triangle' },
+                    { value: 'noise', label: 'Noise' },
+                  ]}
+                  onValue={(next) => {
+                    const dropsDuty =
+                      preset.voice.kind === 'pulse' &&
+                      next !== 'pulse' &&
+                      O.isSome(preset.voice.dutyEnvelope);
+                    if (props.onCommand(presetCommand(slot, withVoiceKind(preset, next))) === 'accepted' && dropsDuty) {
+                      props.onNotice({
+                        kind: 'info',
+                        message: 'Duty and its envelope dropped: duty belongs to a pulse. Undo holds them.',
+                      });
+                    }
+                  }}
+                />
                 {preset.voice.kind === 'pulse' ? (
-                  <label className={styles['field']}>
-                    Base duty
-                    <select
-                      className={styles['select']}
+                  <>
+                    <span className={styles['field']}>Base duty</span>
+                    <SegmentedControl
+                      label="Base duty"
+                      field="base-duty"
                       value={String(preset.voice.duty)}
-                      data-field="base-duty"
-                      onChange={(event) => {
-                        const duty = Number(event.currentTarget.value);
+                      options={DUTY_CYCLES.map((duty) => ({
+                        value: String(duty),
+                        label: `${String(duty)}%`,
+                      }))}
+                      onValue={(value) => {
+                        const duty = Number(value);
                         if (isDutyCycle(duty)) {
                           props.onCommand(presetCommand(slot, withBaseDuty(preset, duty)));
                         }
                       }}
-                    >
-                      {DUTY_CYCLES.map((duty) => (
-                        <option key={duty} value={duty}>
-                          {String(duty)}%
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    />
+                  </>
                 ) : null}
                 <label className={styles['field']}>
                   Pitch
@@ -1020,17 +1015,15 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 <button type="button" className={styles['play']} data-action="audition-preset" onClick={audition}>
                   Audition
                 </button>
-                <button
-                  type="button"
-                  className={styles['key']}
-                  data-action="save-preset-as"
-                  aria-pressed={saveAs === 'asked'}
-                  onClick={() => {
+                <ToggleButton
+                  action="save-preset-as"
+                  pressed={saveAs === 'asked' ? 'pressed' : 'unpressed'}
+                  onPress={() => {
                     setSaveAs(saveAs === 'asked' ? 'none' : 'asked');
                   }}
                 >
                   Save as...
-                </button>
+                </ToggleButton>
                 <button
                   type="button"
                   className={clearAsked === 'asked' ? styles['keyWarn'] : styles['key']}
@@ -1073,20 +1066,16 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 </div>
               ) : null}
               <div className={styles['row']} role="group" aria-label="Envelope">
-                {kinds.map((entry) => (
-                  <button
-                    key={entry}
-                    type="button"
-                    className={styles['key']}
-                    aria-pressed={entry === heldKind}
-                    data-envelope-kind={entry}
-                    onClick={() => {
-                      setKind(entry);
-                    }}
-                  >
-                    {KIND_LABELS[entry]}
-                  </button>
-                ))}
+                <SegmentedControl
+                  label="Envelope"
+                  value={heldKind}
+                  options={kinds.map((entry) => ({
+                    value: entry,
+                    label: KIND_LABELS[entry],
+                    mark: ['data-envelope-kind', entry] as const,
+                  }))}
+                  onValue={setKind}
+                />
               </div>
               <EnvelopeSection
                 key={`${String(slot)}-${heldKind}`}

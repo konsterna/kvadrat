@@ -21,6 +21,7 @@ import {
 } from '../sections/sequence';
 import type { CommandOutcome } from './arrange-dialogs';
 import styles from './song-sequence.module.css';
+import { ToggleButton } from './shell';
 
 /**
  * The song's sequence and one instance's exceptions (ADR 0028): the
@@ -255,21 +256,19 @@ const Inspector = (props: SequenceProps & { readonly row: InstanceRow }) => {
           const silenced = instance.silencedTracks.includes(candidate.index);
           const held = instance.overrides.filter((override) => override.track === candidate.index).length;
           return (
-            <button
+            <ToggleButton
               key={candidate.id}
-              type="button"
-              className={styles['toggle']}
-              data-silence-track={candidate.index}
-              aria-pressed={silenced}
-              aria-label={`${silenced ? 'Sound' : 'Silence'} ${trackName(candidate)} in ${row.label}${held === 0 || silenced ? '' : `, clearing ${String(held)} override${held === 1 ? '' : 's'} first`}`}
-              onClick={() => {
+              mark={['data-silence-track', String(candidate.index)]}
+              pressed={silenced ? 'pressed' : 'unpressed'}
+              label={`${silenced ? 'Sound' : 'Silence'} ${trackName(candidate)} in ${row.label}${held === 0 || silenced ? '' : `, clearing ${String(held)} override${held === 1 ? '' : 's'} first`}`}
+              onPress={() => {
                 props.onCommands(
                   silenceInstanceCommands(project, instance.id, candidate.index, silenced ? 'sounding' : 'silenced'),
                 );
               }}
             >
               {String(candidate.index + 1)} {trackName(candidate)}
-            </button>
+            </ToggleButton>
           );
         })}
       </div>

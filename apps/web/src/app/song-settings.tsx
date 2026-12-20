@@ -19,7 +19,6 @@ import {
   commentCommand,
   DELAY_DIVISIONS,
   delayDivisionCommand,
-  delayDivisionOf,
   effectsFieldCommand,
   keyCommand,
   mixerFieldCommand,
@@ -32,6 +31,7 @@ import { mixerStateCommand } from '../state/editor-state';
 import { Stepper } from './arrange-dialogs';
 import type { EditorNotice } from './piano-roll';
 import styles from './song-settings.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
 
 /**
  * The song, mixer, and credits panels: steppers, pickers, sliders,
@@ -284,29 +284,22 @@ export const SongPanel = (props: SongPanelProps) => {
             run(props, timeSignatureCommand(String(value), project.timeSignature.denominator));
           }}
         />
-        <label className={styles['field']}>
-          Beat
-          <select
-            className={styles['select']}
-            data-field="meter-denominator"
-            value={project.timeSignature.denominator}
-            onChange={(event) => {
-              run(
-                props,
-                timeSignatureCommand(
-                  String(project.timeSignature.numerator),
-                  Number(event.currentTarget.value),
-                ),
-              );
-            }}
-          >
-            {[2, 4, 8].map((denominator) => (
-              <option key={denominator} value={denominator}>
-                /{String(denominator)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <span className={styles['field']}>Beat</span>
+        <SegmentedControl
+          label="Beat"
+          field="meter-denominator"
+          value={String(project.timeSignature.denominator)}
+          options={[2, 4, 8].map((denominator) => ({
+            value: String(denominator),
+            label: `/${String(denominator)}`,
+          }))}
+          onValue={(value) => {
+            run(
+              props,
+              timeSignatureCommand(String(project.timeSignature.numerator), Number(value)),
+            );
+          }}
+        />
         <label className={styles['field']}>
           Key
           <select
@@ -325,26 +318,22 @@ export const SongPanel = (props: SongPanelProps) => {
             ))}
           </select>
         </label>
-        <label className={styles['field']}>
-          Mode
-          <select
-            className={styles['select']}
-            data-field="key-mode"
-            value={key?.mode ?? 'major'}
-            disabled={key === undefined}
-            onChange={(event) => {
-              if (key !== undefined) {
-                statedKey(
-                  String(key.root),
-                  event.currentTarget.value === 'minor' ? 'minor' : 'major',
-                );
-              }
-            }}
-          >
-            <option value="major">Major</option>
-            <option value="minor">Minor</option>
-          </select>
-        </label>
+        <span className={styles['field']}>Mode</span>
+        <SegmentedControl
+          label="Key mode"
+          field="key-mode"
+          value={key?.mode ?? 'major'}
+          standing={key === undefined ? 'disabled' : 'enabled'}
+          options={[
+            { value: 'major', label: 'Major' },
+            { value: 'minor', label: 'Minor' },
+          ]}
+          onValue={(next) => {
+            if (key !== undefined) {
+              statedKey(String(key.root), next);
+            }
+          }}
+        />
       </div>
       <DraftField
         label="Comment"
@@ -523,28 +512,24 @@ export const MixerPanel = (props: SettingsProps) => {
                 ) : (
                   <span className={styles['barSpan']}>drums / {project.drumKit}</span>
                 )}
-                <button
-                  type="button"
-                  className={styles['key']}
-                  aria-label={`Mute ${trackLabel(track)}`}
-                  aria-pressed={track.mixer.state === 'muted'}
-                  onClick={() => {
+                <ToggleButton
+                  label={`Mute ${trackLabel(track)}`}
+                  pressed={track.mixer.state === 'muted' ? 'pressed' : 'unpressed'}
+                  onPress={() => {
                     state(track, 'muted');
                   }}
                 >
                   M
-                </button>
-                <button
-                  type="button"
-                  className={styles['key']}
-                  aria-label={`Solo ${trackLabel(track)}`}
-                  aria-pressed={track.mixer.state === 'solo'}
-                  onClick={() => {
+                </ToggleButton>
+                <ToggleButton
+                  label={`Solo ${trackLabel(track)}`}
+                  pressed={track.mixer.state === 'solo' ? 'pressed' : 'unpressed'}
+                  onPress={() => {
                     state(track, 'solo');
                   }}
                 >
                   S
-                </button>
+                </ToggleButton>
               </div>
               <div className={styles['sliders']}>
                 {MIXER_SLIDERS.map((slider) => (
@@ -566,26 +551,16 @@ export const MixerPanel = (props: SettingsProps) => {
       </div>
       <h3 className={styles['subheading']}>Effects</h3>
       <div className={styles['row']}>
-        <label className={styles['field']}>
-          Delay time
-          <select
-            className={styles['select']}
-            data-field="delay-division"
+          <span className={styles['field']}>Delay time</span>
+          <SegmentedControl
+            label="Delay time"
+            field="delay-division"
             value={project.effects.delay.division}
-            onChange={(event) => {
-              const division = delayDivisionOf(event.currentTarget.value);
-              if (O.isSome(division)) {
-                props.onCommand(delayDivisionCommand(project, division.value));
-              }
+            options={DELAY_DIVISIONS.map((division) => ({ value: division, label: division }))}
+            onValue={(division) => {
+              props.onCommand(delayDivisionCommand(project, division));
             }}
-          >
-            {DELAY_DIVISIONS.map((division) => (
-              <option key={division} value={division}>
-                {division}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
         {EFFECT_SLIDERS.map((slider) => (
           <SliderField
             key={slider.field}

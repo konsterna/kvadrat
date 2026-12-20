@@ -1,11 +1,12 @@
 # Kvadrat user guide
 
 Kvadrat is an 8-track DAW for 8-bit chiptune pop that runs as one
-static web page: seven chip tracks, one drum track, and five modes
-in hierarchy order - **Sounds, Clips, Sections, Song, Loop** - over
-one project. Tracks own sound; clips hold notes or steps; sections
-are reusable parts; the song sequences them; the loop machine
-performs the same clips. There is no account, no server,
+static web page: seven chip tracks, one drum track, and four modes
+in hierarchy order - **Sounds, Clips, Sections, Song** - over one
+project. Tracks own sound; clips hold notes or steps; sections are
+reusable parts; the song sequences them. That hierarchy is
+composition, and it is the whole of v1: one complete song, made end
+to end. Improvised performance is a separate axis, planned for v2. There is no account, no server,
 and no upload. Your song stays in your browser and in the files you
 save.
 
@@ -33,7 +34,7 @@ Button and field names below are the words on the screen, in
   naming the origin, instead of failing quietly; the remedy is to
   serve the same build over HTTPS or `http://localhost`.
 - A keyboard and a pointing device are assumed. The grid screens
-  (drums, presets, loop machine) are real buttons and work by
+  (drums, presets) are real buttons and work by
   keyboard; the piano roll is a canvas with keyboard audition, step
   input, and toolbar edits, and its notes are drawn, not listed.
   Touch editing has not been checked on real hardware.
@@ -58,8 +59,9 @@ rather than shipping a page whose kit is quietly absent. See
 ## First run: the demo songs
 
 A first run opens **Soda Pop Heart**, an original technopop song in
-C major at 148 BPM with sampled acoustic drums, 60 bars, and five
-loop scenes. If your browser already holds an autosave, that song
+C major at 148 BPM with sampled acoustic drums, 60 bars. (It also
+carries five scenes as reserved data; v1 neither shows nor plays
+them. See Known limits.) If your browser already holds an autosave, that song
 opens instead; a demo never replaces stored work on its own.
 
 Press **Play**, or the space bar. The counter in the header shows
@@ -69,8 +71,8 @@ meter, key, drum kit, and bar count. **Pause** holds the position;
 the start until you seek. Click the **Bars** ruler to seek.
 
 The other demo is **Square Heart**, chiptune pop in D major at
-138 BPM with synthesized electronic drums, also 60 bars and five
-scenes. Pick it in the **Demo** menu and press **Load demo**.
+138 BPM with synthesized electronic drums, also 60 bars. Pick it in
+the **File** menu's demo songs.
 
 - While a demo stands untouched, the two demos switch freely.
 - Once you have edited anything - an undone edit counts, because its
@@ -90,52 +92,56 @@ them, remix them, ship the remix.
 A good first ten minutes: play Soda Pop Heart in **Song**, drag
 across a few bars of the ruler to loop the chorus, mute tracks with
 **M** to hear the parts, click the chorus instance to see its one
-exception, double-click it to open the part in **Sections**, then
-press the **Loop** tab and launch scenes with the digit keys `1` to
-`5`.
+exception, double-click it to open the part in **Sections** and loop
+the part alone, then open a clip in **Clips** and hear it by itself.
 
-## The five modes at a glance
+## The four modes at a glance
 
-The menubar and the transport are always there. **File** holds **New**,
-**Open...**, the **Demo songs**, **Save .kvadrat**, **Export JSON**, and
-**Export WAV**; **Edit** holds undo, redo, the selected instance's
-verbs, and new clips; **Song** the song settings, mixer, and loop
-range; **View** the mode, snap, and zoom; **Help** the keyboard
-shortcuts and credits. Under it, the transport: play or pause, stop,
-the position, the tempo, the song loop toggle in **Song**, the five
-mode tabs, undo and redo, **Snap** and zoom where they apply, and the
-song and mixer toggles. Every icon states its name and shortcut in a
-tooltip. A status line under the transport states where you stand
-(`Sections / chorus`), what happened, or a refusal in words. Read it:
-Kvadrat refuses illegal edits by name instead of silently doing
-something else.
+The menubar is always there. **File** holds **New**, **Open...**, the
+**Demo songs**, **Save .kvadrat**, **Export JSON**, and **Export
+WAV**; **Edit** holds undo, redo, the selected instance's verbs, and
+new clips; **Song** the song settings, mixer, and loop range; **View**
+the mode, snap, and zoom; **Help** the keyboard shortcuts and
+credits. Under it, mode selection stands at the far left, and the
+controls to its right belong to the mode you stand in. The song
+transport - play or pause, stop, the position, the tempo - is in
+**Song** only; the other modes audition their own level alone, and
+leaving **Song** stops song playback, so nothing sounds invisibly.
+Every icon states its name and shortcut in a tooltip. A status line
+states where you stand (`Sections / chorus`), what happened, or a
+refusal in words. Read it: Kvadrat refuses illegal edits by name
+instead of silently doing something else.
 
-The tabs stand in hierarchy order, small material first:
+Controls say what kind of choice they are. A selection - one of many,
+the modes first - is a connected segmented control with the standing
+choice filled. A toggle - an independent on or off, mute and solo
+among them - is a standalone button with an LED, lit when on. A plain
+action is neither.
+
+The modes stand in hierarchy order, small material first:
 
 - **Sounds** - the sound each track owns, and the 256 preset slots.
 - **Clips** - every note clip and drum pattern. A clip holds no sound.
 - **Sections** - reusable parts: chords and clip placements, relative
   to the part. Editing a part changes every appearance.
 - **Song** - the sequence of instances, one instance's exceptions,
-  and the expanded timeline, displayed.
-- **Loop** - scenes over the same clips, launched at the bar.
+  the expanded timeline displayed, and the song transport.
 
-One project under all five, and edits save immediately: every accepted
+One project under all four, and edits save immediately: every accepted
 edit is one undoable command, autosaved, so no editor offers a save
 button that would save nothing. A drag is one command, committed on
 release, however far it traveled; Escape during a drag discards it
-whole. Entering **Loop** stops playback and builds its audio graph,
-which is why arrowing across the tabs only moves focus.
+whole.
 
 Kvadrat fills the window, and the page itself never scrolls: the
-menubar, transport, and status line stand, and every work area takes
+menubar, control row, and status line stand, and every work area takes
 the height that is left and scrolls inside itself where a song holds
 more than the window shows.
 
 ## Song
 
 The song is a sequence of instances of parts, never copies
-(ADR 0028, ADR 0029). The strip at the top states the appearances in
+(ADR 0028, ADR 0029, ADR 0030). The strip at the top states the appearances in
 order - number, label, start bar, bars, and a red badge where an
 appearance differs (`1 override`, dropped tracks) - scrolling
 sideways inside itself where the song is long. **Add** sequences a
@@ -188,8 +194,7 @@ last bar reharmonizes is its own part.
 - **M** and **S** on a track header are project data here: they undo,
   autosave, and travel into exports. If any track is solo, only solo
   tracks sound. Pressing the lit button again turns the track back
-  on. (The loop machine has its own performance mute and solo, which
-  are never saved; see below.)
+  on. Mute and solo are toggles: the lit LED is the state.
 
 ## Sections
 
@@ -221,8 +226,7 @@ assembling stated large before you set it. The arrows beside it move
 to the bar before or after, inside the same part, setting a chord you
 picked on the way, so a progression is written in a run. Nothing
 musical is typed; a refusal is stated in the dialog itself. While a
-dialog stands the transport cannot be pressed, though a playing song
-keeps playing and the edit lands in it like any other, and a chord
+dialog stands the controls behind it cannot be pressed, and a chord
 cannot be auditioned from inside its picker.
 
 ### Blocks in a part
@@ -258,7 +262,7 @@ The library whole in its mode: every clip, placed or not, by name in
 columns of one-line rows - a chip in the color of the track its first
 block stands on (a square for notes, a disc for drums, dim where
 nothing places it), the name, its bars, and how many placements and
-scenes use it. **Filter** narrows it by a piece of a name, or by `drum`
+reserved scenes use it. **Filter** narrows it by a piece of a name, or by `drum`
 and `note`.
 
 - Double-click a clip to edit it, placed or not; Enter on a focused
@@ -267,7 +271,9 @@ and `note`.
   **Place in a section** (Sections, the clip in hand), **Duplicate**
   as the variation to edit next, **Rename...** (what uses it, the
   name, placements and scenes following), and **Delete clip**, refused
-  in words by its uses where anything uses it.
+  in words by its uses where anything uses it - a reserved scene
+  included, and v1 has no scene editor to clear that use (see Known
+  limits).
 - **New note clip...** and **New drum pattern...** ask first: a name
   (or none, for the first fresh one), bars stepped or picked, the
   track to **Hear through**, and whether the editor opens. A new clip
@@ -447,50 +453,6 @@ There is no per-preset noise mode in version 1: long or short LFSR
 mode is render-wide character, and adding a field would be a format
 decision.
 
-## Loop machine
-
-**Loop** is the performance face of the same project: eight tracks
-by scenes, the same clips, no second project to synchronize. A scene
-holds at most one clip per track. The demos carry five scenes each; a
-song with none offers **Add scene**.
-
-Press **Play**, then launch. Everything lands on the next bar
-boundary, sample-exactly in the engine; whether a switch is
-inaudible on real hardware is listening still owed, so this guide
-does not promise it.
-
-- A clip cell: press to launch at the next bar. Press a queued cell
-  to cancel the queue, a playing cell to queue its restart, and an
-  empty cell to stop that track at the next bar. States are words
-  beside the color: **Queued**, **Armed**, **Playing**,
-  **Restart queued**, **Stop queued**. Armed is a launch stated
-  while stopped, waiting for play.
-- A scene button launches the whole scene at the next bar, and a track
-  whose slot in that scene is empty stops. Digits `1` to `9` launch
-  scenes 1 to 9; `0` and **Stop all** stop everything at the next
-  bar. The last command before a boundary wins.
-- A clip starts at its beginning at its launch bar and loops at its
-  own whole-bar length, so a 1-bar drum pattern and an 8-bar lead run
-  against each other as written. Chip notes are released at a switch;
-  drum hits and effect tails ring out. A clip in no scene is not
-  launchable.
-- **M**, **S**, and the track stop button in a track header are the
-  performance's own, seeded from the project and never written back:
-  they do not undo, autosave, or change an export.
-- The bar line and counter state where inside the bar the performance
-  stands. **Edit at next bar** appears while an edit made during
-  performance waits for its boundary, rather than landing mid-bar or
-  pretending it already has.
-
-A performance is not project data and is never saved. Capturing one
-into the song is out of v1.
-
-**Edit scenes** turns the grid to its other face: scene names are
-fields, each cell is a clip picker (**None** included), **Remove**
-deletes a scene, and **Add scene** adds an empty one and turns the
-grid to editing. These are domain commands: undoable, autosaved, and,
-while playing, landing on the next bar. Digit launching is off while
-editing scenes, so typing a name launches nothing.
 
 ## Mixer and effects, as implemented
 
@@ -502,7 +464,7 @@ stereo-linked master limiter, always on, ceiling 0.98, leaving a mix
 already under it untouched. Playback and WAV export run the same
 rendering code, effect tails included.
 
-**Mixer**, in the Song menu or the transport, opens the panel: every track's name, role,
+**Mixer**, in the Song menu or the control row, opens the panel: every track's name, role,
 volume, pan, delay and reverb sends, mute, and solo, and the delay
 (time as a note value, feedback, level) and reverb (size, level)
 they feed. A slider commits once, on release, so one drag is one
@@ -580,9 +542,8 @@ worker is a later decision. A song sounding the acoustic kit fetches
 the bundled samples; a sample that does not arrive is refused by
 name.
 
-The arrangement is what exports. A loop range, a loop-machine
-performance, and performance mute and solo do not change the file;
-project mute and solo do.
+The song is what exports. A loop range and reserved scenes do not
+change the file; project mute and solo do.
 
 ### The CLI
 
@@ -631,8 +592,8 @@ track's sound in **Sounds**, write clips in **Clips**, place them in
 the part in **Sections**, and sequence the part in **Song** - the
 hierarchy in the order the tabs stand.
 
-**Song settings**, in the Song menu or the transport, is where the song itself is set: title,
-author, comment, tempo stepped (the transport's **BPM** stepper is
+**Song settings**, in the Song menu or the control row, is where the song itself is set: title,
+author, comment, tempo stepped (Song's **BPM** stepper is
 the same tempo, with -10 and +10 beside the single steps), meter
 stepped, key picked, and the sections, each a press into **Sections**
 with its chord bars as presses into the picker, and **New section...**
@@ -668,7 +629,7 @@ page. Undo and the other shortcuts still work from a button.
 
 | Key | What it does |
 | --- | --- |
-| Space | Play or pause, from the page itself; in a clip editor, play or stop the clip |
+| Space | The standing mode's own sound, from the page itself: the song in Song, the preset in Sounds, an open clip in Clips, an open part in Sections. No screen starts the song but Song |
 | Ctrl/Cmd+Z | Undo |
 | Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y | Redo |
 | Escape | Discard a drag or selection; close a clip editor, menu, or dialog |
@@ -692,8 +653,6 @@ page. Undo and the other shortcuts still work from a button.
 | Alt/Option+drag | Copy a block instead of moving it |
 | Double-click | Open the clip a block plays |
 
-In Loop, Space and history still work; instance and block keys do
-not, because neither stands selected there.
 
 ### Piano roll
 
@@ -732,14 +691,6 @@ Tab reaches the whole mode; every envelope edit a drag can do, the
 numeric fields can do. Space, undo, redo, and Escape during an
 envelope drag are the keys.
 
-### Loop machine
-
-| Key | What it does |
-| --- | --- |
-| 1 to 9 | Launch that scene at the next bar |
-| 0 | Stop everything at the next bar |
-
-Digit launching is off while editing scenes or typing in a field.
 
 ## Known limits
 
@@ -747,7 +698,7 @@ Honest, and current as of this build. Planned scope and what is out
 of v1 by decision are in [specification.md](specification.md) and
 [MILESTONES.md](MILESTONES.md).
 
-**Not yet verified.** No demo, switch, or edit has been listened to
+**Not yet verified.** No demo or edit has been listened to
 on real hardware. Headless Chromium checks and sample-exact engine
 tests exist; audible sound, dropouts under load, latency, Safari,
 touch, and a public deployment are unchecked, and a headless smoke
@@ -763,8 +714,7 @@ its part or excepted on its instance, never dragged in the expanded
 song, and there is no per-instance chord override and no ripple
 editing. One meter and one tempo a song still: a meter change under
 music written to the old bar line is refused whole, a chord cannot be
-auditioned from inside its picker (the dialog holds the keyboard and
-the transport; a playing song keeps playing and takes the edit), the
+auditioned from inside its picker (the dialog holds the keyboard), the
 chord lanes are a tab stop a beat, clip and part audition are the
 material alone rather than the mix, and there is no master volume,
 metronome, or count-in.
@@ -782,7 +732,7 @@ a pre-release file is not promised a migration.
 play and are kept; quantize will move them). One clip editor at a
 time, one clip in it. No real-time recording, no MIDI keyboard, no
 MIDI files (a v1.1 candidate), no automation, no tempo or meter
-changes inside a song, no capturing a loop performance. Clip bars in
+changes inside a song. Clip bars in
 the page are 1, 2, 4, 8, 16, 32, or the clip's current count.
 
 **Sound.** The 64 factory presets are a draft for audition: names and
@@ -794,9 +744,18 @@ acoustic kit needs its twelve samples beside the page; missing ones
 are refused by name.
 
 **Scope.** No plug-ins, external MIDI output, collaboration, cloud
-storage, or accounts. A clip in no scene is not launchable, scenes
-launch by digit only up to 9, and the CLI runs from a checkout, not
-as a published binary.
+storage, or accounts, and the CLI runs from a checkout, not as a
+published binary. There is no Loop mode in v1: improvised performance
+is a separate axis from the composition hierarchy, planned for v2
+beside user-imported samples (ADR 0030). Scenes a file carries are
+reserved data - kept, saved, and exported unchanged, never shown,
+edited, or played - with one sharp edge: a clip a scene uses cannot
+be deleted in the page, because there is no scene editor to clear the
+use. Edit that song as JSON, or keep the clip. Checking a combination
+of clips is a part looped alone in **Sections**. The song transport
+is in **Song** only, and leaving Song stops playback: hearing the
+whole song while editing a preset or a clip is not offered, on
+purpose.
 
 ## Where to go next
 

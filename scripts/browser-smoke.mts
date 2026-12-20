@@ -9,9 +9,12 @@
  * the arrangement is non-silent at an analyser tap and the counter
  * moves; a real pointer edit (muting a track, project data through
  * a domain command) stands, Control-Z takes it back, and redo
- * reapplies it; the loop machine arms a scene, plays it
- * non-silently, and lands a second scene launched while playing;
- * and a reload restores the edit from the autosave. No console
+ * reapplies it; the shell stands as stated - four modes at the far
+ * left of their row and no loop mode, the song transport in Song
+ * alone, selections connected in a track with radio semantics,
+ * toggles standing alone with an LED, leaving Song stopping the
+ * song, Space in a list starting nothing, and a clip auditioned
+ * alone in Clips; and a reload restores the edit from the autosave. No console
  * error, uncaught exception, browser log error, or unexpected
  * dialog stands at the end, with no allowlist: an error this run
  * learns to tolerate is an error nobody reads again.
@@ -570,38 +573,135 @@ const run = async (): Promise<void> => {
     await press('the song mode', '[data-action="mode-song"]');
     await waitFor('the arrangement again', `document.querySelectorAll('[data-track]').length === 8`);
 
-    // The loop machine: a scene armed, played, and another landed.
-    await press('the loop machine mode', '[data-action="mode-loop"]');
-    await waitFor(
-      'the loop grid',
-      `document.querySelectorAll('[data-scene-launch]').length >= 2 && document.querySelector('[data-loop-bar]') !== null`,
-    );
-    const chorus = 'button[aria-label^="Launch scene chorus"]';
-    const verse = 'button[aria-label^="Launch scene verse"]';
-    /** The state one scene button states, as a page expression. */
-    const stateOf = (selector: string): string =>
-      `document.querySelector(${JSON.stringify(selector)})?.dataset.state`;
-    await press('the chorus scene', chorus);
-    await waitFor('the chorus to arm while stopped', `${stateOf(chorus)} === 'armed'`);
-    check('a scene arms while stopped, in words the grid states', true);
-    await read('window.__kvadratSmokeReset()');
-    await press('Play in the loop machine', '[data-action="play"]');
-    await waitFor('the chorus to play', `${stateOf(chorus)} === 'playing'`);
-    const looped = await waitForSound('the loop machine');
-    check('the launched scene plays non-silently', true, audioWords(looped));
-    await press('the verse scene, while playing', verse);
-    await waitFor(
-      'the verse to land on a bar and play',
-      `${stateOf(verse)} === 'playing'`,
-      30_000,
+    // The shell contract, in Song: four modes at the far left of
+    // their row, no loop mode anywhere, the transport standing, a
+    // selection connected with radios and no LED, a toggle alone
+    // with its LED, a plain action with neither.
+    const shellInSong = await read(
+      `(() => { const bar = document.querySelector('[role="toolbar"]'); ` +
+        `const tabs = [...document.querySelectorAll('[role="tab"]')]; ` +
+        `const snap = document.querySelector('[data-field="snap"]'); ` +
+        `const muteButton = document.querySelector(${JSON.stringify(mute)}); ` +
+        `return { labels: tabs.map((t) => t.textContent.trim()).join(','), ` +
+        `selected: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').length, ` +
+        `loopMode: document.querySelector('[data-action="mode-loop"]') !== null, ` +
+        `first: bar.querySelector('button')?.dataset.action ?? '', ` +
+        `tabsLeft: Math.round(tabs[0].getBoundingClientRect().left - bar.getBoundingClientRect().left), ` +
+        `playAfterTabs: document.querySelector('[data-action="play"]').getBoundingClientRect().left >= tabs[3].getBoundingClientRect().right, ` +
+        `transport: ['play', 'stop', 'loop'].every((a) => document.querySelector('[data-action="' + a + '"]') !== null) && document.querySelector('[aria-label="Position"]') !== null, ` +
+        `snapRole: snap?.getAttribute('role') ?? '', ` +
+        `snapRadios: snap === null ? 0 : snap.querySelectorAll('[role="radio"]').length, ` +
+        `snapChecked: snap === null ? 0 : snap.querySelectorAll('[aria-checked="true"]').length, ` +
+        `snapLed: snap !== null && snap.querySelector('[data-led]') !== null, ` +
+        `muteLed: muteButton?.querySelector('[data-led]')?.dataset.led ?? '', ` +
+        `mutePressed: muteButton?.getAttribute('aria-pressed') ?? '', ` +
+        `panelLed: document.querySelector('[data-action="mixer-panel"] [data-led]') !== null, ` +
+        `undoLed: document.querySelector('[data-action="undo"] [data-led]') !== null }; })()`,
     );
     check(
-      'a scene launched while playing lands and plays',
-      (await read(`document.querySelector('[data-loop-bar]').dataset.transport`)) === 'playing',
+      'four modes, Song selected, and no loop mode',
+      stringFieldOf(shellInSong, 'labels') === 'Sounds,Clips,Sections,Song' &&
+        numberFieldOf(shellInSong, 'selected') === 1 &&
+        fieldOf(shellInSong, 'loopMode') === false,
+      stringFieldOf(shellInSong, 'labels') ?? '',
     );
-    await press('Stop in the loop machine', '[data-action="stop"]');
+    check(
+      'the modes stand at the far left, before the transport',
+      stringFieldOf(shellInSong, 'first') === 'mode-sounds' &&
+        fieldOf(shellInSong, 'playAfterTabs') === true &&
+        (numberFieldOf(shellInSong, 'tabsLeft') ?? 999) < 24,
+      `${String(numberFieldOf(shellInSong, 'tabsLeft') ?? -1)} pixels from the row edge`,
+    );
+    check('the song transport stands in Song', fieldOf(shellInSong, 'transport') === true);
+    check(
+      'a selection is connected radios, one checked, no LED',
+      stringFieldOf(shellInSong, 'snapRole') === 'radiogroup' &&
+        numberFieldOf(shellInSong, 'snapRadios') === 3 &&
+        numberFieldOf(shellInSong, 'snapChecked') === 1 &&
+        fieldOf(shellInSong, 'snapLed') === false,
+    );
+    check(
+      'a toggle stands alone with a lit LED, a plain action with neither',
+      stringFieldOf(shellInSong, 'muteLed') === 'pressed' &&
+        stringFieldOf(shellInSong, 'mutePressed') === 'true' &&
+        fieldOf(shellInSong, 'panelLed') === true &&
+        fieldOf(shellInSong, 'undoLed') === false,
+    );
 
-    // A reload restores the edit; the performance is not saved.
+    // Leaving Song stops the song, and no transport follows the hand
+    // into Clips: no play, stop, position, loop range, or song snap.
+    await press('Play, before leaving Song', '[data-action="play"]');
+    await waitFor(
+      'the transport to play again',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    await press('the clips mode, while playing', '[data-action="mode-clips"]');
+    await waitFor('the clip library', `document.querySelector('[data-clip-library]') !== null`);
+    const shellInClips = await read(
+      `({ transport: ['play', 'stop', 'loop'].some((a) => document.querySelector('[data-action="' + a + '"]') !== null) || document.querySelector('[data-stepper="transport-tempo"]') !== null || document.querySelector('[aria-label="Position"]') !== null || document.querySelector('[data-field="snap"]') !== null, ` +
+        `first: document.querySelector('[role="toolbar"] button')?.dataset.action ?? '', ` +
+        `tabs: document.querySelectorAll('[role="tab"]').length })`,
+    );
+    check(
+      'no song transport stands in Clips, the modes still leftmost',
+      fieldOf(shellInClips, 'transport') === false &&
+        stringFieldOf(shellInClips, 'first') === 'mode-sounds' &&
+        numberFieldOf(shellInClips, 'tabs') === 4,
+    );
+
+    // Space from the page itself in a list starts nothing, and the
+    // song left playing above stands stopped when Song returns.
+    await read(`document.activeElement?.blur(); true`);
+    const space = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32 };
+    await page('Input.dispatchKeyEvent', { type: 'keyDown', ...space });
+    await page('Input.dispatchKeyEvent', { type: 'keyUp', ...space });
+    await press('the song mode again', '[data-action="mode-song"]');
+    await waitFor('the arrangement once more', `document.querySelectorAll('[data-track]').length === 8`);
+    check(
+      'leaving Song stopped the song, and Space in a list started nothing',
+      (await read(
+        `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+      )) === false,
+    );
+
+    // A clip alone in Clips, through its own audition toggle, the
+    // song transport nowhere near it.
+    await press('the clips mode once more', '[data-action="mode-clips"]');
+    await waitFor('the clip library again', `document.querySelector('[data-clip-button]') !== null`);
+    // A drum pattern, dense and loud: a sparse bell or a quiet
+    // pad would fail the non-silent windows below while sounding
+    // exactly as written.
+    await read(
+      `(document.querySelector('[data-clip-button^="drums-"]') ?? document.querySelector('[data-clip-button]')).focus(); true`,
+    );
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    await page('Input.dispatchKeyEvent', { type: 'keyDown', ...enter });
+    await page('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+    await waitFor(
+      'the clip editor and its audition',
+      `document.querySelector('[data-action="audition-clip"]') !== null`,
+    );
+    check(
+      'the clip audition is an LED toggle, the song transport absent',
+      (await read(
+        `document.querySelector('[data-action="audition-clip"] [data-led]') !== null && ` +
+          `document.querySelector('[data-action="audition-clip"]').getAttribute('aria-pressed') === 'false' && ` +
+          `document.querySelector('[data-action="play"]') === null`,
+      )) === true,
+    );
+    await read('window.__kvadratSmokeReset()');
+    await press('Play clip', '[data-action="audition-clip"]');
+    await waitFor(
+      'the clip to stand playing',
+      `document.querySelector('[data-action="audition-clip"]').getAttribute('aria-pressed') === 'true'`,
+    );
+    const clipSound = await waitForSound('the clip alone');
+    check('the clip alone is non-silent', true, audioWords(clipSound));
+    await press('Stop clip', '[data-action="audition-clip"]');
+    await press('the song mode, last', '[data-action="mode-song"]');
+    await waitFor('the arrangement, last', `document.querySelectorAll('[data-track]').length === 8`);
+
+    // A reload restores the edit; no audition is saved.
     await page('Page.reload');
     await waitFor('the song to open again', titleStands);
     await waitFor('the arrangement to stand again', `document.querySelectorAll('[data-track]').length === 8`);

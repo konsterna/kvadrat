@@ -1,6 +1,9 @@
 # ADR 0029: Five modes in hierarchy order, and the song timeline displays
 
-- Status: Accepted
+- Status: Superseded in part by [ADR 0030](0030-four-modes-transport-ownership-selection-vs-toggle.md)
+  (four modes, no Loop in the v1 interface, the song transport in
+  Song only; the hierarchy, the four levels, and the display-only
+  song timeline below stand)
 - Date: 2026-12-20
 
 ## Context

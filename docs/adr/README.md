@@ -29,14 +29,15 @@ to say so.
 | [0019](0019-marked-canvas-drawing-and-buffer-audition.md) | One marked Canvas drawing module, and audition as a rendered buffer | Accepted | 2026-12-20 |
 | [0020](0020-drum-grid-is-a-reading.md) | The drum grid is a reading, in the DOM | Accepted | 2026-12-20 |
 | [0021](0021-envelope-frames-in-svg.md) | Envelope frames in SVG, categories only while factory-whole | Accepted | 2026-12-20 |
-| [0022](0022-loop-machine-bar-quantized-performance.md) | The loop machine, a bar-quantized performance over the one kernel | Accepted | 2026-12-20 |
+| [0022](0022-loop-machine-bar-quantized-performance.md) | The loop machine, a bar-quantized performance over the one kernel | Accepted; deferred to v2 (0030) | 2026-12-20 |
 | [0023](0023-stateful-testing-over-tla-plus-for-the-loop-scheduler.md) | Stateful testing over TLA+ for the loop scheduler | Accepted | 2026-12-20 |
-| [0024](0024-loop-screen-is-a-reading.md) | The loop screen is a reading, and the player holds the mode | Accepted | 2026-12-20 |
+| [0024](0024-loop-screen-is-a-reading.md) | The loop screen is a reading, and the player holds the mode | Accepted; not in the v1 interface (0030) | 2026-12-20 |
 | [0025](0025-demo-songs-and-what-a-load-replaces.md) | Demo songs are JSON, and a load replaces the autosave at once | Accepted | 2026-12-20 |
 | [0026](0026-browser-smoke-over-the-devtools-protocol.md) | The browser smoke test over the DevTools protocol, not Playwright | Accepted | 2026-12-20 |
 | [0027](0027-radix-primitives-and-lucide-icons.md) | Radix unstyled primitives and Lucide icons, not a component library whole | Accepted | 2026-12-20 |
 | [0028](0028-sections-are-reusable-parts.md) | Sections are reusable parts, and the song is a sequence | Accepted | 2026-12-20 |
-| [0029](0029-five-modes-in-hierarchy-order.md) | Five modes in hierarchy order, and the song timeline displays | Accepted | 2026-12-20 |
+| [0029](0029-five-modes-in-hierarchy-order.md) | Five modes in hierarchy order, and the song timeline displays | Superseded in part by 0030 | 2026-12-20 |
+| [0030](0030-four-modes-transport-ownership-selection-vs-toggle.md) | Four modes, transport ownership, selection versus toggle | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

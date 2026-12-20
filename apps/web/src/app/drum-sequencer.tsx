@@ -45,6 +45,7 @@ import { clipLoopPlan, clipTickAtSongTick } from '../piano-roll/clips';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './drum-sequencer.module.css';
+import { SegmentedControl } from './shell';
 import type { EditorNotice } from './piano-roll';
 
 /**
@@ -432,98 +433,65 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
         <button type="button" className={styles['key']} data-action="new-clip" onClick={props.onNewClip}>
           New pattern
         </button>
-        <label className={styles['field']}>
-          Bars
-          <select
-            className={styles['select']}
-            data-field="bars"
-            value={clip.bars}
-            onChange={(event) => {
-              const bars = parseBarCount(Number(event.currentTarget.value));
-              if (E.isRight(bars)) {
-                const edit = resizeDrumClipBars(signature, clip, bars.right);
-                if (E.isLeft(edit)) {
-                  props.onNotice({ kind: 'error', message: renderDrumBarsError(edit.left) });
-                } else {
-                  props.onCommand(edit.right.command);
-                }
+        <span className={styles['field']}>Bars</span>
+        <SegmentedControl
+          label="Bars"
+          field="bars"
+          value={String(clip.bars)}
+          options={[...new Set([1, 2, 4, 8, 16, 32, clip.bars])]
+            .toSorted((a, b) => a - b)
+            .map((bars) => ({ value: String(bars), label: String(bars) }))}
+          onValue={(value) => {
+            const bars = parseBarCount(Number(value));
+            if (E.isRight(bars)) {
+              const edit = resizeDrumClipBars(signature, clip, bars.right);
+              if (E.isLeft(edit)) {
+                props.onNotice({ kind: 'error', message: renderDrumBarsError(edit.left) });
+              } else {
+                props.onCommand(edit.right.command);
               }
-            }}
-          >
-            {[...new Set([1, 2, 4, 8, 16, 32, clip.bars])].toSorted((a, b) => a - b).map((bars) => (
-              <option key={bars} value={bars}>
-                {String(bars)}
-              </option>
-            ))}
-          </select>
-        </label>
+            }
+          }}
+        />
         <span className={styles['divider']} aria-hidden="true" />
         <span className={styles['field']}>Kit</span>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="kit-acoustic"
-          aria-pressed={project.drumKit === 'acoustic'}
-          onClick={() => {
-            setKit('acoustic');
-          }}
-        >
-          Acoustic
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="kit-electronic"
-          aria-pressed={project.drumKit === 'electronic'}
-          onClick={() => {
-            setKit('electronic');
-          }}
-        >
-          Electronic
-        </button>
+        <SegmentedControl
+          label="Kit"
+          value={project.drumKit}
+          options={[
+            { value: 'acoustic', label: 'Acoustic', action: 'kit-acoustic' },
+            { value: 'electronic', label: 'Electronic', action: 'kit-electronic' },
+          ]}
+          onValue={setKit}
+        />
         <span className={styles['readout']} data-kit-status={samples.kind}>
           {kitText}
         </span>
       </div>
 
       <div className={styles['bar']} role="toolbar" aria-label="Steps">
-        {BRUSHES.map((entry) => (
-          <button
-            key={entry.brush}
-            type="button"
-            className={styles['key']}
-            data-brush={entry.brush}
-            aria-pressed={brush === entry.brush}
-            onClick={() => {
-              setBrush(entry.brush);
-            }}
-          >
-            {entry.label}
-          </button>
-        ))}
+        <SegmentedControl
+          label="Brush"
+          value={brush}
+          options={BRUSHES.map((entry) => ({
+            value: entry.brush,
+            label: entry.label,
+            mark: ['data-brush', entry.brush] as const,
+          }))}
+          onValue={setBrush}
+        />
         <span className={styles['divider']} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="steps-16"
-          aria-pressed={resolution === 'sixteenth'}
-          onClick={() => {
-            showPage(heldPage, 'sixteenth');
+        <SegmentedControl
+          label="Grid"
+          value={resolution}
+          options={[
+            { value: 'sixteenth', label: '1/16', action: 'steps-16' },
+            { value: 'thirty-second', label: '1/32', action: 'steps-32' },
+          ]}
+          onValue={(next) => {
+            showPage(heldPage, next);
           }}
-        >
-          1/16
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="steps-32"
-          aria-pressed={resolution === 'thirty-second'}
-          onClick={() => {
-            showPage(heldPage, 'thirty-second');
-          }}
-        >
-          1/32
-        </button>
+        />
         <span className={styles['divider']} aria-hidden="true" />
         <button
           type="button"

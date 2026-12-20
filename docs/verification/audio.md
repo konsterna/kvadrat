@@ -17,7 +17,10 @@ pure transport, sample-exact blocks, and replacement while playing
 (A10 to A13), and the AudioWorklet shell around it (ADR 0017, A14 and A15), and the
 loop machine's core (ADR 0022 and 0023, A16 to A19): the pure
 scheduler, the grid plan, the bar-quantized engine, and the worklet in
-loop mode, all headless; the screen is W15 and W16 in [web.md](web.md).
+loop mode, all headless; the screen was W15 and W16 in
+[web.md](web.md), and Loop is v2 work with no v1 interface
+(ADR 0030), so these propositions are true of kept code, not of a
+shipped mode.
 Randomized checks use seed
 `20261220`. What none of this establishes, stated first: that playback
 in a browser has no dropouts, that the tunings and the middle chip

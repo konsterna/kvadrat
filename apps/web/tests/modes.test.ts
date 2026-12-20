@@ -16,7 +16,14 @@ import {
 import { newPreset, presetCommand } from '../src/presets/presets';
 import { savePresetAs, trackSoundRows } from '../src/presets/sounds';
 import { sectionDefinitionRows } from '../src/sections/definitions';
-import { APP_MODES, appModeOf, breadcrumbOf, engineModeOf } from '../src/state/modes';
+import {
+  APP_MODES,
+  appModeOf,
+  breadcrumbOf,
+  modeChangePlayback,
+  songTransportStanding,
+  spaceActionOf,
+} from '../src/state/modes';
 import { idOf, trackOf, unwrap } from './arrange-fixtures';
 
 /** One preset slot, through the domain predicate. */
@@ -63,37 +70,54 @@ const clipNamed = (project: Project, name: string): Clip => {
 };
 
 describe('app modes', () => {
-  it('states the five modes in hierarchy order', () => {
+  it('states the four v1 modes in hierarchy order, with no loop mode', () => {
     expect(APP_MODES.map((entry) => entry.mode)).toEqual([
       'sounds',
       'clips',
       'sections',
       'song',
-      'loop',
     ]);
     expect(APP_MODES.map((entry) => entry.label)).toEqual([
       'Sounds',
       'Clips',
       'Sections',
       'Song',
-      'Loop',
     ]);
   });
 
-  it('routes only the loop mode to the loop engine', () => {
-    expect(APP_MODES.map((entry) => engineModeOf(entry.mode))).toEqual([
-      'arrange',
-      'arrange',
-      'arrange',
-      'arrange',
-      'loop',
-    ]);
-  });
-
-  it('parses a tab value and refuses anything else', () => {
+  it('parses a tab value and refuses anything else, the retired loop included', () => {
     expect(appModeOf('clips')).toEqual(O.some('clips'));
+    expect(appModeOf('loop')).toEqual(O.none);
     expect(appModeOf('arrange')).toEqual(O.none);
     expect(appModeOf('')).toEqual(O.none);
+  });
+
+  it('stands the song transport in Song alone', () => {
+    expect(APP_MODES.map((entry) => songTransportStanding(entry.mode))).toEqual([
+      'hidden',
+      'hidden',
+      'hidden',
+      'shown',
+    ]);
+  });
+
+  it('stops song playback on leaving Song, and only then', () => {
+    expect(modeChangePlayback('song', 'clips')).toBe('stop-song');
+    expect(modeChangePlayback('song', 'sounds')).toBe('stop-song');
+    expect(modeChangePlayback('song', 'sections')).toBe('stop-song');
+    expect(modeChangePlayback('song', 'song')).toBe('keep');
+    expect(modeChangePlayback('clips', 'song')).toBe('keep');
+    expect(modeChangePlayback('clips', 'sections')).toBe('keep');
+  });
+
+  it('gives Space the standing mode its own sound, never an invisible song', () => {
+    expect(spaceActionOf('song', 'none')).toBe('song-transport');
+    expect(spaceActionOf('song', 'open')).toBe('song-transport');
+    expect(spaceActionOf('sounds', 'none')).toBe('preset-audition');
+    expect(spaceActionOf('clips', 'open')).toBe('clip-audition');
+    expect(spaceActionOf('clips', 'none')).toBe('none');
+    expect(spaceActionOf('sections', 'open')).toBe('part-audition');
+    expect(spaceActionOf('sections', 'none')).toBe('none');
   });
 
   it('states a breadcrumb with and without a subject', () => {

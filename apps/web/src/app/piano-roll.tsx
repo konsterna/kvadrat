@@ -96,6 +96,7 @@ import {
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
 
 /**
  * The piano roll screen: one note clip on Canvas, every gesture one
@@ -788,71 +789,41 @@ export const PianoRoll = (props: PianoRollProps) => {
         <button type="button" className={styles['key']} data-action="new-clip" onClick={props.onNewClip}>
           New clip
         </button>
-        <label className={styles['field']}>
-          Bars
-          <select
-            className={styles['select']}
-            data-field="bars"
-            value={clip.bars}
-            onChange={(event) => {
-              const bars = parseBarCount(Number(event.currentTarget.value));
-              if (E.isRight(bars)) {
-                applyEdit(resizeNoteClipBars(signature, clip, held, bars.right));
-              }
-            }}
-          >
-            {[...new Set([1, 2, 4, 8, 16, 32, clip.bars])].toSorted((a, b) => a - b).map((bars) => (
-              <option key={bars} value={bars}>
-                {String(bars)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <span className={styles['field']}>Bars</span>
+        <SegmentedControl
+          label="Bars"
+          field="bars"
+          value={String(clip.bars)}
+          options={[...new Set([1, 2, 4, 8, 16, 32, clip.bars])]
+            .toSorted((a, b) => a - b)
+            .map((bars) => ({ value: String(bars), label: String(bars) }))}
+          onValue={(value) => {
+            const bars = parseBarCount(Number(value));
+            if (E.isRight(bars)) {
+              applyEdit(resizeNoteClipBars(signature, clip, held, bars.right));
+            }
+          }}
+        />
       </div>
 
       <div className={styles['bar']} role="toolbar" aria-label="Notes">
-        <button
-          type="button"
-          className={styles['key']}
-          aria-pressed={tool === 'draw'}
-          data-action="tool-draw"
-          onClick={() => {
-            setTool('draw');
-          }}
-        >
-          Draw
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          aria-pressed={tool === 'select'}
-          data-action="tool-select"
-          onClick={() => {
-            setTool('select');
-          }}
-        >
-          Select
-        </button>
-        <label className={styles['field']}>
-          Snap
-          <select
-            className={styles['select']}
-            data-field="snap"
-            value={snap}
-            onChange={(event) => {
-              const next = NOTE_SNAPS.find((c) => c === event.currentTarget.value);
-              if (next !== undefined) {
-                setSnap(next);
-              }
-            }}
-          >
-            {NOTE_SNAPS.map((c) => (
-              <option key={c} value={c}>
-                {SNAP_LABELS[c]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SegmentedControl
+          label="Tool"
+          value={tool}
+          options={[
+            { value: 'draw', label: 'Draw', action: 'tool-draw' },
+            { value: 'select', label: 'Select', action: 'tool-select' },
+          ]}
+          onValue={setTool}
+        />
+        <span className={styles['field']}>Snap</span>
+        <SegmentedControl
+          label="Snap"
+          field="snap"
+          value={snap}
+          options={NOTE_SNAPS.map((entry) => ({ value: entry, label: SNAP_LABELS[entry] }))}
+          onValue={setSnap}
+        />
         <button
           type="button"
           className={styles['key']}
@@ -897,42 +868,30 @@ export const PianoRoll = (props: PianoRollProps) => {
           Delete
         </button>
         <span className={styles['divider']} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles['key']}
-          aria-pressed={mode === 'step'}
-          data-action="step-input"
-          onClick={() => {
+        <ToggleButton
+          action="step-input"
+          pressed={mode === 'step' ? 'pressed' : 'unpressed'}
+          onPress={() => {
             setMode(mode === 'step' ? 'play' : 'step');
             canvas.current?.focus();
           }}
         >
           Step input
-        </button>
-        <label className={styles['field']}>
-          Length
-          <select
-            className={styles['select']}
-            data-field="length"
-            value={duration}
-            onChange={(event) => {
-              const next = DURATIONS.find((c) => c === event.currentTarget.value);
-              if (next !== undefined) {
-                setDuration(next);
-                setStep((standing) => ({
-                  ...standing,
-                  duration: noteSnapStepTicks(next, signature),
-                }));
-              }
-            }}
-          >
-            {DURATIONS.map((c) => (
-              <option key={c} value={c}>
-                {SNAP_LABELS[c]}
-              </option>
-            ))}
-          </select>
-        </label>
+        </ToggleButton>
+        <span className={styles['field']}>Length</span>
+        <SegmentedControl
+          label="Length"
+          field="length"
+          value={duration}
+          options={DURATIONS.map((entry) => ({ value: entry, label: SNAP_LABELS[entry] }))}
+          onValue={(next) => {
+            setDuration(next);
+            setStep((standing) => ({
+              ...standing,
+              duration: noteSnapStepTicks(next, signature),
+            }));
+          }}
+        />
         <button
           type="button"
           className={styles['key']}

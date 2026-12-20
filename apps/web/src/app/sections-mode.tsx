@@ -54,6 +54,7 @@ import { freshIdentifier } from '../state/editor-state';
 import type { CommandOutcome } from './arrange-dialogs';
 import { Stepper } from './arrange-dialogs';
 import styles from './sections-mode.module.css';
+import { SegmentedControl, ToggleButton } from './shell';
 
 /**
  * The Sections mode (ADR 0028): every reusable part once, with its
@@ -442,33 +443,28 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
             run(editSectionDefinitionCommand(project, definition.id, definition.name, value));
           }}
         />
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="audition-section"
-          aria-pressed={props.audition === 'playing'}
-          onClick={() => {
+        <ToggleButton
+          action="audition-section"
+          pressed={props.audition === 'playing' ? 'pressed' : 'unpressed'}
+          onPress={() => {
             props.onToggleAudition(definition.id);
           }}
         >
           {props.audition === 'playing' ? <Square size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-          {props.audition === 'playing' ? ' Stop part' : ' Loop part'}
-        </button>
-        <label className={styles['field']}>
-          Snap
-          <select
-            className={styles['select']}
-            value={snap}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setSnap(value === 'off' || value === 'beat' ? value : 'bar');
-            }}
-          >
-            <option value="bar">Bar</option>
-            <option value="beat">Beat</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
+          {props.audition === 'playing' ? 'Stop part' : 'Loop part'}
+        </ToggleButton>
+        <span className={styles['field']}>Snap</span>
+        <SegmentedControl
+          label="Snap"
+          field="snap"
+          value={snap}
+          options={[
+            { value: 'bar', label: 'Bar' },
+            { value: 'beat', label: 'Beat' },
+            { value: 'off', label: 'Off' },
+          ]}
+          onValue={setSnap}
+        />
         <button type="button" className={styles['key']} aria-label="Zoom out" onClick={() => { setZoom(zoomLevelOut(zoom)); }}>
           <ZoomOut size={14} aria-hidden="true" />
         </button>

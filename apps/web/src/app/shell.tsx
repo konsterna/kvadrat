@@ -5,7 +5,7 @@ import * as Menubar from '@radix-ui/react-menubar';
 import * as Tabs from '@radix-ui/react-tabs';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Check, ChevronRight, Ellipsis, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 
 import * as O from 'fp-ts/lib/Option.js';
 
@@ -67,6 +67,9 @@ export const IconButton = (props: IconButtonProps) => (
         disabled={props.standing === 'disabled'}
         onClick={props.onPress}
       >
+        {props.pressed === undefined || props.pressed === 'not-a-toggle' ? null : (
+          <span className={styles['led']} data-led={props.pressed} aria-hidden="true" />
+        )}
         {props.children}
         {props.hiddenText === undefined ? null : (
           <span className={styles['visuallyHidden']}>{props.hiddenText}</span>
@@ -82,6 +85,137 @@ export const IconButton = (props: IconButtonProps) => (
       </Tooltip.Content>
     </Tooltip.Portal>
   </Tooltip.Root>
+);
+
+/**
+ * The control language, app-wide, in two shapes and no third. A
+ * selection - one of many, modes, snap, a kit, a waveform - is a
+ * connected segmented control in an inset track, the standing
+ * segment filled, radio semantics stating that exactly one stands.
+ * A toggle - an independent on or off, mute, a panel, the loop
+ * range, a silenced track - is a standalone button with an LED,
+ * lit with an accent border while on, unlit while off, aria-pressed
+ * saying the same. A plain action is neither: no LED, no track, so
+ * the shape alone says whether a press picks, switches, or does.
+ * Content is not a control family here: clip rows, preset slots,
+ * instances, blocks, and drum steps keep their own dress, because
+ * they are the material, not a setting; and a long named list (a
+ * clip, a preset slot, a key) stays a native select, which no track
+ * of segments could hold.
+ */
+
+/** One segment: the value it states, its word, its marks. */
+export type Segment<Value extends string> = {
+  readonly value: Value;
+  readonly label: ReactNode;
+  readonly action?: string;
+  readonly title?: string;
+  readonly mark?: readonly [string, string];
+};
+
+/** What a segmented selection states: its name, its segments, the one standing. */
+type SegmentedProps<Value extends string> = {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: readonly Segment<Value>[];
+  readonly field?: string;
+  readonly standing?: ControlStanding;
+  readonly onValue: (value: Value) => void;
+};
+
+/**
+ * One of many, connected: segments in an inset track, the standing
+ * one filled and checked in the role. Arrows walk and state the
+ * segment beside, the way a radio group is promised to work; every
+ * segment stays a real button, so a pointer and Tab reach them all.
+ *
+ * @returns The segmented control.
+ */
+export const SegmentedControl = <Value extends string>(props: SegmentedProps<Value>) => {
+  /** An arrow press: the segment beside, stated and focused. */
+  const walk = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void => {
+    const step =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? -1
+          : 0;
+    const next = step === 0 ? undefined : props.options[index + step];
+    if (next !== undefined) {
+      event.preventDefault();
+      props.onValue(next.value);
+      const buttons = event.currentTarget.parentElement?.querySelectorAll('button');
+      buttons?.[index + step]?.focus();
+    }
+  };
+  return (
+    <span
+      className={styles['segmented']}
+      role="radiogroup"
+      aria-label={props.label}
+      data-field={props.field}
+    >
+      {props.options.map((option, index) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          className={styles['segment']}
+          aria-checked={option.value === props.value}
+          data-action={option.action}
+          data-value={option.value}
+          title={option.title}
+          disabled={props.standing === 'disabled'}
+          {...(option.mark === undefined ? {} : { [option.mark[0]]: option.mark[1] })}
+          onClick={() => {
+            props.onValue(option.value);
+          }}
+          onKeyDown={(event) => {
+            walk(event, index);
+          }}
+        >
+          {option.label}
+        </button>
+      ))}
+    </span>
+  );
+};
+
+/** What an LED toggle states: its standing, its name, its marks. */
+type ToggleButtonProps = {
+  readonly pressed: 'pressed' | 'unpressed';
+  readonly label?: string;
+  readonly action?: string;
+  readonly title?: string | undefined;
+  readonly standing?: ControlStanding;
+  readonly mark?: readonly [string, string];
+  readonly onPress: () => void;
+  readonly children: ReactNode;
+};
+
+/**
+ * An independent on or off: a standalone button, never connected to
+ * its neighbors, an LED lit while on and unlit while off, the accent
+ * border agreeing, aria-pressed stating it for a reader the LED
+ * cannot reach.
+ *
+ * @returns The toggle.
+ */
+export const ToggleButton = (props: ToggleButtonProps) => (
+  <button
+    type="button"
+    className={styles['toggle']}
+    aria-pressed={props.pressed === 'pressed'}
+    aria-label={props.label}
+    data-action={props.action}
+    title={props.title}
+    disabled={props.standing === 'disabled'}
+    {...(props.mark === undefined ? {} : { [props.mark[0]]: props.mark[1] })}
+    onClick={props.onPress}
+  >
+    <span className={styles['led']} data-led={props.pressed} aria-hidden="true" />
+    {props.children}
+  </button>
 );
 
 /** The tooltip standing the whole shell shares: one delay, stated once. */
@@ -244,15 +378,16 @@ type ModeTabsProps = {
 };
 
 /**
- * Sounds, Clips, Sections, Song, and Loop as tabs, in the hierarchy
+ * Sounds, Clips, Sections, and Song as tabs, in the hierarchy
  * order the pure modes module states - small material first, the
- * performance last - so where a thing is edited is visible before
- * it is pressed. The value is controlled by the studio, so a switch
- * the player refuses leaves the tab where it stood rather than
- * claiming a mode that never arrived, and activation is manual:
- * arrowing across the tabs only moves focus, because entering the
- * loop machine stops playback and builds an audio graph, which a
- * passing arrow key must not do. The panels these tabs govern are
+ * song last - so where a thing is edited is visible before
+ * it is pressed. A selection like every other one of many, so the
+ * same inset track and filled standing segment, with tab roles
+ * where a setting would carry radios. The value is controlled by
+ * the studio, and activation stays manual: arrowing across the
+ * tabs only moves focus, because leaving Song stops playback and
+ * leaving Clips closes an editor, which a passing arrow key must
+ * not do. The panels these tabs govern are
  * the whole work area below, editors included, so no tab panel
  * element wraps them; that gap in the tab pattern is stated here
  * rather than dressed over with an empty panel.

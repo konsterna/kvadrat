@@ -188,7 +188,7 @@ that many elements in project order.
 | `CLPS` | Clips and their notes or hits |
 | `SECT` | Section definitions, chord lanes, relative placements |
 | `SEQU` | The sequence of section instances |
-| `SCEN` | Loop mode scenes |
+| `SCEN` | Scenes (reserved in v1: stored and round-tripped, no v1 interface; ADR 0030) |
 | `PRST` | The 256 preset slots |
 | `TAIL` | Nothing. Empty, critical, last |
 

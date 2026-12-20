@@ -11,7 +11,7 @@ import type { TemporarySound } from '../audio/clip-audition';
 import { temporarySoundStanding } from '../audio/clip-audition';
 import { chipTracks } from '../piano-roll/clips';
 import styles from './clips-mode.module.css';
-import { MenuAction, MenuRule, OverflowMenu } from './shell';
+import { MenuAction, MenuRule, OverflowMenu, ToggleButton } from './shell';
 
 /**
  * The Clips mode's furniture: the library of one-line rows, whole in
@@ -286,13 +286,11 @@ export const ClipEditorFrame = (props: ClipEditorFrameProps) => {
               Track {String(sound.track + 1)} / {project.drumKit} kit
             </span>
           )}
-          <button
-            type="button"
-            className={styles['playKey']}
-            data-action="audition-clip"
-            aria-pressed={props.audition === 'playing'}
+          <ToggleButton
+            action="audition-clip"
+            pressed={props.audition === 'playing' ? 'pressed' : 'unpressed'}
             title={silent ? 'The temporary preset slot is empty, so the clip is silent' : undefined}
-            onClick={props.onToggleAudition}
+            onPress={props.onToggleAudition}
           >
             {props.audition === 'playing' ? (
               <Square size={15} aria-hidden="true" />
@@ -300,7 +298,7 @@ export const ClipEditorFrame = (props: ClipEditorFrameProps) => {
               <Play size={15} aria-hidden="true" />
             )}
             {props.audition === 'playing' ? 'Stop clip' : silent ? 'Play clip (silent slot)' : 'Play clip'}
-          </button>
+          </ToggleButton>
           <button
             type="button"
             className={styles['closeKey']}

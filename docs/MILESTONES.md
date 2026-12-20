@@ -1,14 +1,20 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), and the drum step sequencer exists and was driven in headless Chromium (W12), the preset browser and editor exist and were driven in headless Chromium (W14), the loop machine's core and screen exist (ADR 0022 to 0024, A16 to A19, W15 and W16, headless-checked) and the two built-in demo songs exist ahead of M5 (original JSON in `demos/`, Soda Pop Heart the first run and Square Heart beside it, ADR 0025, W17 and W18, headless-checked) while nothing has been listened to on real hardware, so neither M2, M3, nor M4 is done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), and the drum step sequencer exists and was driven in headless Chromium (W12), the preset browser and editor exist and were driven in headless Chromium (W14), the loop machine's core exists and its screen was built and headless-checked, then taken out of the v1 interface (ADR 0022 to 0024, ADR 0030: four modes, scenes reserved, M4 deferred to v2) and the two built-in demo songs exist ahead of M5 (original JSON in `demos/`, Soda Pop Heart the first run and Square Heart beside it, ADR 0025, W17 and W18, headless-checked) while nothing has been listened to on real hardware, so neither M2 nor M3 is done, and M4 is deferred to v2 rather than done or claimed. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
-An 8-track hybrid DAW for 8-bit chiptune pop: arrangement timeline, reusable clips, a loop-machine performance view, and a rhythm-machine drum track, designed so that an AI agent can compose for it through a validated JSON format.
+An 8-track hybrid DAW for 8-bit chiptune pop: four modes in hierarchy order (Sounds, Clips, Sections, Song), reusable clips and section parts, and a rhythm-machine drum track, designed so that an AI agent can compose for it through a validated JSON format.
 
 ## v1.0.0 — Works as a static page
 
-The v1.0.0 milestone is a usable static web page. It is built in the following increments, each independently verifiable.
+The v1.0.0 milestone is a usable static web page, and its goal is one
+thing whole: **one complete song can be properly made end to end with
+the four composition modes alone** - Sounds, Clips, Sections, Song -
+from an empty project or an AI-written JSON song to a saved binary
+project and exported JSON and WAV, with no performance surface needed
+or promised (ADR 0030; performance is v2). It is built in the
+following increments, each independently verifiable.
 
 ### M0 — Repository foundation
 
@@ -22,7 +28,7 @@ The v1.0.0 milestone is a usable static web page. It is built in the following i
 ### M1 — Domain model and project formats
 
 - Domain: song, tempo, time signature, key, swing, sections, chord progression, 8 tracks with roles, reusable clips, arrangement placements, loop scenes, 256 preset slots, mixer settings.
-- Sections are reusable parts and the song is a sequence of instances ([ADR 0028](adr/0028-sections-are-reusable-parts.md), superseding ADR 0011 before the format froze): placements at relative ticks closed inside a part, per-appearance overrides and silenced tracks, no real copies, the absolute timeline derived. Scenes assign a clip per track and stay a performance grid. The parts and sequence modes interface is the slice after the model.
+- Sections are reusable parts and the song is a sequence of instances ([ADR 0028](adr/0028-sections-are-reusable-parts.md), superseding ADR 0011 before the format froze): placements at relative ticks closed inside a part, per-appearance overrides and silenced tracks, no real copies, the absolute timeline derived. Scenes assign a clip per track and stay reserved performance data: kept in the model and both formats, round-tripped, with no v1 interface (ADR 0030). The parts and sequence modes interface is the slice after the model.
 - Time is normalized to ticks (PPQ 480) internally and expressed in bars and beats in JSON. The domain allows any tick; snapping is a UI concern.
 - Custom binary project format: magic number, version, little-endian chunks, CRC, unknown chunks skipped, strict parser returning errors as data. The binary is canonical and stores placements exactly. Specified in [binary-format.md](binary-format.md) and implemented as a pure encoder and decoder with a version 1 golden file; the CLI saves and opens one, and the format is not frozen by a release until v1.0.0.
 - JSON as the AI composition language: public JSON Schema, import, export, and validation with actionable error messages. JSON keeps section base clips and per-bar overrides as an authoring shorthand; import expands them into placements exactly, and export folds placements back only when representable, refusing by default otherwise and losing data only on explicit request.
@@ -87,40 +93,62 @@ open.
 - Sections and Song: reusable parts on relative timelines (per-beat chords, free clip placement at any tick inside a part with bar and beat snapping in the UI, move, trim either end, duplicate, part loop), sequenced as instances with labels, dropped tracks, and per-bar overrides over a display-only expanded timeline with ruler seek and bar loop (ADR 0028, ADR 0029). Base clips are JSON shorthand inside a part, never domain or UI data.
 - Clips: the library, piano roll for notes and step sequencer for drums in a frame stating a temporary unsaved sound, the clip looped alone placed or not; accents and swing with the drums.
 - Sounds: the tracks' sounds, preset browser and editor with graphical envelope editing, track assignment, and save-as.
+- Four modes only, mode selection at the far left, the song transport
+  (play, stop, position, BPM) in Song only and leaving Song stopping
+  song playback, each other level auditioning alone; selection as a
+  segmented control, toggles as LED buttons (ADR 0030, verification
+  W27 to W29).
 - Mouse editing plus computer-keyboard audition and step input.
 - Undo/redo and browser autosave.
 - Acceptance: a song can be written from an empty project, saved as binary, reloaded identically, and exported to JSON and WAV.
 
-### M4 — Loop machine
+### M4 — Loop machine (v2)
 
-In progress. The core and the screen exist (ADR 0022 to 0024,
-verification A16 to A19 and W15 and W16): a pure scheduler, a grid plan
-over the scenes' clips, launches, scenes, and edits landing on the exact
-bar boundary sample at any block size, performance mute and solo as a
-ramped gain stage, the worklet core in loop mode, and eight tracks by
-scenes as real buttons - queued, armed, and playing in words, scene
-launch by button or digit, a waiting edit stated, scene editing as
-domain commands - driven once in headless Chromium, non-silent, with no
-committed browser smoke test yet. Nothing has been listened to on real
-hardware: whether a switch is inaudible, dropouts under load, latency,
-and Safari are unchecked, so acceptance has not been met or claimed.
+Deferred to v2 by [ADR 0030](adr/0030-four-modes-transport-ownership-selection-vs-toggle.md),
+and stated here whole so the deferral is a decision, not a quiet
+drop. The code exists and is tested: a pure bar-quantized scheduler,
+a grid plan over the scenes' clips, launches, scenes, and edits
+landing on the exact bar boundary sample at any block size,
+performance mute and solo as a ramped gain stage, and the worklet
+core in loop mode (ADR 0022 and 0023, verification A16 to A19). A
+screen was built and driven once in headless Chromium (ADR 0024,
+W15 and W16). None of it ships in the v1 interface: v1 has four
+modes, Sounds, Clips, Sections, and Song, because Loop is not
+parallel to Song in that hierarchy at all: Sounds to Song is
+composition, writing a fixed song level by level, and Loop is
+improvised performance, a separate axis. Standing it fifth claimed
+the two axes were one stack, which is why its role was unclear in
+use, and a part looped alone in Sections covers checking a
+combination, the composition question it was being reached for. Scenes stay in the project model and in binary and
+JSON as reserved data - the demos keep theirs, files round-trip
+unchanged - so a later performance view is an interface, not a
+format break. Acceptance is not claimed and cannot be: nothing has
+been listened to on real hardware, and there is no v1 surface to
+listen through.
 
-- Loop mode: 8 tracks by scenes, clip launching quantized to the bar, scene launch, mute and solo.
-- Loop shares the same clips as every other mode; there is one project model, not two.
-- Acceptance: clips and scenes launch in time while playing, with no audible glitch on switch.
+- Scope, in v2: 8 tracks by scenes, clip launching quantized
+  to the bar, scene launch, mute and solo, over the same clips and
+  the one project model.
+- Acceptance, in v2: clips and scenes launch in time while playing,
+  with no audible glitch on switch, heard on real hardware. It
+  returns as a separate axis - compose versus perform - never
+  appended to the hierarchy tabs as a fifth mode (ADR 0030), and it
+  joins v2.0.0 beside user-imported samples below, not instead of
+  them.
 
 ### M5 — v1.0.0 release
 
 - Two original built-in demo songs that show the intended technopop direction, one per drum kit. **Done ahead of M5**: Soda Pop Heart (acoustic, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), ordinary Kvadrat JSON in `demos/` with provenance and an MIT license beside them, a toolbar picker that asks before replacing edited or stored work (ADR 0025, verification W17 and W18). Hearing one whole on real hardware is still M2's acceptance and this milestone's, not established by their existing.
 - Documentation: README, user guide, JSON composition guide for AI agents, binary format specification, ADRs.
 - Static deployment, release notes, and a build-completion audit (versions current, docs consistent, dependency and code-scanning alerts clean).
-- Acceptance: open the static page, hear the demo song, edit clips, launch loops, save and reload a binary project, import an AI-written JSON song, and export WAV. CI is green.
+- Acceptance: one complete song made properly end to end with the four composition modes alone (ADR 0030) - open the static page, hear the demo song, set sounds, write clips, build parts, sequence the song with its exceptions, save and reload a binary project identically, import an AI-written JSON song, and export JSON and WAV. CI is green. Launching loops is not in it: performance is v2, beside imported samples.
 
 ## Explicitly out of v1.0.0
 
 - User-imported samples (v2.0.0).
 - Vocal or audio-recording tracks (not planned at all).
 - Automation lanes; expression comes from note velocity and preset envelopes.
+- The loop machine and any scene interface (M4, deferred to v2, ADR 0030; scenes reserved in the model and formats).
 - Real-time recording and capturing loop performance into the arrangement.
 - Tempo and time-signature changes inside a song.
 - Plug-ins, external MIDI output, collaboration, cloud storage.
@@ -131,7 +159,14 @@ and Safari are unchecked, so acceptance has not been met or claimed.
 - MIDI keyboard input and MIDI file import/export.
 - Additional factory drum kits and presets, if the two v1 kits prove limiting.
 
-## v2.0.0 — Imported samples
+## v2.0.0 — Imported samples and the performance axis
+
+Two things, neither displacing the other: user-imported samples, as
+decided first, and the performance axis (M4 above, ADR 0030) - Loop,
+improvised launching of clips and scenes, framed as compose versus
+perform and never as a fifth hierarchy tab. Its domain and audio code
+and the reserved scenes already stand; v2 owes it an interface on its
+own axis, a scene editor, and acceptance heard on real hardware.
 
 - User-imported drum samples, embedded in the binary project file so a project stays portable.
 - Kit editor: assign samples to drum sounds, trim, gain, and pan.

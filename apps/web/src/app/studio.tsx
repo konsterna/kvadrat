@@ -86,7 +86,6 @@ import {
 import { newProjectWithFactoryPresets } from '../state/new-project';
 import type { DrumSession } from './drum-sequencer';
 import { DrumSequencer } from './drum-sequencer';
-import { LoopMachine } from './loop-machine';
 import type { PianoRollSession } from './piano-roll';
 import { PianoRoll } from './piano-roll';
 import { PresetEditor } from './preset-editor';
@@ -101,7 +100,9 @@ import {
   ShellMenu,
   ShellMenubar,
   ShellSubmenu,
+  SegmentedControl,
   ShellTooltips,
+  ToggleButton,
 } from './shell';
 import { ShortcutsTable } from './shortcuts';
 import { newClipFromDialog } from '../arrange/pickers';
@@ -115,13 +116,19 @@ import { CreditsText, MixerPanel, SongPanel } from './song-settings';
 import { duplicateClipCommand, removeClipCommand, tempoCommand } from '../settings/settings';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import type { AppMode } from '../state/modes';
-import { APP_MODES, breadcrumbOf, engineModeOf } from '../state/modes';
+import {
+  APP_MODES,
+  breadcrumbOf,
+  modeChangePlayback,
+  songTransportStanding,
+  spaceActionOf,
+} from '../state/modes';
 import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { SectionsMode } from './sections-mode';
 import styles from './studio.module.css';
 
 /**
- * The studio shell around the five modes: one immutable project,
+ * The studio shell around the four modes: one immutable project,
  * gestures turned into the one domain command each means - a part's
  * blocks in Sections, an instance's exceptions in Song, whose
  * expanded timeline is display only (ADR 0028) -
@@ -133,10 +140,15 @@ import styles from './studio.module.css';
  * React state. A chip clip opens in the piano roll beside this
  * screen, over the same project and player, a drum pattern in the
  * step sequencer beside it, and the 256 preset slots in their
- * browser and editor. Loop mode is the other face of the one project
- * (ADR 0024): the player holds which engine sounds and routes every
- * revision by it, so an edit made while performing waits for its bar
- * and a switch is stopped, never a third behavior.
+ * browser and editor. The mode selection stands at the far left of
+ * its row, before anything it governs; the song transport stands in
+ * Song alone, and leaving Song stops the song rather than sounding
+ * a timeline nobody can see. The loop machine is not a v1 mode: its
+ * screen, engine, and scenes stand reserved in the code and the
+ * formats, unreached from here. Song and Mixer stay docked panels
+ * in every mode - settings, not transport: a tempo in Song settings
+ * is the project's, edited where the project is described, and a
+ * mixer is as much a part's or a clip's question as the song's.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -244,7 +256,7 @@ export const Studio = () => {
   const [mode, setMode] = useState<AppMode>('song');
   const [sound, setSound] = useState<TemporarySound | undefined>(undefined);
   const [audition, setAudition] = useState<'playing' | 'stopped'>('stopped');
-  const [returnMode, setReturnMode] = useState<Exclude<AppMode, 'loop'>>('clips');
+  const [returnMode, setReturnMode] = useState<AppMode>('clips');
   const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
   const [openSectionId, setOpenSectionId] = useState<string | undefined>(undefined);
   const [partLoop, setPartLoop] = useState<string | undefined>(undefined);
@@ -415,8 +427,10 @@ export const Studio = () => {
 
   useEffect(
     () => (counter.current === null ? undefined : player.bindPosition(counter.current)),
-    // Rebound when the screen replaces the loading line with the counter.
-    [player, project === undefined],
+    // Rebound when the screen replaces the loading line with the
+    // counter, and whenever Song stands again: the counter is the
+    // song transport's, so it unmounts with the mode.
+    [player, project === undefined, mode],
   );
 
   useEffect(() => {
@@ -451,15 +465,28 @@ export const Studio = () => {
   };
 
   /**
-   * Another mode. Sounds, Clips, Sections, and Song share the
-   * arrangement engine, so moving among them stops nothing and
-   * rebuilds nothing; only crossing to or from Loop switches the
-   * player, stopped, a refusal stated with the mode that stood still
-   * standing. Leaving Clips closes a clip editor and its preview,
-   * because the editor is that mode's subject, not a panel over the
-   * others.
+   * Standing in another mode, however the hand got there - a tab, a
+   * menu, a double-click into a part, a clip opened for editing.
+   * Leaving Song stops song playback, by the pure modes rule: no
+   * invisible playback, because the transport, counter, and playhead
+   * leave with the mode and nothing on the next screen could pause
+   * what still sounds.
    */
-  const switchMode = async (wanted: AppMode): Promise<void> => {
+  const enterMode = (wanted: AppMode): void => {
+    if (modeChangePlayback(mode, wanted) === 'stop-song') {
+      player.stop();
+    }
+    setMode(wanted);
+  };
+
+  /**
+   * Another mode, asked for by name. Leaving Clips closes a clip
+   * editor and its preview, because the editor is that mode's
+   * subject, not a panel over the others, and leaving Sections ends
+   * a part loop the same way. Nothing rebuilds an audio graph: the
+   * four modes share the one player.
+   */
+  const switchMode = (wanted: AppMode): void => {
     if (wanted === mode) {
       return;
     }
@@ -473,17 +500,9 @@ export const Studio = () => {
       setSound(undefined);
       setAudition('stopped');
     }
-    if (engineModeOf(wanted) !== engineModeOf(mode)) {
-      const done = wanted === 'loop' ? await player.enterLoop() : await player.exitLoop();
-      if (E.isLeft(done)) {
-        setNotice({ kind: 'error', message: done.left });
-        return;
-      }
-    }
     setNotice(undefined);
-    setMode(wanted);
+    enterMode(wanted);
   };
-
   useEffect(() => {
     // The clip preview, whole: stopped unless a clip stands open
     // through a temporary sound and the preview was asked for, then
@@ -605,8 +624,19 @@ export const Studio = () => {
       }
       const command = event.metaKey || event.ctrlKey;
       if (event.key === ' ' && !command && spaceTogglesTransport(focus, overlay)) {
-        event.preventDefault();
-        togglePlay();
+        // Space sounds the subject standing, by the pure modes rule:
+        // the transport in Song, the open part in Sections, and
+        // nothing in a list. Sounds and an open clip editor hold
+        // their own keyboards above, preset and clip audition.
+        const action = spaceActionOf(mode, openSectionId === undefined ? 'none' : 'open');
+        if (action === 'song-transport') {
+          event.preventDefault();
+          togglePlay();
+        } else if (action === 'part-audition' && openSectionId !== undefined) {
+          event.preventDefault();
+          setAudition('stopped');
+          setPartLoop(partLoop === openSectionId ? undefined : openSectionId);
+        }
       } else if (command && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (editor !== undefined) {
@@ -618,9 +648,9 @@ export const Studio = () => {
           commit(redo(editor));
         }
       } else if (mode !== 'song') {
-        // Space and history above; launching is the loop screen's own
-        // keys, a part's blocks answer on their own buttons, and
-        // outside the song no instance stands in hand.
+        // Space and history above; a part's blocks answer on their
+        // own buttons, and outside the song no instance stands in
+        // hand.
         return;
       } else if (command && event.key.toLowerCase() === 'd') {
         event.preventDefault();
@@ -749,10 +779,10 @@ export const Studio = () => {
   const barOf = (tick: number): number => Math.floor(tick / barTicks(project.timeSignature)) + 1;
   const rows = instanceRows(project);
 
-  /** One part open in Sections, playback of the song standing. */
+  /** One part open in Sections; leaving Song stops the song. */
   const openSection = (id: Identifier): void => {
     setOpenSectionId(id);
-    setMode('sections');
+    enterMode('sections');
   };
 
   /** The appearance a tick stands in, from the tiling. */
@@ -947,14 +977,14 @@ export const Studio = () => {
    * One editor stands at a time.
    */
   const enterClipEditor = (next: TemporarySound | undefined): void => {
-    if (session === undefined && drumSession === undefined && mode !== 'loop') {
+    if (session === undefined && drumSession === undefined) {
       setReturnMode(mode);
     }
     setDrag({ kind: 'none' });
     setAudition('stopped');
     setPartLoop(undefined);
     setSound(next);
-    setMode('clips');
+    enterMode('clips');
   };
 
   /** Opens a note clip in the piano roll, heard through its track first. */
@@ -1075,7 +1105,7 @@ export const Studio = () => {
     setDrumSession(undefined);
     setSound(undefined);
     setAudition('stopped');
-    setMode(returnMode);
+    enterMode(returnMode);
   };
 
   /** The temporary sound restated; a note clip's editor follows its track. */
@@ -1180,7 +1210,7 @@ export const Studio = () => {
       : 'off';
 
   const blockStanding =
-    mode === 'loop' || session !== undefined || drumSession !== undefined
+    session !== undefined || drumSession !== undefined
       ? ('disabled' as const)
       : ('enabled' as const);
   const selectedStanding =
@@ -1225,7 +1255,7 @@ export const Studio = () => {
       onEdit={editPaletteClip}
       onPlace={(clip) => {
         setPaletteId(clip.id);
-        setMode('sections');
+        enterMode('sections');
       }}
       onDuplicate={duplicatePaletteClip}
       onRename={(clip) => {
@@ -1378,7 +1408,7 @@ export const Studio = () => {
                   label={entry.label}
                   checked={mode === entry.mode ? 'checked' : 'unchecked'}
                   onSelect={() => {
-                    void switchMode(entry.mode);
+                    switchMode(entry.mode);
                   }}
                 />
               ))}
@@ -1387,6 +1417,7 @@ export const Studio = () => {
                 <MenuToggle
                   label="Bar"
                   checked={snap === 'bar' ? 'checked' : 'unchecked'}
+                  standing={mode === 'song' ? 'enabled' : 'disabled'}
                   onSelect={() => {
                     setSnap('bar');
                   }}
@@ -1394,6 +1425,7 @@ export const Studio = () => {
                 <MenuToggle
                   label="Beat"
                   checked={snap === 'beat' ? 'checked' : 'unchecked'}
+                  standing={mode === 'song' ? 'enabled' : 'disabled'}
                   onSelect={() => {
                     setSnap('beat');
                   }}
@@ -1401,6 +1433,7 @@ export const Studio = () => {
                 <MenuToggle
                   label="Off"
                   checked={snap === 'off' ? 'checked' : 'unchecked'}
+                  standing={mode === 'song' ? 'enabled' : 'disabled'}
                   onSelect={() => {
                     setSnap('off');
                   }}
@@ -1446,70 +1479,67 @@ export const Studio = () => {
           <span className={styles['songTitle']}>{project.title}</span>
         </div>
 
-        <div className={styles['bar']} role="toolbar" aria-label="Transport and editing">
-          <IconButton
-            label={status.kind === 'playing' ? 'Pause' : 'Play'}
-            shortcut="Space"
-            action="play"
-            dress="play"
-            hiddenText={status.kind === 'playing' ? 'Pause' : 'Play'}
-            onPress={togglePlay}
-          >
-            {status.kind === 'playing' ? (
-              <Pause size={18} aria-hidden="true" />
-            ) : (
-              <Play size={18} aria-hidden="true" />
-            )}
-          </IconButton>
-          <IconButton
-            label="Stop"
-            action="stop"
-            onPress={() => {
-              setAudition('stopped');
-              player.stop();
-            }}
-          >
-            <Square size={16} aria-hidden="true" />
-          </IconButton>
-          <span className={styles['counter']} ref={counter} aria-label="Position">
-            001.1
-          </span>
-          <Stepper
-            label="BPM"
-            action="transport-tempo"
-            shape="inline"
-            value={project.tempo}
-            min={40}
-            max={240}
-            coarse={10}
-            onValue={(value) => {
-              const reading = tempoCommand(String(value));
-              if (E.isLeft(reading)) {
-                setNotice({ kind: 'error', message: reading.left });
-              } else {
-                apply(reading.right);
-              }
-            }}
-          />
-          {mode !== 'song' ? null : (
-            <IconButton
-              label={`Loop ${loopText}`}
-              action="loop"
-              pressed={loop.kind === 'range' ? 'pressed' : 'unpressed'}
-              onPress={toggleLoop}
-            >
-              <Repeat size={16} aria-hidden="true" />
-              <span className={styles['loopText']}>{loopText}</span>
-            </IconButton>
+        <div className={styles['bar']} role="toolbar" aria-label="Mode, transport, and editing">
+          <ModeTabs mode={mode} onMode={switchMode} />
+          <span className={styles['divider']} aria-hidden="true" />
+          {songTransportStanding(mode) === 'hidden' ? null : (
+            <>
+              <IconButton
+                label={status.kind === 'playing' ? 'Pause' : 'Play'}
+                shortcut="Space"
+                action="play"
+                dress="play"
+                hiddenText={status.kind === 'playing' ? 'Pause' : 'Play'}
+                onPress={togglePlay}
+              >
+                {status.kind === 'playing' ? (
+                  <Pause size={18} aria-hidden="true" />
+                ) : (
+                  <Play size={18} aria-hidden="true" />
+                )}
+              </IconButton>
+              <IconButton
+                label="Stop"
+                action="stop"
+                onPress={() => {
+                  setAudition('stopped');
+                  player.stop();
+                }}
+              >
+                <Square size={16} aria-hidden="true" />
+              </IconButton>
+              <span className={styles['counter']} ref={counter} aria-label="Position">
+                001.1
+              </span>
+              <Stepper
+                label="BPM"
+                action="transport-tempo"
+                shape="inline"
+                value={project.tempo}
+                min={40}
+                max={240}
+                coarse={10}
+                onValue={(value) => {
+                  const reading = tempoCommand(String(value));
+                  if (E.isLeft(reading)) {
+                    setNotice({ kind: 'error', message: reading.left });
+                  } else {
+                    apply(reading.right);
+                  }
+                }}
+              />
+              <IconButton
+                label={`Loop ${loopText}`}
+                action="loop"
+                pressed={loop.kind === 'range' ? 'pressed' : 'unpressed'}
+                onPress={toggleLoop}
+              >
+                <Repeat size={16} aria-hidden="true" />
+                <span className={styles['loopText']}>{loopText}</span>
+              </IconButton>
+              <span className={styles['divider']} aria-hidden="true" />
+            </>
           )}
-          <span className={styles['divider']} aria-hidden="true" />
-          <ModeTabs
-            mode={mode}
-            onMode={(wanted) => {
-              void switchMode(wanted);
-            }}
-          />
-          <span className={styles['divider']} aria-hidden="true" />
           <IconButton
             label="Undo"
             shortcut="Ctrl/Cmd+Z"
@@ -1532,23 +1562,20 @@ export const Studio = () => {
           >
             <Redo2 size={16} aria-hidden="true" />
           </IconButton>
-          {mode !== 'song' ? null : (
+          {songTransportStanding(mode) === 'hidden' ? null : (
             <>
-              <label className={styles['field']}>
-                Snap
-                <select
-                  className={styles['select']}
-                  value={snap}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    setSnap(value === 'off' || value === 'beat' ? value : 'bar');
-                  }}
-                >
-                  <option value="bar">Bar</option>
-                  <option value="beat">Beat</option>
-                  <option value="off">Off</option>
-                </select>
-              </label>
+              <span className={styles['field']}>Snap</span>
+              <SegmentedControl
+                label="Snap"
+                field="snap"
+                value={snap}
+                options={[
+                  { value: 'bar', label: 'Bar' },
+                  { value: 'beat', label: 'Beat' },
+                  { value: 'off', label: 'Off' },
+                ]}
+                onValue={setSnap}
+              />
               <IconButton
                 label="Zoom out"
                 onPress={() => {
@@ -1651,15 +1678,12 @@ export const Studio = () => {
         <MixerPanel project={project} onCommand={apply} onNotice={setNotice} />
       ) : null}
 
-      {mode === 'loop' ? (
-        <LoopMachine project={project} player={player} onCommand={apply} onNotice={setNotice} />
-      ) : mode === 'sounds' ? (
+      {mode === 'sounds' ? (
         <PresetEditor
           project={project}
           player={player}
           onCommand={apply}
           onNotice={setNotice}
-          onTogglePlay={togglePlay}
           onUndo={() => {
             commit(undo(editor));
           }}
@@ -1901,28 +1925,24 @@ export const Studio = () => {
                       <span className={styles['trackDetail']}>{trackDetail(project, track)}</span>
                     </span>
                     <span className={styles['mixerKeys']}>
-                      <button
-                        type="button"
-                        className={styles['mixerKey']}
-                        aria-label={`Mute ${trackName(track)}`}
-                        aria-pressed={track.mixer.state === 'muted'}
-                        onClick={() => {
+                      <ToggleButton
+                        label={`Mute ${trackName(track)}`}
+                        pressed={track.mixer.state === 'muted' ? 'pressed' : 'unpressed'}
+                        onPress={() => {
                           mixer(track, 'muted');
                         }}
                       >
                         M
-                      </button>
-                      <button
-                        type="button"
-                        className={styles['mixerKey']}
-                        aria-label={`Solo ${trackName(track)}`}
-                        aria-pressed={track.mixer.state === 'solo'}
-                        onClick={() => {
+                      </ToggleButton>
+                      <ToggleButton
+                        label={`Solo ${trackName(track)}`}
+                        pressed={track.mixer.state === 'solo' ? 'pressed' : 'unpressed'}
+                        onPress={() => {
                           mixer(track, 'solo');
                         }}
                       >
                         S
-                      </button>
+                      </ToggleButton>
                     </span>
                   </div>
                   <div
@@ -2046,7 +2066,7 @@ export const Studio = () => {
                 onPlace={() => {
                   setArrangeDialog({ kind: 'none' });
                   setPaletteId(clip.id);
-                  setMode('sections');
+                  enterMode('sections');
                 }}
               />
             ))

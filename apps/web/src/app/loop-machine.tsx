@@ -28,6 +28,14 @@ import styles from './loop-machine.module.css';
 import type { EditorNotice } from './piano-roll';
 
 /**
+ * Reserved, and unused in v1: no mode reaches this screen, no menu
+ * or shortcut names it, and the studio does not import it. The
+ * screen, its engine, the scenes in the domain, and their place in
+ * both formats stand kept and compiled for a later version rather
+ * than deleted and re-earned; nothing here may be described as a
+ * v1 feature. Its controls also predate the app-wide selection and
+ * toggle shapes, to be dressed when it returns.
+ *
  * The loop screen: eight tracks by scenes as real buttons, over the
  * same project and player as the arrangement (ADR 0024). What plays is
  * the engine's report whole, read by the pure grid module; a press is

@@ -11,7 +11,7 @@ contract and assembly, and a CLI `render` command. The acoustic
 sample binaries are committed by the maintainer separately from the
 code that reads them and are not claimed here. The pure block engine a worklet will drive exists too
 (ADR 0016) with its AudioWorklet shell and a page playing the example
-song (ADR 0017, headless-verified). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). The drum step sequencer exists too: a pattern opens from the arrangement as twelve rows of real buttons - sixteenths or thirty-seconds, two bars a page, normal, accent, and ghost painted or erased by drag as one command a gesture, hits off the stated grid kept, marked, and listed rather than lost, the kit switched per project with the sampled kit refused by name where a sample did not arrive, the song's swing, a sound auditioned through the core's own hit, a new pattern added and placed from an empty project, and a placed pattern looped through the one transport (ADR 0020, verification W11 and W12). The preset browser and editor exist too: all 256 slots as real buttons - search, factory categories only while a slot holds a factory preset whole, custom and empty filings, stepped SVG envelopes over the domain's exact 1/60-second frames painted by drag as one command a gesture with a numeric route to the same frames, loop starts, waveform and base duty, arpeggio and vibrato, duplicate, rename, a referenced clear warned about, track assignment, and audition through the core's own chip voice alone (ADR 0021, verification W13 and W14). The loop machine exists too: a pure bar-quantized scheduler, a grid plan over the scenes' clips, an engine that lands launches, scenes, and edits on the exact boundary sample with performance mute as a ramped gain stage, the worklet in loop mode (ADR 0022 and 0023, verification A16 to A19), and the screen - eight tracks by scenes as real buttons, queued, armed, and playing stated in words, scene launch by button or digit, performance mute and solo never written to the project, a waiting edit stated while it waits, and scene editing as domain commands on the grid's other face - driven in headless Chromium (ADR 0024, verification W15 and W16). The two built-in demo songs exist too: original Kvadrat JSON in `demos/` - Soda Pop Heart (acoustic drums, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), MIT like the code - picked from the File menu, switching freely while untouched and asking before replacing edited or stored work, a load replacing the autosave at once (ADR 0025, verification W17 and W18). The five modes exist (ADR 0029, verification W25 and W26): Sounds with track assignment and save-as, Clips with a temporary unsaved sound and clip-only playback, Sections as parts on relative timelines with usage and part loop, Song as the sequence with instance exceptions over a display-only expanded timeline, and Loop unchanged; the arrange block gestures and clip dock are retired. What does not exist yet is real-hardware listening: no demo, switch, or edit has been heard outside headless checks, so M3 is not done and M4 is not either. M2 is not done
+song (ADR 0017, headless-verified). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). The drum step sequencer exists too: a pattern opens from the arrangement as twelve rows of real buttons - sixteenths or thirty-seconds, two bars a page, normal, accent, and ghost painted or erased by drag as one command a gesture, hits off the stated grid kept, marked, and listed rather than lost, the kit switched per project with the sampled kit refused by name where a sample did not arrive, the song's swing, a sound auditioned through the core's own hit, a new pattern added and placed from an empty project, and a placed pattern looped through the one transport (ADR 0020, verification W11 and W12). The preset browser and editor exist too: all 256 slots as real buttons - search, factory categories only while a slot holds a factory preset whole, custom and empty filings, stepped SVG envelopes over the domain's exact 1/60-second frames painted by drag as one command a gesture with a numeric route to the same frames, loop starts, waveform and base duty, arpeggio and vibrato, duplicate, rename, a referenced clear warned about, track assignment, and audition through the core's own chip voice alone (ADR 0021, verification W13 and W14). The loop machine's domain and audio code exist too - a pure bar-quantized scheduler, a grid plan, an engine landing launches, scenes, and edits on the exact boundary sample (ADR 0022 and 0023, verification A16 to A19), and a screen was built and headless-checked (ADR 0024, W15 and W16) - and none of it is in the v1 interface: Loop is improvised performance, a separate axis from the composition hierarchy, deferred to v2 with scenes reserved in the model and formats (ADR 0030). The two built-in demo songs exist too: original Kvadrat JSON in `demos/` - Soda Pop Heart (acoustic drums, 148 BPM, the first run) and Square Heart (electronic, 138 BPM), MIT like the code - picked from the File menu, switching freely while untouched and asking before replacing edited or stored work, a load replacing the autosave at once (ADR 0025, verification W17 and W18). The four modes exist (ADR 0029 as amended by ADR 0030, verification W25 to W29): Sounds with track assignment and save-as, Clips with a temporary unsaved sound and clip-only playback, Sections as parts on relative timelines with usage and part loop, and Song as the sequence with instance exceptions over a display-only expanded timeline, mode selection at the far left and the song transport in Song only; the arrange block gestures and clip dock are retired. What does not exist yet is real-hardware listening: no demo, switch, or edit has been heard outside headless checks, so M3 is not done; M4 is deferred to v2, not claimed. M2 is not done
 either.** This
 specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
@@ -27,7 +27,11 @@ Decisions and reasoning: [adr/](adr/README.md). How to work:
 1. A person can open a static web page, hear an original demo song, and
    write an 8-bit chiptune pop song of their own: structured, with
    sections and chords, chip instruments, and drums that can sound real
-   or electronic.
+   or electronic. For v1 that goal is exact: **one complete song
+   properly made end to end with the four composition modes alone**
+   (Sounds, Clips, Sections, Song; ADR 0030). Improvised performance
+   is v2, beside user-imported samples, and v1 promises no part of
+   it.
 2. An AI agent can compose a song as JSON from the public schema and
    guide alone, validate it headlessly, correct it from the error
    messages, and hand over a file the page imports and plays.
@@ -49,7 +53,11 @@ specific artist or song.
 
 ### In scope
 
-- Sounds, Clips, Sections, Song, and Loop modes over one project model (ADR 0029).
+- Sounds, Clips, Sections, and Song modes over one project model: the
+  composition hierarchy, mode selection at the far left, the song
+  transport in Song only (ADR 0029, ADR 0030). Improvised performance
+  (Loop) is a separate axis, deferred to v2; scenes are reserved
+  data in the model and formats.
 - 8 tracks, drums on one of them; sections, chord progression, tempo,
   time signature, key, swing.
 - Chip DSP: pulse, stepped triangle, LFSR noise, 4-bit volume
@@ -78,6 +86,8 @@ specific artist or song.
 - Vocal or audio-recording tracks (not planned at all).
 - Automation lanes; expression comes from note velocity and preset
   envelopes.
+- The loop machine and any scene interface: performance, a separate
+  axis from composition, deferred to v2 (ADR 0030).
 - Real-time recording and capturing loop performance into the
   arrangement.
 - Tempo and time-signature changes inside a song.
@@ -90,7 +100,7 @@ specific artist or song.
 
 - A project holds title and metadata, tempo, time signature, key, swing,
   sections, a chord progression, 8 tracks, clips, arrangement
-  placements, loop scenes, 256 preset slots, the selected drum kit, and
+  placements, scenes (reserved in v1), 256 preset slots, the selected drum kit, and
   mixer and effect settings.
 - Time is normalized to ticks internally at PPQ 480 and expressed in
   bars and beats in JSON and in the UI where musicians expect them.
@@ -124,7 +134,8 @@ specific artist or song.
   definition is allowed and a sequenced one cannot be removed. The
   absolute timeline is a pure derived expansion (silences dropped,
   overrides cutting and resuming exactly), never stored, and the
-  renderer and loop engine consume it. Section base clips exist only
+  renderer consumes it (the deferred loop engine reads the same
+  project). Section base clips exist only
   in JSON, as authoring shorthand inside a part. Chords record the
   progression as guidance; they do not silently rewrite notes, and
   there is no per-instance chord override.
@@ -135,8 +146,12 @@ specific artist or song.
   placement end; a drum hit inside the window rings out past it; a
   note starting before `offset` is silent, even if it would have
   sustained into the window.
-- Scenes group clips across tracks for Loop mode, at most one clip per
-  track, and never affect the arrangement.
+- Scenes group clips across tracks, at most one clip per track, and
+  never affect the arrangement. In v1 they are reserved data: kept in
+  the model, binary, and JSON, round-tripped unchanged, and neither
+  shown, edited, nor played by the interface (ADR 0030). A clip a
+  scene uses is still used, so deleting it is refused naming that
+  use.
 - Notes carry position, length, pitch, and velocity. Drum hits carry
   position, sound, and accent. Swing is a project-level timing rule
   applied identically in playback and export.
@@ -238,7 +253,8 @@ specific artist or song.
   renderer or the pattern knowing; reading files is shell work, and the
   WAV bytes parse in the pure core beside the encoder.
 - v2.0.0 adds user-imported samples embedded in the binary project and a
-  kit editor, with a tested format migration.
+  kit editor, with a tested format migration, beside the performance
+  axis (section 7).
 
 ## 6. Mixer and effects
 
@@ -259,11 +275,18 @@ specific artist or song.
 
 ## 7. Modes
 
-Five modes in hierarchy order, small material first and the
-performance last (ADR 0029), over one project and one transport,
-edits saved immediately as commands. Built and headless-checked
-(verification W25 and W26); no person has worked in them yet, and
-nothing has been listened to on real hardware.
+Four modes in hierarchy order, small material first (ADR 0029 as
+amended by ADR 0030), over one project, edits saved immediately as
+commands. This hierarchy is composition: writing a fixed song, level
+by level. Improvised performance - launching material live - is a
+different axis, not a fifth mode and not parallel to Song, and it is
+deferred to v2 (the Loop note below). Mode selection stands at
+the far left of the shell's control row. The song transport (play,
+stop, position, BPM) stands in Song only; Sounds, Clips, and
+Sections audition their own level alone, and leaving Song stops song
+playback, so nothing ever sounds invisibly. Built and
+headless-checked (verification W25 to W29); nothing has been
+listened to on real hardware.
 
 ### Sounds
 
@@ -301,31 +324,33 @@ edits. No per-instance chord override; a reharmonized final chorus is
 its own part. The whole song's structure is visible without opening
 clips, and editable at the level it belongs to.
 
-### Loop
+### Loop: the performance axis, v2
 
-8 tracks by scenes, clip launching quantized to the bar, scene launch,
-mute and solo, while playing, with no audible glitch on switch. Loop
-mode uses the same clips as every other mode. Capturing a loop performance
-into the song is out of v1. Built, headless-checked, and not yet
-listened to on real hardware (ADR 0022 to 0024, verification A16 to A19
-and W15 and W16): a performance is not project data and is never
-saved; the last command before a boundary wins, a scene launch stops a
-track whose slot is empty, a clip starts at its beginning at its launch
-bar and loops at its own whole-bar length, a clip in no scene is not
-launchable, chip notes are released at a switch where drum hits and
-effect tails ring out, mute and solo are the performance's own ramped
-gain stage seeded from the project and never written back, and an edit
-while playing lands on the next bar rather than the next block, stated
-while it waits. The screen is a reading of the engine's reports - a
-press queues or cancels and nothing is applied beside the audio thread,
-every state in words beside its color, a digit launching a scene - and
-scene editing is the grid's other face, domain commands rather than
-gestures. Whether a switch is inaudible is listening still owed, so the
-acceptance above is not claimed.
+Not a v1 mode, and not a level of the hierarchy above. Song is
+composition, a fixed sequence written level by level; Loop is
+improvised performance, clips and scenes launched live at the bar
+while no song is being written. Two axes - compose versus perform -
+and v1 ships the first; performance is v2.0.0 work, joining
+user-imported samples there and displacing neither (ADR 0030). The code behind the second exists
+and is tested, kept rather than deleted: a pure bar-quantized
+scheduler, a grid plan, an engine landing launches, scenes, and
+edits on the exact boundary sample, performance mute and solo as a
+ramped gain stage never written to the project (ADR 0022 and 0023,
+verification A16 to A19), and a screen that was built and
+headless-checked before the deferral (ADR 0024, W15 and W16, true of
+that run, not of the v1 interface). Scenes stay reserved in the model
+and both formats, the demos keeping theirs, so performance returning
+in v2 is an interface framed as its own axis - never a fifth tab
+appended to the hierarchy - and not a format break. Its acceptance,
+switches heard glitch-free on real hardware, is not claimed, and
+checking a combination of clips in v1 is a part looped alone in
+Sections.
 
 ### Common
 
-Transport with play, stop, loop range, tempo, and position; undo/redo;
+The song transport - play, stop, position, BPM, and the bar loop
+range - in Song only, leaving Song stopping song playback; each
+other level's own audition; undo/redo;
 browser autosave that can never prevent the app opening; file open,
 save, import, and export through ports. Keyboard operation at the
 important points, visible focus, and track colors chosen for
@@ -335,10 +360,16 @@ Visual direction: dark hardware panel with constructivist red, cream,
 and black; readability first; minimal explanatory text, because the UI
 expresses its own state. The shell is an application, not a toolbar of
 every verb (ADR 0027): a menubar (File, Edit, Song, View, Help) with
-shortcuts stated in its items, a transport row of icon buttons with
-tooltips, the position, tempo, loop range, the five mode tabs, history, snap,
-zoom, and panel toggles. Editing is docked and keeps the transport
-reachable while the song plays; modal is for reading and for one short
+shortcuts stated in its items, and a control row with mode selection
+at the far left, then that mode's controls: in Song the transport
+icon buttons with tooltips, position, tempo, and loop range, beside
+history, snap, zoom, and panel toggles where they apply. One visual
+language for state (ADR 0030): selection, one of many, is a connected
+segmented control in an inset track with the standing choice filled;
+a toggle, an independent on or off, is a standalone button with an
+LED indicator, lit when on and stating `aria-pressed`; a plain action
+is neither. The shape is the explanation, and no text in the
+interface narrates it. Editing is docked; modal is for reading and for one short
 question about one thing (ADR 0027). Radix unstyled primitives and Lucide icons supply the
 behavior, the design tokens the whole appearance; no styled library,
 no utility CSS, no state-management library.
@@ -426,7 +457,7 @@ The intended loop, and a v1 acceptance path rather than a slogan:
 4. It fixes the file from those messages alone and repeats.
 5. A person imports the JSON into the page, where its section base
    clips and overrides become ordinary placements, hears it, edits
-   clips and placements freely, launches loops, saves a binary
+   clips, parts, and the sequence freely, saves a binary
    project, and exports WAV.
 6. Exported JSON goes back to an agent for revision, with stable,
    diff-friendly formatting so changes are reviewable, when the
@@ -447,9 +478,9 @@ uncommitted.
   hosting headers, no `SharedArrayBuffer`. Works on plain static hosting
   for forks. Audio starts after a user gesture and the UI says so.
 - **Performance.** The demo song plays without dropouts on ordinary
-  hardware; clip and scene switches are glitch-free; editing stays
-  responsive at song scale. Numbers are measured and recorded at M2 and
-  M4 rather than asserted now.
+  hardware and editing stays responsive at song scale. Numbers are
+  measured and recorded at M2 rather than asserted now. (Clip and
+  scene switches belong to the deferred performance axis, ADR 0030.)
 - **Timing.** Ticks to samples in one place, computed from absolute
   position, no drift over a long song, identical swing in playback and
   export.
@@ -487,12 +518,17 @@ real browser, on the released static build:
 
 1. Open the static page and hear the original demo song, without
    dropouts.
-2. Write a song from an empty project in Arrange and Edit modes, with
-   undo/redo and autosave.
+2. Make one complete song end to end with the four composition modes
+   alone - sounds set, clips written, parts built, the sequence with
+   its exceptions - from an empty project, with undo/redo and
+   autosave. This is the v1 goal the rest of the list serves.
 3. Switch drum kits without the pattern changing; use mixer, delay,
    reverb, and the master limiter.
-4. Launch clips and scenes in Loop mode, in time, with no audible
-   glitch on switch.
+4. Work the four modes as levels: a preset, a clip, and a part each
+   auditioned alone, the song transport in Song only, and leaving
+   Song stopping song playback. (Launching clips and scenes is the
+   performance axis, v2 beside imported samples, ADR 0030, and no part of
+   this acceptance.)
 5. Save a binary project and reload it identically.
 6. Import an AI-written JSON song that was validated headlessly with the
    CLI, and export JSON that validates against the public schema.

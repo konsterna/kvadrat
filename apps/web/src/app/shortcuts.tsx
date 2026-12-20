@@ -25,7 +25,7 @@ const GROUPS: readonly ShortcutGroup[] = [
   {
     screen: 'Everywhere',
     shortcuts: [
-      { keys: 'Space', does: 'Play or pause; in a clip editor, play or stop the clip' },
+      { keys: 'Space', does: 'Sound the subject standing: the song in Song, the preset in Sounds, the open clip or part; nothing in a list' },
       { keys: 'Ctrl/Cmd+Z', does: 'Undo' },
       { keys: 'Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y', does: 'Redo' },
       { keys: 'Escape', does: 'Discard a drag or selection; close a clip editor, menu, or dialog' },
@@ -72,13 +72,6 @@ const GROUPS: readonly ShortcutGroup[] = [
       { keys: 'X, A, G', does: 'Strike normal, accent, ghost' },
       { keys: 'Delete, Backspace', does: 'Erase the step' },
       { keys: 'Right-drag', does: 'Erase' },
-    ],
-  },
-  {
-    screen: 'Loop',
-    shortcuts: [
-      { keys: '1 to 9', does: 'Launch that scene at the next bar' },
-      { keys: '0', does: 'Stop everything at the next bar' },
     ],
   },
 ];
