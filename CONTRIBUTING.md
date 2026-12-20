@@ -1,7 +1,7 @@
 # Contributing to Kvadrat
 
-Thank you for considering it. Kvadrat is pre-release and currently at M0,
-the repository foundation, so the most useful contributions are small,
+Thank you for considering it. Kvadrat is pre-release, finishing v1.0.0
+([docs/MILESTONES.md](docs/MILESTONES.md) states what remains), so the most useful contributions are small,
 well-scoped, and inside the current milestone.
 
 ## Read first
