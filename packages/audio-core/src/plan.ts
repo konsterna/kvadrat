@@ -192,11 +192,21 @@ const seedOfEvent = (value: number): Seed =>
   );
 
 /**
+ * The seed one event sounds under, from the render seed, its track,
+ * where it starts, and what it is. The loop engine states an absolute
+ * tick of its own performance here, so a clip's second cycle is not
+ * its first cycle's noise again, and the same performance is still
+ * the same samples forever.
+ */
+export const derivedEventSeed = (seed: Seed, track: number, start: number, what: number): Seed =>
+  seedOfEvent(eventSeed(seed, track, start, what));
+
+/**
  * The dry and send gains one track's mixer settings state, at a voice
  * level. Sends are fractions of the dry signal, so a quiet track
  * sends quietly.
  */
-const gainsOf = (
+export const gainsOf = (
   mixer: MixerSettings,
   level: number,
 ): Pick<PlanEventCommon, 'gainLeft' | 'gainRight' | 'delaySend' | 'reverbSend'> => {
@@ -218,7 +228,7 @@ const gainsOf = (
  * the dry signal. The limiter is always on, ceiling 0.98, and has no
  * project setting to get wrong.
  */
-const masterSpecOf = (project: Project, sampleRate: SampleRate): MasterSpec => ({
+export const masterSpecOf = (project: Project, sampleRate: SampleRate): MasterSpec => ({
   delaySamples: Math.round(
     delaySeconds(project.effects.delay.division, project.tempo) * sampleRate,
   ),
@@ -234,7 +244,7 @@ const masterSpecOf = (project: Project, sampleRate: SampleRate): MasterSpec => (
  * empty slot is a state, not an error: the track is silent until a
  * preset is chosen, in the render as on the screen.
  */
-const presetOf = (project: Project, track: Track): Option<Preset> => {
+export const presetOf = (project: Project, track: Track): Option<Preset> => {
   if (track.kind !== 'chip') {
     return O.none;
   }

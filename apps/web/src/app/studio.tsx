@@ -46,7 +46,7 @@ import {
   trimPlacementEndCommand,
   trimPlacementStartCommand,
 } from '../arrange/gestures';
-import type { PlayerStatus } from '../audio/player';
+import type { PlayerStatus, StudioMode } from '../audio/player';
 import { createPlayer, loadExampleSong, renderPlayerTransportError } from '../audio/player';
 import { downloadFile, exportWavFile, pickProjectFile } from '../files/browser-files';
 import {
@@ -85,6 +85,7 @@ import {
 import { newProjectWithFactoryPresets } from '../state/new-project';
 import type { DrumSession } from './drum-sequencer';
 import { DrumSequencer } from './drum-sequencer';
+import { LoopMachine } from './loop-machine';
 import type { PianoRollSession } from './piano-roll';
 import { PianoRoll } from './piano-roll';
 import { PresetEditor } from './preset-editor';
@@ -101,8 +102,10 @@ import styles from './studio.module.css';
  * React state. A chip clip opens in the piano roll beside this
  * screen, over the same project and player, a drum pattern in the
  * step sequencer beside it, and the 256 preset slots in their
- * browser and editor; the loop machine does not exist yet, so no
- * control here implies it.
+ * browser and editor. Loop mode is the other face of the one project
+ * (ADR 0024): the player holds which engine sounds and routes every
+ * revision by it, so an edit made while performing waits for its bar
+ * and a switch is stopped, never a third behavior.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -271,6 +274,7 @@ export const Studio = () => {
   const [session, setSession] = useState<PianoRollSession | undefined>(undefined);
   const [drumSession, setDrumSession] = useState<DrumSession | undefined>(undefined);
   const [presetScreen, setPresetScreen] = useState<'closed' | 'open'>('closed');
+  const [mode, setMode] = useState<StudioMode>('arrange');
   const [loopBeforeEditor, setLoopBeforeEditor] = useState<LoopSetting | undefined>(undefined);
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -411,6 +415,31 @@ export const Studio = () => {
     }
   };
 
+  /**
+   * The other mode, stopped: editors closed, the current project
+   * compiled for it by the player, and a refusal stated with the mode
+   * that stood still standing. Entering loop mode builds the audio
+   * graph where none stands, because the press was a gesture and a
+   * grid with no engine behind it could arm nothing.
+   */
+  const switchMode = async (wanted: StudioMode): Promise<void> => {
+    if (wanted === mode) {
+      return;
+    }
+    setDrag({ kind: 'none' });
+    setSession(undefined);
+    setDrumSession(undefined);
+    setPresetScreen('closed');
+    setLoopBeforeEditor(undefined);
+    const done = wanted === 'loop' ? await player.enterLoop() : await player.exitLoop();
+    if (E.isLeft(done)) {
+      setNotice({ kind: 'error', message: done.left });
+      return;
+    }
+    setNotice(undefined);
+    setMode(wanted);
+  };
+
   /** A loop setting, shown and sent; a transport refusal is stated. */
   const applyLoop = (setting: LoopSetting): void => {
     const done = player.setLoop(setting);
@@ -485,6 +514,10 @@ export const Studio = () => {
         if (editor !== undefined) {
           commit(redo(editor));
         }
+      } else if (mode === 'loop') {
+        // Space and history above; launching is the loop screen's own
+        // keys, and no block stands selected to nudge or delete.
+        return;
       } else if (command && event.key.toLowerCase() === 'd') {
         event.preventDefault();
         duplicateSelected();
@@ -1025,15 +1058,42 @@ export const Studio = () => {
         >
           Stop
         </button>
-        <button
-          type="button"
-          className={styles['key']}
-          data-action="loop"
-          aria-pressed={loop.kind === 'range'}
-          onClick={toggleLoop}
-        >
-          Loop {loopText}
-        </button>
+        <span className={styles['divider']} aria-hidden="true" />
+        <span className={styles['modeGroup']} role="group" aria-label="Mode">
+          <button
+            type="button"
+            className={styles['key']}
+            data-action="mode-arrange"
+            aria-pressed={mode === 'arrange'}
+            onClick={() => {
+              void switchMode('arrange');
+            }}
+          >
+            Arrange
+          </button>
+          <button
+            type="button"
+            className={styles['key']}
+            data-action="mode-loop"
+            aria-pressed={mode === 'loop'}
+            onClick={() => {
+              void switchMode('loop');
+            }}
+          >
+            Loop machine
+          </button>
+        </span>
+        {mode === 'loop' ? null : (
+          <button
+            type="button"
+            className={styles['key']}
+            data-action="loop"
+            aria-pressed={loop.kind === 'range'}
+            onClick={toggleLoop}
+          >
+            Loop {loopText}
+          </button>
+        )}
         <span className={styles['divider']} aria-hidden="true" />
         <button
           type="button"
@@ -1075,41 +1135,45 @@ export const Studio = () => {
         >
           Presets
         </button>
-        <label className={styles['field']}>
-          Snap
-          <select
-            className={styles['select']}
-            value={snap}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setSnap(value === 'off' || value === 'beat' ? value : 'bar');
+        {mode === 'loop' ? null : (
+          <>
+          <label className={styles['field']}>
+            Snap
+            <select
+              className={styles['select']}
+              value={snap}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setSnap(value === 'off' || value === 'beat' ? value : 'bar');
+              }}
+            >
+              <option value="bar">Bar</option>
+              <option value="beat">Beat</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className={styles['key']}
+            aria-label="Zoom out"
+            onClick={() => {
+              setZoom(zoomLevelOut(zoom));
             }}
           >
-            <option value="bar">Bar</option>
-            <option value="beat">Beat</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          className={styles['key']}
-          aria-label="Zoom out"
-          onClick={() => {
-            setZoom(zoomLevelOut(zoom));
-          }}
-        >
-          -
-        </button>
-        <button
-          type="button"
-          className={styles['key']}
-          aria-label="Zoom in"
-          onClick={() => {
-            setZoom(zoomLevelIn(zoom));
-          }}
-        >
-          +
-        </button>
+            -
+          </button>
+          <button
+            type="button"
+            className={styles['key']}
+            aria-label="Zoom in"
+            onClick={() => {
+              setZoom(zoomLevelIn(zoom));
+            }}
+          >
+            +
+          </button>
+          </>
+        )}
         <span className={styles['divider']} aria-hidden="true" />
         <button type="button" className={styles['key']} onClick={newSong}>
           New
@@ -1184,7 +1248,9 @@ export const Studio = () => {
                 : drumSession !== undefined
                 ? 'Drums'
                 : session === undefined
-                  ? 'Arrange'
+                  ? mode === 'loop'
+                    ? 'Loop machine'
+                    : 'Arrange'
                   : 'Piano roll'
               : `Placing ${paletteClip.id}: click a track. Escape cancels.`))}
       </p>
@@ -1247,6 +1313,8 @@ export const Studio = () => {
             commit(redo(editor));
           }}
         />
+      ) : mode === 'loop' ? (
+        <LoopMachine project={project} player={player} onCommand={apply} onNotice={setNotice} />
       ) : (
       <div className={styles['work']}>
         <section className={styles['scroller']} aria-label="Arrangement">
@@ -1539,7 +1607,7 @@ export const Studio = () => {
       )}
 
       <footer className={styles['footer']}>
-        Arrange, piano roll, drums, and presets for now: no loop machine yet. Code MIT;
+        Arrange, piano roll, drums, presets, and the loop machine. Code MIT;
         drum recordings CC0.{' '}
         <a href="https://github.com/konsterna/kvadrat">GitHub</a>
       </footer>

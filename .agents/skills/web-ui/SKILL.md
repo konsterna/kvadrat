@@ -51,6 +51,12 @@ rule is in the wrong place.
 - Piano roll on Canvas: many notes, fine geometry, per-frame playhead.
 - Arrangement timeline and loop grid in the DOM: fewer, larger targets
   that benefit from real elements, focus, and labels.
+- The loop grid is a reading of the engine's reports (ADR 0024): a press
+  is one engine command and nothing is applied beside the audio thread,
+  the bar line clamps inside the reported bar, performance mute is never
+  project data, and scene editing is the grid's other face, domain
+  commands. The player holds the mode and routes every revision by it;
+  a component never compiles a plan or guesses which engine sounds.
 - Arrange mode edits placements directly, per
   [ADR 0011](../../../docs/adr/0011-free-clip-placement-canonical-arrangement.md):
   place, move, trim either end, duplicate to repeat. A placement may

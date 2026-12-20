@@ -64,19 +64,44 @@ it owes no non-Canvas route of its own
 
 ### M4 loop machine
 
-The scheduler is the one place a model checker may earn its keep, and the
-decision is taken then, with an ADR either way. The claims are concurrency
-claims, which example and property tests sample badly: a launch requested at
-any moment applies at a bar boundary and never tears a bar, a scene switch
-is atomic across tracks, an edit during playback takes effect at a defined
-boundary with sounding notes accounted for, and no interleaving of
-transport, launch, and edit leaves the engine in a state with no next bar.
-**TLA+ is considered at M4 for exactly this**, against the cheaper
-alternative of a stateful model in fast-check with generated interleavings;
-the question is whether the scheduler's state space is small and subtle
-enough that exhaustive model checking finds what sampling would miss, and
-whether anyone will keep the model true afterward. A model nobody maintains
-verifies a scheduler that no longer exists
+The core landed as A16 to A19 in [audio.md](audio.md): the pure
+scheduler enumerated where it is finite and driven by generated
+interleavings where it is not, the boundary sample and a scripted
+performance exact at any block size, voices and edits accounted for at
+a switch, and the worklet core in loop mode, all headless. The
+model-checking decision this section owed was taken with an ADR either
+way, as stated: [ADR 0023](../adr/0023-stateful-testing-over-tla-plus-for-the-loop-scheduler.md)
+refuses a TLA+ model for a scheduler with one thread, no shared
+memory, and eight independent tracks, states what exhaustive model
+checking would have added and what it would not have touched, and names
+the shape changes that revisit it - lookahead scheduling, a second
+producer, shared memory, external clock, capture while playing, or
+coupled quantization. The screen landed as W15 and
+W16 in [web.md](web.md): the pure grid reading, and one headless
+Chromium check that clips and scenes queue, land on their bar, and
+sound. Still owed by the slice that finishes M4: that check committed
+as a Playwright smoke test, and the listening no test establishes -
+whether a switch is inaudible on real hardware, whether three
+milliseconds is the right release and five the right mute ramp,
+dropouts under load, message and output latency, touch, and Safari -
+beside a measurement of a dense clip in one bar, which the engine scans
+a block at a time. Acceptance is audible, and headless non-silence is
+not it. The
+original obligation, kept for the record: the scheduler is the one
+place a model checker may earn its keep, and the decision is taken
+then, with an ADR either way. The claims are concurrency claims, which
+example and property tests sample badly: a launch requested at any
+moment applies at a bar boundary and never tears a bar, a scene switch
+is atomic across tracks, an edit during playback takes effect at a
+defined boundary with sounding notes accounted for, and no
+interleaving of transport, launch, and edit leaves the engine in a
+state with no next bar. **TLA+ is considered at M4 for exactly this**,
+against the cheaper alternative of a stateful model in fast-check with
+generated interleavings; the question is whether the scheduler's state
+space is small and subtle enough that exhaustive model checking finds
+what sampling would miss, and whether anyone will keep the model true
+afterward. A model nobody maintains verifies a scheduler that no
+longer exists
 
 ### Periodic, not per pull request
 

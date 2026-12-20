@@ -16,6 +16,7 @@ import {
   startChipVoice,
   startSampledVoice,
   startSynthDrumVoice,
+  STEADY_LEVEL,
   writeSilence,
 } from './kernel.ts';
 import type { PlanEvent, RenderError, RenderPlan } from './plan.ts';
@@ -437,6 +438,7 @@ const renderSpans = (
       gainRight: active.gainRight,
       delaySend: active.delaySend,
       reverbSend: active.reverbSend,
+      level: STEADY_LEVEL,
     }));
   renderKernelBlock(state.master, placed, left, right, offset, spanEnd - sample);
   const sounding = [...state.voices, ...started.map((entry) => entry.active)].filter(

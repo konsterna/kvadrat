@@ -68,6 +68,11 @@
   padding: 0.55rem 0.7rem;
 }
 
+.modeGroup {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
 .divider {
   width: 1px;
   align-self: stretch;
