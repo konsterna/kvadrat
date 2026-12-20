@@ -83,9 +83,11 @@
   padding-left: 0.6rem;
 }
 
+/* The canvas takes every pixel the toolbars leave, at any window:
+   the drawing reads its own size, so no height is stated here. */
 .wrap {
-  height: min(62vh, 38rem);
-  min-height: 24rem;
+  flex: 1 1 auto;
+  min-height: 0;
   background: var(--ink);
   border: 1px solid var(--line);
 }

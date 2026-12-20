@@ -108,6 +108,7 @@ import {
   MenuRule,
   MenuToggle,
   ModeTabs,
+  OverflowMenu,
   ShellDialog,
   ShellMenu,
   ShellMenubar,
@@ -127,7 +128,8 @@ import {
   Stepper,
 } from './arrange-dialogs';
 import { CreditsText, MixerPanel, SongPanel } from './song-settings';
-import { tempoCommand } from '../settings/settings';
+import { duplicateClipCommand, removeClipCommand, tempoCommand } from '../settings/settings';
+import { clipPaletteRows } from '../arrange/clip-palette';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import styles from './studio.module.css';
 
@@ -152,7 +154,7 @@ import styles from './studio.module.css';
 const HEADER_PIXELS = 220;
 
 /** One track row, in pixels. */
-const ROW_PIXELS = 56;
+const ROW_PIXELS = 48;
 
 /**
  * How far a pointer travels before a press is a drag, in pixels.
@@ -328,6 +330,7 @@ export const Studio = () => {
   const [zoom, setZoom] = useState<ArrangeZoomLevel>(DEFAULT_ARRANGE_ZOOM);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [paletteId, setPaletteId] = useState<string | undefined>(undefined);
+  const [clipFilter, setClipFilter] = useState('');
   const [loop, setLoop] = useState<LoopSetting>({ kind: 'off' });
   const [rememberedLoop, setRememberedLoop] = useState<TickRange | undefined>(undefined);
   const [drag, setDrag] = useState<Drag>({ kind: 'none' });
@@ -1049,6 +1052,50 @@ export const Studio = () => {
     });
   };
 
+  /**
+   * A clip from the dock into its editor, whichever kind it is, with
+   * placing put down first. A double-click arrives as two clicks
+   * before it, and those clicks toggle placing - on, then off, or off
+   * then on where the clip already stood picked - so the editor never
+   * opens over a placing gesture nobody meant to leave standing.
+   */
+  const editPaletteClip = (clip: Clip): void => {
+    setPaletteId(undefined);
+    if (clip.kind === 'note') {
+      openClip(clip);
+    } else {
+      openDrumClip(clip);
+    }
+  };
+
+  /**
+   * A clip copied whole from its row menu, unplaced, and said so: the
+   * copy joins the dock under its own name, which is where the hand
+   * finds it next.
+   */
+  const duplicatePaletteClip = (clip: Clip): void => {
+    const command = duplicateClipCommand(project, clip);
+    if (apply(command) === 'accepted' && command.kind === 'add-clip') {
+      setNotice({ kind: 'info', message: `${command.clip.id} added unplaced.` });
+    }
+  };
+
+  /**
+   * A clip deleted from its row menu, or refused by its uses in the
+   * status line, in the same words its dialog states. Nothing beside
+   * the clip is deleted, and a clip being placed is put down with it.
+   */
+  const deletePaletteClip = (clip: Clip): void => {
+    const command = removeClipCommand(project, clip);
+    if (E.isLeft(command)) {
+      setNotice({ kind: 'error', message: command.left });
+      return;
+    }
+    if (apply(command.right) === 'accepted' && paletteId === clip.id) {
+      setPaletteId(undefined);
+    }
+  };
+
   /** Back to the arrangement, the loop that stood before the editor restored. */
   const closeEditor = (): void => {
     setSession(undefined);
@@ -1186,6 +1233,7 @@ export const Studio = () => {
       ? `bars ${String(barOf(loop.start))}-${String(barOf(loop.end - 1))}`
       : 'off';
 
+  const paletteRows = clipPaletteRows(project, clipFilter);
   const blockStanding =
     mode === 'loop' || session !== undefined || drumSession !== undefined || presetScreen === 'open'
       ? ('disabled' as const)
@@ -1528,11 +1576,6 @@ export const Studio = () => {
             </>
           )}
           <span className={styles['barRight']}>
-            <span className={styles['meta']}>
-              {String(project.timeSignature.numerator)}/
-              {String(project.timeSignature.denominator)} / {keyLabel(project)} /{' '}
-              {project.drumKit} / {String(bars)} bars
-            </span>
             <IconButton
               label="Presets"
               action="presets"
@@ -1580,6 +1623,7 @@ export const Studio = () => {
         </div>
       ) : null}
 
+      <div className={styles['statusBar']}>
       <p
         className={notice?.kind === 'error' || status.kind === 'failed' ? styles['noticeError'] : styles['notice']}
         role={notice?.kind === 'error' || status.kind === 'failed' ? 'alert' : 'status'}
@@ -1600,6 +1644,13 @@ export const Studio = () => {
                   : 'Piano roll'
               : `Placing ${paletteClip.id}: click a track. Escape cancels.`))}
       </p>
+      <span className={styles['meta']}>
+        {String(project.timeSignature.numerator)}/
+        {String(project.timeSignature.denominator)} / {keyLabel(project)} /{' '}
+        {project.drumKit} / {String(bars)} bars
+      </span>
+        <a href="https://github.com/konsterna/kvadrat">GitHub</a>
+      </div>
 
       {panel === 'song' ? (
         <SongPanel
@@ -1717,7 +1768,7 @@ export const Studio = () => {
             )}
             <div className={styles['playhead']} ref={playhead} aria-hidden="true" />
 
-            <div className={styles['lane']}>
+            <div className={styles['laneSections']}>
               <div className={styles['laneLabel']}>Sections</div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
                 {sectionSpans(project, scale).map((span) => (
@@ -1741,7 +1792,7 @@ export const Studio = () => {
               </div>
             </div>
 
-            <div className={styles['lane']}>
+            <div className={styles['laneChords']}>
               <div className={styles['laneLabel']}>Chords</div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
                 {chordLaneSlots(project, scale).map((slot) => {
@@ -1788,7 +1839,7 @@ export const Studio = () => {
               </div>
             </div>
 
-            <div className={styles['lane']}>
+            <div className={styles['laneBars']}>
               <div className={styles['laneLabel']}>Bars</div>
               <div
                 className={styles['ruler']}
@@ -1929,127 +1980,179 @@ export const Studio = () => {
         </section>
 
         <aside className={styles['palette']} aria-label="Clips">
-          <h2 className={styles['paletteHeading']}>Clips</h2>
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="new-note-clip"
-            onClick={newClip}
-          >
-            New note clip...
-          </button>
-          <button
-            type="button"
-            className={styles['key']}
-            data-action="new-drum-clip"
-            onClick={newPattern}
-          >
-            New drum pattern...
-          </button>
-          {project.clips.length === 0 ? (
-            <p className={styles['paletteEmpty']}>No clips yet.</p>
-          ) : (
-            <ul className={styles['clipList']}>
-              {project.clips.map((clip) => (
-                <li key={clip.id}>
-                  <button
-                    type="button"
-                    className={clip.id === paletteId ? styles['clipSelected'] : styles['clip']}
-                    data-clip-button={clip.id}
-                    aria-pressed={clip.id === paletteId}
-                    onClick={() => {
-                      setPaletteId(clip.id === paletteId ? undefined : clip.id);
-                    }}
-                  >
-                    <span>{clip.id}</span>
-                    <span className={styles['clipMeta']}>
-                      {clip.kind} / {String(clip.bars)} bar{clip.bars === 1 ? '' : 's'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={styles['key']}
-                    data-edit-clip={clip.id}
-                    onClick={() => {
-                      if (clip.kind === 'note') {
-                        openClip(clip);
-                      } else {
-                        openDrumClip(clip);
-                      }
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className={styles['key']}
-                    data-clip-dialog={clip.id}
-                    aria-label={`Clip settings for ${clip.id}`}
-                    onClick={() => {
-                      setArrangeDialog({ kind: 'clip', clip: clip.id });
-                    }}
-                  >
-                    ...
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h2 className={styles['paletteHeading']}>Block</h2>
-          {selected === undefined ? (
-            <p className={styles['paletteEmpty']}>None selected.</p>
-          ) : (
-            <div className={styles['inspector']}>
-              <p className={styles['inspectorText']}>
-                {selected.clip} / track {String(selected.track + 1)} / bar{' '}
-                {String(barOf(selected.start))}
-              </p>
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="edit-notes"
-                onClick={() => {
-                  openPlacement(selected);
+          <div className={styles['paletteBar']}>
+            <h2 className={styles['paletteHeading']}>Clips</h2>
+            <span className={styles['paletteCount']}>
+              {clipFilter.trim() === ''
+                ? String(project.clips.length)
+                : `${String(paletteRows.length)} / ${String(project.clips.length)}`}
+            </span>
+            <button
+              type="button"
+              className={styles['paletteKey']}
+              data-action="new-note-clip"
+              onClick={newClip}
+            >
+              New note clip...
+            </button>
+            <button
+              type="button"
+              className={styles['paletteKey']}
+              data-action="new-drum-clip"
+              onClick={newPattern}
+            >
+              New drum pattern...
+            </button>
+            <label className={styles['paletteFilter']}>
+              Filter
+              <input
+                type="search"
+                data-field="clip-filter"
+                value={clipFilter}
+                placeholder="lead, drum"
+                onChange={(event) => {
+                  setClipFilter(event.currentTarget.value);
                 }}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="block-dialog"
-                onClick={() => {
-                  setArrangeDialog({ kind: 'block', placement: selected.id });
-                }}
-              >
-                Block...
-              </button>
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="duplicate"
-                onClick={duplicateSelected}
-              >
-                Duplicate
-              </button>
-              <button
-                type="button"
-                className={styles['key']}
-                data-action="delete"
-                onClick={deleteSelected}
-              >
-                Delete
-              </button>
-            </div>
-          )}
+              />
+            </label>
+            {selected === undefined ? null : (
+              <div className={styles['inspector']} role="group" aria-label="Block">
+                <span className={styles['inspectorText']} title={selected.clip}>
+                  {selected.clip} / track {String(selected.track + 1)} / bar{' '}
+                  {String(barOf(selected.start))}
+                </span>
+                <button
+                  type="button"
+                  className={styles['paletteKey']}
+                  data-action="edit-notes"
+                  onClick={() => {
+                    openPlacement(selected);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className={styles['paletteKey']}
+                  data-action="block-dialog"
+                  onClick={() => {
+                    setArrangeDialog({ kind: 'block', placement: selected.id });
+                  }}
+                >
+                  Block...
+                </button>
+                <button
+                  type="button"
+                  className={styles['paletteKey']}
+                  data-action="duplicate"
+                  onClick={duplicateSelected}
+                >
+                  Duplicate
+                </button>
+                <button
+                  type="button"
+                  className={styles['paletteKey']}
+                  data-action="delete"
+                  onClick={deleteSelected}
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+          </div>
+          <div className={styles['clipScroll']}>
+            {project.clips.length === 0 ? (
+              <p className={styles['paletteEmpty']}>No clips yet.</p>
+            ) : paletteRows.length === 0 ? (
+              <p className={styles['paletteEmpty']}>No clips match.</p>
+            ) : (
+              <ul className={styles['clipList']}>
+                {paletteRows.map((row) => {
+                  const clip = row.clip;
+                  const facts = `${clip.id}, ${clip.kind === 'drum' ? 'drum pattern' : 'note clip'}, ${String(clip.bars)} bar${clip.bars === 1 ? '' : 's'}, ${String(row.use.placements)} placement${row.use.placements === 1 ? '' : 's'}, ${String(row.use.scenes)} scene${row.use.scenes === 1 ? '' : 's'}`;
+                  return (
+                    <li
+                      key={clip.id}
+                      className={styles['clipRow']}
+                      data-clip-track={O.isSome(row.track) ? String(row.track.value) : undefined}
+                    >
+                      <button
+                        type="button"
+                        className={clip.id === paletteId ? styles['clipSelected'] : styles['clip']}
+                        data-clip-button={clip.id}
+                        aria-pressed={clip.id === paletteId}
+                        aria-label={`${facts}. Click to place it, double-click or Enter to edit it`}
+                        title={facts}
+                        onClick={() => {
+                          setPaletteId(clip.id === paletteId ? undefined : clip.id);
+                        }}
+                        onDoubleClick={() => {
+                          editPaletteClip(clip);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            editPaletteClip(clip);
+                          }
+                        }}
+                      >
+                        <span
+                          className={styles['clipChip']}
+                          data-kind={clip.kind}
+                          aria-hidden="true"
+                        />
+                        <span className={styles['clipName']}>{clip.id}</span>
+                        <span className={styles['clipMeta']}>
+                          {String(clip.bars)} bar{clip.bars === 1 ? '' : 's'}
+                        </span>
+                        <span className={styles['clipUses']}>
+                          x{String(row.use.placements + row.use.scenes)}
+                        </span>
+                      </button>
+                      <OverflowMenu label={`Clip menu for ${clip.id}`} mark={clip.id}>
+                        <MenuAction
+                          label={clip.id === paletteId ? 'Stop placing' : 'Place on track'}
+                          onSelect={() => {
+                            setPaletteId(clip.id === paletteId ? undefined : clip.id);
+                          }}
+                        />
+                        <MenuAction
+                          label={clip.kind === 'drum' ? 'Edit pattern' : 'Edit notes'}
+                          shortcut="Enter"
+                          onSelect={() => {
+                            editPaletteClip(clip);
+                          }}
+                        />
+                        <MenuRule />
+                        <MenuAction
+                          label="Duplicate"
+                          onSelect={() => {
+                            duplicatePaletteClip(clip);
+                          }}
+                        />
+                        <MenuAction
+                          label="Rename..."
+                          onSelect={() => {
+                            setArrangeDialog({ kind: 'clip', clip: clip.id });
+                          }}
+                        />
+                        <MenuAction
+                          label="Delete clip"
+                          onSelect={() => {
+                            deletePaletteClip(clip);
+                          }}
+                        />
+                      </OverflowMenu>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </aside>
       </div>
       )}
 
-      <footer className={styles['footer']}>
-        Code and demo songs MIT; drum recordings CC0.{' '}
-        <a href="https://github.com/konsterna/kvadrat">GitHub</a>
-      </footer>
 
       {arrangeDialog.kind === 'section' ? (
         <SectionDialog

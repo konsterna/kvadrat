@@ -169,14 +169,38 @@ block, and no overlap on a track. The domain allows any tick;
   sequencer.
 - **Zoom** with the **-** and **+** buttons.
 
-### The clip palette
+### The clip dock
 
-The **Clips** panel lists every clip with its kind and bar count,
-placed or not.
+Kvadrat fills the window, and the page itself never scrolls: the
+menubar, transport, and status line stand, the timeline and the
+**Clips** dock under it share the height that is left, and each
+scrolls inside itself where a song holds more than the window shows.
+The section, chord, and bar lanes stand while the tracks scroll
+under them, as the track headers stand while the bars scroll past.
+An editor, the loop machine, and the Song and Mixer panels take the
+same height on the same terms.
 
-- Click a clip name, then click a track row to place it there. The
-  status line states that you are placing it; Escape cancels.
-- **Edit** beside a clip opens it without a placement.
+The dock lists every clip, placed or not, by name in columns of
+one-line rows: a chip in the color of the track its first block
+stands on (a square for notes, a disc for drums, dim where nothing
+places it), the name, its bars, and how many placements and scenes
+use it. A demo song's clips stand whole in an ordinary window, with
+nothing to scroll. **Filter** narrows the dock by a piece of a name,
+or by `drum` and `note`.
+
+- Click a clip, then click a track row to place it there. The clip
+  stands red and the status line states that you are placing it;
+  clicking it again, or Escape, cancels.
+- Double-click a clip to edit it - the piano roll for notes, the
+  step sequencer for drums - placed or not. Enter on a focused clip
+  does the same, and either way placing is put down first, so the
+  editor never opens over a placing gesture left standing.
+- **...** at the end of a row is that clip's whole menu, and the only
+  button beside its name: **Place on track**, its editor,
+  **Duplicate** as the variation to edit next, **Rename...** (its
+  dialog: what uses it, the name, placements and scenes following),
+  and **Delete clip**, refused in words by its uses where anything
+  uses it.
 - **New note clip...** and **New drum pattern...** ask first: a name
   (or none, for the first fresh one), bars stepped or picked, the
   track whose first free bar-aligned gap takes it - or **Not placed
@@ -184,13 +208,11 @@ placed or not.
   so two undo steps, and the status line says so. A track with no gap
   for the whole clip leaves it unplaced and says so; another track is
   never substituted.
-- **...** beside a clip is its dialog: what uses it, rename (placements
-  and scenes follow), **Duplicate** as the variation to edit next,
-  **Delete clip** where nothing uses it, **Place on track**, and its
-  editor. A selected block's **Block...** moves it between tracks and
-  steps its start and length by whole bars without a drag, keeping
-  the place inside the bar it already stands at; dragging stays the
-  fine gesture.
+- A selected block's verbs stand at the end of the dock's bar while
+  it is selected; **Block...** moves it between tracks and steps its
+  start and length by whole bars without a drag, keeping the place
+  inside the bar it already stands at; dragging stays the fine
+  gesture.
 
 ### Loop range, seek, mute, and solo
 
@@ -555,7 +577,7 @@ adding or resizing one never shifts a placement, and shrinking the
 song past a placement, or changing the meter under clips and chord
 slots written to the old bar line, is refused in words rather than
 the music being re-read - so set the meter before writing, or start
-that song in JSON. A clip in the palette duplicates whole as the
+that song in JSON. A clip in the dock duplicates whole as the
 variation to edit next, renames with its placements and scenes
 following (a clip name is an identifier: lowercase, digits, dash),
 and deletes where nothing uses it, its uses stated either way.
@@ -661,7 +683,7 @@ released and its acceptance is not claimed.
 **Settings, with their walls stated.** The **Song** and **Mixer**
 panels state title, author, comment, tempo, meter, key, sections,
 the chord lane, track names and roles, volume, pan, sends, and the
-delay and reverb, and the palette duplicates, renames, and deletes
+delay and reverb, and the clip dock duplicates, renames, and deletes
 clips. One meter and one tempo a song still: a meter change under
 music written to the old bar line is refused whole, sections never
 shift placements (no ripple editing in v1), a chord cannot be

@@ -805,3 +805,51 @@ committed smoke run unchanged
 **Where:** `apps/web/tests/arrange-pickers.test.ts`;
 `scripts/browser-smoke.mts` for W19; the dialog harness is not
 committed yet
+
+### W24
+
+The window whole and the clip dock (ADR 0027, second addendum). The
+pure dock reading is tested: every clip by name whatever order it
+was added in, uses counted over placements and scenes, the earliest
+placement's track as the row's color and none where nothing places
+the clip, the filter by a piece of a name with case and spaces aside,
+by kind so a pattern not named drums is found, and nothing for a
+song with no clips. In headless Chromium over the static export, a
+one-off DevTools harness drove the real controls with pointer and
+key events at 1440 by 900 and 1280 by 720, measuring the document
+against the window at every step: the page scrolls neither way in
+the arrangement, the piano roll, the drums, the presets, the loop
+machine, with the Song and Mixer panels open, or under a dialog
+(document scroll height the window's exactly, both sizes). At 1440
+by 900 the demo's 34 clips stand whole - five columns of 27-pixel
+one-line rows, no name truncated, the dock and the timeline each
+showing everything they hold, eight tracks and all; at 1280 by 720
+four columns and both frames scrolling inside themselves. A click
+picked a clip up for placing beside a selected block's verbs in the
+dock's bar; the ellipsis opened place, edit, duplicate, rename, and
+delete and Escape closed it; double-clicking the picked clip opened
+the piano roll with placing put down; the filter left the seven drum
+patterns; Enter opened the step sequencer; duplicate added the copy
+unplaced and said so; deleting a used clip was refused in the status
+line with its uses; the clip dialog stood inside a 720-pixel window;
+and the timeline scrolled 163 pixels down and 600 across with the
+section, chord, and bar lanes standing at its top and the track
+headers at its left. No page errors. Limits, plainly: the harness is
+one-off and not committed, so CI repeats W19 only, and W19 states no
+layout; two window sizes in one Chromium, so Safari, Firefox, a
+phone, a window shorter than 720, and browser zoom are unchecked,
+and `100dvh` under a phone's moving toolbar is the platform's
+promise, not a measurement here; a song of a hundred clips was not
+stood in the dock, only the cap and the internal scroll it would
+meet; rename from the menu was opened, not committed; the ellipsis
+menu's roles say menubar, unchecked with a screen reader; and no
+person has yet worked in the dock.
+
+**Method:** Unit tests over the pure dock reading; headless Chromium
+over the static export, DevTools protocol, real pointer and key
+events, measured layout at two window sizes, screenshots; the
+committed smoke run unchanged
+
+**Where:** `apps/web/tests/clip-palette.test.ts`;
+`scripts/browser-smoke.mts` for W19; the dock harness is not
+committed yet

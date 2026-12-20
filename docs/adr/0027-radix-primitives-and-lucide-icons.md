@@ -228,3 +228,71 @@ What the dialogs are, and what they refuse to be:
   stop a beat, which a long song makes many; the Song panel's bar
   presses are the shorter route, and roving focus over the lane is
   the fix if the stops bite, not removing the buttons.
+
+## Addendum, 2026-12-20: the window whole, and the clip dock
+
+The shell this record built was an application drawn on a document:
+the page scrolled, the timeline stood as tall as its tracks, and the
+clips were a narrow column beside it, each clip a card of two lines
+with an Edit button and an ellipsis under it. A demo song holds 34
+clips, so that column showed about a sixth of them, scrolled for
+thousands of pixels, and stole timeline width to do it. The
+maintainer asked for the two halves of one answer: the clips wide
+enough to stand one to a line without scrolling, double-click to
+edit, one ellipsis menu a row - and the application filling the
+window, with no page scrolling at all.
+
+So: **the window is the surface.** The root stands at `100dvh` and
+does not scroll; the menubar, transport, and status strip are fixed
+height, and the work area takes what is left, `min-height: 0` all the
+way down. Every area holding more than it shows scrolls inside its
+own frame - the timeline both ways, with the section, chord, and bar
+lanes sticky over the tracks as the track headers already were
+sticky past the bars; the clip dock; a docked editor, whose canvas
+or grid takes the pixels its toolbars leave rather than stating a
+height of its own; the Song and Mixer panels, capped at a share of
+the window; a dialog, capped under the window with its body
+scrolling. The song's one line - meter, key, kit, bars - moved from
+the transport, where it wrapped the bar onto a second row at
+ordinary widths, to the status strip, and the footer went: the
+licenses it stated stand whole in Credits, the source link stands in
+the strip, and an application spends its height on the song.
+
+The clips are a dock across the window under the timeline, not a
+wider sidebar. Dozens of short names are columns, and a sidebar wide
+enough for two columns of one-line rows would take a third of the
+timeline. Rows read down a column and into the next, by name, so a
+clip stands with its family; one line each - the earliest
+placement's track color as a square for notes or a disc for drums,
+the name, bars, uses, and one ellipsis. The dock stands as tall as
+its clips need to a share of the work area and scrolls inside itself
+past that, the timeline keeping the rest, so a small window degrades
+into two scrolling frames rather than a scrolling page. A filter by
+name or kind stands in its bar. The block in hand stands at the end
+of that bar, only while a block is selected.
+
+The gestures: a click picks a clip up for placing, as before, and
+says so in red and in the status line; a double-click, or Enter on
+the focused row, opens its editor, putting placing down first -
+a double-click arrives as two clicks that toggle placing, so without
+that the editor could open over a gesture nobody meant to leave
+standing. The ellipsis is the row's only other control: place, edit,
+duplicate, rename, delete refused by its uses.
+
+No new primitive, again. The ellipsis menu is the menubar this record
+admits, standing alone with one menu in it, not the dropdown-menu
+primitive argued in for one control: the behavior that matters -
+arrows, typeahead, Escape returning focus, the roles, a menu near
+the bottom of the window opening upward - is the same family, the
+items are the same component the bar states, and the keyboard guard
+already reads the roles it states. The cost, plainly: the roles say
+menubar where a reader might expect a plain menu button. A second
+menu beside a row, or a menu whose items are not verbs, is the moment
+to argue the dropdown primitive properly.
+
+What this does not do: no resizable split between timeline and dock
+(the share is stated in CSS, and a drag handle is state to keep for a
+proportion nobody has yet asked to change), no clip drag from the
+dock onto a track, and no grouping headings in the dock - name order
+already stands the leads together, and headings would spend the rows
+the dock exists to save.

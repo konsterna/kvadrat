@@ -161,6 +161,44 @@
   margin: 0.3rem 0.2rem;
 }
 
+/* One row's ellipsis: a small square key, quiet until the hand is on
+   it, red while its menu stands open like a menu in the bar. */
+.overflow {
+  display: inline-flex;
+  flex: none;
+}
+
+.overflowTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 100%;
+  min-height: 1.6rem;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cream-dim);
+}
+
+.overflowTrigger:hover {
+  border-color: var(--line);
+  background: var(--panel-raised);
+  color: var(--cream);
+}
+
+.overflowTrigger[data-state="open"] {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--cream);
+}
+
+.overflowTrigger:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: -2px;
+}
+
 .tabs {
   display: inline-flex;
   border: 1px solid var(--line);
@@ -205,7 +243,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(42rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 3rem);
+  max-height: calc(100dvh - 2rem);
   display: flex;
   flex-direction: column;
   background: var(--ink);
@@ -243,6 +281,8 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-top: 0.3rem solid var(--red);
   background: var(--ink);

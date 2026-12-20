@@ -42,6 +42,7 @@
   gap: 0.6rem;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   background: var(--ink);
   border: 1px solid var(--line);

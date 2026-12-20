@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as Menubar from '@radix-ui/react-menubar';
 import * as Tabs from '@radix-ui/react-tabs';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { Check, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronRight, Ellipsis, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { StudioMode } from '../audio/player';
@@ -187,6 +187,48 @@ export const MenuToggle = (props: MenuToggleProps) => (
       <span className={styles['shortcut']}>{props.shortcut}</span>
     )}
   </Menubar.CheckboxItem>
+);
+
+/** What an overflow menu states: whose verbs it holds, and the items. */
+type OverflowMenuProps = {
+  readonly label: string;
+  readonly mark?: string;
+  readonly children: ReactNode;
+};
+
+/**
+ * One row's verbs behind one ellipsis button: the menu a list row
+ * carries instead of a row of text buttons beside every name. It is
+ * the menubar primitive ADR 0027 already admits, standing alone with
+ * one menu in it, rather than a dropdown primitive argued in for
+ * this one control - the behavior that matters is the same family:
+ * arrow keys, typeahead, Escape returning focus to the trigger, the
+ * roles, and a menu near the bottom of the window opening upward
+ * instead of off the screen. The cost, stated plainly: the roles say
+ * menubar where a reader might expect a plain menu button, and a
+ * second menu beside it would be the moment to argue the dropdown
+ * primitive properly. Items are the same MenuAction the bar states.
+ *
+ * @returns The ellipsis button and its menu.
+ */
+export const OverflowMenu = (props: OverflowMenuProps) => (
+  <Menubar.Root className={styles['overflow']} aria-label={props.label}>
+    <Menubar.Menu>
+      <Menubar.Trigger
+        className={styles['overflowTrigger']}
+        aria-label={props.label}
+        title={props.label}
+        data-overflow-menu={props.mark}
+      >
+        <Ellipsis size={16} aria-hidden="true" />
+      </Menubar.Trigger>
+      <Menubar.Portal>
+        <Menubar.Content className={styles['menuContent']} align="end" sideOffset={2}>
+          {props.children}
+        </Menubar.Content>
+      </Menubar.Portal>
+    </Menubar.Menu>
+  </Menubar.Root>
 );
 
 /** A rule between families of menu items. */

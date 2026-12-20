@@ -15,10 +15,16 @@
   box-sizing: border-box;
 }
 
+/* An application, not a document: the window is the whole surface,
+   the page itself never scrolls, and every area that holds more than
+   it shows - the timeline, the clip dock, an editor - scrolls inside
+   its own frame. */
 html,
 body {
   margin: 0;
   padding: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
