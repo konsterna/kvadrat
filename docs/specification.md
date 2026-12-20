@@ -11,7 +11,7 @@ contract and assembly, and a CLI `render` command. The acoustic
 sample binaries are committed by the maintainer separately from the
 code that reads them and are not claimed here. The pure block engine a worklet will drive exists too
 (ADR 0016) with its AudioWorklet shell and a page playing the example
-song (ADR 0017, headless-verified). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. What does not exist yet: the piano roll, the drum step sequencer, the preset editor, the loop machine, and the built-in demo song, so a song cannot yet be written from an empty project in the page and M3 is not done. M2 is not done
+song (ADR 0017, headless-verified). The M3 arrange screen exists: the page is the timeline - sections, chord lane, ruler seek and bar loop, eight tracks with mute and solo, clip placement, move, trim, duplicate, delete, snap and zoom, undo and redo, autosave, and open, binary save, JSON and WAV export - checked in headless Chromium (verification W8), with no committed browser smoke test yet. The piano roll exists too: a chip clip opens from the arrangement on Canvas - draw, select, move, resize, duplicate, delete, quantize, snap, zoom, a velocity lane, computer-keyboard audition and step input, track preset selection over all 256 slots, a new clip added and placed from an empty project (factory presets in the first 64 slots), and a placed clip looped through the one transport (ADR 0019, verification W9 and W10). The drum step sequencer exists too: a pattern opens from the arrangement as twelve rows of real buttons - sixteenths or thirty-seconds, two bars a page, normal, accent, and ghost painted or erased by drag as one command a gesture, hits off the stated grid kept, marked, and listed rather than lost, the kit switched per project with the sampled kit refused by name where a sample did not arrive, the song's swing, a sound auditioned through the core's own hit, a new pattern added and placed from an empty project, and a placed pattern looped through the one transport (ADR 0020, verification W11 and W12). The preset browser and editor exist too: all 256 slots as real buttons - search, factory categories only while a slot holds a factory preset whole, custom and empty filings, stepped SVG envelopes over the domain's exact 1/60-second frames painted by drag as one command a gesture with a numeric route to the same frames, loop starts, waveform and base duty, arpeggio and vibrato, duplicate, rename, a referenced clear warned about, track assignment, and audition through the core's own chip voice alone (ADR 0021, verification W13 and W14). What does not exist yet: the loop machine and the built-in demo song, so M3 is not done. M2 is not done
 either.** This
 specification describes what
 v1.0.0 will do, so that milestones, formats, and tests have a target.
@@ -168,13 +168,35 @@ specific artist or song.
 - Presets are data in the project, carried identically by binary and
   JSON, so a song sounds the same wherever it is opened and an agent can
   design sounds, not only notes.
-- The preset browser and editor, with graphical envelope editing and
-  audition, arrive in M3. Preset naming is original and descriptive.
+- The preset browser and editor are built in M3: all 256 slots,
+  search, and filings (a factory category only while a slot holds a
+  factory preset whole, because category is catalog metadata, not
+  song data; custom and empty beside them), graphical envelope
+  editing as stepped SVG frames over the exact frame arrays - a drag
+  paints frames as one command, pitch to ten cents, and numeric
+  fields state any frame exactly, with insert, delete, and the loop
+  start - waveform and base duty, arpeggio and vibrato, duplicate
+  into the first empty slot, rename judged by the domain (identifier
+  shape, no name twice), a clear a track references warned about
+  rather than refused, track assignment, and audition as the preset
+  alone (ADR 0019, ADR 0021). No envelope zoom, multi-frame
+  selection, or curve tools yet. Preset naming is original and
+  descriptive.
 
 ## 5. Drums
 
 - One drum track, edited as a rhythm machine: step sequencer, accents,
-  swing, and pattern switching for fills.
+  swing, and pattern switching for fills. Built in M3 as twelve rows of
+  DOM buttons: sixteenths or thirty-seconds, two bars a page, normal,
+  accent, and ghost at the JSON velocities (100, 127, 55) painted or
+  erased by drag, one gesture one command, patterns switched by clip,
+  the song's swing and the project kit as domain commands, and a sound
+  auditioned through the core's own hit. The grid is a reading over a
+  domain that allows any tick: a hit off the stated resolution is
+  marked and listed, a custom velocity states its number, a stack its
+  count, and no gesture touches a hit it did not name (ADR 0020).
+  Off-grid hits are deletable but not movable there, and the page never
+  follows playback under a hand.
 - Two built-in kits, sampled acoustic and synthesized electronic, about
   12 sounds each with identical layouts and names. Patterns reference
   sounds, so switching kits never changes the pattern. See

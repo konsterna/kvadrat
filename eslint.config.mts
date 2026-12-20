@@ -140,6 +140,14 @@ export default defineConfig(
     },
   },
   {
+    // The one marked Canvas drawing module, by ADR 0019: a 2D
+    // context is mutable by platform design. Geometry and edits
+    // stay pure beside it, every other rule still applies, and no
+    // other file may join this block without its own ADR.
+    files: ['apps/web/src/app/piano-roll-drawing.ts'],
+    rules: { 'functional/immutable-data': 'off' },
+  },
+  {
     // The English guard's shell states its failure the way Node asks a
     // process to: `process.exitCode`, so the violation list it just
     // wrote is flushed rather than cut off by `process.exit`. That one

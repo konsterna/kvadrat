@@ -5,7 +5,8 @@ import {
 } from '@kvadrat/audio-core/acoustic-kit';
 import type { AcousticKitBytes } from '@kvadrat/audio-core/acoustic-kit';
 import { parseSampleRate } from '@kvadrat/audio-core/dsp-options';
-import type { DrumKitDefinition } from '@kvadrat/audio-core/drums';
+import type { DrumChannels, DrumKitDefinition } from '@kvadrat/audio-core/drums';
+import { electronicKit } from '@kvadrat/audio-core/drums';
 import { FACTORY_PRESETS } from '@kvadrat/audio-core/factory-presets';
 import type { RenderPlan } from '@kvadrat/audio-core/plan';
 import { compilePlan, defaultPlanOptions } from '@kvadrat/audio-core/plan';
@@ -13,8 +14,10 @@ import type { PlanRevision, WorkletCommand, WorkletEvent } from '@kvadrat/audio-
 import { parsePlanRevision } from '@kvadrat/audio-core/protocol';
 import { sampleToTicks } from '@kvadrat/audio-core/timing';
 import type { LoopSetting, Transport, TransportError } from '@kvadrat/audio-core/transport';
+import type { DrumSound } from '@kvadrat/domain/music';
 import { barTicks, beatTicks } from '@kvadrat/domain/music';
-import type { Tick } from '@kvadrat/domain/primitives';
+import type { Preset } from '@kvadrat/domain/preset';
+import type { Pitch, Tick, Velocity } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
 import { songBars, songTicks } from '@kvadrat/domain/timeline';
 import { createFactoryPresetCatalog } from '@kvadrat/project-format/factory-catalog';
@@ -26,6 +29,7 @@ import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { AudioEnvironment } from './audio-support';
 import { checkAudioSupport, renderAudioSupportError } from './audio-support';
+import { AUDITION_GAIN, auditionSamples, drumAuditionChannels } from './audition';
 import { formatPosition } from './display';
 
 /**
@@ -105,6 +109,15 @@ export type Player = {
   readonly currentTransport: () => Option<Transport>;
   readonly onPosition: (listener: (report: PositionReport) => void) => () => void;
   readonly bindPosition: (element: HTMLElement) => () => void;
+  readonly audition: (
+    preset: Preset,
+    pitch: Pitch,
+    velocity: Velocity,
+  ) => Promise<E.Either<string, 'sounding'>>;
+  readonly auditionDrum: (
+    sound: DrumSound,
+    velocity: Velocity,
+  ) => Promise<E.Either<string, 'sounding'>>;
 };
 
 /** A transport refusal in words a screen can show. */
@@ -362,6 +375,53 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       : tick;
   };
 
+  /**
+   * The audio context an audition sounds through, the graph built on
+   * the first one where none stands - a key press or click has
+   * already made a user gesture - or the refusal in words. One
+   * reading for notes and drums alike (ADR 0019).
+   */
+  const auditionContext = async (): Promise<E.Either<string, AudioContext>> => {
+    if (project === undefined) {
+      return E.left('No song is loaded yet.');
+    }
+    try {
+      const ready = await ensureGraph(project);
+      if (E.isLeft(ready)) {
+        return E.left(ready.left);
+      }
+    } catch (error) {
+      return E.left(error instanceof Error ? error.message : String(error));
+    }
+    return context === undefined ? E.left('No audio context stands.') : E.right(context);
+  };
+
+  /**
+   * Channels rendered whole by the core, played as one buffer beside
+   * the worklet at the audition gain: the protocol gains no one-shot
+   * and the project is never rewritten to fake one.
+   */
+  const soundBuffer = (standing: AudioContext, channels: DrumChannels): 'sounding' => {
+    const buffer =
+      channels.kind === 'mono'
+        ? standing.createBuffer(1, channels.samples.length, standing.sampleRate)
+        : standing.createBuffer(2, channels.left.length, standing.sampleRate);
+    if (channels.kind === 'mono') {
+      buffer.getChannelData(0).set(channels.samples);
+    } else {
+      buffer.getChannelData(0).set(channels.left);
+      buffer.getChannelData(1).set(channels.right);
+    }
+    const source = standing.createBufferSource();
+    source.buffer = buffer;
+    const gain = standing.createGain();
+    gain.gain.value = AUDITION_GAIN;
+    source.connect(gain);
+    gain.connect(standing.destination);
+    source.start();
+    return 'sounding';
+  };
+
   return {
     load: async () => {
       onStatus({ kind: 'loading' });
@@ -464,6 +524,51 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       loop = setting;
       send({ kind: 'transport', command: { kind: 'set-loop', loop: setting } });
       return E.right('accepted');
+    },
+    audition: async (preset, pitch, velocity) => {
+      // One note through the core's own voice, the preset alone -
+      // no mixer, sends, or limiter (ADR 0019).
+      const standing = await auditionContext();
+      if (E.isLeft(standing)) {
+        return E.left(standing.left);
+      }
+      const rate = parseSampleRate(standing.right.sampleRate);
+      if (E.isLeft(rate)) {
+        return E.left(`sample rate ${String(standing.right.sampleRate)}: ${rate.left.kind}`);
+      }
+      return E.right(
+        soundBuffer(standing.right, {
+          kind: 'mono',
+          samples: auditionSamples(preset, pitch, velocity, rate.right),
+        }),
+      );
+    },
+    auditionDrum: async (sound, velocity) => {
+      // One hit from the project kit itself: the synthesized recipe,
+      // or the sampled kit fetched and assembled by the core's
+      // contract, refused by name where a sample did not arrive -
+      // never the other kit quietly. The sound alone, no mixer,
+      // sends, or limiter, at the default seed where a song states a
+      // per-hit one.
+      if (project === undefined) {
+        return E.left('No song is loaded yet.');
+      }
+      const kit =
+        project.drumKit === 'electronic' ? E.right(electronicKit()) : await loadAcousticKit();
+      if (E.isLeft(kit)) {
+        return E.left(kit.left);
+      }
+      const standing = await auditionContext();
+      if (E.isLeft(standing)) {
+        return E.left(standing.left);
+      }
+      const rate = parseSampleRate(standing.right.sampleRate);
+      if (E.isLeft(rate)) {
+        return E.left(`sample rate ${String(standing.right.sampleRate)}: ${rate.left.kind}`);
+      }
+      return E.right(
+        soundBuffer(standing.right, drumAuditionChannels(kit.right, sound, velocity, rate.right)),
+      );
     },
     currentTick,
     currentTransport: () => (report === undefined ? O.none : O.some(report.transport)),

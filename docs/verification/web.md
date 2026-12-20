@@ -186,3 +186,231 @@ protocol pointer and key events, analyser tap, screenshot
 
 **Where:** No committed test yet; the obligation is stated in
 [obligations.md](obligations.md)
+
+## The piano roll
+
+### W9
+
+The pure piano roll layer, tested without a browser. Notes have no
+identifiers in the domain, so a selection is indexes within one clip
+revision: every edit returns the clip, the selection that survives
+it, and the one replace-clip command the gesture means, and a stale
+selection is refused by name or pruned where a reading only needs
+what stands. Geometry: pitch rows over the domain's whole pitch
+range, grid lines, snapping (off, bar, beat, eighth, sixteenth,
+thirty-second - no triplets, stated rather than implied), hit
+testing in clip order so a later note stands on top, marquee, drag
+deltas that state the same tick at any zoom, and the velocity lane.
+Edits: add clamped to the clip, group move and resize stopping as
+one group at the clip and pitch bounds, delete, velocity,
+duplicate refused whole where the copies do not fit, quantize, and
+clip bars refused where notes would fall past the end. The computer
+keyboard is two rows by physical code, and step input is a state
+machine whose cursor advances, rests, backs, and deletes before
+itself. Around the clip: a new empty clip, preset options with empty
+slots stated, the loop plan (a placed clip loops its placement's
+window through the one transport; an unplaced clip has no loop, as
+data), the first free bar-aligned placement, the preset a track
+sounds or its empty slot, a new project carrying the factory
+presets in the first slots, the pitch a clip opens centered on, and
+audition samples - the core's own voice, deterministic, bounded,
+non-silent (ADR 0019). Limits: examples and the properties the pure
+tests state, not a proof; none of it establishes that the drawn
+roll is readable, a drag feels right, or a component wires a
+gesture to the function that reads it
+
+**Method:** Examples and properties, 76 tests
+
+**Where:** `apps/web/tests/piano-roll-geometry.test.ts`,
+`piano-roll-editing.test.ts`, `piano-roll-keyboard.test.ts`,
+`piano-roll-clips.test.ts`, `piano-roll-ui-pure.test.ts`
+
+### W10
+
+The piano roll in headless Chromium over the static export, real
+pointer and key events through the DevTools protocol, an analyser
+tap on the destination. A chip placement double-clicked in the
+example song opened its clip (12 notes, keyboard gutter, grid,
+velocity lane, screenshot read); a note key auditioned non-silently
+(RMS about 0.30) and wrote nothing. From an empty project: a new
+note clip was added, placed on track 1, and opened in one gesture
+(two undo steps, stated on the screen), the preset select stating
+all 256 slots with the factory names first; a click wrote a note, a
+drag moved it a beat and a semitone as one command, Control-Z
+returned it, Delete removed it; step input wrote four notes with a
+rest between, the cursor where the steps state it, brackets shifted
+the octave, select-all and duplicate doubled the span; Loop clip
+looped bars 1-2 through the transport, non-silent while notes sound
+(peak RMS about 0.08) with the counter advancing; closing restored
+the loop that stood before the editor (off); a reload restored the
+written project from autosave. Limits: one off headless harness, not
+a committed Playwright smoke test, so CI does not repeat it - that
+obligation stays open; headless Chromium only, so Safari, Firefox,
+touch, real-hardware audibility, latency, and feel are unchecked;
+marquee selection, resize edges, the velocity lane drag, quantize,
+zoom, wheel scroll, a trimmed placement's shaded window, an
+unplaced clip, and the drum clip refusal were not driven in the
+browser, though their pure readings are W9; the Canvas is labeled
+and keyboard-operated, but notes are drawn, not listed, so a screen
+reader cannot read or select a note - that gap is stated, not
+closed
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol pointer and key events, analyser tap, screenshot
+
+**Where:** No committed test yet; the obligation is stated in
+[obligations.md](obligations.md)
+
+## The drum step sequencer
+
+### W11
+
+The pure drum layer, tested without a browser. The grid tiles every
+one of the 96 legal meters exactly at sixteenths and thirty-seconds
+(steps a bar times ticks a step is the domain bar, enumerated
+whole), positions state bar, step in bar, and musical emphasis,
+pages hold two bars and clamp, and a fractional clip tick reads as
+the step it stands in or none. Accent, normal, and ghost are the
+JSON velocities 127, 100, and 55; a cell reads empty, one hit with
+its level or its custom number, or a stack whole, and off-grid hits
+stand in the step they fall in and in the clip's list. A gesture is
+read once from the cell pressed (the same level erases, anything
+else paints, so a press never deletes music the brush did not
+write), one drag is one replace-clip command with duplicates stated
+once and no edit where nothing changed, cells past the clip end are
+ignored, and a stated hit deletes as its own command. Over
+generated clips, sounds, ticks, and velocities, no paint or erase
+loses an off-grid hit, in order, and a painted cell holds exactly
+the level stated. Around the clip: a new empty pattern, the drum
+clips and the one drum track or its absence, the first free
+bar-aligned placement on that track alone, the one loop plan stated
+over a drum clip (window and coverage included), bars refused by
+count where hits stand past the end, keyboard focus clamped to the
+twelve sounds and the page, and audition channels - the core's own
+hit for every sound, finite, non-silent, a ghost under an accent,
+identical to the song render's hit at the default seed. Limits:
+examples, one enumeration, and one property, not a proof; the
+generated clips are two bars of 4/4, because the meter sentence is
+the enumeration's and the gesture does not read the meter past the
+clip end; none of it establishes that the grid is readable, a drag
+feels right, or a component wires a gesture to the function that
+reads it
+
+**Method:** Exhaustive meters, examples, and a property (seeded,
+300 runs, 30-second timeout), 26 tests
+
+**Where:** `apps/web/tests/drums-steps.test.ts`,
+`apps/web/tests/drums-clips.test.ts`
+
+### W12
+
+The step sequencer in headless Chromium over the static export,
+real pointer and key events through the DevTools protocol, an
+analyser tap on the destination, 42 assertions. A drum placement
+double-clicked in the example song opened its pattern (twelve rows,
+sixteen steps, the written kick, snare, and hat accent standing,
+the sampled kit judged ready); a kick auditioned non-silently
+through its sample (peak RMS about 0.12). An accent and a ghost
+were painted, the same level pressed again erased; thirty-seconds
+wrote a hit at tick 60, and back at sixteenths it stood off the
+grid - marked in its step, listed by sound, tick, and velocity, not
+lost. A drag painted four shaker steps and one Control-Z removed
+the whole drag, redo reapplying it; arrows walked the grid focus, A
+struck an accent, Delete erased, G struck a ghost. The kit switched
+to electronic (a snare auditioned non-silently, the pattern
+unchanged) and back to acoustic with its twelve samples ready;
+swing was stated at 60 by the slider as one command; Loop pattern
+looped the placed bar through the transport, non-silent (peak RMS
+about 0.18) with the playing column lit; a reload restored hits,
+accent, ghost, the off-grid hit, swing, and kit from autosave, the
+pattern reopened from the palette. From an empty project a new
+pattern was added, placed on the drum track, and opened (two undo
+steps, stated), a beat written in it, and its loop played
+non-silently (peak RMS about 0.20). Limits: one off headless
+harness, not a committed Playwright smoke test, so CI does not
+repeat it - that obligation stays open; headless Chromium only, so
+Safari, Firefox, touch, real-hardware audibility, latency, and feel
+are unchecked; a trimmed placement's dimmed window, an unplaced
+pattern, a song with no drum track, a refused sampled kit (the
+samples stood in this checkout), paging past two bars, right-drag
+erase, clip bars, and deleting an off-grid hit from the list were
+not driven in the browser, though their pure readings are W11; the
+swing slider was stated through its input and release events, not
+dragged pixel by pixel; swing's timing itself is the audio file's
+proposition, not measured here
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol pointer and key events, analyser tap, screenshot
+
+**Where:** No committed test yet; the obligation is stated in
+[obligations.md](obligations.md)
+
+### W13
+
+The pure preset layer, tested without a browser. A new project
+reads as 256 slots - 64 factory with their categories, 192 empty,
+the chip tracks naming slot 0 stated - and editing a factory preset
+drops its catalog category to custom, because category is not song
+data. Search reads slot number exactly, name, voice, and filing;
+empty, occupied, custom, and category filters hold their counts.
+Envelope geometry states the domain ranges, frames clamp to the
+frames that stand, a pointer states a whole 4-bit level, one of the
+four real duties, and pitch to ten cents, and painting stated frames
+loses no unpainted frame or length over generated drags. Edits go
+through the domain parsers with refusals as data (a level of 16, 129
+frames, a duty between cycles, duty on noise), insert and delete
+follow the loop start and keep it inside the frames over generated
+edits, leaving the pulse drops duty whole, and arpeggio and vibrato
+are judged by their parsers. Rename refuses a non-identifier and the
+domain refuses a duplicate name; a duplicate lands whole in the
+first empty slot under a fresh copy name, an empty source and a full
+project refusing as data; a referenced slot clears in the domain, so
+the screen's warning is a warning, not an invented refusal; a
+factory slot edits in the project. Limits: examples and two
+properties, not a proof; the generated envelopes are volume-shaped,
+because painting and loop following do not read the kind; none of it
+establishes that the surface is readable, a drag feels right, or a
+component wires a gesture to the function that reads it
+
+**Method:** Examples and properties (seeded, 300 runs each,
+30-second timeouts), 23 tests
+
+**Where:** `apps/web/tests/presets.test.ts`
+
+### W14
+
+The preset browser and editor in headless Chromium over the static
+export, real pointer and key events through the DevTools protocol,
+an analyser tap on the destination, 47 assertions. The example song
+opened on 256 slots; search found `square-lead` alone and its
+audition sounded non-silently through the core's voice (peak RMS
+about 0.35), the preview limits stated. A real drag painted the
+volume frames and one Control-Z removed the whole drag, redo
+reapplying it; the numeric route set a frame, inserted one, stated
+the loop, and stated pitch to one cent; a duty frame took 12.5
+percent; triangle dropped the duty tab with the drop stated, pulse
+and a 25 percent base duty returned; an arpeggio was added and its
+step made minor, vibrato depth stated and an out-of-range rate
+refused in the domain's words. Duplicate landed in slot 64 as a
+copy, rename held, a duplicate name was refused, the preset was
+assigned to track 1, and a reload restored preset, envelope,
+arpeggio, and assignment from autosave; the song then played
+non-silently with the assigned preset (peak RMS about 0.18). An
+empty slot took a new preset and cleared; clearing the referenced
+slot warned of silence and offered clear-anyway without clearing.
+From a new project: 256 slots, 64 factory, 12 leads, 192 empty, the
+factory slot editable and its audition non-silent (peak RMS about
+0.37). Limits: one off headless harness, not a committed Playwright
+smoke test, so CI does not repeat it - that obligation stays open;
+headless Chromium only, so Safari, Firefox, touch, real-hardware
+audibility, latency, and feel are unchecked; a 128-frame envelope, a
+full project, Escape mid-drag, delete-frame and remove-envelope in
+the browser, and audition at every pitch were not driven there,
+though their pure readings are W13; that an edited preset sounds
+right in a mix is listening, not measured here
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol pointer and key events, analyser tap, screenshot
+
+**Where:** No committed test yet; the obligation is stated in
+[obligations.md](obligations.md)
