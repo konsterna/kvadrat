@@ -483,10 +483,55 @@ export const startSampledVoice = (
 export type KernelVoice = ChipVoice | SynthDrumVoice | SampledVoice;
 
 /**
+ * Releases a sounding chip voice over the kernel's own three
+ * milliseconds, from where it stands: what a loop switch does to a
+ * note ringing across its boundary (ADR 0022), so the note is
+ * truncated as a placement truncates one and the truncation does not
+ * click. A note already inside its own end fade is left exactly as it
+ * was, and a drum voice is left whole - a hit that started inside the
+ * bar rings out past it, as the domain already decided.
+ */
+export const releaseKernelVoice = (voice: KernelVoice): void => {
+  if (voice.kind !== 'chip') {
+    return;
+  }
+  const fade = Math.round(0.003 * voice.sampleRate);
+  if (voice.length - voice.position > fade) {
+    voice.fadeSamples = fade;
+    voice.length = voice.position + fade;
+  }
+};
+
+/**
+ * The performance level of one placed voice, as a linear factor over
+ * its stated gains, counted in whole steps of its ramp: the steps it
+ * stands at at the voice's first sample of the block, the step it
+ * moves a sample - one, none, or back one - the steps it stops at, and
+ * the steps a whole ramp holds. Whole steps, not a float carried from
+ * block to block, so a ramp divided by any block size is the same
+ * samples in the last bit. This is loop mode's mute as a gain stage
+ * (ADR 0022) - a ramp of a few milliseconds rather than a step that
+ * clicks, sends following the dry signal because they are fractions of
+ * it. A steady level of one multiplies exactly, so a render that
+ * states no performance mute is sample for sample the render it always
+ * was.
+ */
+export type VoiceLevel = {
+  readonly steps: number;
+  readonly perSample: number;
+  readonly target: number;
+  readonly ramp: number;
+};
+
+/** The level of a voice nobody is muting: one, standing still. */
+export const STEADY_LEVEL: VoiceLevel = { steps: 1, perSample: 0, target: 1, ramp: 1 };
+
+/**
  * One voice placed in one block: the frame inside the block it starts
  * or continues at (zero for a voice already sounding), the dry gain
  * each side gets (track volume and pan already decided by the pure
- * plan), and its send levels as fractions of the dry signal.
+ * plan), its send levels as fractions of the dry signal, and the
+ * performance level over all of it.
  */
 export type BlockVoice = {
   readonly voice: KernelVoice;
@@ -495,6 +540,7 @@ export type BlockVoice = {
   readonly gainRight: number;
   readonly delaySend: number;
   readonly reverbSend: number;
+  readonly level: VoiceLevel;
 };
 
 /**
@@ -772,8 +818,16 @@ export const renderKernelBlock = (
         );
         voice.position += 1;
       }
-      const l = sourceLeft * placed.gainLeft;
-      const r = sourceRight * placed.gainRight;
+      const moved = placed.level.steps + placed.level.perSample * i;
+      const steps =
+        placed.level.perSample > 0
+          ? Math.min(placed.level.target, moved)
+          : placed.level.perSample < 0
+            ? Math.max(placed.level.target, moved)
+            : placed.level.steps;
+      const level = steps / placed.level.ramp;
+      const l = sourceLeft * placed.gainLeft * level;
+      const r = sourceRight * placed.gainRight * level;
       dryLeft[at] = (dryLeft[at] ?? 0) + l;
       dryRight[at] = (dryRight[at] ?? 0) + r;
       delayLeft[at] = (delayLeft[at] ?? 0) + l * placed.delaySend;

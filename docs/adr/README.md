@@ -29,6 +29,9 @@ to say so.
 | [0019](0019-marked-canvas-drawing-and-buffer-audition.md) | One marked Canvas drawing module, and audition as a rendered buffer | Accepted | 2026-12-20 |
 | [0020](0020-drum-grid-is-a-reading.md) | The drum grid is a reading, in the DOM | Accepted | 2026-12-20 |
 | [0021](0021-envelope-frames-in-svg.md) | Envelope frames in SVG, categories only while factory-whole | Accepted | 2026-12-20 |
+| [0022](0022-loop-machine-bar-quantized-performance.md) | The loop machine, a bar-quantized performance over the one kernel | Accepted | 2026-12-20 |
+| [0023](0023-stateful-testing-over-tla-plus-for-the-loop-scheduler.md) | Stateful testing over TLA+ for the loop scheduler | Accepted | 2026-12-20 |
+| [0024](0024-loop-screen-is-a-reading.md) | The loop screen is a reading, and the player holds the mode | Accepted | 2026-12-20 |
 
 ## Writing a new ADR
 

@@ -1,6 +1,6 @@
 # Kvadrat — Milestones
 
-Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), and the drum step sequencer exists and was driven in headless Chromium (W12), the preset browser and editor exist and were driven in headless Chromium (W14), while the loop machine and built-in demo song do not exist yet, so neither M2 nor M3 is done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
+Status: adopted plan, 2026-12-19. M1 is implemented: the domain model, the JSON import parser, JSON export, the binary project format, and the CLI exist and are tested. M2 is in progress: the pure DSP core, the offline renderer, the synthesized electronic drum kit, the 64 factory presets, WAV encoding and decoding, the acoustic kit's contract and assembly, and the CLI render command exist and are tested headlessly with synthetic samples; the acoustic sample binaries are committed by the maintainer separately and are not claimed here, the AudioWorklet shell plays the example song on the page, headless-verified (ADR 0017, A14), and the M3 arrange screen exists and was driven in headless Chromium (W8) - timeline, lanes, placement editing, undo and redo, autosave, files - the piano roll exists and was driven in headless Chromium (W10), and the drum step sequencer exists and was driven in headless Chromium (W12), the preset browser and editor exist and were driven in headless Chromium (W14), the loop machine's core and screen exist (ADR 0022 to 0024, A16 to A19, W15 and W16, headless-checked) while the built-in demo song does not exist yet and nothing has been listened to on real hardware, so neither M2, M3, nor M4 is done. M1 is done when CI is green on it; it has no browser surface beyond the M0 landing page, so there is no M1 browser check to claim. No dates are committed yet; each milestone is done when its acceptance criteria pass in CI and in the real browser where it has one, not when its code merely exists.
 
 ## Product in one line
 
@@ -91,6 +91,18 @@ open.
 - Acceptance: a song can be written from an empty project, saved as binary, reloaded identically, and exported to JSON and WAV.
 
 ### M4 — Loop machine
+
+In progress. The core and the screen exist (ADR 0022 to 0024,
+verification A16 to A19 and W15 and W16): a pure scheduler, a grid plan
+over the scenes' clips, launches, scenes, and edits landing on the exact
+bar boundary sample at any block size, performance mute and solo as a
+ramped gain stage, the worklet core in loop mode, and eight tracks by
+scenes as real buttons - queued, armed, and playing in words, scene
+launch by button or digit, a waiting edit stated, scene editing as
+domain commands - driven once in headless Chromium, non-silent, with no
+committed browser smoke test yet. Nothing has been listened to on real
+hardware: whether a switch is inaudible, dropouts under load, latency,
+and Safari are unchecked, so acceptance has not been met or claimed.
 
 - Loop mode: 8 tracks by scenes, clip launching quantized to the bar, scene launch, mute and solo.
 - Loop mode shares the same clips as Arrange mode; there is one project model, not two.

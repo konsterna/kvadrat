@@ -137,14 +137,23 @@ acceptable.
   range after the limiter, for any valid project, at more than one
   sample rate), determinism including noise, silence in and out,
   timing from absolute position not drifting over a long song at
-  awkward tempos, and WAV samples equal to the offline render. At M4
-  the loop scheduler's claims are concurrency claims (a launch never
-  tears a bar, a scene switch is atomic, an edit lands at a defined
-  boundary), and TLA+ is considered there against a stateful
-  fast-check model with generated interleavings, decided with an ADR
-  either way; a model nobody maintains verifies a scheduler that no
-  longer exists, so the maintenance question is part of the decision,
-  not an afterthought.
+  awkward tempos, and WAV samples equal to the offline render. The
+  loop scheduler's claims are concurrency claims (a launch never tears
+  a bar, a scene switch is atomic, an edit lands at a defined
+  boundary), and TLA+ was considered there against stateful fast-check
+  interleavings and refused (ADR 0023): one thread, no shared memory,
+  eight independent tracks, and the likely defects in the sample
+  arithmetic a model abstracts away. A new launch command or boundary
+  rule extends the enumeration and the generators in the same change,
+  and the shape changes ADR 0023 names - lookahead, a second producer,
+  shared memory, external clock, capture, coupled quantization -
+  revisit the decision rather than stretching the sampling. Loop
+  boundaries are already decided (ADR 0022) and a shell must not
+  re-decide them: commands queue, a bar boundary sample applies, an
+  empty scene slot stops its track, chip voices release at a switch
+  while drums and tails ring, performance mute is a ramped gain stage
+  never written into the project, and an edit while playing lands on
+  the next bar.
 
 ## Done means
 

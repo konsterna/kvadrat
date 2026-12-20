@@ -4,6 +4,8 @@ import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { DrumKitDefinition } from './drums.ts';
 import type { EngineError } from './engine.ts';
+import type { LoopEngineCommand, LoopEngineError, LoopPosition } from './loop-engine.ts';
+import type { LoopPlan } from './loop-plan.ts';
 import type { RenderPlan } from './plan.ts';
 import type { Transport, TransportCommand } from './transport.ts';
 
@@ -45,12 +47,22 @@ export const parsePlanRevision = (
  * carries it. The acoustic kit travels once, when it has loaded (its
  * buffers are the shell's to transfer or clone; the electronic kit is
  * recipes the worklet builds itself), a plan travels whole on every
- * edit, and a transport command is the transport's own data.
+ * edit, and a transport command is the transport's own data. A loop
+ * plan is the same statement for the loop machine (ADR 0022): sending
+ * one where the arrangement stands enters loop mode stopped, sending
+ * one where loop mode stands is an edit to land on the next bar, and
+ * an arrangement plan sent where loop mode stands leaves it, stopped.
+ * One revision count covers both, because one project is being edited.
+ * A loop command is the loop engine's own data whole - transport,
+ * launches, stops, and performance mute - and a command for the mode
+ * that is not sounding says nothing, as a command before any plan does.
  */
 export type WorkletCommand =
   | { readonly kind: 'set-acoustic-kit'; readonly kit: Option<DrumKitDefinition> }
   | { readonly kind: 'set-plan'; readonly revision: PlanRevision; readonly plan: RenderPlan }
+  | { readonly kind: 'set-loop-plan'; readonly revision: PlanRevision; readonly plan: LoopPlan }
   | { readonly kind: 'transport'; readonly command: TransportCommand }
+  | { readonly kind: 'loop'; readonly command: LoopEngineCommand }
   | { readonly kind: 'request-position' };
 
 /**
@@ -60,7 +72,10 @@ export type WorkletCommand =
  * only the shell can know, so the main thread can place the report on
  * the context clock and interpolate between reports instead of asking
  * every quantum. How often a position is sent is the shell's stated
- * choice (ADR 0016); what one means is this type. A refusal names the
+ * choice (ADR 0016); what one means is this type. A loop position is
+ * the performance whole - bar, samples, playing, queued, and muted -
+ * reported on the same cadence and at every bar entered, so a grid
+ * draws a launch landing when it lands. A refusal names the
  * revision it refused where one was stated, and the engine's own
  * error data, never a string to parse.
  */
@@ -74,9 +89,15 @@ export type WorkletEvent =
       readonly tick: number;
       readonly contextFrame: number;
     }
+  | {
+      readonly kind: 'loop-position';
+      readonly revision: Option<PlanRevision>;
+      readonly position: LoopPosition;
+      readonly contextFrame: number;
+    }
   | { readonly kind: 'ended'; readonly revision: Option<PlanRevision> }
   | {
       readonly kind: 'refused';
       readonly revision: Option<PlanRevision>;
-      readonly error: EngineError;
+      readonly error: EngineError | LoopEngineError;
     };

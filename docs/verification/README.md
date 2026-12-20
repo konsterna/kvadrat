@@ -22,7 +22,8 @@ can delete without anyone noticing what was lost.
   itself (G), which are not product behavior and are listed so a
   refactor cannot quietly weaken one.
 - [Web shell state](web.md) — editor history, autosave, files, arrange
-  geometry and gestures, and the headless browser check (W1 to W8).
+  geometry and gestures, the editors, the loop screen, and the
+  headless browser checks (W1 to W16).
 - [Obligations](obligations.md) — propositions owed by the slices
   that come next.
 

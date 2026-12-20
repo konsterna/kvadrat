@@ -4,10 +4,14 @@ import {
   renderAcousticKitError,
 } from '@kvadrat/audio-core/acoustic-kit';
 import type { AcousticKitBytes } from '@kvadrat/audio-core/acoustic-kit';
+import type { SampleRate } from '@kvadrat/audio-core/dsp-options';
 import { parseSampleRate } from '@kvadrat/audio-core/dsp-options';
 import type { DrumChannels, DrumKitDefinition } from '@kvadrat/audio-core/drums';
 import { electronicKit } from '@kvadrat/audio-core/drums';
 import { FACTORY_PRESETS } from '@kvadrat/audio-core/factory-presets';
+import type { LoopEngineCommand, LoopPosition } from '@kvadrat/audio-core/loop-engine';
+import type { LoopPlan } from '@kvadrat/audio-core/loop-plan';
+import { compileLoopPlan, defaultLoopPlanOptions } from '@kvadrat/audio-core/loop-plan';
 import type { RenderPlan } from '@kvadrat/audio-core/plan';
 import { compilePlan, defaultPlanOptions } from '@kvadrat/audio-core/plan';
 import type { PlanRevision, WorkletCommand, WorkletEvent } from '@kvadrat/audio-core/protocol';
@@ -30,6 +34,8 @@ import type { Option } from 'fp-ts/lib/Option.js';
 import type { AudioEnvironment } from './audio-support';
 import { checkAudioSupport, renderAudioSupportError } from './audio-support';
 import { AUDITION_GAIN, auditionSamples, drumAuditionChannels } from './audition';
+import type { LoopBarProgress } from '../loop/grid';
+import { formatLoopCounter, loopBarProgress } from '../loop/grid';
 import { formatPosition } from './display';
 
 /**
@@ -41,6 +47,13 @@ import { formatPosition } from './display';
  * React by standing rule; React hears coarse state, and the position
  * counter is written directly per frame, never through React state.
  * ADR 0017 states the mutable handles this shell may hold.
+ *
+ * One mode stands at a time, held here and nowhere else on this side
+ * of the thread (ADR 0024): a project revision compiles and travels
+ * as the plan of the mode standing, so editing in loop mode is an
+ * edit waiting for the next bar and never a quiet exit, and entering
+ * or leaving loop mode is the other plan sent whole, stopped, as the
+ * protocol states it. One revision count covers both.
  */
 
 /** What the screen may state about the song, once it has loaded. */
@@ -90,12 +103,32 @@ export type PositionReport = {
 };
 
 /**
+ * Which engine sounds: the arrangement, or the loop machine. The
+ * screen states it and the player routes by it; the worklet holds the
+ * matching engine and a command for the other mode says nothing there.
+ */
+export type StudioMode = 'arrange' | 'loop';
+
+/**
+ * One loop report from the audio thread: the performance whole, the
+ * context frame it stood at, and the revision sounding. Sent at every
+ * command, at every bar entered, and ten times a second while playing.
+ */
+export type LoopReport = {
+  readonly position: LoopPosition;
+  readonly contextFrame: number;
+  readonly revision: Option<PlanRevision>;
+};
+
+/**
  * The player a screen holds. The screen owns the project; the
  * player is told every revision of it, playing or not, and never
  * edits one. Mute and solo are therefore ordinary project commands
  * followed by {@link Player.setProject}, not player state, so they
  * undo and export like any edit. A cue or loop stated before the
- * audio graph exists is kept and applied when it is made.
+ * audio graph exists is kept and applied when it is made. Loop
+ * performance mute is the opposite line, drawn on purpose: an engine
+ * command through {@link Player.loopCommand}, never project data.
  */
 export type Player = {
   readonly load: () => Promise<void>;
@@ -108,6 +141,14 @@ export type Player = {
   readonly currentTick: () => number;
   readonly currentTransport: () => Option<Transport>;
   readonly onPosition: (listener: (report: PositionReport) => void) => () => void;
+  readonly mode: () => StudioMode;
+  readonly enterLoop: () => Promise<E.Either<string, 'loop'>>;
+  readonly exitLoop: () => Promise<E.Either<string, 'arrange'>>;
+  readonly loopCommand: (command: LoopEngineCommand) => void;
+  readonly onLoopPosition: (listener: (report: LoopReport) => void) => () => void;
+  readonly onLoopRefusal: (listener: (message: string) => void) => () => void;
+  readonly currentLoop: () => Option<LoopReport>;
+  readonly loopProgress: () => Option<LoopBarProgress>;
   readonly bindPosition: (element: HTMLElement) => () => void;
   readonly audition: (
     preset: Preset,
@@ -257,7 +298,11 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   let revisionsAsked = 0;
   let cue: Tick | undefined;
   let loop: LoopSetting = { kind: 'off' };
+  let mode: StudioMode = 'arrange';
+  let loopReport: LoopReport | undefined;
   const listeners = new Set<(report: PositionReport) => void>();
+  const loopListeners = new Set<(report: LoopReport) => void>();
+  const refusalListeners = new Set<(message: string) => void>();
 
   /** Posts one typed command to the audio thread, where one stands. */
   const send = (command: WorkletCommand): void => {
@@ -268,6 +313,88 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
   const announce = (): void => {
     if (project !== undefined) {
       onStatus({ kind: standing, song: summaryOf(project) });
+    }
+  };
+
+  /**
+   * One project compiled for the mode standing: the arrangement plan,
+   * or the loop grid. A refusal is the core's words either way.
+   */
+  const compileCurrent = (
+    song: Project,
+    rate: SampleRate,
+  ): E.Either<
+    string,
+    | { readonly kind: 'arrange'; readonly plan: RenderPlan }
+    | { readonly kind: 'loop'; readonly plan: LoopPlan }
+  > => {
+    if (mode === 'loop') {
+      const compiled = compileLoopPlan(song, defaultLoopPlanOptions(rate));
+      return E.isLeft(compiled)
+        ? E.left(`loop plan: ${compiled.left.kind}`)
+        : E.right({ kind: 'loop', plan: compiled.right });
+    }
+    const compiled = compilePlan(song, defaultPlanOptions(rate));
+    return E.isLeft(compiled)
+      ? E.left(`plan: ${compiled.left.kind}`)
+      : E.right({ kind: 'arrange', plan: compiled.right });
+  };
+
+  /**
+   * One compiled plan sent whole under the next revision, the one
+   * count both modes share, and the position it leaves asked for at
+   * once: an edit waiting for a bar boundary is reported by no
+   * cadence while paused, and a screen stating a waiting edit must not
+   * wait for one.
+   */
+  const sendCompiled = (
+    compiled:
+      | { readonly kind: 'arrange'; readonly plan: RenderPlan }
+      | { readonly kind: 'loop'; readonly plan: LoopPlan },
+  ): E.Either<string, PlanRevision> => {
+    const revision = parsePlanRevision(nextRevision);
+    if (E.isLeft(revision)) {
+      return E.left(`plan revision ${String(nextRevision)} was refused`);
+    }
+    nextRevision += 1;
+    if (compiled.kind === 'arrange') {
+      plan = compiled.plan;
+      send({ kind: 'set-plan', revision: revision.right, plan: compiled.plan });
+    } else {
+      send({ kind: 'set-loop-plan', revision: revision.right, plan: compiled.plan });
+    }
+    send({ kind: 'request-position' });
+    return E.right(revision.right);
+  };
+
+  /**
+   * The sampled kit sent where a song sounds it and it has not gone
+   * yet, judged before a plan travels, so a mode switch can never be
+   * refused for a kit this side could have loaded.
+   */
+  const ensureKit = async (song: Project): Promise<E.Either<string, 'ready'>> => {
+    if (song.drumKit !== 'acoustic' || kitSent) {
+      return E.right('ready');
+    }
+    const kit = await loadAcousticKit();
+    if (E.isLeft(kit)) {
+      return E.left(kit.left);
+    }
+    send({ kind: 'set-acoustic-kit', kit: O.some(kit.right) });
+    kitSent = true;
+    return E.right('ready');
+  };
+
+  /**
+   * A cue and a loop range stated before, applied to a fresh
+   * arrangement engine where they still fit the song.
+   */
+  const applyCue = (song: Project): void => {
+    if (loop.kind === 'range' && loop.end <= songTicks(song)) {
+      send({ kind: 'transport', command: { kind: 'set-loop', loop } });
+    }
+    if (cue !== undefined && cue <= songTicks(song)) {
+      send({ kind: 'transport', command: { kind: 'seek', tick: cue } });
     }
   };
 
@@ -291,11 +418,10 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
     if (E.isLeft(rate)) {
       return E.left(`sample rate ${String(made.sampleRate)}: ${rate.left.kind}`);
     }
-    const compiled = compilePlan(song, defaultPlanOptions(rate.right));
+    const compiled = compileCurrent(song, rate.right);
     if (E.isLeft(compiled)) {
-      return E.left(`plan: ${compiled.left.kind}`);
+      return E.left(compiled.left);
     }
-    plan = compiled.right;
     const kit = await loadAcousticKit();
     if (song.drumKit === 'acoustic' && E.isLeft(kit)) {
       return E.left(kit.left);
@@ -325,28 +451,57 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
           announce();
           break;
         case 'refused':
-          standing = 'stopped';
-          onStatus({ kind: 'failed', message: `audio: ${message.error.kind}` });
+          // A launch the grid does not hold is a gesture refused, not
+          // a failed player: the performance plays on exactly as it
+          // stood, and the screen states it beside the grid. Anything
+          // else - a kit, a rate, a block - is the graph itself.
+          if (message.error.kind === 'clip-not-launchable') {
+            const words = `Clip ${message.error.clip} is not launchable on track ${String(message.error.track + 1)}: no scene holds it there.`;
+            refusalListeners.forEach((listener) => {
+              listener(words);
+            });
+          } else if (message.error.kind === 'scene-not-found') {
+            const words = `Scene ${String(message.error.scene + 1)} does not exist; the song holds ${String(message.error.scenes)}.`;
+            refusalListeners.forEach((listener) => {
+              listener(words);
+            });
+          } else {
+            standing = 'stopped';
+            onStatus({ kind: 'failed', message: `audio: ${message.error.kind}` });
+          }
           break;
         case 'ready':
         case 'plan-applied':
+          break;
+        case 'loop-position':
+          loopReport = {
+            position: message.position,
+            contextFrame: message.contextFrame,
+            revision: message.revision,
+          };
+          loopListeners.forEach((listener) => {
+            listener({
+              position: message.position,
+              contextFrame: message.contextFrame,
+              revision: message.revision,
+            });
+          });
+          if (standing !== message.position.kind) {
+            standing = message.position.kind;
+            announce();
+          }
           break;
       }
     };
     madeNode.connect(made.destination);
     send({ kind: 'set-acoustic-kit', kit: E.isRight(kit) ? O.some(kit.right) : O.none });
     kitSent = E.isRight(kit);
-    const revision = parsePlanRevision(nextRevision);
-    if (E.isLeft(revision)) {
-      return E.left(`plan revision ${String(nextRevision)} was refused`);
+    const sent = sendCompiled(compiled.right);
+    if (E.isLeft(sent)) {
+      return E.left(sent.left);
     }
-    nextRevision += 1;
-    send({ kind: 'set-plan', revision: revision.right, plan: compiled.right });
-    if (loop.kind === 'range' && loop.end <= songTicks(song)) {
-      send({ kind: 'transport', command: { kind: 'set-loop', loop } });
-    }
-    if (cue !== undefined && cue <= songTicks(song)) {
-      send({ kind: 'transport', command: { kind: 'seek', tick: cue } });
+    if (compiled.right.kind === 'arrange') {
+      applyCue(song);
     }
     await made.resume();
     return E.right('ready');
@@ -422,6 +577,59 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
     return 'sounding';
   };
 
+  /**
+   * The other mode, entered stopped: the graph built in it where none
+   * stands - the press that asked was a user gesture - or the current
+   * project compiled for it and sent whole, which is how the protocol
+   * states a switch. No voices carry across, the reports of the mode
+   * left are dropped so no screen draws them, and a refusal leaves the
+   * mode that stood standing, on both sides of the thread.
+   */
+  const switchMode = async (wanted: StudioMode): Promise<E.Either<string, StudioMode>> => {
+    if (project === undefined) {
+      return E.left('No song is loaded yet.');
+    }
+    if (mode === wanted) {
+      return E.right(mode);
+    }
+    const song = project;
+    const standingMode = mode;
+    const graphStood = node !== undefined;
+    mode = wanted;
+    try {
+      const ready = await ensureGraph(song);
+      if (E.isLeft(ready)) {
+        mode = standingMode;
+        return E.left(ready.left);
+      }
+      if (graphStood && context !== undefined) {
+        const kit = await ensureKit(song);
+        const rate = parseSampleRate(context.sampleRate);
+        const compiled =
+          E.isLeft(kit) || E.isLeft(rate)
+            ? E.left(E.isLeft(kit) ? kit.left : `sample rate ${String(context.sampleRate)}`)
+            : compileCurrent(song, rate.right);
+        const sent = E.isLeft(compiled) ? compiled : sendCompiled(compiled.right);
+        if (E.isLeft(sent)) {
+          mode = standingMode;
+          return E.left(sent.left);
+        }
+        if (wanted === 'arrange') {
+          applyCue(song);
+        }
+      }
+    } catch (error) {
+      mode = standingMode;
+      return E.left(error instanceof Error ? error.message : String(error));
+    }
+    report = undefined;
+    loopReport = undefined;
+    standing = 'stopped';
+    announce();
+    send({ kind: 'request-position' });
+    return E.right(mode);
+  };
+
   return {
     load: async () => {
       onStatus({ kind: 'loading' });
@@ -441,32 +649,28 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         announce();
         return E.right({ kind: 'stored' });
       }
-      if (song.drumKit === 'acoustic' && !kitSent) {
-        const kit = await loadAcousticKit();
-        if (E.isLeft(kit)) {
-          return E.left(kit.left);
-        }
-        send({ kind: 'set-acoustic-kit', kit: O.some(kit.right) });
-        kitSent = true;
-        if (asked !== revisionsAsked) {
-          return E.right({ kind: 'stored' });
-        }
+      const kit = await ensureKit(song);
+      if (E.isLeft(kit)) {
+        return E.left(kit.left);
+      }
+      if (asked !== revisionsAsked) {
+        return E.right({ kind: 'stored' });
       }
       const rate = parseSampleRate(context.sampleRate);
       if (E.isLeft(rate)) {
         return E.left(`sample rate ${String(context.sampleRate)}: ${rate.left.kind}`);
       }
-      const compiled = compilePlan(song, defaultPlanOptions(rate.right));
+      // The mode standing decides the plan: in loop mode an edit waits
+      // for the next bar, and an arrangement plan here would leave the
+      // mode under the performer's hands.
+      const compiled = compileCurrent(song, rate.right);
       if (E.isLeft(compiled)) {
-        return E.left(`plan: ${compiled.left.kind}`);
+        return E.left(compiled.left);
       }
-      const revision = parsePlanRevision(nextRevision);
+      const revision = sendCompiled(compiled.right);
       if (E.isLeft(revision)) {
-        return E.left(`plan revision ${String(nextRevision)} was refused`);
+        return E.left(revision.left);
       }
-      nextRevision += 1;
-      plan = compiled.right;
-      send({ kind: 'set-plan', revision: revision.right, plan: compiled.right });
       announce();
       return E.right({ kind: 'sent', revision: revision.right });
     },
@@ -487,13 +691,25 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         });
         return;
       }
-      send({ kind: 'transport', command: { kind: 'play' } });
+      send(
+        mode === 'loop'
+          ? { kind: 'loop', command: { kind: 'play' } }
+          : { kind: 'transport', command: { kind: 'play' } },
+      );
     },
     pause: () => {
-      send({ kind: 'transport', command: { kind: 'pause' } });
+      send(
+        mode === 'loop'
+          ? { kind: 'loop', command: { kind: 'pause' } }
+          : { kind: 'transport', command: { kind: 'pause' } },
+      );
     },
     stop: () => {
-      send({ kind: 'transport', command: { kind: 'stop' } });
+      send(
+        mode === 'loop'
+          ? { kind: 'loop', command: { kind: 'stop' } }
+          : { kind: 'transport', command: { kind: 'stop' } },
+      );
     },
     seek: (tick) => {
       if (project === undefined) {
@@ -503,7 +719,9 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         return E.left({ kind: 'seek-outside-song', tick, songTicks: songTicks(project) });
       }
       cue = tick;
-      send({ kind: 'transport', command: { kind: 'seek', tick } });
+      if (mode === 'arrange') {
+        send({ kind: 'transport', command: { kind: 'seek', tick } });
+      }
       return E.right('accepted');
     },
     setLoop: (setting) => {
@@ -522,7 +740,9 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         });
       }
       loop = setting;
-      send({ kind: 'transport', command: { kind: 'set-loop', loop: setting } });
+      if (mode === 'arrange') {
+        send({ kind: 'transport', command: { kind: 'set-loop', loop: setting } });
+      }
       return E.right('accepted');
     },
     audition: async (preset, pitch, velocity) => {
@@ -578,11 +798,62 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
         listeners.delete(listener);
       };
     },
+    mode: () => mode,
+    enterLoop: async () => {
+      const done = await switchMode('loop');
+      return E.isLeft(done) ? done : E.right('loop' as const);
+    },
+    exitLoop: async () => {
+      const done = await switchMode('arrange');
+      return E.isLeft(done) ? done : E.right('arrange' as const);
+    },
+    loopCommand: (command) => {
+      if (mode === 'loop') {
+        send({ kind: 'loop', command });
+      }
+    },
+    onLoopPosition: (listener) => {
+      loopListeners.add(listener);
+      return () => {
+        loopListeners.delete(listener);
+      };
+    },
+    onLoopRefusal: (listener) => {
+      refusalListeners.add(listener);
+      return () => {
+        refusalListeners.delete(listener);
+      };
+    },
+    currentLoop: () => O.fromNullable(loopReport),
+    loopProgress: () =>
+      loopReport === undefined || context === undefined
+        ? O.none
+        : O.some(
+            loopBarProgress(
+              loopReport.position,
+              loopReport.contextFrame,
+              context.currentTime * context.sampleRate,
+            ),
+          ),
     bindPosition: (element) => {
       let frame = 0;
       /** One counter write: the last report, interpolated on the context clock. */
       const draw = (): void => {
-        if (project !== undefined) {
+        if (project !== undefined && mode === 'loop') {
+          element.textContent =
+            loopReport === undefined || context === undefined
+              ? '001.1'
+              : formatLoopCounter(
+                  loopReport.position.bar,
+                  loopBarProgress(
+                    loopReport.position,
+                    loopReport.contextFrame,
+                    context.currentTime * context.sampleRate,
+                  ).tickInBar,
+                  beatTicks(project.timeSignature),
+                  loopReport.position.barTicks,
+                );
+        } else if (project !== undefined) {
           const tick = currentTick();
           element.textContent = formatPosition(
             tick,

@@ -414,3 +414,77 @@ protocol pointer and key events, analyser tap, screenshot
 
 **Where:** No committed test yet; the obligation is stated in
 [obligations.md](obligations.md)
+
+### W15
+
+The pure loop screen layer, tested without a browser (ADR 0024). The
+grid reads eight tracks by scenes off a project and a stated position -
+clips where assigned, no rows where no scenes, a playing clip with its
+phase on every scene holding it, queued, restart-queued, stop-queued,
+and armed separated, a stop queued against silence stating nothing, the
+mixer the performance's with a solo silencing the rest, and a scene
+playing, queued, or armed only where the whole band matches it. A press
+means one engine command: launch, restart, cancel a queue, or stop a
+track on an empty cell; every state is labeled in words; performance
+mute and solo toggle as engine commands; a digit launches a scene the
+song holds and zero stops everything. The bar between reports
+interpolates on the context clock and clamps at the next boundary, so a
+late report never draws the next bar or applies a queue, paused stands
+still, and the counter states the last beat at the boundary rather than
+one past the meter; a drawing key moves with transport, bar, a waiting
+edit, and the tracks, never with the sample. Scene edits are domain
+commands judged through the domain: compatible clips a track kind, a
+new scene under an unused name, assign, replace, and unassign leaving
+the rest of the scene whole, a kind mismatch and an empty name refused
+by the domain, rename keeping the clips. Limits: stated positions and
+one fixture song, not generated performances - the scheduler's own
+state space is A16 to A19, and this layer only reads what it states;
+none of it establishes that a component wires a press to the function
+that reads it, or that the grid is readable at a glance
+
+**Method:** Examples, 20 tests
+
+**Where:** `apps/web/tests/loop-grid.test.ts`
+
+### W16
+
+The loop machine in headless Chromium over the static export, real
+pointer and key events through the DevTools protocol, an analyser tap
+on the destination, 44 assertions and no console or page errors. The
+example song entered loop mode stopped on its own two scenes, eight
+tracks by sixteen cells; the verse armed while stopped, in words, and
+played non-silently (peak RMS about 0.18 at 44100 hertz, every window
+non-silent) with the bar line moving. A clip queued just after a bar
+entry stated Queued while the old clip played on, and landed playing
+on the next bar with the bass untouched; pressing a queue again
+cancelled it. The chorus launched by its digit key, queued then
+playing, the arp in and the drums switched. Performance mute and solo
+pressed and released with the clip playing on underneath and no undo
+standing, because neither is project data. A clip assigned to the
+chorus while playing stated the edit waiting for the next bar, the mode
+never left, and the edited clip launched and played after the boundary
+with the indicator cleared (chorus and pad peak RMS about 0.19). A scene
+was added, renamed, given the drum fill, and launched, its empty tracks
+stopping; stop armed the band, play started it again, stop-all stated
+its stops and landed idle, and pause froze the bar for over a bar's
+length before resuming. A reload restored the three scenes from
+autosave, stopped - the performance is not saved - the added scene was
+removed, and the arrangement played non-silently again after loop mode
+(peak RMS about 0.16). From an empty project the grid stated no scenes
+and no clips, offered the first scene with its eight pickers, and an
+empty scene played bars without error. Limits, plainly: one off
+headless harness, not a committed Playwright smoke test, so CI does not
+repeat it - that obligation stays open; headless Chromium only, so
+Safari, Firefox, touch, and feel are unchecked; the analyser proves the
+output is not silence, not that a switch is inaudible, and dropouts
+under load, message and output latency, the three-millisecond release
+and five-millisecond ramp as heard, a dense clip's cost a block, 32
+scenes, a refused launch in the browser, and preset editing
+mid-performance were not measured or driven here. M4's acceptance is
+audible and is not established by this check
+
+**Method:** Headless Chromium over the static export, DevTools
+protocol pointer and key events, analyser tap, screenshot
+
+**Where:** No committed test yet; the obligation is stated in
+[obligations.md](obligations.md)

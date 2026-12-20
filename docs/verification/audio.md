@@ -14,7 +14,10 @@ CLI shipping them), the WAV decoder (A8), and the acoustic kit's
 names, contract, and pure assembly from supplied bytes (A9), and the
 block engine a worklet will drive (ADR 0016): the compiled plan, the
 pure transport, sample-exact blocks, and replacement while playing
-(A10 to A13), and the AudioWorklet shell around it (ADR 0017, A14 and A15).
+(A10 to A13), and the AudioWorklet shell around it (ADR 0017, A14 and A15), and the
+loop machine's core (ADR 0022 and 0023, A16 to A19): the pure
+scheduler, the grid plan, the bar-quantized engine, and the worklet in
+loop mode, all headless; the screen is W15 and W16 in [web.md](web.md).
 Randomized checks use seed
 `20261220`. What none of this establishes, stated first: that playback
 in a browser has no dropouts, that the tunings and the middle chip
@@ -310,6 +313,106 @@ may refuse earlier, at fetching the song, in the fetch's words
 
 **Where:** `apps/web/tests/audio-support.test.ts`
 
+### A16
+
+The loop scheduler cannot tear a bar because it never sees a sample
+(ADR 0022): a launch, a stop, a cancel, a scene, and stop-all only
+queue, the last command before a boundary wins, launching the clip
+already playing queues its restart, a scene queues all eight tracks in
+the one value returned with an empty slot as a stop and is refused
+whole where it does not exist, a clip's phase is its launch bar at its
+own length, performance mute and solo stand over all eight tracks, a
+stop arms what would have sounded next, and an edit stops a removed
+clip, keeps a resized clip's launch, and clears a queue whose clip is
+gone. One track is enumerated whole - three playing states, four
+queues, five commands, sixty cases - and generated interleavings of
+commands, boundaries, stops, and edits between two catalogs judge the
+transition propositions at every step beside the invariants, the
+generator judged in the test itself for boundaries crossed and
+refusals stated, the same interleaving twice the same performance.
+Limits: the enumeration is one track but for its launch bar and mixer,
+the interleavings are sampled at a stated seed and not a proof, and
+the catalogs are stated rather than generated projects; ADR 0023
+states why this and not a model checker
+
+**Method:** Examples, exhaustive enumeration, stateful property (200
+runs, seed `20261220`)
+
+**Where:** `packages/audio-core/tests/loop-performance.test.ts`
+
+### A17
+
+A boundary is a sample. A loop plan holds the clips the scenes assign
+and no others, eight tracks, the project mixer as a seed, and survives
+structured clone rendering the same samples; a sounding kit nobody
+supplied, an invalid block, another rate, and a clip in no scene are
+refused by name. Silence stopped and silence playing nothing, the bars
+still passing; a launch at an awkward tempo lands on the exact sample
+the absolute tick states, silent before it and sample for sample the
+clip from bar zero after it; a launch queued at either end of a bar,
+or standing on the boundary not yet rendered, is the same performance;
+a two-bar clip loops at its own length from its launch; a scene switch
+is atomic at the boundary, the empty slot stopping its track, and
+nothing has switched a frame before it; and the position states bar,
+samples, fractional tick, phase, queue, and a waiting edit. Limits:
+one meter and dry cases for the exact comparisons, the awkward tempo
+one stated case beside A3's conversion property, and no browser, so
+message and output latency are unmeasured
+
+**Method:** Examples, exact sample comparison
+
+**Where:** `packages/audio-core/tests/loop-engine.test.ts`
+
+### A18
+
+Voices, transport, and edits at a switch: a held chip note is released
+over the kernel's three milliseconds at the boundary and a dry track
+is silent after it, a crash that started inside the bar rings out past
+a stop and wet tails keep ringing, performance mute and solo are a
+ramped gain stage immediate in the bar with the clip playing on
+underneath at its phase, pause freezes sample for sample and stop arms
+the band so playing again is the first performance exactly, an edit
+lands on the next bar and never inside the bar it arrived in, a clip an
+edit removed stops there, a tempo change re-anchors on its boundary,
+and an edit while stopped stands at once. A scripted performance - a
+scene, a launch and a mute at moments no quantum divides, stop-all,
+and another scene - is the same samples at block sizes of 1, 127, 128,
+129, 1000, and longer than the performance, finite and bounded, and
+the arrangement's golden hashes in A10 did not move for the kernel's
+level stage. Limits: a release and a ramp asserted by silence after
+them and sound before, not listened to, so no claim that a switch is
+inaudible on real hardware; one script, stated, beside the generated
+interleavings of A19
+
+**Method:** Examples, exact sample comparison at stated block sizes
+
+**Where:** `loop-engine.test.ts`; the golden hashes in `engine.test.ts`
+
+### A19
+
+Generated interleavings over the engine and sound - transport,
+launches, scenes, stops, mute and solo, edits of tempo and grid, and
+renders of generated lengths and block sizes, refusals included -
+never move what plays outside a bar entered, stay finite and bounded,
+and leave a playing engine inside a bar with a next boundary ahead of
+it, the generator judged for boundaries, edits, and refusals reached.
+In the worklet core, a loop plan enters the mode stopped, a scene arms
+and the bar it lands on is reported as the performance whole at the
+stated context frame, an edit is held to its boundary and named by its
+revision when it lands, a command for the mode not sounding says
+nothing, an arrangement plan leaves loop mode stopped, and a refusal
+is the engine's own data. Limits, plainly: sampled interleavings at a
+stated seed over one fixture project at 8000 hertz, not a proof and
+not every valid project; the shell cases are Node, with an empty preset
+slot on purpose; the screen and its one headless browser check are W15
+and W16 in [web.md](web.md), and dropouts, latency, clicks as heard,
+and Safari are unchecked. M4 is not done until it is listened to
+
+**Method:** Stateful property (80 runs, seed `20261220`), examples in
+Node
+
+**Where:** `loop-engine.test.ts`, `apps/web/tests/worklet-loop.test.ts`
+
 Performance, measured rather than claimed: on the development VM a
 deliberately dense 130-second render (1533 chip notes three voices
 deep, 512 drum hits, both sends at 40 percent, 48 kHz) took about
@@ -320,3 +423,8 @@ simultaneous chip voices about 0.46 and 0.83, against a 2.67
 millisecond quantum at 48 kHz, with occasional shared-machine spikes
 past it. Those are headless numbers on one shared machine, not a
 browser, not a dropout claim, and not a latency measurement.
+
+The loop engine is unmeasured, in Node and in a browser: a block
+scans the standing bar's events of every playing clip, and a dense
+clip of thousands of notes in one bar is the named case to measure
+before a cursor is kept a track.
