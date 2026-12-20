@@ -12,13 +12,21 @@ with a document made false.
 
 ### M2 sound engine, remaining
 
-The pure core's propositions are A1 to A7 in [audio.md](audio.md). Still owed by the slices
-that finish M2: the sampled acoustic kit's provenance and its sounds bounded
-and present (the kit does not exist; a render that sounds it is refused by
-name), the factory presets judged by ear through this DSP (they render, and
+The pure core's propositions are A1 to A9 in [audio.md](audio.md), and the
+CLI render surface is C5 in [cli.md](cli.md). The WAV decoder, the acoustic
+kit's contract and assembly, and `kvadrat render` exist and are checked with
+synthetic bytes only. Still owed by the slices
+that finish M2: the sampled acoustic kit's binaries themselves, committed by
+the maintainer with provenance recorded per asset, and - in the same change
+that lands them, not before - an asset test stating all twelve files present,
+stereo 16-bit PCM at 48000 hertz, audible, bounded, and of sane length, plus
+a CI render smoke test; until then no test reads a real sample and a checkout
+without them refuses an acoustic render by name, which is stated behavior
+and not verification of the assets. Also owed: the kit and the factory
+presets judged by ear through this DSP (they render, and
 the set is checked as data, but levels and decays are a draft for audition,
-not a listening result), a WAV surface a user can reach (the encoder is pure
-core only; no CLI command or UI exposes it), and browser playback listened
+not a listening result), a WAV surface in the page (the CLI exposes one; no
+UI does), and browser playback listened
 to and measured for dropouts, latency, and CPU (no AudioWorklet exists, and
 pre-render versus live blocks is undecided). The original obligation, kept
 for the record: DSP bounds: no `NaN`, no infinity, no sample outside the

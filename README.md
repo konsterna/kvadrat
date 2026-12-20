@@ -30,10 +30,14 @@ chip DSP (pulse with selectable duty, stepped triangle, LFSR noise,
 0015), an offline renderer with mixer, send delay and reverb, and a
 master limiter, a synthesized electronic drum kit, the 64 factory
 presets ([docs/factory-presets.md](docs/factory-presets.md), a draft
-for audition), and 16-bit PCM WAV encoding, all tested headlessly.
-What does not exist yet: AudioWorklet or any browser playback, the
-sampled acoustic drum kit, and any editing UI. A project can be
-rendered to samples by the pure core, but Kvadrat the page cannot play
+for audition), 16-bit PCM WAV encoding and decoding, the acoustic
+drum kit's contract and assembly, and `pnpm kvadrat render song.json
+song.wav`, all tested headlessly with synthetic samples. The acoustic
+sample binaries are committed separately from the code that reads
+them; a checkout without them refuses an acoustic render by name.
+What does not exist yet: AudioWorklet or any browser playback, and any
+editing UI. A project can be
+rendered to a WAV file by the CLI, but Kvadrat the page cannot play
 or edit a song, and M2 is not done until the demo song plays in a real
 browser without dropouts.
 
@@ -58,8 +62,9 @@ The planned v1.0.0 is a usable static web page combining:
   clips and scenes, quantized to the bar. There is one project model,
   not a separate loop project.
 - **A rhythm-machine drum track** — drums occupy one of the eight
-  tracks. Two built-in kits, sampled acoustic (not yet) and
-  synthesized electronic (the pure core has it), with identical sound layouts so switching kits
+  tracks. Two built-in kits, sampled acoustic (code and contract in the
+  core, binaries committed separately) and synthesized electronic, with
+  identical sound layouts so switching kits
   never changes the pattern.
 - **Chip sound** — pulse waves with selectable duty, stepped triangle,
   LFSR noise, and 4-bit volume quantization, with 256 instrument preset
@@ -93,7 +98,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | --- | --- | --- |
 | M0 | Repository foundation: monorepo, tooling, CI, rules, static page | In progress |
 | M1 | Domain model, binary and JSON formats, validator CLI | Implemented; done when CI is green |
-| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, and 64 presets exist; browser playback and the sampled acoustic kit do not |
+| M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: pure DSP core, offline renderer, electronic kit, 64 presets, kit contract, and CLI render exist; sample binaries land separately, browser playback does not exist |
 | M3 | Editing UI: Arrange and Edit modes, undo/redo, autosave | Planned |
 | M4 | Loop machine: quantized clip and scene launching | Planned |
 | M5 | v1.0.0 release: demo song, guides, static deployment, audit | Planned |

@@ -67,9 +67,10 @@ export type DrumRecipe = {
 };
 
 /**
- * Decoded sample data for one drum sound, mono or stereo. Decoding
- * audio files is shell work; the core receives samples and the rate
- * they were recorded at, and resamples to the render rate.
+ * Decoded sample data for one drum sound, mono or stereo. Reading
+ * audio files is shell work and parsing their bytes is the pure WAV
+ * decoder's; a kit receives samples and the rate they were recorded
+ * at, and the renderer resamples to the render rate.
  */
 export type DrumChannels =
   | { readonly kind: 'mono'; readonly samples: Float32Array }

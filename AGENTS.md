@@ -25,18 +25,24 @@ exact, with a version 1 golden file), JSON export (exact placement
 equivalence, ADR 0014: folding, refusal listing every unrepresentable
 item, and explicit lossy export reporting every change), and the CLI
 ([docs/cli.md](docs/cli.md): `validate`, `json-to-binary`,
-`binary-to-json [--lossy]`, documented exit codes, shipping the 64
-factory presets as its catalog, so a JSON song may name a factory
-preset or define custom presets) all exist and are tested. So does
-the M2 first slice in `packages/audio-core`: the pure chip DSP (ADR
+`binary-to-json [--lossy]`, and `render` to stereo 16-bit PCM WAV at a
+fixed 48000 hertz with no options yet, documented exit codes, shipping
+the 64 factory presets as its catalog, so a JSON song may name a
+factory preset or define custom presets) all exist and are tested. So
+does the M2 sound core in `packages/audio-core`: the pure chip DSP (ADR
 0015, the adopted middle character as typed data), the offline
 renderer with mixer, send delay and reverb, and master limiter, the
 synthesized electronic drum kit, the 64 factory presets
 ([docs/factory-presets.md](docs/factory-presets.md), a draft for
-audition), and the 16-bit PCM WAV encoder. What does not exist yet:
-AudioWorklet or any browser playback, the sampled acoustic kit (a
-render that sounds it is refused by name until a shell supplies its
-decoded samples), and any editing UI. M2 is therefore not done; its
+audition), the 16-bit PCM WAV encoder and decoder, and the acoustic
+kit's twelve asset names, contract (stereo 16-bit PCM at 48000 hertz,
+audible), and pure assembly from bytes a shell supplies. The sample
+binaries are prepared and committed by the maintainer as binary assets
+separately from that code, with provenance per asset; do not claim they
+have landed in a given checkout, and no test reads them - the suite is
+synthetic on purpose, an acoustic render without them is refused by
+name, and an asset-presence test is owed with the binaries. What does
+not exist yet: AudioWorklet or any browser playback, and any editing UI. M2 is therefore not done; its
 acceptance is the demo song playing in a real browser without
 dropouts, which nothing so far establishes. Never describe planned work as existing,
 in code, docs, comments, commits, or pull requests. Check

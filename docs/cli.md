@@ -3,10 +3,13 @@
 `kvadrat` validates and converts Kvadrat project files headlessly: the
 thin shell over the pure formats that makes the AI composition loop of
 [specification.md](specification.md) section 9 practical. It exists as
-of M1, in `packages/cli`. The pure DSP core and offline renderer exist
-since the M2 first slice, but there is no browser playback and no
-editing UI, and the CLI has no render or WAV command, so a song it
-converts still cannot be heard through Kvadrat's own surfaces yet.
+of M1, in `packages/cli`, and `render` has since joined it: a song the
+CLI validates can be heard as a WAV file, through the same pure DSP
+playback will use. There is still no browser playback and no editing
+UI, and the acoustic kit's sample binaries are committed by the
+maintainer separately from the code that reads them, so a checkout
+without them refuses an acoustic render by name (below) rather than
+playing a different kit quietly.
 
 ## Running it
 
@@ -18,6 +21,7 @@ pnpm kvadrat validate song.json
 pnpm kvadrat json-to-binary song.json song.kvadrat
 pnpm kvadrat binary-to-json song.kvadrat song.json
 pnpm kvadrat binary-to-json --lossy song.kvadrat song.json
+pnpm kvadrat render song.json song.wav
 ```
 
 The workspace packages publish TypeScript source and Node 24 strips
@@ -37,6 +41,7 @@ kvadrat --version
 kvadrat validate <input>
 kvadrat json-to-binary <input.json> <output.kvadrat>
 kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>
+kvadrat render <input> <output.wav>
 ```
 
 - `validate` judges one file by content: a `.kvadrat` project by its
@@ -57,6 +62,20 @@ kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>
   reported on stderr, and a representable project is reported as
   changed in no way. What loss cannot repair (no clips, no preset
   anywhere to name, a document past the file limit) is still refused.
+- `render` judges one file by content, as `validate` does - a
+  `.kvadrat` project by its magic bytes, a JSON song otherwise,
+  whatever the paths are called - and writes the offline render as
+  stereo 16-bit PCM WAV. It states no options, on purpose: a fixed
+  48000 hertz, the default DSP character and seed, the master limiter,
+  and the default two-second tail for delays, reverb, and the last
+  cymbal, so the same song renders the same file everywhere. Options
+  arrive when a surface needs them, as a stated decision, not as flags
+  guessed now; an unknown option is a usage error today. A song that
+  sounds the acoustic kit reads its twelve bundled samples (below);
+  an electronic song, and an acoustic one whose drums never sound,
+  read no assets at all, because the renderer itself states the need
+  by refusing the unsupplied kit by name, and the shell never restates
+  audibility to guess at it.
 
 `--help` and `--version` stand alone, `-h` and `-v` are their short
 spellings, a command asked for `--help` alone prints the usage, and a
@@ -69,10 +88,11 @@ unknown options, and wrong file counts are usage errors, never guesses.
 
 Files are the output. There is no stdin, no stdout data mode, no
 inferred file name, and no format guessed from an extension: each
-conversion judges the format its name states, whatever the paths are
+conversion judges the format its name states, and `validate` and
+`render` judge by content, whatever the paths are
 called. Both paths are always stated.
 
-- A conversion computes its whole output before writing. A refusal
+- A conversion and a render compute the whole output before writing. A refusal
   writes no file and leaves an earlier file at the output path
   untouched. The write itself is atomic, a whole file beside the
   destination renamed over it, so a failed write leaves no partial
@@ -82,7 +102,7 @@ called. Both paths are always stated.
   a symlink, or a hard link to the input is still the input, and the
   refusal comes before the file is read.
 - Stdout carries help, the version, a `valid` verdict, and a `written`
-  line per conversion. Stderr carries every refusal, every usage and
+  line per conversion or render. Stderr carries every refusal, every usage and
   I/O error, and the whole lossy report, where none of it can be
   mistaken for file content. The lossy report is printed only once the
   file it describes stands.
@@ -91,11 +111,12 @@ called. Both paths are always stated.
 | --- | --- |
 | 0 | Success, a lossy export that reported its changes included |
 | 1 | A file was judged and refused: invalid JSON, a corrupt or newer binary, an unrepresentable project, or what loss cannot repair |
-| 2 | A usage error, the same file stated as input and output, or a file that could not be read or written |
+| 2 | A usage error, the same file stated as input and output, a file that could not be read or written, or acoustic kit samples missing or refused |
 
 The distinction a script relies on: 1 is the song's fault and the
 stderr lines say how to correct it; 2 is the invocation's or the file
-system's.
+system's. Missing kit samples are 2 for exactly that reason: the song
+is not at fault for a checkout whose binaries have not landed.
 
 ## Factory presets
 
@@ -128,15 +149,58 @@ the names, M2 changed what the shell supplies and no command behavior,
 and a test that injects an empty catalog still gets a factory name
 refused.
 
+## The acoustic kit samples
+
+The twelve samples stand in `packages/audio-core/assets/acoustic-kit`,
+one stereo 16-bit PCM WAV at 48000 hertz per sound, each named for its
+sound (`kick.wav`, `snare.wav`, `clap.wav`, `rim.wav`, `hat.wav`,
+`open-hat.wav`, `tom-high.wav`, `tom-mid.wav`, `tom-low.wav`,
+`crash.wav`, `ride.wav`, `shaker.wav`). The names and the contract are
+the audio core's data (`ACOUSTIC_KIT_ASSETS`), never restated in a
+shell. The process shell resolves the directory from the audio-core
+package itself - its entry point states where the package is, and the
+assets stand beside its sources - not from the working directory, so
+the CLI renders the same kit wherever it is run from; a package that
+cannot be resolved falls back to the checkout layout beside the CLI,
+and neither case crashes a command that needs no kit.
+
+The binaries are prepared and committed by the maintainer as binary
+assets, with provenance recorded per asset, separately from the code
+that reads them; this document does not claim they have landed in any
+given checkout. What a checkout without them does is stated behavior,
+not an accident:
+
+- Every unreadable sample is named at once, with the system's reason,
+  and no file is written. Twelve missing samples are one message, not
+  twelve runs.
+- A sample that stands but breaks the contract is refused by the pure
+  assembly in its own words: undecodable, recorded at a rate that is
+  not 48000, mono, empty, or all silence. The renderer could resample
+  a 44.1 kHz file; a bundled asset at the wrong rate is a preparation
+  mistake, and refusing it at load is how it is caught before anyone
+  hears a kit that is quietly not the kit that was auditioned.
+- The test suite reads no bundled binary. Synthetic WAV bytes prove
+  the decoder, the assembly, and the CLI wiring, so CI is green
+  before and after the binaries land - and, stated plainly, CI
+  therefore does not verify the real samples at all. Their contract
+  is checked at every render that sounds them, their provenance is
+  recorded with them, and how they sound is an audition. An
+  asset-presence test is owed once the binaries are in the repository
+  ([verification/obligations.md](verification/obligations.md)); a
+  conditional test that passes by skipping was refused on purpose.
+
 ## Shape
 
 Arguments parse to a request or a usage error, both data; a file command
-and the bytes it read plan to either a finished invocation or one whole
-file to write. Reading, writing, path identity, output, and the catalog
-are injected ports, so the tests run the whole CLI in process against an
-in-memory file system. `main.ts` wires the real process and file system
-and owns only what a real file system can state: the atomic write and
-inode identity. Format and domain rules are never restated in the CLI;
-its messages around a refusal are its own, and the reasons are the
-formats' renderers verbatim. Propositions and their limits:
-[verification/cli.md](verification/cli.md), C1 to C4.
+and the bytes it read plan to a finished invocation, one whole file to
+write, or the one need a pure plan cannot meet itself, the acoustic
+kit a sounding song states. Reading, writing, path identity, output,
+the catalog, and the kit directory are injected ports, so the tests run
+the whole CLI in process against an in-memory file system, synthetic
+samples included. `main.ts` wires the real process and file system and
+owns only what a real file system can state: the atomic write, inode
+identity, and where the package's assets stand. Format, domain, and
+kit rules are never restated in the CLI; its messages around a refusal
+are its own, and the reasons are the pure packages' renderers verbatim.
+Propositions and their limits:
+[verification/cli.md](verification/cli.md), C1 to C5.

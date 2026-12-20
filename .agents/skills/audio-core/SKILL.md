@@ -86,12 +86,27 @@ acceptable.
   identical sound layouts: switching kits never changes the pattern.
   See [ADR 0009](../../../docs/adr/0009-two-drum-kits-identical-layout.md).
 - Every bundled sample has recorded provenance and license before it is
-  committed. No sample of unknown origin, however good it sounds.
-- Decoding audio files is shell work; the core receives sample data.
+  committed. No sample of unknown origin, however good it sounds. The
+  acoustic binaries are committed by the maintainer separately from the
+  code that reads them; never claim they have landed in a checkout you
+  have not checked, and never make a test pass by skipping their
+  absence. The suite is synthetic until an asset-presence test lands
+  with the binaries.
+- Reading audio files is shell work; parsing their bytes is not. The
+  pure WAV decoder and the acoustic kit's names, contract (stereo
+  16-bit PCM at 48000 hertz, audible), and assembly live in the core,
+  so every shell supplies the same kit or refuses it in the same words.
+  A bundled asset at the wrong rate is refused by name, never resampled
+  quietly, however capable the renderer is.
 
 ## WAV export
 
-- Offline render through the same core, then a pure WAV encoder.
+- Offline render through the same core, then a pure WAV encoder. The
+  CLI surface is `kvadrat render`: fixed 48000 hertz, default character,
+  seed, and two-second tail, no options until a surface needs them as a
+  stated decision. Kit assets are read only where the renderer states
+  the need by refusing the unsupplied kit; a shell never restates
+  audibility to guess.
   Document sample rate, bit depth, channel count, tail handling for
   delay and reverb, and whether the limiter is applied. Test the header
   and the exact frame count.
