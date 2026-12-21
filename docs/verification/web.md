@@ -1468,3 +1468,87 @@ pass over the built export, offline and across a simulated update
 
 **Where:** `scripts/tests/service-worker-plan.test.mts`,
 `scripts/tests/pwa-icons.test.mts`, `scripts/emit-service-worker.mts`
+
+## The playhead followed
+
+### W38
+
+The view turns the page, a hand wins, and the drums are left alone
+(ADR 0038). The reading is pure and tested whole in
+`apps/web/tests/playhead-follow.test.ts`: a playhead comfortably
+visible moves nothing; at the trigger - 64 pixels from the edge, or
+15% of the music area where that is less, a phone's few hundred
+pixels stated as their own example, header and all - the page flips
+to the 12% lead-in; a loop wrap and a seek back to the left of the
+music area are followed the same way, outside being outside; the
+end of the song clamps and never oscillates, the playhead crossing
+the trigger with no page left being no move; content that fits, a
+header swallowing the viewport, and a non-finite measurement in any
+field move nothing. Two properties, seeded, 500 runs each, over a
+window a real scroller could stand in (a viewport of 240 to 1600
+pixels, a sticky header of at most 200, content from exactly
+fitting to 5000 pixels past it, the scroll and the playhead
+anywhere a browser and a song would leave them; a swallowed
+viewport, a scroll past the end, and a playhead outside the
+content it cannot produce, and those stand as examples): every move
+lands in range with the playhead in the music area of the page it
+asked for, and the same standing asked again asks for nothing, so
+no chase and no oscillation at either end; and a playhead in the
+first four fifths of the music area never moves the view at all.
+The switch is in the settings tests: on by default, text stored
+before the field stood there read as following, on and off read as
+stated, and a boolean, a third word, or a null refused by name -
+version 1 whole, as ADR 0038 states it.
+
+The wiring is in the committed smoke run, where it can be stated as
+conditions rather than durations. At a first run, Follow stands on,
+a toggle in Song. At the phone window of W36, where the timeline
+holds a few bars: a cue walked eight bars in by the focused
+handle's arrows, each seek waited for in the tick the handle
+states, the view put back at the start while stopped, then Play,
+and the scroller waited for well past the start - the page turned
+to the sounding playhead, however the browser eased it there. Stop
+returns to the cue, so the same standing states the refusal:
+Follow off, the view at the start, Play, the tick waited for well
+past the cue, and the scroller still where it was put. Last, the
+switch off over a reload and on again by its toggle, because it is
+the application's and kept in the browser. The grown run was
+executed over the built export in headless Chromium in the change
+that wrote these checks: 77 checks, all passing, the timeline
+turning to a sounding playhead at the phone window and standing
+still with Follow off among them. One thing that run taught: the
+press that starts a run can nudge the scroller a few pixels -
+focus or anchoring, not following - so the refusal puts the view
+back once the run stands and judges the run, not the press.
+
+Limits, plainly. The pure tests establish the reading, not a
+surface: that Song, a part, and the roll state their pixels
+consistently with it - sticky headers inside the scrollers, the
+roll in clip pixels with the gutter beside the viewport and no
+header in the reading - is construction and, for Song at one phone
+window, the smoke checks above; a part's timeline and the roll's
+instant flip have no browser check, and a header measured a pixel
+off would flip a pixel early rather than fail anything. A hand
+scrolling mid-run suspending the follow, its own smooth travel
+known by its corridor, a hand grabbing the view mid-travel, a
+gesture holding a page, a vertical scroll suspending nothing, a
+zoom's clamp read as the hand, and the next run following again
+are untested in a browser: the hook is a shell over scroll events
+and a clock, and a scripted scroll is the very thing it judges, so
+a headless imitation would state the imitation. Reduced motion is
+asked at the flip and not emulated here. Nothing establishes the
+feel - whether 64 pixels, 15%, and a 12% lead-in are right, whether
+a smooth scroll in Safari lands where it was sent, whether the
+roll's instant flip is pleasant, a finger scrolling against a flip,
+touch, a real phone, iOS, a trackpad brushed sideways, or a long
+song watched whole at a close zoom. The drums not following is an
+absence no check states; the sequencer's page is unchanged code,
+which is the whole of that evidence.
+
+**Method:** Pure page-reading tests and seeded properties; settings
+tests for the switch and its absence; condition-based checks in the
+committed smoke run at the emulated phone window, executed as
+stated above
+
+**Where:** `apps/web/tests/playhead-follow.test.ts`,
+`apps/web/tests/app-settings.test.ts`, `scripts/browser-smoke.mts`

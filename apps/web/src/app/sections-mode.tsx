@@ -7,7 +7,7 @@ import type { Clip, Placement, Project, SectionDefinition, Track } from '@kvadra
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { ArrowLeft, Copy, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Copy, LocateFixed, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -51,6 +51,7 @@ import {
   usageWords,
 } from '../sections/parts';
 import { insertInstance } from '../sections/sequence';
+import type { SettingSwitch } from '../settings/app-settings';
 import { chordBarText } from '../settings/settings';
 import type { Player } from '../audio/player';
 import {
@@ -73,6 +74,7 @@ import type { CommandOutcome } from './arrange-dialogs';
 import { Stepper } from './arrange-dialogs';
 import styles from './sections-mode.module.css';
 import { SegmentedControl, ToggleButton } from './shell';
+import { usePlayheadFollow } from './use-playhead-follow';
 
 /**
  * The Sections mode (ADR 0028): every reusable part once, with its
@@ -87,7 +89,11 @@ import { SegmentedControl, ToggleButton } from './shell';
  * in the status line. A part loops alone through a throwaway project
  * (the studio sounds it), so an unused part is heard without
  * inventing an instance. Double-clicking a block opens its clip, and
- * closing that editor returns here, to the part still open.
+ * closing that editor returns here, to the part still open. A part
+ * sounding is followed a page at a time by the hand's one follow
+ * switch, the same switch Song states; a cue standing stopped
+ * turns no page, and a hand scrolling sideways takes the view for
+ * that run.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -139,6 +145,8 @@ export type SectionsModeProps = {
   readonly openId: string | undefined;
   readonly paletteId: string | undefined;
   readonly audition: 'playing' | 'stopped';
+  readonly playheadFollow: SettingSwitch;
+  readonly onPlayheadFollow: (value: SettingSwitch) => void;
   readonly onOpen: (id: string | undefined) => void;
   readonly onPalette: (id: string | undefined) => void;
   readonly onCommand: (command: Command) => CommandOutcome;
@@ -413,6 +421,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const [scrub, setScrub] = useState<'idle' | 'scrubbing'>('idle');
   const timeline = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
+  const follow = usePlayheadFollow(props.playheadFollow, props.audition);
   const [clipDragged, setClipDragged] = useState<'dragged' | 'pressed'>('pressed');
   const headerPixels = useHeaderPixels();
   const scale = scaleAtZoomLevel(zoom);
@@ -552,6 +561,26 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           `translateX(${String(headerPixels + tickToPixels(scale, tick))}px)`,
         );
         playhead.current.setAttribute('data-cue-tick', String(cue));
+        // The sounding tick alone is followed, never the cue a
+        // stopped part stands at, and no page turns under a gesture
+        // in flight - a ruler scrub, a block carried or dragged -
+        // because each is read from where the pointer pressed and
+        // scrolling under it would move the part out from under the
+        // hand. This effect stands again every render, so the
+        // gestures it reads are the ones standing now.
+        if (
+          O.isSome(sounding) &&
+          timeline.current !== null &&
+          scrub === 'idle' &&
+          drag.kind === 'none' &&
+          clipDrag.kind === 'none'
+        ) {
+          follow.followElement(
+            timeline.current,
+            headerPixels + tickToPixels(scale, sounding.value),
+            headerPixels,
+          );
+        }
       }
       requestAnimationFrame(draw);
     };
@@ -847,6 +876,16 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         <button type="button" className={styles['key']} aria-label="Zoom in" onClick={() => { setZoom(zoomLevelIn(zoom)); }}>
           <ZoomIn size={14} aria-hidden="true" />
         </button>
+        <ToggleButton
+          label="Follow playhead"
+          action="follow-playhead"
+          pressed={props.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
+          onPress={() => {
+            props.onPlayheadFollow(props.playheadFollow === 'on' ? 'off' : 'on');
+          }}
+        >
+          <LocateFixed size={14} aria-hidden="true" /> Follow
+        </ToggleButton>
         <span className={styles['barEnd']}>
           <button type="button" className={styles['key']} data-action="section-add-to-song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
             Add to song
@@ -875,7 +914,13 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           : `x${String(uses.length)} in song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
       </p>
 
-      <div className={styles['timeline']} ref={timeline}>
+      <div
+        className={styles['timeline']}
+        ref={timeline}
+        onScroll={(event) => {
+          follow.noteElementScroll(event.currentTarget);
+        }}
+      >
         <div className={styles['canvas']} style={{ width: `${String(headerPixels + width)}px` }}>
           <div className={styles['playhead']} ref={playhead} data-section-playhead="true" aria-hidden="true" />
           <div className={styles['lane']}>

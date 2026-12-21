@@ -12,6 +12,7 @@ import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import {
+  LocateFixed,
   Pause,
   Play,
   Redo2,
@@ -75,7 +76,7 @@ import {
 import { localAutosaveStorage, readSettingsText, writeSettingsText } from '../state/browser-storage';
 import type { MidiStatus } from '../midi/web-midi';
 import { createMidiInput } from '../midi/web-midi';
-import type { AppSettings } from '../settings/app-settings';
+import type { AppSettings, SettingSwitch } from '../settings/app-settings';
 import { DEFAULT_APP_SETTINGS, serializeAppSettings, settingsFromStored } from '../settings/app-settings';
 import { AppSettingsScreen } from './app-settings';
 import type { EditorState } from '../state/editor-state';
@@ -142,6 +143,7 @@ import {
 import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { SectionsMode } from './sections-mode';
 import { TrackSoundDialog } from './track-sound-dialog';
+import { usePlayheadFollow } from './use-playhead-follow';
 import styles from './studio.module.css';
 
 /**
@@ -173,7 +175,10 @@ import styles from './studio.module.css';
  * over SOUND, beside SONG over SECTION over CLIP, and Sounds makes
  * sounds alone. Enabling a loop range brings a playhead outside it
  * to its start, so the toggle never lights over bars playback will
- * not reach.
+ * not reach. While the song sounds, the arrangement turns a page
+ * at a time to keep the playhead in sight, by the hand's one follow
+ * switch beside the loop; a hand scrolling sideways takes the view
+ * for that run, and the next run follows again.
  */
 
 /** The sticky track-header column, in pixels. */
@@ -366,9 +371,25 @@ export const Studio = () => {
       setNotice({ kind: 'error', message: `Settings storage: ${written.left}` });
     }
   };
+
+  /**
+   * The one follow switch restated, from whichever screen states
+   * it: Song, a part, and the roll turn their pages by the same
+   * setting, kept in the browser like the rest.
+   */
+  const restatePlayheadFollow = (playheadFollow: SettingSwitch): void => {
+    restateSettings({ ...settings, playheadFollow });
+  };
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
   const playheadHandle = useRef<HTMLButtonElement>(null);
+  const arrangement = useRef<HTMLElement>(null);
+  // Paused is stopped here: a playhead standing still turns no
+  // page, and playing again follows again, suspension included.
+  const songFollow = usePlayheadFollow(
+    settings.playheadFollow,
+    status.kind === 'playing' ? 'playing' : 'stopped',
+  );
 
   const project = editor?.project;
   const scale = scaleAtZoomLevel(zoom);
@@ -554,6 +575,18 @@ export const Studio = () => {
         const pixels =
           headerPixels + playheadPixels(scale, player.currentTick(), songTicks(project));
         playhead.current.style.setProperty('transform', `translateX(${String(pixels)}px)`);
+        // The same pixels, followed: a page at a time while the
+        // song sounds, the sticky headers the music area's edge.
+        // No page turns under a ruler gesture - a scrubbed playhead
+        // and a loop being dragged are both read from where the
+        // pointer pressed, and scrolling under either would move
+        // the music out from under the hand. Follow reads its
+        // switch, the playback, and its standing from its own cell,
+        // so this loop holding it across frames still hears them as
+        // they stand now; the gesture's kind is this effect's own.
+        if (arrangement.current !== null && drag.kind === 'none') {
+          songFollow.followElement(arrangement.current, pixels, headerPixels);
+        }
       }
       if (playheadHandle.current !== null && project !== undefined) {
         const tick = player.currentTick();
@@ -569,7 +602,7 @@ export const Studio = () => {
     return () => {
       stopped.abort();
     };
-  }, [player, project, scale.pixelsPerQuarter, headerPixels]);
+  }, [player, project, scale.pixelsPerQuarter, headerPixels, drag.kind]);
 
   /** Play, or pause where playing: the one transport toggle. */
   const togglePlay = (): void => {
@@ -1883,6 +1916,16 @@ export const Studio = () => {
                 <Repeat size={16} aria-hidden="true" />
                 <span className={styles['loopText']}>{loopText}</span>
               </IconButton>
+              <IconButton
+                label="Follow playhead"
+                action="follow-playhead"
+                pressed={settings.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
+                onPress={() => {
+                  restatePlayheadFollow(settings.playheadFollow === 'on' ? 'off' : 'on');
+                }}
+              >
+                <LocateFixed size={16} aria-hidden="true" />
+              </IconButton>
               <span className={styles['divider']} aria-hidden="true" />
             </>
           )}
@@ -2011,6 +2054,8 @@ export const Studio = () => {
           openId={openSectionId}
           paletteId={paletteId}
           audition={partLoop === undefined ? 'stopped' : 'playing'}
+          playheadFollow={settings.playheadFollow}
+          onPlayheadFollow={restatePlayheadFollow}
           onOpen={(id) => {
             setPartLoop(undefined);
             setOpenSectionId(id);
@@ -2098,6 +2143,7 @@ export const Studio = () => {
             session={session}
             player={player}
             settings={settings}
+            onPlayheadFollow={restatePlayheadFollow}
             midi={midi}
             auditionPreset={sound.preset}
             onCommand={apply}
@@ -2169,7 +2215,14 @@ export const Studio = () => {
       )}
           </div>
         )}
-        <section className={styles['scroller']} aria-label="Arrangement">
+        <section
+          className={styles['scroller']}
+          aria-label="Arrangement"
+          ref={arrangement}
+          onScroll={(event) => {
+            songFollow.noteElementScroll(event.currentTarget);
+          }}
+        >
           <div
             className={styles['canvas']}
             style={{ width: `${String(headerPixels + width)}px` }}

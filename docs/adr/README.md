@@ -45,6 +45,7 @@ to say so.
 | [0035](0035-midi-split-keyboard-and-settings.md) | A MIDI keyboard split for writing, and settings drawn as the keyboard | Accepted | 2026-12-21 |
 | [0036](0036-a-phone-window-not-parity.md) | A phone window - playback, browsing, and basic edits, not parity | Accepted | 2026-12-21 |
 | [0037](0037-installable-and-offline-one-release-whole.md) | Installable and offline - one release, whole, and never taken unasked | Accepted | 2026-12-21 |
+| [0038](0038-the-playhead-turns-the-page.md) | The playhead turns the page - follow by page, never under a hand | Accepted | 2026-12-21 |
 
 ## Writing a new ADR
 

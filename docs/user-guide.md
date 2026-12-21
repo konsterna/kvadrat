@@ -300,6 +300,34 @@ last bar reharmonizes is its own part.
   tracks sound. Pressing the lit button again turns the track back
   on. Mute and solo are toggles: the lit LED is the state.
 
+### Following the playhead
+
+While music sounds, the view turns the page for you: it stands still
+while the playhead is in sight, then flips once, shortly before the
+playhead would leave, to the page the music is entering - a page at
+a time, never the music flowing under a pinned playhead. A loop
+returning, a clip wrapping, or playing from a seek far away turns
+the page the same way. This stands in **Song**, in a part in
+**Sections**, and in the piano roll, sideways only: the tracks or
+pitches you scrolled to stay yours. It is what makes a song watchable
+whole on a phone, where the timeline holds a few bars, and at a close
+zoom anywhere.
+
+Your hand wins. Scroll a surface sideways while it sounds and that
+surface stops following for the rest of that run, so you can look at
+the intro while the chorus plays; the next **Play** follows again,
+as does turning **Follow** off and on. Scrolling up and down suspends nothing,
+and no page turns in the middle of a drag. **Follow** is the LED
+toggle on each of those surfaces, one switch in three places, on by
+default; turn it off and no view moves on its own. It is an
+application setting kept in that browser, never part of a song, so a
+song you send somebody does not rearrange their window.
+
+The timelines turn with the browser's smooth scroll, instantly where
+you prefer reduced motion; the piano roll flips instantly for
+everyone. The drum sequencer does not follow at all, on purpose: its
+page is the one you chose, and it never jumps under a hand.
+
 ### A track's sound
 
 Press a track's name and sound in its header. A chip track picks a

@@ -29,7 +29,11 @@
  * the edits from the autosave; and, last, the same page at a
  * phone window (ADR 0036) - no page horizontal overflow and the
  * four mode tabs standing in the window in every mode, Play a
- * full touch target in Song, and the song sounding there. No console
+ * full touch target in Song, and the song sounding there; and the
+ * playhead followed by the page (ADR 0038), on at a first run,
+ * turning that narrow timeline to a cue stated far past it, left
+ * alone with the switch off, and the switch kept over a reload.
+ * No console
  * error, uncaught exception, browser log error, or unexpected
  * dialog stands at the end, with no allowlist: an error this run
  * learns to tolerate is an error nobody reads again.
@@ -693,6 +697,12 @@ const run = async (): Promise<void> => {
       `${String(numberFieldOf(opening, 'placements') ?? 0)} placements`,
     );
     check('no autosave before the first edit', fieldOf(opening, 'autosave') === null);
+    check(
+      'Follow stands on at a first run, a toggle in Song',
+      (await read(
+        `document.querySelector('[data-action="follow-playhead"]')?.getAttribute('aria-pressed')`,
+      )) === 'true',
+    );
 
     // One route to the source: the Help menu's GitHub item, and no
     // second link standing in the status strip. Credits keeps its
@@ -1607,6 +1617,137 @@ const run = async (): Promise<void> => {
       'the transport to stop on a phone',
       `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
     );
+
+    // The playhead followed by the page (ADR 0038), at the window
+    // where it matters: this timeline holds a few bars, so a cue
+    // eight bars in stands far past it. Nothing here waits a
+    // duration. The cue is stated stopped, by the focused handle's
+    // arrows, a bar a press and each press waited for in the tick
+    // the handle states, because a seek is answered by the audio
+    // thread and arrows stated faster than it answers would read
+    // one place eight times. The view is put back at the start
+    // while stopped - a stopped screen is never scrolled by follow,
+    // and the scroll is remembered, not read as a hand taking a run
+    // that is not sounding - then Play, and the page must turn to
+    // the music: the condition is the scroller standing well past
+    // the start, however the browser eases it there. Stop returns
+    // to the cue, so the same standing states the refusal: Follow
+    // off, the view at the start, Play again, the tick waited for
+    // well past the cue, and the scroller still where it was put.
+    // Last, the switch over a reload, because it is the
+    // application's and kept in the browser. What this does not
+    // state: a hand scrolling mid-run suspending it, a gesture
+    // holding a page, the roll's instant flip, a part's timeline,
+    // reduced motion, or any feel - the pure reading is tested
+    // whole beside it, and the rest is owed a person
+    // (docs/verification/web.md, W38). Every expression is fixed
+    // in this file; the ticks and pixels the page states are judged
+    // in this process, never interpolated into evaluated code.
+    const arrangementLeft = `document.querySelector('section[aria-label="Arrangement"]').scrollLeft`;
+    /** The tick the playhead handle states, or a place no song stands at. */
+    const handleTick = async (): Promise<number> => {
+      const tick = await read(
+        `Number(document.querySelector('[data-playhead-handle]').dataset.tick)`,
+      );
+      return typeof tick === 'number' ? tick : -1;
+    };
+    /** Where the arrangement scroller stands, in pixels. */
+    const arrangementPixels = async (): Promise<number> => {
+      const pixels = await read(arrangementLeft);
+      return typeof pixels === 'number' ? pixels : -1;
+    };
+    /** The cue walked the stated bars, each seek waited for before the next. */
+    const cueBars = async (rest: number): Promise<void> => {
+      if (rest === 0) {
+        return;
+      }
+      const before = await handleTick();
+      await keyPress('ArrowRight', 'ArrowRight');
+      await waitUntil('the cue a bar later', async () => (await handleTick()) > before);
+      return cueBars(rest - 1);
+    };
+    await read(`document.querySelector('[data-playhead-handle]').focus(); true`);
+    await cueBars(8);
+    const cuedTick = await handleTick();
+    await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+    );
+    await waitFor('the timeline back at its start, stopped', `${arrangementLeft} === 0`);
+    check(
+      'a cue far past a phone timeline, the view still at the start',
+      cuedTick > 10_000,
+      `cue tick ${String(cuedTick)}`,
+    );
+    await press('Play, to be followed', '[data-action="play"]');
+    await waitFor(
+      'the transport to play, to be followed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    await waitFor('the page turned to the playhead', `${arrangementLeft} > 400`);
+    check(
+      'the timeline turns the page to a sounding playhead',
+      true,
+      `scroller at ${String(Math.round(await arrangementPixels()))} pixels`,
+    );
+    await press('Stop, followed', '[data-action="stop"]');
+    await waitFor(
+      'the transport to stop, followed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
+    await press('Follow, off', '[data-action="follow-playhead"]');
+    await waitFor(
+      'Follow off',
+      `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'false'`,
+    );
+    await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+    );
+    await waitFor('the timeline at its start again', `${arrangementLeft} === 0`);
+    await press('Play, unfollowed', '[data-action="play"]');
+    await waitFor(
+      'the transport to play, unfollowed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    // Put the view back once the run stands, so a nudge the press
+    // itself earned - focus, anchoring, a smooth scroll landing
+    // late - is not read as following. What is judged is the run.
+    await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+    );
+    await waitFor('the timeline at its start, sounding', `${arrangementLeft} === 0`);
+    await waitUntil(
+      'the playhead well past its cue, unfollowed',
+      async () => (await handleTick()) > cuedTick + 960,
+    );
+    check(
+      'with Follow off the timeline stands where it was put',
+      (await arrangementPixels()) < 5,
+      `tick ${String(await handleTick())}, scroller at ${String(await arrangementPixels())} pixels`,
+    );
+    await press('Stop, unfollowed', '[data-action="stop"]');
+    await waitFor(
+      'the transport to stop, unfollowed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
+    await page('Page.reload');
+    await waitFor('the song to open again, Follow off', titleStands);
+    await waitFor(
+      'the arrangement again, Follow off',
+      `document.querySelectorAll('[data-track]').length === 8 && ` +
+        `document.querySelector('[data-action="follow-playhead"]') !== null`,
+    );
+    check(
+      'Follow off is kept over a reload, in the browser and no song',
+      (await read(
+        `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed')`,
+      )) === 'false',
+    );
+    await press('Follow, on again', '[data-action="follow-playhead"]');
+    await waitFor(
+      'Follow on again',
+      `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'true'`,
+    );
+    check('Follow turns on again by its toggle', true);
 
     check(
       'no console, exception, log, or dialog error in the whole run',
