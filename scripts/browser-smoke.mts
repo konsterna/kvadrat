@@ -22,6 +22,9 @@
  * nowhere else, leaving Song stopping the
  * song, Space in a list starting nothing, and a clip auditioned
  * alone in Clips; one route to the source, in the Help menu alone;
+ * Credits stating the release the page is, the demo's reserved
+ * scenes counted in Song settings, kept by Cancel, cleared in one
+ * command, and brought back by one undo;
  * a loop range enabled from past its end bringing the playhead to
  * its start; a track's sound chosen on its header in Song - the sounds the
  * song already plays grouped first, the kit in use marked - and no
@@ -100,6 +103,7 @@ import {
   parseCdpMessage,
   stringFieldOf,
 } from './browser-smoke-helpers.mts';
+import { APP_VERSION } from '../apps/web/src/state/version.ts';
 
 /** One line of the run's own account of itself. */
 const say = (line: string): void => {
@@ -807,10 +811,33 @@ const run = async (): Promise<void> => {
           `[...document.querySelectorAll('a')].filter((a) => a.textContent.trim() === 'GitHub').length === 0`,
       )) === true,
     );
+    // Credits, from that same menu, stating the release first: the
+    // version the page was built as, read off the page and judged
+    // here against the constant the build carried.
+    await pressPoint(
+      'Credits, in the Help menu',
+      `(() => { const e = [...document.querySelectorAll('[role="menuitem"]')] ` +
+        `.find((b) => b.textContent.trim() === 'Credits'); ` +
+        `const b = e.getBoundingClientRect(); ` +
+        `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor('the credits dialog', `document.querySelector('[data-panel="credits"]') !== null`);
+    check(
+      'Credits state the release the page is',
+      (await read(`document.querySelector('[data-app-version]')?.dataset.appVersion ?? ''`)) ===
+        APP_VERSION &&
+        (await read(
+          `document.querySelector('[data-app-version]').textContent.includes('Kvadrat')`,
+        )) === true,
+      APP_VERSION,
+    );
     const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
     await page('Input.dispatchKeyEvent', { type: 'keyDown', ...escape });
     await page('Input.dispatchKeyEvent', { type: 'keyUp', ...escape });
-    await waitFor('the Help menu to close', `document.querySelector('[role="menu"]') === null`);
+    await waitFor(
+      'the credits and the Help menu to close',
+      `document.querySelector('[data-panel="credits"]') === null && document.querySelector('[role="menu"]') === null`,
+    );
 
     // The arrangement plays, non-silently, and time moves.
     await read('window.__kvadratSmokeReset()');
@@ -1158,6 +1185,50 @@ const run = async (): Promise<void> => {
     // the sequence, Song settings and Mixer a selection under it.
     await press('Settings, in Song', '[data-action="song-settings"]');
     await waitFor('the song settings panel', `document.querySelector('[data-panel="song"]') !== null`);
+
+    // The demo's reserved scenes, and the way out of them: counted
+    // where they stand, kept whole by Cancel, cleared by the one
+    // command the confirmation states - the section going with them,
+    // because a song with no scenes states nothing there - and
+    // brought back by one undo, so the rest of this run stands on
+    // the demo as it was. Five is the demo's own count, held by the
+    // demos test beside this one.
+    check(
+      'Song settings count the reserved scenes the demo carries',
+      (await read(
+        `document.querySelector('[data-reserved-scenes]')?.dataset.reservedScenes === '5' && ` +
+          `document.querySelector('[data-action="clear-scenes"]').textContent.includes('5 scenes')`,
+      )) === true,
+    );
+    await press('Clear scenes, asked first', '[data-action="clear-scenes"]');
+    await waitFor(
+      'the confirmation',
+      `document.querySelector('[data-action="clear-scenes-confirm"]') !== null`,
+    );
+    await press('Cancel, keeping them', '[data-action="clear-scenes-cancel"]');
+    await waitFor(
+      'the confirmation to close over the scenes standing',
+      `document.querySelector('[data-action="clear-scenes-confirm"]') === null && ` +
+        `document.querySelector('[data-reserved-scenes]')?.dataset.reservedScenes === '5'`,
+    );
+    await press('Clear scenes again', '[data-action="clear-scenes"]');
+    await waitFor(
+      'the confirmation again',
+      `document.querySelector('[data-action="clear-scenes-confirm"]') !== null`,
+    );
+    await press('Clear scenes, confirmed', '[data-action="clear-scenes-confirm"]');
+    await waitFor(
+      'the scenes and their section to go',
+      `document.querySelector('[data-reserved-scenes]') === null && ` +
+        `document.querySelector('[data-panel="song"]') !== null`,
+    );
+    check('one confirmed command clears the reserved scenes whole', true);
+    await press('Undo, bringing them back', '[data-action="undo"]');
+    await waitFor(
+      'the scenes back whole',
+      `document.querySelector('[data-reserved-scenes]')?.dataset.reservedScenes === '5'`,
+    );
+    check('one undo brings the reserved scenes back', true);
     await press('Mixer, under Settings', '[data-action="mixer-panel"]');
     await waitFor('the mixer panel', `document.querySelector('[data-panel="mixer"]') !== null`);
     check(

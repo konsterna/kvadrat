@@ -30,9 +30,11 @@ types natively, so `packages/cli/bin/kvadrat.mts` runs the sources
 directly; its one job besides starting is rewriting the `.js` import
 specifiers TypeScript states to the `.ts` files that stand there, only
 where no `.js` file stands. That is a runner for a checkout, not
-packaging. A published CLI, an installable binary, and a version beyond
-the workspace `0.0.0` are release decisions not yet taken, and nothing
-here should be read as having taken them.
+packaging. **The CLI is checkout-only in 0.x**: no published package,
+no installable binary, no download in a release. Its version is the
+release's version, the same one `package.json`, the application, and
+the tag state ([releasing.md](releasing.md)); packaging is a decision
+a later release would take and announce, not one a tag implies.
 
 ## Commands
 
@@ -140,8 +142,9 @@ written fake instruments into real project files; that limit is closed.
   tests round-trip it.
 - A name that is neither factory nor custom is refused by name as an
   unknown preset, with the closest known names.
-- The presets are a draft for audition. Names and slot order are the
-  part meant to last; levels and decays may move before v1.0.0, and a
+- The presets have been heard in use, with no systematic tuning pass
+  over all 64. Names and slot order are the part meant to last; levels
+  and decays may move during 0.x, stated in that release's notes, and a
   binary project converted today carries the preset data it was
   converted with, because presets are data in the project.
 

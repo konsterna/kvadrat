@@ -10,14 +10,18 @@ to end. Improvised performance is a separate axis, planned for v2. There is no a
 and no upload. Your song stays in your browser and in the files you
 save.
 
-**Status, plainly:** Kvadrat is pre-release. v1.0.0 has not been
-released, and its acceptance has not been claimed. A preview site
+**Status, plainly:** Kvadrat is 0.x, released from v0.1.0
+([release-notes-v0.1.0.md](release-notes-v0.1.0.md)). v1.0.0 has not
+been released, and its acceptance has not been claimed; the formats
+and factory presets may change during 0.x, every change stated in the
+release notes that makes it. A preview site
 stands at <https://kvadrat-5fo.pages.dev> - a preview address whose
 URL will change when a custom domain or subdomain is put in place, and
 whose browser autosaves will not follow a song there. The maintainer
 has confirmed playback in Chrome on a Mac, auditioned both demos, made
-one complete song end to end, and verified that preview in a real
-browser; Safari, dropouts under load, latency, and a real MIDI device
+one complete song end to end, verified that preview in a real browser,
+and used the page on a real phone, where a tap defect was found and
+fixed; Safari, dropouts under load, latency, and a real MIDI device
 are still unverified (see [MILESTONES.md](MILESTONES.md)). This
 guide describes the page as it is built today, including the things
 it cannot do yet, which are collected under
@@ -44,7 +48,7 @@ Button and field names below are the words on the screen, in
   small window gets a stacked layout for playback, browsing, and
   basic edits, and a finger gets its own density and operations at
   every size ([Phones, tablets, and hands](#phones-tablets-and-hands)
-  below); touch has not been checked on real hardware.
+  below); touch has been used on one real phone, not a device matrix.
 
 No browser plug-in, no `SharedArrayBuffer`, and no special hosting
 headers are needed. Safari has not been checked yet; if playback
@@ -147,8 +151,10 @@ MIDI keyboard remain keyboard work. A tablet is better furnished
 and is not promised parity either.
 
 Plainly: a smoke test states these contracts at emulated Chromium
-windows, size and hand emulated separately, and no real phone or
-tablet has verified any of it yet. Safari and iOS - audio as a
+windows, size and hand emulated separately. The maintainer has used
+the page on a real phone - a tap defect found there was fixed and the
+phone improvements deployed - and that is one phone, not a device
+matrix; no real tablet has verified any of it. Safari and iOS - audio as a
 phone grants it, the silent switch, an interruption mid-song, a
 pinch and a long press as Safari grants them - are unchecked, as
 are a phone's file picker and downloads. If playback fails on your
@@ -999,14 +1005,16 @@ Honest, and current as of this build. Planned scope and what is out
 of v1 by decision are in [specification.md](specification.md) and
 [MILESTONES.md](MILESTONES.md).
 
-**Not yet verified.** The real-hardware evidence is one person on one
-machine: playback in Chrome on a Mac, both demos auditioned, one
-complete song made end to end, and the preview site
+**Not yet verified.** The real-hardware evidence is one person, one
+Mac, and one phone: playback in Chrome on the Mac, both demos
+auditioned, one complete song made end to end, the preview site
 (<https://kvadrat-5fo.pages.dev>, whose URL will change) verified in a
-real browser, beside headless Chromium checks and sample-exact engine
-tests. Dropouts under load, latency, Safari, touch, and a real MIDI
-device are unchecked, and a headless smoke test, however often CI
-repeats it, is still headless. v1.0.0 is not released and its
+real browser, and the page used on a real phone, where a tap defect was
+found, fixed, and deployed from CI - beside headless Chromium checks
+and sample-exact engine tests. Dropouts under load, latency, Safari, a
+real MIDI device, a tablet, and an installed offline window are
+unchecked, and a headless smoke test, however often CI repeats it, is
+still headless. Kvadrat is 0.x; v1.0.0 is not released and its
 acceptance is not claimed.
 
 **Settings, with their walls stated.** The **Song** and **Mixer**
@@ -1040,8 +1048,10 @@ Autosave is one song in one browser origin, with no
 history. WAV export blocks the page while it renders and states no
 options (48000 hertz, 16-bit, two-second tail). JSON export refuses
 what JSON cannot say, and lossy export really loses it. The binary
-format is version 1 and is not frozen by a release until v1.0.0, so
-a pre-release file is not promised a migration.
+format is version 1 and is not frozen until v1.0.0: it may change
+during 0.x, every change stated in that release's notes with a tested
+migration or an explicit documented rejection, never a silent break.
+Keep a JSON or WAV export beside a file you cannot afford to lose.
 
 **Editing.** No triplet snap in the piano roll (triplets from JSON
 play and are kept; quantize will move them). One clip editor at a
@@ -1052,8 +1062,10 @@ tested yet. No automation, no tempo or meter
 changes inside a song. Clip bars in
 the page are 1, 2, 4, 8, 16, 32, or the clip's current count.
 
-**Sound.** The 64 factory presets are a draft for audition: names and
-slot order are meant to last, numbers may move before v1.0.0, and a
+**Sound.** The 64 factory presets have been heard in use, with no
+systematic tuning pass over all 64: names and slot order are meant to
+last, numbers may move during 0.x with the change stated in the
+release notes, and a
 binary project carries the preset data it was made with. No
 per-preset noise mode, no release stage in envelopes, no user samples
 (v2.0.0), and no vocal or audio-recording track at any version. The
@@ -1066,9 +1078,11 @@ published binary. There is no Loop mode in v1: improvised performance
 is a separate axis from the composition hierarchy, planned for v2
 beside user-imported samples (ADR 0030). Scenes a file carries are
 reserved data - kept, saved, and exported unchanged, never shown,
-edited, or played - with one sharp edge: a clip a scene uses cannot
-be deleted in the page, because there is no scene editor to clear the
-use. Edit that song as JSON, or keep the clip. Checking a combination
+edited, or played, and there is no scene editor. A clip a scene uses
+is still used, so deleting it is refused naming that use; the escape
+is that the reserved scenes can be cleared from the page, after which
+a clip only a scene used can be deleted. Keep a copy of the file first
+if the scenes matter for later. Checking a combination
 of clips is a part looped alone in **Sections**. The song transport
 is in **Song** only, and leaving Song stops playback: hearing the
 whole song while editing a preset or a clip is not offered, on

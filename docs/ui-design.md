@@ -299,9 +299,11 @@ the column stated one, and a long track name truncates on its chip,
 whole in the sheet and the accessible name. The mode tabs
 govern no tab-panel element, because the panels are the whole work
 area. A non-modal sheet does not trap focus. Mode icons must be
-learned where words were read. No real phone, tablet, finger, pen, or
-Safari has verified any of this; the checks are emulated Chromium
-windows, size and hand emulated separately, and scripted touches.
+learned where words were read. One real phone has used the page - a tap
+defect found there was fixed and the phone improvements deployed - and
+no tablet, pen, or Safari has verified any of this; the systematic
+checks are emulated Chromium windows, size and hand emulated
+separately, and scripted touches.
 
 ## Decisions
 

@@ -285,10 +285,52 @@ const counted = (count: number, noun: string): string =>
   `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
 
 /**
+ * The reserved scenes a song carries, where it carries any: how
+ * many, the count in words, what clearing them asks before it does
+ * it, and the one command that does it.
+ */
+export type ReservedScenes = {
+  readonly count: number;
+  readonly counted: string;
+  readonly confirmation: string;
+  readonly command: Command;
+};
+
+/**
+ * A song's reserved performance data, read for the one screen that
+ * can clear it. Scenes round-trip in the formats and have no editor
+ * yet (ADR 0030), and a clip one uses cannot be deleted, so a song
+ * that carries them - either demo, say - would otherwise hold clips
+ * nobody can free. Absent where no scene stands, so the screen
+ * states nothing about scenes a song does not have. Clearing is the
+ * domain's one `clear-scenes` command, so it is one undo step and
+ * the song itself - clips, parts, sequence - stands untouched;
+ * nothing here decides what a scene may hold.
+ */
+export const reservedScenesOf = (project: Project): Option<ReservedScenes> => {
+  const count = project.scenes.length;
+  const scenes = counted(count, 'scene');
+  return count === 0
+    ? O.none
+    : O.some({
+        count,
+        counted: scenes,
+        confirmation:
+          `Clear the ${scenes} this song carries? The clips, parts, and ` +
+          'sequence stand exactly as they are, clips only a scene used ' +
+          'can be deleted afterward, and undo brings the scenes back.',
+        command: { kind: 'clear-scenes' },
+      });
+};
+
+/**
  * A clip deleted, or refused by its uses. The domain refuses a clip
  * in use too, but as the dangling reference validation finds, which
  * reads as the clip not existing; a person is owed the uses and the
- * order to remove them in. Nothing is deleted beside the clip.
+ * order to remove them in. A scene's share names Song settings,
+ * because no scene editor stands yet and "remove those first" alone
+ * would send a person looking for a screen that does not exist.
+ * Nothing is deleted beside the clip.
  */
 export const removeClipCommand = (project: Project, clip: Clip): Either<string, Command> => {
   const use = clipUse(project, clip.id);
@@ -296,9 +338,13 @@ export const removeClipCommand = (project: Project, clip: Clip): Either<string, 
     ...(use.placements > 0 ? [counted(use.placements, 'placement')] : []),
     ...(use.scenes > 0 ? [counted(use.scenes, 'scene')] : []),
   ];
+  const wayOut =
+    use.scenes === 0
+      ? 'remove those first'
+      : use.placements === 0
+        ? 'clear the reserved scenes in Song settings first'
+        : 'remove the placements and clear the reserved scenes in Song settings first';
   return uses.length === 0
     ? E.right({ kind: 'remove-clip', clip: clip.id })
-    : E.left(
-        `"${clip.id}" is used by ${uses.join(' and ')}; remove those first, or keep the clip.`,
-      );
+    : E.left(`"${clip.id}" is used by ${uses.join(' and ')}; ${wayOut}, or keep the clip.`);
 };

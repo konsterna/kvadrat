@@ -10,7 +10,7 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { useState } from 'react';
 
-import type { EffectsField, MixerField } from '../settings/settings';
+import type { EffectsField, MixerField, ReservedScenes } from '../settings/settings';
 import {
   authorCommand,
   CHIP_ROLES,
@@ -22,16 +22,18 @@ import {
   effectsFieldCommand,
   keyCommand,
   mixerFieldCommand,
+  reservedScenesOf,
   tempoCommand,
   timeSignatureCommand,
   titleCommand,
   trackNameCommand,
 } from '../settings/settings';
 import { mixerStateCommand } from '../state/editor-state';
+import { APP_VERSION } from '../state/version';
 import { Stepper } from './arrange-dialogs';
 import type { EditorNotice } from './piano-roll';
 import styles from './song-settings.module.css';
-import { SegmentedControl, ToggleButton } from './shell';
+import { SegmentedControl, ShellDialog, ToggleButton } from './shell';
 
 /**
  * The song, mixer, and credits panels: steppers, pickers, sliders,
@@ -219,6 +221,84 @@ const SliderField = (props: SliderFieldProps) => (
   <SliderFieldStanding key={props.value} {...props} />
 );
 
+/** What the reserved scenes section is handed: the reading, the command route. */
+type ReservedScenesProps = {
+  readonly reserved: ReservedScenes;
+  readonly onCommand: (command: Command) => 'accepted' | 'refused';
+};
+
+/**
+ * The reserved performance data a song carries, and the one way out
+ * of it. Scenes have no editor yet (ADR 0030) and a clip one uses
+ * cannot be deleted, so without this a demo's clips would stay
+ * undeletable for a reason no screen could act on. The count stands
+ * before anything is asked, the question is a modal because it is
+ * one short question about one thing, and the answer is the domain's
+ * one command: one undo step, the song itself untouched. It stands
+ * only where scenes do, so a song without them states nothing here.
+ *
+ * @param props - The reserved scenes reading and the command route.
+ * @returns The section, with its confirmation.
+ */
+const ReservedScenesSection = (props: ReservedScenesProps) => {
+  const [dialog, setDialog] = useState<'open' | 'closed'>('closed');
+  return (
+    <div className={styles['reservedScenes']} data-reserved-scenes={props.reserved.count}>
+      <h3 className={styles['subheading']}>Reserved scenes</h3>
+      <p className={styles['uses']}>
+        This song carries {props.reserved.counted}, reserved performance data with no editor yet.
+        A clip a scene uses cannot be deleted.
+      </p>
+      <div className={styles['row']}>
+        <button
+          type="button"
+          className={styles['key']}
+          data-action="clear-scenes"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setDialog('open');
+          }}
+        >
+          Clear {props.reserved.counted}...
+        </button>
+      </div>
+      <ShellDialog
+        title="Clear reserved scenes"
+        description={props.reserved.confirmation}
+        standing={dialog}
+        onStanding={setDialog}
+      >
+        <p className={styles['confirmation']}>{props.reserved.confirmation}</p>
+        <div className={styles['row']}>
+          <button
+            type="button"
+            className={styles['key']}
+            data-action="clear-scenes-cancel"
+            onClick={() => {
+              setDialog('closed');
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles['key']}
+            data-action="clear-scenes-confirm"
+            onClick={() => {
+              // Closed first: the command takes the section itself
+              // away, and a dialog should not be unmounted open.
+              setDialog('closed');
+              props.onCommand(props.reserved.command);
+            }}
+          >
+            Clear scenes
+          </button>
+        </div>
+      </ShellDialog>
+    </div>
+  );
+};
+
 /** What the song panel adds: the way into a section and a chord bar. */
 export type SongPanelProps = SettingsProps & {
   readonly onSection: (sectionId: Identifier) => void;
@@ -240,6 +320,7 @@ export type SongPanelProps = SettingsProps & {
 export const SongPanel = (props: SongPanelProps) => {
   const { project } = props;
   const key = O.isSome(project.key) ? project.key.value : undefined;
+  const reserved = reservedScenesOf(project);
   /** A key edit from the two pickers, the other picker as it stands. */
   const statedKey = (root: string, mode: KeyMode): void => {
     run(props, keyCommand(root, mode));
@@ -342,6 +423,9 @@ export const SongPanel = (props: SongPanelProps) => {
         value={O.isSome(project.comment) ? project.comment.value : ''}
         onCommit={(text) => props.onCommand(commentCommand(text))}
       />
+      {O.isSome(reserved) ? (
+        <ReservedScenesSection reserved={reserved.value} onCommand={props.onCommand} />
+      ) : null}
 
       <div className={styles['row']}>
         <h3 className={styles['subheading']}>Sections</h3>
@@ -579,6 +663,7 @@ export const MixerPanel = (props: SettingsProps) => {
 
 /**
  * The credits surface the specification asks the page to carry: the
+ * release the page is, first, so a report can name it, then the
  * code license, the sample sources and their CC0 dedication, and
  * the modifications, with the manifest for the per-file record.
  *
@@ -589,6 +674,9 @@ export const MixerPanel = (props: SettingsProps) => {
  */
 export const CreditsText = () => (
     <div className={styles['credits']} data-panel="credits">
+      <p data-app-version={APP_VERSION}>
+        <strong>Kvadrat {APP_VERSION}</strong>
+      </p>
       <p>
         Code: <a href="https://github.com/konsterna/kvadrat">Kvadrat</a>, MIT license. Demo
         songs (Soda Pop Heart, Square Heart): original, AI-composed for this project, MIT like

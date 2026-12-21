@@ -57,8 +57,8 @@ earned. Report evidence, not impressions, and name every gap.
 - GitHub Actions pinned by full commit SHA, and the pinned versions are
   not stale. Dependabot is on and its open pull requests are triaged.
 - No bypasses: no registry overrides, hand-edited lockfile, vendored
-  tarballs, or a weakened `.npmrc` or `pnpm-workspace.yaml`. Any
-  maintainer-approved exception is written down with its reason.
+  tarballs, or weakened `.npmrc`. Any maintainer-approved exception is
+  written down with its reason.
 - Dependency and code-scanning alerts clean, or each remaining alert
   listed with why it does not apply or what will fix it. A long alert
   list discovered by the reader after release is an audit failure.

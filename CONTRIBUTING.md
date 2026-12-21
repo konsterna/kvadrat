@@ -1,6 +1,7 @@
 # Contributing to Kvadrat
 
-Thank you for considering it. Kvadrat is pre-release, finishing v1.0.0
+Thank you for considering it. Kvadrat is 0.x, released from v0.1.0 and
+finishing v1.0.0
 ([docs/MILESTONES.md](docs/MILESTONES.md) states what remains), so the most useful contributions are small,
 well-scoped, and inside the current milestone.
 
@@ -34,9 +35,9 @@ well-scoped, and inside the current milestone.
 ## Development
 
 pnpm only. No npm, npx, yarn, bun, or `pnpm dlx`, and no bypassing the
-supply-chain settings (the registry in `.npmrc`; exact versions and a
-3-day minimum release age in `pnpm-workspace.yaml`). If a package
-version you need is too new, wait or raise it in the issue.
+supply-chain settings in `.npmrc` (exact versions, 3-day minimum release
+age). If a package version you need is too new, wait or raise it in the
+issue.
 
 ```sh
 pnpm install
