@@ -1,5 +1,7 @@
 # Kvadrat
 
+![Kvadrat - compose 8-bit pop by hand, or as validated JSON. An illustration, not a screenshot: an 8-track song timeline whose chorus section appears twice.](docs/assets/social-preview.png)
+
 An 8-track hybrid DAW for 8-bit chiptune pop in the browser, designed so
 that AI agents can compose for it through a validated JSON format.
 
