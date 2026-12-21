@@ -446,6 +446,25 @@ musical is typed; a refusal is stated in the dialog itself. While a
 dialog stands the controls behind it cannot be pressed, and a chord
 cannot be auditioned from inside its picker.
 
+### Draft band
+
+With chords stated, **Draft** in the part's bar writes a first band
+from the chord lane: a **Style** (**Technopop**, **Chiptune**, or
+**Lullaby**), the **Parts** you want (**Bass**, **Arpeggio**, **Pad**,
+**Drums**, each its own switch), and what happens where material
+already stands. **Fill empty only** refuses the whole draft if a
+chosen track already holds a block in this part, and says which;
+**Replace** replaces only those tracks' blocks in this part and keeps
+the old clips in the library. What lands is ordinary clips on the
+tracks whose roles are bass, arp, and pad, and the drum track, sounding
+through the sounds already chosen - open them, edit them, move them,
+delete them, or undo the whole draft in one step. The same chords and
+choices always draft the same band; there is no dice roll. Slash chords
+put the stated bass underneath, N.C. beats drop the pitched parts out
+over the drums, and no melody is written: the top line is yours. A part
+with no chords, or past 32 bars, is refused in the dialog by name. The
+CLI states the same draft headlessly (`kvadrat draft`, below).
+
 ### Blocks in a part
 
 A block is one clip placed on one track, closed inside the part: a

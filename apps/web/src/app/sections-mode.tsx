@@ -7,7 +7,7 @@ import type { Clip, Placement, Project, SectionDefinition, Track } from '@kvadra
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { ArrowLeft, Copy, ListPlus, LocateFixed, Magnet, Pencil, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Copy, Sparkles, ListPlus, LocateFixed, Magnet, Pencil, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -73,6 +73,7 @@ import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import type { CommandOutcome } from './arrange-dialogs';
 import { Stepper } from './arrange-dialogs';
+import { DraftDialog } from './draft-dialog';
 import styles from './sections-mode.module.css';
 import { ToggleButton } from './shell';
 import { inspectorPresentation } from '../state/compact-controls';
@@ -397,6 +398,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const [clipDrag, setClipDrag] = useState<ClipDrag>({ kind: 'none' });
   const [cue, setCue] = useState<Tick>(tickOfProven(0));
   const [scrub, setScrub] = useState<'idle' | 'scrubbing'>('idle');
+  const [draftDialog, setDraftDialog] = useState<'open' | 'closed'>('closed');
   const timeline = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
   const follow = usePlayheadFollow(props.playheadFollow, props.audition);
@@ -956,6 +958,9 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           <LocateFixed size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Follow</span>
         </ToggleButton>
         <span className={styles['barEnd']}>
+          <button type="button" className={styles['key']} data-action="section-draft" aria-label="Draft band from the chord lane" onClick={() => { setDraftDialog('open'); }}>
+            <Sparkles size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Draft</span>
+          </button>
           <button type="button" className={styles['key']} data-action="section-add-to-song" aria-label="Add to song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
             Add to song
           </button>
@@ -982,6 +987,13 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           ? 'Not in the song yet. Edits here are the part itself.'
           : `x${String(uses.length)} in song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
       </p>
+      <DraftDialog
+        section={definition.id}
+        sectionName={definition.name}
+        standing={draftDialog}
+        onStanding={setDraftDialog}
+        onCommand={props.onCommand}
+      />
 
       {trackHeaderPresentation(size) === 'column' ? null : (
         <TrackStrip

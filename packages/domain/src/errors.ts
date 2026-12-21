@@ -85,4 +85,9 @@ export type DomainError =
       readonly length: number;
     }
   | { readonly kind: 'invalid-envelope'; readonly reason: string }
+  | { readonly kind: 'draft-no-chords'; readonly section: string }
+  | { readonly kind: 'draft-no-parts' }
+  | { readonly kind: 'draft-no-track'; readonly part: string }
+  | { readonly kind: 'draft-track-occupied'; readonly part: string; readonly track: number }
+  | { readonly kind: 'draft-section-too-long'; readonly section: string; readonly bars: number }
   | { readonly kind: 'invalid-project'; readonly reason: string };

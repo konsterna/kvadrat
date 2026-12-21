@@ -1,0 +1,10 @@
+/* The draft question in the dialog's own dress: labels over controls,
+   parts wrapping so a small window states the same question whole. */
+
+.draft { display: flex; flex-direction: column; gap: 0.55rem; min-width: min(22rem, 82vw); }
+.label { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim); }
+.parts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.refusal { margin: 0; font-family: var(--font-mono); font-size: 0.78rem; color: var(--red); }
+.actions { display: flex; justify-content: flex-end; margin-top: 0.3rem; }
+.primary { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; padding: 0.45rem 0.9rem; min-height: 2.4rem; cursor: pointer; border: 1px solid var(--red); background: var(--red); color: var(--cream); }
+.draft button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }

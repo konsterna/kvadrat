@@ -131,3 +131,21 @@ installed CLI, Windows paths or rename behavior, a file system that
 fills or dies mid-write, or permissions and ownership of a replaced
 output, which the atomic rename does not preserve. Those are stated
 limits of an M1 checkout tool, and packaging owes its own propositions.
+
+### C6
+
+**Proposition:** `kvadrat draft` states the domain command and no
+rule of its own: the whole band or the stated parts into a binary
+project that decodes and revalidates, the same invocation writing the
+same bytes, an occupied track exit 1 with `--replace` named and no
+file, `--replace` writing, a chordless section refused by name, and
+unknown styles, parts, options, duplicates, and a missing section as
+usage errors.
+
+**Method:** Examples, in process over the pure plan
+
+**Where:** `packages/cli/tests/draft.test.ts`
+
+Limits: the input judged here is binary; JSON input takes the same
+`judgedProject` path `render` and `validate` already prove, and is not
+re-proven for draft. Nothing here hears the draft (domain D1, D2).

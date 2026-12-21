@@ -4,6 +4,8 @@ import { pipe } from 'fp-ts/lib/function.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
+import type { DraftRequest } from './draft.ts';
+import { draftProjectData } from './draft.ts';
 import type { DomainError } from './errors.ts';
 import type { ChipRole, DrumKit, Key, TimeSignature } from './music.ts';
 import type { Effects, MixerSettings, PresetSlotState } from './preset.ts';
@@ -174,7 +176,8 @@ export type Command =
   | { readonly kind: 'set-track-mixer'; readonly track: TrackIndex; readonly mixer: MixerSettings }
   | { readonly kind: 'set-track-role'; readonly track: TrackIndex; readonly role: ChipRole }
   | { readonly kind: 'set-track-name'; readonly track: TrackIndex; readonly name: Option<string> }
-  | { readonly kind: 'set-preset-slot'; readonly slot: PresetSlot; readonly state: PresetSlotState };
+  | { readonly kind: 'set-preset-slot'; readonly slot: PresetSlot; readonly state: PresetSlotState }
+  | { readonly kind: 'generate-draft'; readonly draft: DraftRequest };
 
 /**
  * A position in a list, checked as written: a fractional index is not
@@ -778,6 +781,11 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
         ...project,
         presets: replacedAt(project.presets, command.slot, command.state),
       });
+    case 'generate-draft':
+      // One gesture, one undo step: the whole band, or the named
+      // refusal and nothing (ADR 0043). Revalidation below judges the
+      // result by the same invariants as a parser.
+      return draftProjectData(project, command.draft);
   }
 };
 
