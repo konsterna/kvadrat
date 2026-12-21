@@ -148,6 +148,8 @@ import { usePlayheadFollow } from './use-playhead-follow';
 import { scrollAfterZoom, useCoarsePointer, useSmallWindow, useZoomGestures } from './use-window-axes';
 import { tempoControl, zoomControl } from '../state/compact-controls';
 import { TempoButton, ToolbarSelection } from './compact-controls';
+import { headerPixelsFor, trackChipLabel, trackHeaderPresentation } from '../state/track-strip';
+import { TrackGutter, TrackSheet, TrackStrip } from './track-strip';
 import styles from './studio.module.css';
 
 /**
@@ -185,18 +187,8 @@ import styles from './studio.module.css';
  * for that run, and the next run follows again.
  */
 
-/** The sticky track-header column, in pixels. */
+/** The sticky track-header column of a wide window, in pixels. */
 const HEADER_PIXELS = 220;
-
-/**
- * The same column in a narrow window, in pixels: the track keeps its
- * name, its sound, and mute and solo, and the song keeps the rest of
- * a phone. The stylesheet states the same 160 at the same 48rem,
- * because the canvas width, the loop column, and the playhead are
- * counted from this column and a stylesheet alone would leave all
- * three standing where the wide column ended.
- */
-const NARROW_HEADER_PIXELS = 160;
 
 /**
  * How far a pointer travels before a press is a drag, in pixels.
@@ -314,6 +306,7 @@ export const Studio = () => {
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
   const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
   const [soundTrack, setSoundTrack] = useState<TrackIndex | undefined>(undefined);
+  const [trackSheet, setTrackSheet] = useState<TrackIndex | undefined>(undefined);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState<'open' | 'closed'>('closed');
   const [midiStatus, setMidiStatus] = useState<MidiStatus>({ kind: 'not-requested' });
@@ -366,7 +359,19 @@ export const Studio = () => {
 
   const project = editor?.project;
   const scale = scaleAtZoomLevel(zoom);
-  const headerPixels = windowWidth === 'small' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
+  // Small, the headers stand above the timeline and this edge is a
+  // slim gutter; wide, the column it always was (ADR 0041). The
+  // canvas width, the loop column, the playhead, the follow, and
+  // the zoom anchor are all counted from here, so they move whole.
+  const headerPixels = headerPixelsFor(windowWidth, HEADER_PIXELS);
+  // One sheet at the foot of a small window at a time (ADR 0041):
+  // an instance in hand puts a track's sheet down, as a track chip
+  // puts the instance down where it is pressed.
+  useEffect(() => {
+    if (selectedId !== undefined) {
+      setTrackSheet(undefined);
+    }
+  }, [selectedId]);
   // Two fingers or a modified wheel step the same levels the presses
   // do, the music under the hand kept under it; a pinch beginning
   // drops the ruler gesture the first finger began (ADR 0039).
@@ -1067,6 +1072,41 @@ export const Studio = () => {
       apply(command.value);
     }
   };
+
+  /** The tracks in track order, for the lanes and the strip alike. */
+  const tracksInOrder = [...project.tracks].sort(
+    (first, second) => first.index - second.index,
+  );
+
+  /**
+   * One track's verbs, where its header stands: the column's name
+   * press wide, its chip small (ADR 0041) - the same menu either
+   * way, so a long press is still the quick mute, and never the
+   * only route to one.
+   */
+  const trackItems = (track: Track): readonly ContextItem[] => [
+    {
+      kind: 'action',
+      label: 'Choose sound...',
+      onSelect: () => {
+        setTrackSheet(undefined);
+        setSoundTrack(track.index);
+      },
+    },
+    { kind: 'rule' },
+    {
+      kind: 'toggle',
+      label: 'Mute',
+      checked: track.mixer.state === 'muted' ? 'checked' : 'unchecked',
+      onSelect: () => { mixer(track, 'muted'); },
+    },
+    {
+      kind: 'toggle',
+      label: 'Solo',
+      checked: track.mixer.state === 'solo' ? 'checked' : 'unchecked',
+      onSelect: () => { mixer(track, 'solo'); },
+    },
+  ];
 
   /**
    * One appearance's verbs where the timeline shows it (ADR 0032):
@@ -2225,8 +2265,33 @@ export const Studio = () => {
       )}
           </div>
         )}
+        {trackHeaderPresentation(windowWidth) === 'column' ? null : (
+          <TrackStrip
+            chips={tracksInOrder.map((track) => ({
+              index: track.index,
+              name: trackName(track),
+              state: track.mixer.state,
+              label: trackChipLabel({
+                number: track.index + 1,
+                name: trackName(track),
+                detail: trackDetail(project, track),
+                state: track.mixer.state,
+                press: 'Open its track controls',
+              }),
+              popup: 'dialog' as const,
+              onPress: () => {
+                setSelectedId(undefined);
+                setTrackSheet(track.index);
+              },
+              onMenu: (event) => {
+                editing.openMenu(event, `Track ${trackName(track)}`, trackItems(track));
+              },
+            }))}
+          />
+        )}
         <section
           className={styles['scroller']}
+          data-track-layout={trackHeaderPresentation(windowWidth)}
           aria-label="Arrangement"
           ref={arrangement}
           onScroll={(event) => {
@@ -2251,7 +2316,7 @@ export const Studio = () => {
             <div className={styles['playhead']} ref={playhead} aria-hidden="true" />
 
             <div className={styles['laneSections']}>
-              <div className={styles['laneLabel']}>Sections</div>
+              <div className={styles['laneLabel']}><span className={styles['laneWord']}>Sections</span></div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
                 {rows.map((row) => (
                   <button
@@ -2288,7 +2353,7 @@ export const Studio = () => {
             </div>
 
             <div className={styles['laneChords']}>
-              <div className={styles['laneLabel']}>Chords</div>
+              <div className={styles['laneLabel']}><span className={styles['laneWord']}>Chords</span></div>
               <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
                 {chordLaneSlots(project, scale).map((slot) => {
                   const row = rows.find((candidate) => slot.bar >= candidate.startBar && slot.bar < candidate.startBar + candidate.definition.bars);
@@ -2330,7 +2395,7 @@ export const Studio = () => {
             </div>
 
             <div className={styles['laneBars']}>
-              <div className={styles['laneLabel']}>Bars</div>
+              <div className={styles['laneLabel']}><span className={styles['laneWord']}>Bars</span></div>
               <div
                 className={styles['ruler']}
                 data-ruler="true"
@@ -2411,10 +2476,11 @@ export const Studio = () => {
               </div>
             </div>
 
-            {[...project.tracks]
-              .sort((first, second) => first.index - second.index)
-              .map((track) => (
+            {tracksInOrder.map((track) => (
                 <div key={track.id} className={styles['trackRow']} data-track={track.index}>
+                  {trackHeaderPresentation(windowWidth) === 'strip' ? (
+                    <TrackGutter number={track.index + 1} />
+                  ) : (
                   <div className={styles['trackHeader']}>
                     <span className={styles['trackSquare']} aria-hidden="true" />
                     <button
@@ -2426,22 +2492,7 @@ export const Studio = () => {
                       title="Choose this track's sound"
                       data-long-press-menu="true"
                       onContextMenu={(event) => {
-                        editing.openMenu(event, `Track ${trackName(track)}`, [
-                          { kind: 'action', label: 'Choose sound...', onSelect: () => { setSoundTrack(track.index); } },
-                          { kind: 'rule' },
-                          {
-                            kind: 'toggle',
-                            label: 'Mute',
-                            checked: track.mixer.state === 'muted' ? 'checked' : 'unchecked',
-                            onSelect: () => { mixer(track, 'muted'); },
-                          },
-                          {
-                            kind: 'toggle',
-                            label: 'Solo',
-                            checked: track.mixer.state === 'solo' ? 'checked' : 'unchecked',
-                            onSelect: () => { mixer(track, 'solo'); },
-                          },
-                        ]);
+                        editing.openMenu(event, `Track ${trackName(track)}`, trackItems(track));
                       }}
                       onClick={() => {
                         setSoundTrack(track.index);
@@ -2473,6 +2524,7 @@ export const Studio = () => {
                       </ToggleButton>
                     </span>
                   </div>
+                  )}
                   <div
                     className={styles['rowArea']}
                     data-row={track.index}
@@ -2617,6 +2669,32 @@ export const Studio = () => {
               />
             ))
         : null}
+      {trackSheet === undefined || trackHeaderPresentation(windowWidth) === 'column' || mode !== 'song'
+        ? null
+        : project.tracks
+            .filter((track) => track.index === trackSheet)
+            .map((track) => (
+              <TrackSheet
+                key={track.index}
+                number={track.index + 1}
+                name={trackName(track)}
+                detail={trackDetail(project, track)}
+                state={track.mixer.state}
+                onMute={() => {
+                  mixer(track, 'muted');
+                }}
+                onSolo={() => {
+                  mixer(track, 'solo');
+                }}
+                onSound={() => {
+                  setTrackSheet(undefined);
+                  setSoundTrack(track.index);
+                }}
+                onClose={() => {
+                  setTrackSheet(undefined);
+                }}
+              />
+            ))}
       {soundTrack === undefined
         ? null
         : project.tracks

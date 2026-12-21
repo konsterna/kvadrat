@@ -37,7 +37,12 @@
  * full touch target in Song, and the song sounding there; and the
  * playhead followed by the page (ADR 0038), on at a first run,
  * turning that narrow timeline to a cue stated far past it, left
- * alone with the switch off, and the switch kept over a reload.
+ * alone with the switch off, and the switch kept over a reload;
+ * the two axes apart and the compact chrome (ADR 0039 and 0040);
+ * and the track strip (ADR 0041) - two rows of chips and a gutter
+ * on a phone, the bars the column's width buys measured off the
+ * ruler, mute and the sound through a track's sheet, the same
+ * strip in a part, and the wide column whole after it.
  * No console
  * error, uncaught exception, browser log error, or unexpected
  * dialog stands at the end, with no allowlist: an error this run
@@ -2028,7 +2033,7 @@ const run = async (): Promise<void> => {
       'a small window under a mouse: stacked, compact, no finger density',
       (numberFieldOf(smallPointer, 'documentWidth') ?? 9999) <= 391 &&
         (numberFieldOf(smallPointer, 'tabMinHeight') ?? 99) < 43 &&
-        Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0) === 160 &&
+        Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0) === 28 &&
         fieldOf(smallPointer, 'coarse') === false,
       `tabs ${String(Math.round(numberFieldOf(smallPointer, 'tabMinHeight') ?? 0))}, ` +
         `header ${String(Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0))} pixels`,
@@ -2043,6 +2048,17 @@ const run = async (): Promise<void> => {
       (await read(
         `document.querySelector('[aria-label="Zoom in"]') !== null && ` +
           `document.querySelector('[data-compact-selection="Snap"]') !== null`,
+      )) === true,
+    );
+
+    // The strip is the size's, not the finger's (ADR 0041): a mouse
+    // in a narrow window reads the same two rows, at the compact
+    // density its hand states.
+    check(
+      'a small window under a mouse: the track strip, compact chips',
+      (await read(
+        `document.querySelectorAll('[data-track-chip]').length === 8 && ` +
+          `document.querySelector('[data-track-chip]').getBoundingClientRect().height < 43`,
       )) === true,
     );
 
@@ -2061,7 +2077,7 @@ const run = async (): Promise<void> => {
     check(
       'a phone header is at most a quarter of the window, the timeline the rest',
       (numberFieldOf(compact, 'headerHeight') ?? 999) <= 211 &&
-        (numberFieldOf(compact, 'timelineHeight') ?? 0) >= 480,
+        (numberFieldOf(compact, 'timelineHeight') ?? 0) >= 440,
       `header ${String(Math.round(numberFieldOf(compact, 'headerHeight') ?? 0))} of 844, ` +
         `timeline ${String(Math.round(numberFieldOf(compact, 'timelineHeight') ?? 0))} pixels`,
     );
@@ -2136,6 +2152,91 @@ const run = async (): Promise<void> => {
     );
     check('the tempo slider commits one command, undone whole', true);
 
+    // The track strip (ADR 0041): the headers in two rows of four
+    // above the timeline, a 28-pixel gutter where the 160-pixel
+    // column stood, and the music the column's width wider - at
+    // this window and zoom, 353 pixels and about 3.7 bars where
+    // 221 and about 2.3 stood, all eight lanes still standing
+    // whole. The bar is measured off the ruler's own numbers, never
+    // stated here from the zoom the page might not hold.
+    const strip = await read(
+      `(() => { const chips = [...document.querySelectorAll('[data-track-chip]')]; ` +
+        `const boxes = chips.map((e) => e.getBoundingClientRect()); ` +
+        `const tops = [...new Set(boxes.map((b) => Math.round(b.top)))]; ` +
+        `const timeline = document.querySelector('section[aria-label="Arrangement"]'); ` +
+        `const frame = timeline.getBoundingClientRect(); ` +
+        `const gutter = document.querySelector('[data-track]').firstElementChild` +
+        `.getBoundingClientRect(); ` +
+        `const numbers = [...document.querySelector('[data-ruler]').querySelectorAll('span')] ` +
+        `.map((e) => e.getBoundingClientRect().left); ` +
+        `const rows = [...document.querySelectorAll('[data-track]')]; ` +
+        `return { chips: chips.length, rowsOfChips: tops.length, ` +
+        `perRow: tops.map((top) => boxes.filter((b) => Math.round(b.top) === top).length).join(','), ` +
+        `chipMinHeight: Math.min(...boxes.map((b) => b.height)), ` +
+        `gutterWidth: gutter.width, musicWidth: frame.right - gutter.right, ` +
+        `barWidth: numbers[1] - numbers[0], ` +
+        `lanesWhole: rows.filter((e) => e.getBoundingClientRect().bottom <= frame.bottom + 1).length, ` +
+        `laneHeight: rows[0].getBoundingClientRect().height, ` +
+        `column: document.querySelector('[data-track] [data-track-sound]') !== null }; })()`,
+    );
+    check(
+      'the track headers stand in two rows of four, a gutter where the column was',
+      numberFieldOf(strip, 'chips') === 8 &&
+        numberFieldOf(strip, 'rowsOfChips') === 2 &&
+        stringFieldOf(strip, 'perRow') === '4,4' &&
+        (numberFieldOf(strip, 'chipMinHeight') ?? 0) >= 43 &&
+        Math.round(numberFieldOf(strip, 'gutterWidth') ?? 0) === 28 &&
+        fieldOf(strip, 'column') === false,
+      `chips ${String(numberFieldOf(strip, 'chipMinHeight') ?? 0)} pixels tall, ` +
+        `gutter ${String(Math.round(numberFieldOf(strip, 'gutterWidth') ?? 0))}`,
+    );
+    check(
+      'the music keeps the column\'s width: about 3.7 bars, all eight lanes whole',
+      (numberFieldOf(strip, 'musicWidth') ?? 0) >= 340 &&
+        (numberFieldOf(strip, 'musicWidth') ?? 0) / (numberFieldOf(strip, 'barWidth') ?? 999) >= 3.5 &&
+        numberFieldOf(strip, 'lanesWhole') === 8,
+      `music ${String(Math.round(numberFieldOf(strip, 'musicWidth') ?? 0))} pixels, ` +
+        `${((numberFieldOf(strip, 'musicWidth') ?? 0) / (numberFieldOf(strip, 'barWidth') ?? 1)).toFixed(2)} bars ` +
+        `of ${String(Math.round(numberFieldOf(strip, 'barWidth') ?? 0))}, lanes ` +
+        `${String(numberFieldOf(strip, 'laneHeight') ?? 0)} pixels`,
+    );
+
+    // A chip opens its track's sheet: mute whole, the chip stating
+    // the letter and the word, then the same sound dialog the
+    // header opens wide.
+    await press('the first track chip', '[data-track-chip="0"]');
+    await waitFor('the track sheet', `document.querySelector('[data-bottom-sheet="track"]') !== null`);
+    await press('Mute, in the track sheet', '[data-track-mute="0"]');
+    await waitFor(
+      'the chip stating the mute',
+      `document.querySelector('[data-track-chip="0"]').dataset.trackState === 'muted'`,
+    );
+    check(
+      'mute in the sheet stands on the chip as a letter and a word',
+      (await read(
+        `(() => { const chip = document.querySelector('[data-track-chip="0"]'); ` +
+          `return chip.innerText.includes('M') && ` +
+          `chip.getAttribute('aria-label').includes(', muted.') && ` +
+          `document.querySelector('[data-track-mute="0"]').getAttribute('aria-pressed') === 'true' && ` +
+          `document.querySelector('[data-track-solo="0"]') !== null; })()`,
+      )) === true,
+      String(await read(`document.querySelector('[data-track-chip="0"]').getAttribute('aria-label')`)),
+    );
+    await press('Mute again, the track back on', '[data-track-mute="0"]');
+    await waitFor(
+      'the track on again',
+      `document.querySelector('[data-track-chip="0"]').dataset.trackState === 'on'`,
+    );
+    await press('Choose sound, in the track sheet', '[data-bottom-sheet="track"] [data-track-sound="0"]');
+    await waitFor(
+      'the track sound dialog from the sheet',
+      `document.querySelector('[data-track-sound-dialog="0"]') !== null && ` +
+        `document.querySelector('[data-bottom-sheet="track"]') === null`,
+    );
+    check('the sheet hands over to the one sound dialog, never stacking', true);
+    await press('Cancel, the sound unchanged', '[data-action="cancel-track-sound"]');
+    await waitFor('the sound dialog closed', `document.querySelector('[data-track-sound-dialog]') === null`);
+
     // The instance exceptions as a half-modal sheet: the timeline
     // still standing above it, no docked height taken.
     await press('an instance, on a phone', '[data-instance]');
@@ -2153,7 +2254,7 @@ const run = async (): Promise<void> => {
       (numberFieldOf(instanceSheet, 'sheetHeight') ?? 999) <= 844 * 0.54 &&
         (numberFieldOf(instanceSheet, 'sheetTop') ?? 0) >
           (numberFieldOf(instanceSheet, 'timelineTop') ?? 999) &&
-        (numberFieldOf(instanceSheet, 'timelineHeight') ?? 0) >= 480,
+        (numberFieldOf(instanceSheet, 'timelineHeight') ?? 0) >= 440,
       `sheet ${String(Math.round(numberFieldOf(instanceSheet, 'sheetHeight') ?? 0))} of 844 pixels`,
     );
     await press('the sheet close', '[data-action="sheet-close"]');
@@ -2171,6 +2272,28 @@ const run = async (): Promise<void> => {
           `document.querySelector('[data-compact-selection="Snap"]') !== null`,
       )) === true,
     );
+    // The same strip in a part (ADR 0041), its press the track's
+    // menu there - the blocks are the part's, the sound is Song's.
+    const partStrip = await read(
+      `(() => { const row = document.querySelector('[data-section-track]'); ` +
+        `return { chips: document.querySelectorAll('[data-track-chip]').length, ` +
+        `gutterWidth: row.firstElementChild.getBoundingClientRect().width }; })()`,
+    );
+    check(
+      'a part on a phone: the track strip above, the gutter beside',
+      numberFieldOf(partStrip, 'chips') === 8 &&
+        Math.round(numberFieldOf(partStrip, 'gutterWidth') ?? 0) === 28,
+      `gutter ${String(Math.round(numberFieldOf(partStrip, 'gutterWidth') ?? 0))} pixels, where 104 stood`,
+    );
+    await press('a track chip in the part', '[data-track-chip="0"]');
+    await waitFor('the track menu in the part', `document.querySelector('[data-context-menu]') !== null`);
+    check(
+      'a chip in a part opens the track menu its header carried',
+      true,
+      String(await read(`document.querySelector('[data-context-menu]').dataset.contextMenu`)),
+    );
+    await keyPress('Escape', 'Escape');
+    await waitFor('the track menu closed', `document.querySelector('[data-context-menu]') === null`);
     await press('a placed clip, compact', '[data-section-placement]');
     await waitFor('the block sheet', `document.querySelector('[data-bottom-sheet="block"]') !== null`);
     const blockSheet = await read(
@@ -2196,6 +2319,15 @@ const run = async (): Promise<void> => {
         `stepper: document.querySelector('[data-stepper="transport-tempo"]') !== null, ` +
         `bpm: document.querySelector('[data-action="bpm"]') !== null, ` +
         `zoom: document.querySelector('[aria-label="Zoom in"]') !== null, ` +
+        `strip: document.querySelector('[data-track-strip]') !== null, ` +
+        `headerWidth: document.querySelector('[data-track]').firstElementChild` +
+        `.getBoundingClientRect().width, ` +
+        `laneHeight: document.querySelector('[data-track]').getBoundingClientRect().height, ` +
+        `trackColor: getComputedStyle(document.querySelector('[data-track="0"]'))` +
+        `.getPropertyValue('--track').trim(), ` +
+        `headerPresses: document.querySelectorAll('[data-track] [data-track-sound]').length + ` +
+        `document.querySelectorAll('[data-track] button[aria-label^="Mute"]').length + ` +
+        `document.querySelectorAll('[data-track] button[aria-label^="Solo"]').length, ` +
         `words: document.querySelector('[role="toolbar"]').innerText }))()`,
     );
     check(
@@ -2207,6 +2339,18 @@ const run = async (): Promise<void> => {
         fieldOf(desktop, 'zoom') === true &&
         (stringFieldOf(desktop, 'words') ?? '').includes('SOUNDS'),
       JSON.stringify((stringFieldOf(desktop, 'words') ?? '').slice(0, 90)),
+    );
+    check(
+      'the wide column stands whole: no strip, 220 pixels, sound and mute and solo in it',
+      fieldOf(desktop, 'strip') === false &&
+        Math.round(numberFieldOf(desktop, 'headerWidth') ?? 0) === 220 &&
+        Math.round(numberFieldOf(desktop, 'laneHeight') ?? 0) === 48 &&
+        numberFieldOf(desktop, 'headerPresses') === 24 &&
+        stringFieldOf(desktop, 'trackColor') === '#e69f00',
+      `header ${String(Math.round(numberFieldOf(desktop, 'headerWidth') ?? 0))}, ` +
+        `lanes ${String(Math.round(numberFieldOf(desktop, 'laneHeight') ?? 0))}, ` +
+        `presses ${String(numberFieldOf(desktop, 'headerPresses') ?? 0)}, ` +
+        `track one ${stringFieldOf(desktop, 'trackColor') ?? ''}`,
     );
 
     check(

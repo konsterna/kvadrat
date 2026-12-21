@@ -1,14 +1,6 @@
 /* Clips: the library, docked under the song or whole in its mode,
    and the frame a clip editor stands in. */
 
-.clipRow[data-clip-track="0"] { --track: #e69f00; }
-.clipRow[data-clip-track="1"] { --track: #56b4e9; }
-.clipRow[data-clip-track="2"] { --track: #1dbb8e; }
-.clipRow[data-clip-track="3"] { --track: #f0e442; }
-.clipRow[data-clip-track="4"] { --track: #4d9fd8; }
-.clipRow[data-clip-track="5"] { --track: #e8762b; }
-.clipRow[data-clip-track="6"] { --track: #cc79a7; }
-.clipRow[data-clip-track="7"] { --track: #b9b0a0; }
 
 /* The clip dock: one bar of verbs and the filter, then the clips as
    one-line rows read down a column and into the next. It stands as

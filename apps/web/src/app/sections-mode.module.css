@@ -35,14 +35,6 @@
 }
 .barNumber { position: absolute; top: 5px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); padding-left: 0.3rem; pointer-events: none; }
 .trackRow { height: 44px; }
-.trackRow[data-section-track="0"] { --track: #e69f00; }
-.trackRow[data-section-track="1"] { --track: #56b4e9; }
-.trackRow[data-section-track="2"] { --track: #1dbb8e; }
-.trackRow[data-section-track="3"] { --track: #f0e442; }
-.trackRow[data-section-track="4"] { --track: #4d9fd8; }
-.trackRow[data-section-track="5"] { --track: #e8762b; }
-.trackRow[data-section-track="6"] { --track: #cc79a7; }
-.trackRow[data-section-track="7"] { --track: #b9b0a0; }
 .trackHeader { display: grid; align-content: center; padding: 0.2rem 0.6rem; font-size: 0.85rem; font-weight: 700; border-left: 0.5rem solid var(--track); white-space: nowrap; overflow: hidden; }
 .trackDetail { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 400; color: var(--cream-dim); }
 .rowArea, .rowAreaPlacing { position: relative; flex: none; }
@@ -65,13 +57,14 @@
 
 /* The small window (layout alone, ADR 0039): the parts stack one a line with
    their usage under the name, the editor bar becomes one sideways
-   strip so the timeline keeps the height, and the sticky header
-   column narrows to the 104 pixels the editor states at this width
-   (the playhead and the canvas width read the same number there).
+   strip so the timeline keeps the height, and the track headers
+   stand in two rows above the part over a 28-pixel gutter
+   (ADR 0041; the playhead and the canvas width read the same
+   number in the script).
    Track rows stay 44 pixels because the drag math states them; the
    block fills more of its row instead. A block drag still owns its
    touch - moving a block is the point of the surface - so the
-   timeline scrolls from the headers, the chord lane, and empty
+   timeline scrolls from the gutter, the chord lane, and empty
    track; the clip dock gives its swipe back to scrolling, since
    picking a clip and tapping a track already places it. */
 @media (max-width: 48rem) {
@@ -91,10 +84,11 @@
   .name { flex: 1 1 55%; }
   .where { flex: 1 1 100%; white-space: normal; }
   .key, .primary { padding: 0.4rem 0.7rem; }  .input { width: 9rem; }
-  .laneLabel, .trackHeader { width: 104px; }
-  .laneLabel { padding: 0 0.45rem; font-size: 0.66rem; }
-  .trackHeader { padding: 0.2rem 0.45rem; font-size: 0.78rem; border-left-width: 0.35rem; }
-  .trackDetail { overflow: hidden; text-overflow: ellipsis; }
+  /* The headers stand above the part (ADR 0041): the lanes keep
+     the 28-pixel gutter the script counts from, and the heading
+     words stay for a reader, hidden from the eye alone. */
+  .laneLabel { width: 28px; padding: 0; }
+  .laneWord { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dock { max-height: 40%; padding: 0.4rem 0.5rem; }
   .clip, .clipPicked { padding: 0.4rem 0.65rem; }
 }
@@ -104,7 +98,7 @@
    44 pixels, because the drag math states it), every press and
    field at full target. A block drag still owns its touch - moving
    a block is the point of the surface - so the timeline scrolls
-   from the headers, the chord lane, and empty track. */
+   from the gutter, the chord lane, and empty track. */
 @media (pointer: coarse) {
   .name, .key, .primary, .clip, .clipPicked { min-height: 2.75rem; }
   .input, .select { min-height: 2.75rem; font-size: 1rem; }

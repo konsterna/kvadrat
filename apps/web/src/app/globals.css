@@ -92,3 +92,18 @@ body {
     font-size: 1rem;
   }
 }
+
+/* The eight track colors, stated once (ADR 0041 found them in three
+   modules and was about to be the fourth): Okabe-Ito, lightened for
+   the dark panel, chosen for color-vision diversity. Labels,
+   numbers, and letters carry the meaning too; a color is never the
+   only word. Every surface that stands a track states its index,
+   and the color follows it here. */
+[data-track="0"], [data-section-track="0"], [data-clip-track="0"], [data-track-chip="0"] { --track: #e69f00; }
+[data-track="1"], [data-section-track="1"], [data-clip-track="1"], [data-track-chip="1"] { --track: #56b4e9; }
+[data-track="2"], [data-section-track="2"], [data-clip-track="2"], [data-track-chip="2"] { --track: #1dbb8e; }
+[data-track="3"], [data-section-track="3"], [data-clip-track="3"], [data-track-chip="3"] { --track: #f0e442; }
+[data-track="4"], [data-section-track="4"], [data-clip-track="4"], [data-track-chip="4"] { --track: #4d9fd8; }
+[data-track="5"], [data-section-track="5"], [data-clip-track="5"], [data-track-chip="5"] { --track: #e8762b; }
+[data-track="6"], [data-section-track="6"], [data-clip-track="6"], [data-track-chip="6"] { --track: #cc79a7; }
+[data-track="7"], [data-section-track="7"], [data-clip-track="7"], [data-track-chip="7"] { --track: #b9b0a0; }
