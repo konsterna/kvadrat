@@ -51,14 +51,14 @@ earned. Report evidence, not impressions, and name every gap.
 
 ## 4. Versions and supply chain
 
-- Node, pnpm, and dependencies: current stable within the 7-day minimum
+- Node, pnpm, and dependencies: current stable within the 3-day minimum
   release age, exact versions, lockfile committed and frozen in CI.
   "Latest" is checked at audit time, not remembered.
 - GitHub Actions pinned by full commit SHA, and the pinned versions are
   not stale. Dependabot is on and its open pull requests are triaged.
 - No bypasses: no registry overrides, hand-edited lockfile, vendored
-  tarballs, or weakened `.npmrc`. Any maintainer-approved exception is
-  written down with its reason.
+  tarballs, or a weakened `.npmrc` or `pnpm-workspace.yaml`. Any
+  maintainer-approved exception is written down with its reason.
 - Dependency and code-scanning alerts clean, or each remaining alert
   listed with why it does not apply or what will fix it. A long alert
   list discovered by the reader after release is an audit failure.

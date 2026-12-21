@@ -108,8 +108,9 @@ the limits whole.
 
 Node 26.15.1 (`.nvmrc`; `engines` also allows the stated 24 line) and
 pnpm 12. pnpm only - do not use npm, yarn, bun, or `pnpm dlx`, and do not
-bypass the supply-chain settings in `.npmrc` (a stated registry, exact
-versions, and a 7-day minimum release age among them).
+bypass the supply-chain settings (the registry stated in `.npmrc`;
+exact versions and a 3-day minimum release age in
+`pnpm-workspace.yaml`, among them).
 
 ```sh
 pnpm install        # exact, lockfile-pinned dependencies

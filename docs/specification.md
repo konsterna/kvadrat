@@ -538,7 +538,7 @@ uncommitted.
 - **Quality gates.** TypeScript strict, strict TDD, Vitest, fast-check
   properties, a committed DevTools-protocol browser smoke test (ADR 0026), coverage floor 80%, English-only
   guard, documentation-comment check, CI on every pull request, actions
-  pinned by full SHA, exact dependency versions with a 7-day minimum
+  pinned by full SHA, exact dependency versions with a 3-day minimum
   release age.
 - **Licensing.** MIT code and demo songs, CC0 third-party assets in
   principle, provenance recorded per asset, original demo content

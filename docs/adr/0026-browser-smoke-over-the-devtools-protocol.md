@@ -158,3 +158,14 @@ M2 and M4 remains exactly as unchecked as it was before this test
 existed. The browser version is the runner's, not the lockfile's,
 so a run states which executable it drove; pinning a browser would
 mean downloading one, which is the trade this decision refused.
+
+## Addendum, 2026-12-21: the isolation stated above
+
+The context above described dependencies here as seven days isolated,
+with install scripts ignored. The correction is the addendum on
+ADR 0004: the minimum release age is three days, stated in
+`pnpm-workspace.yaml` rather than ignored in `.npmrc`, and dependency
+build scripts are blocked by default plus `allowBuilds` rather than
+by an `ignoreScripts` setting. The argument is unchanged: a browser
+binary downloaded outside the registry, the delay, and the lockfile's
+integrity is still the shape this record refused.
