@@ -200,3 +200,87 @@ The costs, plainly:
   the install refuses whole, and visitors keep the release they had -
   a safe failure, and a silent one, which is why the build writes it
   rather than a person copying it.
+
+## Addendum, 2026-12-21: a clean-URL host, a redirected document, and the one update taken unasked
+
+The first real deployment taught this within a day. Cloudflare
+Pages, like other clean-URL hosts, never serves an `.html` name
+itself: `index.html` answers 308 to the root, `404.html` to `404`,
+`_not-found.html` to `_not-found`, and the extensionless address is
+served from the file beside it. Installing fetched the shell by
+`addAll`, which follows redirects, so the document was kept whole
+under a response the platform marks redirected. That mark is fatal
+in exactly one place. A navigation asks with redirect mode manual,
+and a browser refuses a redirected response from a worker to such a
+request - Chrome states it as a failed page, no document at all. So
+the first visit, before any worker stood, opened; the worker
+installed and claimed the page; and every reload after it failed.
+An incognito window opened once and failed the same way. The
+committed smoke run stayed green throughout, because its server
+served every name directly, a kinder host than the real one.
+
+Three changes, and the design above stands otherwise.
+
+- **The redirect is taken off before anything is kept, and again
+  where a kept copy is served.** The names precached stay the
+  export's own: precaching the clean addresses instead would work
+  on the clean-URL host and break plain hosting, which serves
+  `index.html` and may have no `404` at all, and plain hosting is a
+  decision of ADR 0007, not a fallback. So the shell is fetched by
+  hand - every file first, revalidated as `addAll` asked, any
+  refusal refusing the install whole by name before one file is
+  written, each body read whole as it arrives, because an unread
+  stream holds its connection and a handful of HTTP/1.1 connections
+  would deadlock thirty-five files fetched before one is written -
+  and an answer that arrived through a redirect is
+  restated as a response of the worker's own: the same decoded
+  bytes, status, and headers, without `content-encoding` or
+  `content-length`, which described the wire and not the bytes in
+  hand. Samples kept at install or on first use are stated the same
+  way, and a kept document, sample, or offline 404 is stated
+  without its redirect again at serve time, because a cache written
+  by an earlier worker under the same name - the digest is of the
+  export, and the worker is not in it - must not break a navigation
+  either. A network answer is never flattened: a navigation the
+  cache does not hold, and a navigation elsewhere, go back exactly
+  as the host stated them, because a manual redirect is the
+  browser's to follow.
+- **Waiting has one exception: a standing shell that opens
+  nothing.** "No `skipWaiting` at install" presumed a standing
+  release that can open a page to offer the reload in. A shell
+  whose document was kept redirected cannot: the navigation fails,
+  no banner stands, the page's own update check never runs, and a
+  waiting worker would leave a visitor at a failed page until every
+  tab closed. So an install whose precache stands whole, finding
+  another shell cache whose document is redirected, takes over
+  unasked. The exception is that narrow and no wider. A healthy
+  standing shell, a shell whose document was evicted (the network
+  answers, the page opens), and a first install all wait or proceed
+  exactly as before; where a rebuild changed the worker alone, the
+  shell name is the standing shell's own and the install has already
+  rewritten it clean in place, so waiting is right again. Nothing is
+  interrupted by the takeover, because nothing could load; the
+  autosave stands in storage no cache reaches. What a visitor
+  already broken sees, stated plainly: the first visit after the fix
+  is deployed may still show the failed page while the browser's own
+  update check installs the new worker beside it, and the next
+  reload opens the new release. This is still not a forced-update
+  mechanism and must not grow into one: it judges one broken shape
+  of cache, not a version, an age, or a maintainer's wish, and a
+  release that merely ought to reach everyone remains the new
+  decision the consequences above say it is.
+- **The smoke server is the stricter host.** It redirects every
+  `.html` name permanently to its clean address and serves the
+  extensionless address from the file beside it, the route a pure,
+  tested reading; and the run, before any edit stands, waits until
+  the worker actually controls the page, reads the precached
+  document's standing, and reloads under the worker. That check was
+  seen failing against the worker that shipped - the document
+  redirected, the reload opening nothing - before it was seen
+  passing. A server kinder than the deployment is a test of a place
+  nobody visits.
+
+What this does not establish stands in the verification list: the
+recovery was exercised headless over a simulated broken shell and a
+simulated healthy one, not over two real deployments, and Safari,
+whose worker and cache behavior are its own, remains unverified.

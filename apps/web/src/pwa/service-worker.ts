@@ -20,7 +20,11 @@
  * - or when every tab has closed and the browser activates it itself.
  * The cost is real: a tab left open and a prompt declined keep the old
  * release, working, until either gives way. That is the trade, chosen
- * over a page that updates under a song.
+ * over a page that updates under a song. One narrow exception stands
+ * in the addendum: a standing shell whose document was kept as a
+ * redirected response serves no page at all, so there is no page to
+ * offer the reload to, and an install that finds one takes over
+ * unasked rather than wait beside a door that does not open.
  *
  * Nothing here touches browser storage. The autosave and the settings
  * stand in localStorage under the origin, outside every cache this
@@ -104,33 +108,89 @@ const relativePath = (scope: Scope, url: URL): string | undefined => {
 };
 
 /**
+ * One answer restated as a response of this worker's own, over a
+ * stated body: the same status and headers, and no redirect it may
+ * have arrived through, because a response stated by hand arrived
+ * through none.
+ *
+ * A clean-URL host - Cloudflare Pages is one - never serves an
+ * `.html` name itself. `index.html` answers 308 to the root,
+ * `404.html` to `404`, and a fetch follows, so what arrives is the
+ * file whole under a response the platform marks redirected. Kept
+ * as it stands, that mark is fatal in exactly one place: a
+ * navigation asks with redirect mode manual, and a browser refuses
+ * a redirected response from a worker to such a request. The first
+ * visit, before any worker stood, opened; every reload under the
+ * worker failed whole, which is the defect ADR 0037's addendum
+ * records. Plain hosting serves the names directly and redirects
+ * nothing, so the names stay the export's own - precaching the
+ * clean addresses instead would trade one host for the other - and
+ * the redirect, where a host states one, is taken off here.
+ *
+ * `content-encoding` and `content-length` go with it. The body a
+ * fetch hands over is already decoded, while those two headers
+ * described the wire - a gzip length over plain bytes - and a
+ * response restated by hand must not carry a description of bytes
+ * it does not hold. A status that holds no body (204, 205, 304)
+ * is restated with none, because the constructor refuses one, and
+ * an opaque answer (status 0, which no same-origin fetch here can
+ * produce) is left to `withoutRedirect` below, which stands it
+ * untouched rather than guess at it, as it stands an answer that
+ * arrived directly, stream and all.
+ */
+const restated = (answer: Response, body: BodyInit | null): Response => {
+  const headers = new Headers(answer.headers);
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  return new Response([204, 205, 304].includes(answer.status) ? null : body, {
+    status: answer.status,
+    statusText: answer.statusText,
+    headers,
+  });
+};
+
+/** One answer with any redirect taken off it, or as it stands where none does. */
+const withoutRedirect = (answer: Response): Response =>
+  !answer.redirected || answer.status === 0 ? answer : restated(answer, answer.body);
+
+/**
  * One precached file, or the network where the cache does not hold it.
  * A miss means the browser evicted part of a cache under storage
  * pressure; the network answer is returned and not stored, because
  * what the network holds today may be a later release, and writing it
  * into this release's shell would make the mismatch permanent instead
- * of momentary.
+ * of momentary. The kept copy is stated without its redirect again
+ * here, though install already took it off: a cache written by an
+ * earlier worker under this same name - the digest is of the export,
+ * and the worker is not in it - must not be able to break a
+ * navigation either. The network answer stands untouched, because a
+ * navigation's own request states redirect mode manual, and a
+ * redirect the host answers it with is the browser's to follow, not
+ * this worker's to flatten.
  */
 const shellFile = async (scope: Scope, path: string, request: Request): Promise<Response> => {
   const cache = await scope.caches.open(KVADRAT_SHELL_CACHE);
-  return (await cache.match(path)) ?? fetch(request);
+  const kept = await cache.match(path);
+  return kept === undefined ? fetch(request) : withoutRedirect(kept);
 };
 
 /**
  * One sample: the cache first, and a network answer kept, because the
  * samples are fetched whole by name, a later sample under the same
  * name is still that drum, and an offline kit with a hole in it is
- * worse than either. Only a whole, successful answer is kept.
+ * worse than either. Only a whole, successful answer is kept, and
+ * kept without any redirect it arrived through, as the shell is; the
+ * network answer itself goes back untouched.
  */
 const sampleFile = async (scope: Scope, path: string, request: Request): Promise<Response> => {
   const cache = await scope.caches.open(KVADRAT_SAMPLE_CACHE);
   const kept = await cache.match(path);
   if (kept !== undefined) {
-    return kept;
+    return withoutRedirect(kept);
   }
   const answer = await fetch(request);
   if (answer.ok) {
-    await cache.put(path, answer.clone());
+    await cache.put(path, withoutRedirect(answer.clone()));
   }
   return answer;
 };
@@ -138,15 +198,46 @@ const sampleFile = async (scope: Scope, path: string, request: Request): Promise
 /**
  * A navigation to somewhere this release is not: the host's answer
  * while there is a host, and the export's own 404 page offline, rather
- * than the instrument opened at an address that never held it.
+ * than the instrument opened at an address that never held it. The
+ * host's answer stands untouched - a navigation's redirect is the
+ * browser's to follow - and the kept 404 is stated without the
+ * redirect a clean-URL host precached it through, or the offline
+ * refusal would itself be refused.
  */
 const elsewhere = async (scope: Scope, request: Request): Promise<Response> => {
   try {
     return await fetch(request);
   } catch {
     const cache = await scope.caches.open(KVADRAT_SHELL_CACHE);
-    return (await cache.match('404.html')) ?? Response.error();
+    const kept = await cache.match('404.html');
+    return kept === undefined ? Response.error() : withoutRedirect(kept);
   }
+};
+
+/**
+ * Whether another shell cache stands whose document was kept
+ * redirected: the broken standing release of ADR 0037's addendum.
+ *
+ * Only another cache is judged. This release's own was just written
+ * clean, and where a rebuild changed the worker alone its name is
+ * the standing shell's name too - the digest is of the export - so
+ * that install has already repaired the standing shell in place and
+ * waiting is right again. A shell whose document is missing is not
+ * this defect either: the standing worker falls to the network for
+ * it and the page opens. Activation deletes every other Kvadrat
+ * cache, so a shell beside this one is the standing release or one
+ * left waiting; which of the two the platform does not say here, and
+ * a redirected document in either is a release no navigation can
+ * open.
+ */
+const brokenShellStands = async (scope: Scope): Promise<boolean> => {
+  const names = await scope.caches.keys();
+  const documents = await Promise.all(
+    names
+      .filter((name) => name.startsWith('kvadrat-shell-') && name !== KVADRAT_SHELL_CACHE)
+      .map(async (name) => (await scope.caches.open(name)).match('index.html')),
+  );
+  return documents.some((kept) => kept?.redirected === true);
 };
 
 /**
@@ -155,17 +246,69 @@ const elsewhere = async (scope: Scope, request: Request): Promise<Response> => {
  * serving; then the samples this cache does not already hold, each on
  * its own, because some 3.3 MiB of audio over a poor connection must
  * not refuse an update, and a sample missed here is kept on first use
- * instead. No `skipWaiting`: waiting is the design.
+ * instead.
+ *
+ * The shell is fetched by hand rather than by `addAll`, for the one
+ * thing `addAll` cannot do: take a clean-URL host's redirect off an
+ * answer before it is kept. Its terms stand otherwise. Every file is
+ * fetched first, past the HTTP cache's word alone as `addAll` asks
+ * (`no-cache`: revalidate, never a stale copy of an unhashed name),
+ * and any answer that is not a success refuses the install whole,
+ * by name, before one file is written; a write that then fails still
+ * refuses the install, and a partly written cache under a name no
+ * worker activated serves nobody. Each body is read whole as it
+ * arrives, some 1.4 MB across the shell, and not left standing as a
+ * stream: an unread body holds its connection, a browser opens a
+ * handful of connections to an HTTP/1.1 host, and thirty-five files
+ * fetched before one is written would wait on connections their own
+ * first answers were holding - an install that never finishes on
+ * plain hosting, however well it stood on a multiplexed one. The
+ * smoke run, on Node's HTTP/1.1 server, is where that stood up.
+ *
+ * No `skipWaiting`, with the addendum's one exception. Waiting is the
+ * design while the standing release can open a page to offer the
+ * reload in. A standing shell whose document was kept redirected
+ * opens nothing: the navigation fails, no banner can stand, and
+ * waiting would leave the visitor at a failed page until every tab
+ * closed and luck held. So an install that finds that shell, its own
+ * precache already whole, takes over unasked. Nothing is interrupted
+ * by it, because nothing could load; the autosave stands in storage
+ * no cache reaches, and the next reload opens this release.
  */
 const install = async (scope: Scope): Promise<void> => {
+  const fetched = await Promise.all(
+    KVADRAT_SHELL_URLS.map(async (path) => {
+      const answer = await fetch(path, { cache: 'no-cache' });
+      return { path, answer, kept: restated(answer, await answer.arrayBuffer()) };
+    }),
+  );
+  const refused = fetched.filter(({ answer }) => !answer.ok);
+  if (refused.length > 0) {
+    throw new Error(
+      `precaching the shell refused whole: ${refused
+        .map(({ path, answer }) => `${path} (${String(answer.status)})`)
+        .join(', ')}`,
+    );
+  }
   const shell = await scope.caches.open(KVADRAT_SHELL_CACHE);
-  await shell.addAll([...KVADRAT_SHELL_URLS]);
+  await Promise.all(
+    fetched.map(async ({ path, kept }) => shell.put(path, kept)),
+  );
   const samples = await scope.caches.open(KVADRAT_SAMPLE_CACHE);
   await Promise.allSettled(
-    KVADRAT_SAMPLE_URLS.map(async (path) =>
-      (await samples.match(path)) === undefined ? samples.add(path) : undefined,
-    ),
+    KVADRAT_SAMPLE_URLS.map(async (path) => {
+      if ((await samples.match(path)) !== undefined) {
+        return;
+      }
+      const answer = await fetch(path, { cache: 'no-cache' });
+      if (answer.ok) {
+        await samples.put(path, withoutRedirect(answer));
+      }
+    }),
   );
+  if (await brokenShellStands(scope)) {
+    await scope.skipWaiting();
+  }
 };
 
 /**
@@ -173,8 +316,9 @@ const install = async (scope: Scope): Promise<void> => {
  * the standing samples goes, and the open pages come under this
  * worker. Claiming is safe here precisely because activation waited:
  * a first install claims the page that just fetched this same release,
- * and an update activates only on the reload a person pressed or with
- * no tab standing.
+ * an update activates on the reload a person pressed or with no tab
+ * standing, and the addendum's exception activates over a shell that
+ * could open no page to claim in the first place.
  */
 const activate = async (scope: Scope): Promise<void> => {
   const standing = new Set([KVADRAT_SHELL_CACHE, KVADRAT_SAMPLE_CACHE]);
