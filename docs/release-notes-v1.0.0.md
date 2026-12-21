@@ -1,7 +1,9 @@
 # Kvadrat v1.0.0 release notes - DRAFT, UNRELEASED
 
-**This is a draft. v1.0.0 has not been released, has no date, has no
-tag, and has no public deployment.** Nothing below is an announcement,
+**This is a draft. v1.0.0 has not been released, has no date, and has no
+tag.** A preview site stands at <https://kvadrat-5fo.pages.dev>, a
+preview address whose URL will change when a custom domain or
+subdomain is put in place; it is not a release. Nothing below is an announcement,
 and the blockers in the next section are the reason. The draft exists
 so the release, when its acceptance is actually met, is described from
 evidence gathered along the way rather than reconstructed afterward -
@@ -23,19 +25,23 @@ not a v1 blocker at all: improvised performance is a separate axis
 from composition, v2 work beside user-imported samples (ADR 0030),
 its code tested and its scenes reserved, with no v1 interface.
 
-1. **Real-hardware listening (M2 acceptance).** Both demo songs exist
-   and played non-silently over their opening bars in headless
-   Chromium, and WAV export is the same kernel playback runs,
-   sample-exact in tests. No demo has been listened to whole, in a
-   real browser or anywhere else. Audible sound, dropouts under load,
-   and latency are unchecked on real hardware. Headless non-silence is
-   not this acceptance.
+1. **Real-hardware listening (M2 acceptance), partly evidenced.**
+   The maintainer has confirmed playback in Chrome on a Mac and
+   auditioned both demo songs, and WAV export is the same kernel
+   playback runs, sample-exact in tests. That is one person on one
+   machine: dropouts under load and latency are still unchecked, so
+   M2 acceptance - the demo playing without dropouts - is not claimed
+   on it alone.
 2. **Safari.** Unchecked. `AudioWorklet` behavior, latency, and file
    download there are unknown, and a WebKit build that is not Safari
    would not establish it.
-3. **A static deployment, checked on its real URL.** None exists.
+3. **A static deployment, checked on its real URL.** A preview
+   exists at <https://kvadrat-5fo.pages.dev>, a direct upload verified
+   by the maintainer in a real browser, at a preview address whose URL
+   will change when a custom domain or subdomain is put in place. The
+   Git-connected build on the host is still unchecked, and
    [deployment.md](deployment.md) states what the build needs and the
-   checks a first deployment owes, including one real defect for
+   checks a deployment owes, including one real defect for
    forks: the export references `/_next/...` from the origin root, so
    a GitHub Pages project site under a subpath does not work as the
    build stands. Either that is fixed and verified under a subpath, or
@@ -46,7 +52,9 @@ its code tested and its scenes reserved, with no v1 interface.
    present with their provenance and the asset-presence test owed with
    them. The test suite reads no bundled binary on purpose, so CI does
    not verify the real samples at all until that lands.
-5. **M5 acceptance, whole, by a person.** Open the static page, hear
+5. **M5 acceptance, whole, by a person.** The maintainer has made one
+   complete song end to end and verified the preview; the acceptance
+   whole, stated against a final address, is still owed. Open the static page, hear
    the demo song, and make one complete song properly end to end with
    the four composition modes alone - sounds, clips, parts, sequence -
    save and reload a binary project, import an AI-written JSON song,
