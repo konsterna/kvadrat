@@ -24,6 +24,7 @@ describe('application settings', () => {
       audition: 'on',
       computerKeyboard: 'on',
       autosave: 'on',
+      playheadFollow: 'on',
     });
   });
 
@@ -38,6 +39,7 @@ describe('application settings', () => {
       audition: 'off',
       computerKeyboard: 'off',
       autosave: 'off',
+      playheadFollow: 'off',
     };
     expect(settingsFromStored(O.some(serializeAppSettings(settings)))).toEqual(settings);
   });
@@ -55,6 +57,46 @@ describe('application settings', () => {
     expect(settingsFromStored(O.some('{not json'))).toEqual(DEFAULT_APP_SETTINGS);
     expect(settingsFromStored(O.some('{"version":99}'))).toEqual(DEFAULT_APP_SETTINGS);
     expect(settingsFromStored(O.some('null'))).toEqual(DEFAULT_APP_SETTINGS);
+  });
+
+  it('reads settings stored before playhead follow stood there as following', () => {
+    // Version 1 as an older build wrote it, whole and without the field:
+    // every standing kept, the new switch on, nothing reset to defaults.
+    const storedBefore = {
+      version: 1,
+      layout: 'split',
+      splitPoints: { low: 44, high: 55 },
+      compressedPoints: { low: 57, high: 60 },
+      device: { kind: 'device', id: 'keys-1', name: 'Small Keys' },
+      midiInput: 'on',
+      audition: 'off',
+      computerKeyboard: 'on',
+      autosave: 'off',
+    };
+    expect(parseAppSettings(storedBefore)).toEqual(
+      E.right({ ...storedBefore, playheadFollow: 'on' }),
+    );
+    expect(settingsFromStored(O.some(JSON.stringify(storedBefore)))).toEqual({
+      ...storedBefore,
+      playheadFollow: 'on',
+    });
+    expect(parseAppSettings({ ...storedBefore, playheadFollow: 'on' })).toEqual(
+      E.right({ ...storedBefore, playheadFollow: 'on' }),
+    );
+    expect(parseAppSettings({ ...storedBefore, playheadFollow: 'off' })).toEqual(
+      E.right({ ...storedBefore, playheadFollow: 'off' }),
+    );
+    // Absent is the one leniency; a present value that is no switch is
+    // corruption like any other switch, refused by the same name.
+    expect(parseAppSettings({ ...storedBefore, playheadFollow: true })).toEqual(
+      E.left({ kind: 'not-settings', field: 'switches' }),
+    );
+    expect(parseAppSettings({ ...storedBefore, playheadFollow: 'sometimes' })).toEqual(
+      E.left({ kind: 'not-settings', field: 'switches' }),
+    );
+    expect(parseAppSettings({ ...storedBefore, playheadFollow: null })).toEqual(
+      E.left({ kind: 'not-settings', field: 'switches' }),
+    );
   });
 
   it('normalizes split points a hand or an old file left impossible', () => {

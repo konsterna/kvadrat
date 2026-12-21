@@ -324,6 +324,14 @@ export const AppSettingsScreen = (props: AppSettingsProps) => {
             props.onSettings({ ...settings, autosave });
           }}
         />
+        <Switch
+          label="Follow playhead"
+          action="setting-follow"
+          value={settings.playheadFollow}
+          onValue={(playheadFollow) => {
+            props.onSettings({ ...settings, playheadFollow });
+          }}
+        />
       </div>
       <p className={styles['note']}>
         Step input stands in the piano roll: switch it on there and the split keyboard writes -

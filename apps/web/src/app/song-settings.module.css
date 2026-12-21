@@ -266,9 +266,11 @@
   line-height: 1.2;
 }
 
-.barChip:hover,
-.sectionName:hover {
-  border-color: var(--cream);
+@media (hover: hover) {
+  .barChip:hover,
+  .sectionName:hover {
+    border-color: var(--cream);
+  }
 }
 
 .barChip:focus-visible,
@@ -280,4 +282,89 @@
 .barChipValue {
   font-size: 0.74rem;
   color: var(--cream-dim);
+}
+
+/* The small window (layout alone, ADR 0039): the docked panel takes more of
+   the height while it stands open and scrolls inside itself, its
+   fields and mixer sliders one to a line where two will not fit,
+   and every press and slider a finger's height. The transport
+   tempo field lives in this file too, so it grows here with the
+   rest. */
+@media (max-width: 48rem) {
+  .panel {
+    max-height: min(34rem, 58dvh);
+    padding: 0.6rem;
+  }
+
+  .row {
+    gap: 0.5rem;
+  }
+
+  .row .field {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+    .input,
+  .inputWide,
+  .inputShort,
+  .textarea,
+  .select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .fieldInline input {
+    width: 4.5rem;
+  }
+  .sectionName {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .barSpan {
+    min-width: 0;
+    padding-bottom: 0.35rem;
+  }
+
+  .sliders {
+    gap: 0.35rem 0.8rem;
+  }
+
+  .slider {
+    min-width: 0;
+  }
+
+  .slider input {
+    margin: 0;
+  }
+
+  .credits p {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Every press, field, and mixer slider a finger's height, at every
+   width; the transport tempo field lives in this file too, so it
+   grows here with the rest. */
+@media (pointer: coarse) {
+  .input,
+  .inputWide,
+  .inputShort,
+  .textarea,
+  .select,
+  .fieldInline input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .key,
+  .sectionName,
+  .barChip {
+    min-height: 2.75rem;
+  }
+
+  .slider input {
+    min-height: 2.75rem;
+  }
 }

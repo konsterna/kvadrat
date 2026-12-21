@@ -25,8 +25,15 @@
  * whole, both keyboards sounding the preset alone, a slot's own
  * menu (ADR 0033); a drum pattern's kit
  * switched in Clips as a temporary sound alone, the project, its
- * history, and its autosave untouched; and a reload restores
- * the edits from the autosave. No console
+ * history, and its autosave untouched; a reload restores
+ * the edits from the autosave; and, last, the same page at a
+ * phone window (ADR 0036) - no page horizontal overflow and the
+ * four mode tabs standing in the window in every mode, Play a
+ * full touch target in Song, and the song sounding there; and the
+ * playhead followed by the page (ADR 0038), on at a first run,
+ * turning that narrow timeline to a cue stated far past it, left
+ * alone with the switch off, and the switch kept over a reload.
+ * No console
  * error, uncaught exception, browser log error, or unexpected
  * dialog stands at the end, with no allowlist: an error this run
  * learns to tolerate is an error nobody reads again.
@@ -690,6 +697,12 @@ const run = async (): Promise<void> => {
       `${String(numberFieldOf(opening, 'placements') ?? 0)} placements`,
     );
     check('no autosave before the first edit', fieldOf(opening, 'autosave') === null);
+    check(
+      'Follow stands on at a first run, a toggle in Song',
+      (await read(
+        `document.querySelector('[data-action="follow-playhead"]')?.getAttribute('aria-pressed')`,
+      )) === 'true',
+    );
 
     // One route to the source: the Help menu's GitHub item, and no
     // second link standing in the status strip. Credits keeps its
@@ -1471,6 +1484,479 @@ const run = async (): Promise<void> => {
     await read(`window.__kvadratSmokeMidi([0x90, 44, 90])`);
     await waitFor('a rest advancing the cursor', `document.querySelector('[data-piano-roll]').dataset.stepCursor === '960'`);
     check('the rest key advances without writing', true);
+
+    // A phone window (ADR 0036), last, so no check above depends on
+    // it: 390 by 844 CSS pixels - under the 48rem breakpoint and the
+    // 30rem refinements both, an ordinary phone held upright - mobile
+    // and touch emulated through the protocol, then a reload, so the
+    // page opens at that size as a phone opens it rather than being
+    // squeezed mid-session. What stands is the contract, measured,
+    // never a screenshot: the page itself never overflows sideways
+    // (dense grids scroll inside their own frames, which is theirs to
+    // do and not measured here), the four mode tabs stand whole in
+    // the window in every mode, Play in Song is a full touch target,
+    // and the song sounds. The 44-pixel target is judged at 43, so
+    // subpixel rounding cannot fail a target that stands; the
+    // measured size is printed either way. Layout failures are
+    // checks, not waits, so one mode overflowing still reports the
+    // other three. The presses are the protocol's pointer events, as
+    // everywhere above: this establishes a narrow Chromium window,
+    // not a finger, Safari, or a phone (docs/verification/web.md,
+    // W36).
+    await page('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    // The hand stated beside the size, never read from it (ADR 0039):
+    // a coarse primary with no hover, as a phone states itself.
+    await page('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'pointer', value: 'coarse' },
+        { name: 'any-pointer', value: 'coarse' },
+        { name: 'hover', value: 'none' },
+        { name: 'any-hover', value: 'none' },
+      ],
+    });
+    await page('Page.reload');
+    await waitFor('the song to open on a phone', titleStands);
+    await waitFor(
+      'the arrangement at a phone window',
+      `document.querySelectorAll('[data-track]').length === 8 && ` +
+        `window.innerWidth === 390 && window.innerHeight === 844`,
+    );
+
+    /**
+     * One mode measured at the phone window, from the top of the page
+     * as a hand arrives at it: no page horizontal overflow past a
+     * pixel of rounding, and the four mode tabs whole in the window
+     * at a touch target's height. A fixed expression written in this
+     * file alone; what the page states comes back as numbers and is
+     * judged here, never interpolated into evaluated code. The
+     * standing returns whole, so Song can judge Play from the same
+     * measurement.
+     */
+    const checkPhoneMode = async (mode: string): Promise<unknown> => {
+      await read(`window.scrollTo(0, 0); true`);
+      const stood = await read(
+        `(() => { const tabs = [...document.querySelectorAll('[role="tab"]')] ` +
+          `.map((e) => e.getBoundingClientRect()); ` +
+          `const play = document.querySelector('[data-action="play"]')?.getBoundingClientRect(); ` +
+          `const inside = (b) => b.width > 0 && b.height > 0 && b.left >= -1 && b.top >= -1 && ` +
+          `b.right <= window.innerWidth + 1 && b.bottom <= window.innerHeight + 1; ` +
+          `return { innerWidth: window.innerWidth, ` +
+          `documentWidth: document.documentElement.scrollWidth, ` +
+          `bodyWidth: document.body.scrollWidth, ` +
+          `tabs: tabs.length, ` +
+          `tabsInside: tabs.length === 4 && tabs.every(inside), ` +
+          `tabMinHeight: tabs.length === 0 ? 0 : Math.min(...tabs.map((b) => b.height)), ` +
+          `tabMinWidth: tabs.length === 0 ? 0 : Math.min(...tabs.map((b) => b.width)), ` +
+          `playInside: play !== undefined && inside(play), ` +
+          `playHeight: play?.height ?? 0, playWidth: play?.width ?? 0 }; })()`,
+      );
+      const width = numberFieldOf(stood, 'innerWidth') ?? 0;
+      check(
+        `no page horizontal overflow on a phone in ${mode}`,
+        width === 390 &&
+          (numberFieldOf(stood, 'documentWidth') ?? 999) <= width + 1 &&
+          (numberFieldOf(stood, 'bodyWidth') ?? 999) <= width + 1,
+        `window ${String(width)}, document ${String(numberFieldOf(stood, 'documentWidth') ?? -1)}, ` +
+          `body ${String(numberFieldOf(stood, 'bodyWidth') ?? -1)}`,
+      );
+      check(
+        `the four mode tabs stand in the phone window in ${mode}`,
+        numberFieldOf(stood, 'tabs') === 4 &&
+          fieldOf(stood, 'tabsInside') === true &&
+          (numberFieldOf(stood, 'tabMinHeight') ?? 0) >= 43,
+        `${String(numberFieldOf(stood, 'tabs') ?? 0)} tabs, smallest ` +
+          `${String(Math.round(numberFieldOf(stood, 'tabMinWidth') ?? 0))} by ` +
+          `${String(Math.round(numberFieldOf(stood, 'tabMinHeight') ?? 0))} pixels`,
+      );
+      return stood;
+    };
+
+    const phoneSong = await checkPhoneMode('Song');
+    check(
+      'Play stands in the phone window at a touch target',
+      fieldOf(phoneSong, 'playInside') === true &&
+        (numberFieldOf(phoneSong, 'playHeight') ?? 0) >= 43,
+      `${String(Math.round(numberFieldOf(phoneSong, 'playWidth') ?? 0))} by ` +
+        `${String(Math.round(numberFieldOf(phoneSong, 'playHeight') ?? 0))} pixels`,
+    );
+    await press('the sounds mode, on a phone', '[data-action="mode-sounds"]');
+    await waitFor(
+      'the preset editor on a phone',
+      `document.querySelector('[data-preset-editor]') !== null`,
+    );
+    await checkPhoneMode('Sounds');
+    await press('the clips mode, on a phone', '[data-action="mode-clips"]');
+    await waitFor(
+      'the clip library on a phone',
+      `document.querySelector('[data-clip-library]') !== null`,
+    );
+    await checkPhoneMode('Clips');
+    await press('the sections mode, on a phone', '[data-action="mode-sections"]');
+    await waitFor(
+      'the parts on a phone',
+      `document.querySelectorAll('[data-section-open]').length >= 2`,
+    );
+    await checkPhoneMode('Sections');
+    await press('the song mode, on a phone', '[data-action="mode-song"]');
+    await waitFor(
+      'the arrangement returned to, on a phone',
+      `document.querySelectorAll('[data-track]').length === 8`,
+    );
+    await checkPhoneMode('Song, returned to');
+
+    // Playback at that window, the one thing a phone must do whole:
+    // the same analyser floor as the desktop run, no counter read,
+    // because what the transport may put away at this width is the
+    // layout's to decide and the sound is not.
+    await read('window.__kvadratSmokeReset()');
+    await press('Play, on a phone', '[data-action="play"]');
+    await waitFor(
+      'the transport to play on a phone',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    const phoneSound = await waitForSound('the song on a phone');
+    check('the song is non-silent on a phone', true, audioWords(phoneSound));
+    await press('Stop, on a phone', '[data-action="stop"]');
+    await waitFor(
+      'the transport to stop on a phone',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
+
+    // The playhead followed by the page (ADR 0038), at the window
+    // where it matters: this timeline holds a few bars, so a cue
+    // eight bars in stands far past it. Nothing here waits a
+    // duration. The cue is stated stopped, by the focused handle's
+    // arrows, a bar a press and each press waited for in the tick
+    // the handle states, because a seek is answered by the audio
+    // thread and arrows stated faster than it answers would read
+    // one place eight times. The view is put back at the start
+    // while stopped - a stopped screen is never scrolled by follow,
+    // and the scroll is remembered, not read as a hand taking a run
+    // that is not sounding - then Play, and the page must turn to
+    // the music: the condition is the scroller standing well past
+    // the start, however the browser eases it there. Stop returns
+    // to the cue, so the same standing states the refusal: Follow
+    // off, the view at the start, Play again, the tick waited for
+    // well past the cue, and the scroller still where it was put.
+    // Last, the switch over a reload, because it is the
+    // application's and kept in the browser. What this does not
+    // state: a hand scrolling mid-run suspending it, a gesture
+    // holding a page, the roll's instant flip, a part's timeline,
+    // reduced motion, or any feel - the pure reading is tested
+    // whole beside it, and the rest is owed a person
+    // (docs/verification/web.md, W38). Every expression is fixed
+    // in this file; the ticks and pixels the page states are judged
+    // in this process, never interpolated into evaluated code.
+    const arrangementLeft = `document.querySelector('section[aria-label="Arrangement"]').scrollLeft`;
+    /** The tick the playhead handle states, or a place no song stands at. */
+    const handleTick = async (): Promise<number> => {
+      const tick = await read(
+        `Number(document.querySelector('[data-playhead-handle]').dataset.tick)`,
+      );
+      return typeof tick === 'number' ? tick : -1;
+    };
+    /** Where the arrangement scroller stands, in pixels. */
+    const arrangementPixels = async (): Promise<number> => {
+      const pixels = await read(arrangementLeft);
+      return typeof pixels === 'number' ? pixels : -1;
+    };
+    /** The cue walked the stated bars, each seek waited for before the next. */
+    const cueBars = async (rest: number): Promise<void> => {
+      if (rest === 0) {
+        return;
+      }
+      const before = await handleTick();
+      await keyPress('ArrowRight', 'ArrowRight');
+      await waitUntil('the cue a bar later', async () => (await handleTick()) > before);
+      return cueBars(rest - 1);
+    };
+    await read(`document.querySelector('[data-playhead-handle]').focus(); true`);
+    await cueBars(8);
+    const cuedTick = await handleTick();
+    await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+    );
+    await waitFor('the timeline back at its start, stopped', `${arrangementLeft} === 0`);
+    check(
+      'a cue far past a phone timeline, the view still at the start',
+      cuedTick > 10_000,
+      `cue tick ${String(cuedTick)}`,
+    );
+    await press('Play, to be followed', '[data-action="play"]');
+    await waitFor(
+      'the transport to play, to be followed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    await waitFor('the page turned to the playhead', `${arrangementLeft} > 400`);
+    check(
+      'the timeline turns the page to a sounding playhead',
+      true,
+      `scroller at ${String(Math.round(await arrangementPixels()))} pixels`,
+    );
+    await press('Stop, followed', '[data-action="stop"]');
+    await waitFor(
+      'the transport to stop, followed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
+    await press('Follow, off', '[data-action="follow-playhead"]');
+    await waitFor(
+      'Follow off',
+      `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'false'`,
+    );
+    await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+    );
+    await waitFor('the timeline at its start again', `${arrangementLeft} === 0`);
+    await press('Play, unfollowed', '[data-action="play"]');
+    await waitFor(
+      'the transport to play, unfollowed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    // Put the view back once the run stands, so a nudge the press
+    // itself earned - focus, anchoring, a smooth scroll landing
+    // late - is not read as following. What is judged is the run.
+    await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+    );
+    await waitFor('the timeline at its start, sounding', `${arrangementLeft} === 0`);
+    await waitUntil(
+      'the playhead well past its cue, unfollowed',
+      async () => (await handleTick()) > cuedTick + 960,
+    );
+    check(
+      'with Follow off the timeline stands where it was put',
+      (await arrangementPixels()) < 5,
+      `tick ${String(await handleTick())}, scroller at ${String(await arrangementPixels())} pixels`,
+    );
+    await press('Stop, unfollowed', '[data-action="stop"]');
+    await waitFor(
+      'the transport to stop, unfollowed',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
+    await page('Page.reload');
+    await waitFor('the song to open again, Follow off', titleStands);
+    await waitFor(
+      'the arrangement again, Follow off',
+      `document.querySelectorAll('[data-track]').length === 8 && ` +
+        `document.querySelector('[data-action="follow-playhead"]') !== null`,
+    );
+    check(
+      'Follow off is kept over a reload, in the browser and no song',
+      (await read(
+        `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed')`,
+      )) === 'false',
+    );
+    await press('Follow, on again', '[data-action="follow-playhead"]');
+    await waitFor(
+      'Follow on again',
+      `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'true'`,
+    );
+    check('Follow turns on again by its toggle', true);
+
+
+    // The two axes apart (ADR 0039), measured where ADR 0036 could
+    // not tell them apart: a tablet is a wide window under a finger,
+    // a small window under a mouse stays compact, and a large window
+    // under a finger still gets the targets. The size and the hand
+    // are emulated separately through the protocol, because that is
+    // the whole claim; the gestures are scripted pointer events of
+    // the stated type, which establishes the wiring and nothing
+    // about a finger, Safari, or hardware (docs/verification/web.md,
+    // W39). Every expression is fixed in this file.
+    /** One window and one hand, stated separately, the page reloaded under both. */
+    const axesWindow = async (
+      name: string,
+      width: number,
+      height: number,
+      hand: 'touch' | 'pointer',
+    ): Promise<void> => {
+      await page('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: hand === 'touch',
+      });
+      await page('Emulation.setTouchEmulationEnabled', {
+        enabled: hand === 'touch',
+        maxTouchPoints: 5,
+      });
+      await page('Emulation.setEmulatedMedia', {
+        features:
+          hand === 'touch'
+            ? [
+                { name: 'pointer', value: 'coarse' },
+                { name: 'any-pointer', value: 'coarse' },
+                { name: 'hover', value: 'none' },
+                { name: 'any-hover', value: 'none' },
+              ]
+            : [
+                { name: 'pointer', value: 'fine' },
+                { name: 'any-pointer', value: 'fine' },
+                { name: 'hover', value: 'hover' },
+                { name: 'any-hover', value: 'hover' },
+              ],
+      });
+      await page('Page.reload');
+      await waitFor(`the song to open, ${name}`, titleStands);
+      await waitFor(
+        `the arrangement, ${name}`,
+        `document.querySelectorAll('[data-track]').length === 8 && ` +
+          `window.innerWidth === ${String(width)}`,
+      );
+    };
+    /** The standing both axes are judged from: targets, header, overflow, queries. */
+    const axesStanding = async (): Promise<unknown> =>
+      read(
+        `(() => { const tabs = [...document.querySelectorAll('[role="tab"]')] ` +
+          `.map((e) => e.getBoundingClientRect()); ` +
+          `const play = document.querySelector('[data-action="play"]').getBoundingClientRect(); ` +
+          `const header = document.querySelector('[data-track]').firstElementChild.getBoundingClientRect(); ` +
+          `return { innerWidth: window.innerWidth, ` +
+          `documentWidth: document.documentElement.scrollWidth, ` +
+          `tabMinHeight: Math.min(...tabs.map((b) => b.height)), ` +
+          `playHeight: play.height, headerWidth: header.width, ` +
+          `coarse: matchMedia('(pointer: coarse)').matches, ` +
+          `hoverNone: matchMedia('(hover: none)').matches }; })()`,
+      );
+
+    await axesWindow('a tablet upright', 820, 1180, 'touch');
+    const tablet = await axesStanding();
+    check(
+      'a tablet upright: the wide layout at a finger size, not the phone',
+      (numberFieldOf(tablet, 'documentWidth') ?? 9999) <= 821 &&
+        (numberFieldOf(tablet, 'tabMinHeight') ?? 0) >= 43 &&
+        (numberFieldOf(tablet, 'playHeight') ?? 0) >= 43 &&
+        Math.round(numberFieldOf(tablet, 'headerWidth') ?? 0) === 220 &&
+        fieldOf(tablet, 'coarse') === true &&
+        fieldOf(tablet, 'hoverNone') === true,
+      `tabs ${String(Math.round(numberFieldOf(tablet, 'tabMinHeight') ?? 0))}, ` +
+        `Play ${String(Math.round(numberFieldOf(tablet, 'playHeight') ?? 0))}, ` +
+        `header ${String(Math.round(numberFieldOf(tablet, 'headerWidth') ?? 0))} pixels`,
+    );
+    await press('the sounds mode, on a tablet', '[data-action="mode-sounds"]');
+    await waitFor('the preset editor on a tablet', `document.querySelector('[data-preset-editor]') !== null`);
+    const tabletSounds = await read(
+      `(() => { const slots = document.querySelector('section[aria-label="Preset slots"]').getBoundingClientRect(); ` +
+        `const panel = document.querySelector('section[aria-label="Preset editor"]').getBoundingClientRect(); ` +
+        `const slot = document.querySelector('[data-preset-slot]').getBoundingClientRect(); ` +
+        `return { beside: slots.right <= panel.left + 1, slotHeight: slot.height }; })()`,
+    );
+    check(
+      'Sounds on a tablet: slots beside the panel, each a full target',
+      fieldOf(tabletSounds, 'beside') === true &&
+        (numberFieldOf(tabletSounds, 'slotHeight') ?? 0) >= 43,
+      `slot ${String(Math.round(numberFieldOf(tabletSounds, 'slotHeight') ?? 0))} pixels`,
+    );
+    await press('the song mode, on a tablet', '[data-action="mode-song"]');
+    await waitFor('the arrangement on a tablet again', `document.querySelectorAll('[data-track]').length === 8`);
+
+    // A pinch, scripted as the two touches it is: the span more than
+    // doubling states a wider level, and the timeline's own width is
+    // the measurement. The gesture is not over when the width lands:
+    // the zoom keeps the music under the hand by a scroll stated in
+    // an animation frame, and its scroll event is delivered later
+    // still, in no order against the render a poll can see. A real
+    // pinch earns that frame while the fingers stand; this one is
+    // scripted in no time at all, so the run waits for the scroll
+    // itself, heard by a listener standing before the touches, and
+    // then two frames, which flush any scroll the render queued
+    // beside it. Without that, a slow runner delivers the anchor
+    // scroll inside the long press below, a scroll cancels a hold
+    // as it should - the view moved under the finger - and the menu
+    // never stands, however long the run waits for it.
+    const widthBefore = await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollWidth`,
+    );
+    await read(
+      `(() => { const e = document.querySelector('section[aria-label="Arrangement"]'); ` +
+        `window.__kvadratSmokePinchScrolled = false; ` +
+        `e.addEventListener('scroll', () => { window.__kvadratSmokePinchScrolled = true; }, ` +
+        `{ once: true }); ` +
+        `const r = e.getBoundingClientRect(); const y = r.top + 120; ` +
+        `const at = (type, id, x) => e.dispatchEvent(new PointerEvent(type, ` +
+        `{ bubbles: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y })); ` +
+        `at('pointerdown', 11, r.left + 300); at('pointerdown', 12, r.left + 400); ` +
+        `at('pointermove', 11, r.left + 240); at('pointermove', 12, r.left + 460); ` +
+        `at('pointerup', 11, r.left + 240); at('pointerup', 12, r.left + 460); return true; })()`,
+    );
+    await waitUntil(
+      'the timeline wider after a pinch',
+      async () =>
+        Number(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)) >
+        Number(widthBefore),
+    );
+    await waitFor(
+      'the pinch anchor scroll to land',
+      `window.__kvadratSmokePinchScrolled === true`,
+    );
+    await read(
+      `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`,
+    );
+    check(
+      'two fingers pinch the Song timeline a level wider',
+      true,
+      `scroll width ${String(widthBefore)} to ` +
+        String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)) +
+        `, scroller at ${String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollLeft`))} pixels`,
+    );
+
+    // A long press, scripted as the still touch it is: the block's
+    // own menu, the same one a right press opens, and no click
+    // stated on the work when the finger leaves.
+    await read(
+      `(() => { const e = document.querySelector('[data-placement]'); ` +
+        `const r = e.getBoundingClientRect(); ` +
+        `e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 21, ` +
+        `pointerType: 'touch', clientX: r.left + 20, clientY: r.top + 10 })); return true; })()`,
+    );
+    await waitFor('the long-press menu', `document.querySelector('[data-context-menu]') !== null`);
+    check(
+      'a long press opens the block menu a right press opens',
+      true,
+      String(await read(`document.querySelector('[data-context-menu]').dataset.contextMenu`)),
+    );
+    await read(
+      `(() => { const e = document.querySelector('[data-placement]'); ` +
+        `e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 21, ` +
+        `pointerType: 'touch' })); return true; })()`,
+    );
+    await keyPress('Escape', 'Escape');
+    await waitFor('the menu closed', `document.querySelector('[data-context-menu]') === null`);
+
+    await axesWindow('a tablet on its side', 1180, 820, 'touch');
+    const landscape = await axesStanding();
+    check(
+      'a tablet on its side: large layout, finger targets, no overflow',
+      (numberFieldOf(landscape, 'documentWidth') ?? 9999) <= 1181 &&
+        (numberFieldOf(landscape, 'playHeight') ?? 0) >= 43 &&
+        Math.round(numberFieldOf(landscape, 'headerWidth') ?? 0) === 220,
+      `Play ${String(Math.round(numberFieldOf(landscape, 'playHeight') ?? 0))} pixels`,
+    );
+    await axesWindow('a large window under a finger', 1400, 900, 'touch');
+    const largeTouch = await axesStanding();
+    check(
+      'a large window under a finger still gets the targets',
+      (numberFieldOf(largeTouch, 'tabMinHeight') ?? 0) >= 43 &&
+        (numberFieldOf(largeTouch, 'playHeight') ?? 0) >= 43,
+      `tabs ${String(Math.round(numberFieldOf(largeTouch, 'tabMinHeight') ?? 0))} pixels`,
+    );
+    await axesWindow('a small window under a mouse', 390, 844, 'pointer');
+    const smallPointer = await axesStanding();
+    check(
+      'a small window under a mouse: stacked, compact, no finger density',
+      (numberFieldOf(smallPointer, 'documentWidth') ?? 9999) <= 391 &&
+        (numberFieldOf(smallPointer, 'tabMinHeight') ?? 99) < 43 &&
+        Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0) === 160 &&
+        fieldOf(smallPointer, 'coarse') === false,
+      `tabs ${String(Math.round(numberFieldOf(smallPointer, 'tabMinHeight') ?? 0))}, ` +
+        `header ${String(Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0))} pixels`,
+    );
 
     check(
       'no console, exception, log, or dialog error in the whole run',

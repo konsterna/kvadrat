@@ -1,0 +1,57 @@
+/* The update offer (ADR 0037): one strip at the foot of the window,
+   over the work and under every dialog, clear of the safe area a
+   phone states. It stands until pressed; nothing here moves on its
+   own. */
+.banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.6rem 0.75rem;
+  background: var(--panel-raised);
+  color: var(--cream);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--red);
+  font-size: 0.85rem;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 45%);
+}
+
+.reload,
+.later {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+
+.reload {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--cream);
+}
+
+.later {
+  background: var(--ink);
+  color: var(--cream-dim);
+}
+
+.reload:focus-visible,
+.later:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* The offer's presses at a finger's size, at every width. */
+@media (pointer: coarse) {
+  .reload,
+  .later {
+    min-height: 2.75rem;
+  }
+}

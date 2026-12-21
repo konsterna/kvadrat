@@ -7,7 +7,7 @@ import type { Clip, Placement, Project, SectionDefinition, Track } from '@kvadra
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { ArrowLeft, Copy, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Copy, LocateFixed, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -25,6 +25,7 @@ import {
   tickOfProven,
   tickToPixels,
   timelineWidthPixels,
+  zoomLevelBySteps,
   zoomLevelIn,
   zoomLevelOut,
 } from '../arrange/geometry';
@@ -51,6 +52,7 @@ import {
   usageWords,
 } from '../sections/parts';
 import { insertInstance } from '../sections/sequence';
+import type { SettingSwitch } from '../settings/app-settings';
 import { chordBarText } from '../settings/settings';
 import type { Player } from '../audio/player';
 import {
@@ -73,6 +75,8 @@ import type { CommandOutcome } from './arrange-dialogs';
 import { Stepper } from './arrange-dialogs';
 import styles from './sections-mode.module.css';
 import { SegmentedControl, ToggleButton } from './shell';
+import { usePlayheadFollow } from './use-playhead-follow';
+import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
 
 /**
  * The Sections mode (ADR 0028): every reusable part once, with its
@@ -87,11 +91,27 @@ import { SegmentedControl, ToggleButton } from './shell';
  * in the status line. A part loops alone through a throwaway project
  * (the studio sounds it), so an unused part is heard without
  * inventing an instance. Double-clicking a block opens its clip, and
- * closing that editor returns here, to the part still open.
+ * closing that editor returns here, to the part still open. A part
+ * sounding is followed a page at a time by the hand's one follow
+ * switch, the same switch Song states; a cue standing stopped
+ * turns no page, and a hand scrolling sideways takes the view for
+ * that run.
  */
 
 /** The sticky track-header column, in pixels. */
 const HEADER_PIXELS = 180;
+
+/**
+ * The same column on a narrow window, in pixels: half a phone of
+ * track names leaves no music beside them. The stylesheet states
+ * this width at the same breakpoint, and the playhead and the
+ * canvas width read it here, so the three never disagree.
+ */
+const NARROW_HEADER_PIXELS = 104;
+
+/** The header column the standing window gets, in pixels: size alone (ADR 0039). */
+const useHeaderPixels = (): number =>
+  useSmallWindow() === 'small' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
 
 /** One track row, in pixels. */
 const ROW_PIXELS = 44;
@@ -105,6 +125,8 @@ export type SectionsModeProps = {
   readonly openId: string | undefined;
   readonly paletteId: string | undefined;
   readonly audition: 'playing' | 'stopped';
+  readonly playheadFollow: SettingSwitch;
+  readonly onPlayheadFollow: (value: SettingSwitch) => void;
   readonly onOpen: (id: string | undefined) => void;
   readonly onPalette: (id: string | undefined) => void;
   readonly onCommand: (command: Command) => CommandOutcome;
@@ -256,6 +278,7 @@ const SectionList = (props: SectionsModeProps) => {
       </div>
       <div
         className={styles['scroll']}
+        data-long-press-menu="true"
         onContextMenu={(event) => {
           editing.openMenu(event, 'Sections', [
             { kind: 'action', label: 'New section', onSelect: create },
@@ -273,6 +296,7 @@ const SectionList = (props: SectionsModeProps) => {
                   className={styles['name']}
                   data-section-open={row.definition.id}
                   aria-label={`Open section ${row.definition.name}`}
+                  data-long-press-menu="true"
                   onContextMenu={(event) => {
                     editing.openMenu(event, `Section ${row.definition.name}`, [
                       { kind: 'action', label: 'Open section', shortcut: 'Enter', onSelect: () => { props.onOpen(row.definition.id); } },
@@ -379,7 +403,26 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const [scrub, setScrub] = useState<'idle' | 'scrubbing'>('idle');
   const timeline = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
+  const follow = usePlayheadFollow(props.playheadFollow, props.audition);
   const [clipDragged, setClipDragged] = useState<'dragged' | 'pressed'>('pressed');
+  const headerPixels = useHeaderPixels();
+  // Two fingers or a modified wheel step the same levels the presses
+  // do; a pinch beginning drops the block or clip the first finger
+  // held, discarded rather than placed (ADR 0039).
+  useZoomGestures(timeline, {
+    onPinchStart: () => {
+      setDrag({ kind: 'none' });
+      setClipDrag({ kind: 'none' });
+      setScrub('idle');
+    },
+    onZoom: (steps, anchor) => {
+      const next = zoomLevelBySteps(zoom, steps);
+      if (next !== zoom && timeline.current !== null) {
+        scrollAfterZoom(timeline.current, anchor, headerPixels, next / zoom);
+        setZoom(next);
+      }
+    },
+  });
   const scale = scaleAtZoomLevel(zoom);
   const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
   const width = timelineWidthPixels(scale, project.timeSignature, definition.bars);
@@ -514,9 +557,29 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         const tick = O.isSome(sounding) ? sounding.value : cue;
         playhead.current.style.setProperty(
           'transform',
-          `translateX(${String(HEADER_PIXELS + tickToPixels(scale, tick))}px)`,
+          `translateX(${String(headerPixels + tickToPixels(scale, tick))}px)`,
         );
         playhead.current.setAttribute('data-cue-tick', String(cue));
+        // The sounding tick alone is followed, never the cue a
+        // stopped part stands at, and no page turns under a gesture
+        // in flight - a ruler scrub, a block carried or dragged -
+        // because each is read from where the pointer pressed and
+        // scrolling under it would move the part out from under the
+        // hand. This effect stands again every render, so the
+        // gestures it reads are the ones standing now.
+        if (
+          O.isSome(sounding) &&
+          timeline.current !== null &&
+          scrub === 'idle' &&
+          drag.kind === 'none' &&
+          clipDrag.kind === 'none'
+        ) {
+          follow.followElement(
+            timeline.current,
+            headerPixels + tickToPixels(scale, sounding.value),
+            headerPixels,
+          );
+        }
       }
       requestAnimationFrame(draw);
     };
@@ -812,6 +875,16 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         <button type="button" className={styles['key']} aria-label="Zoom in" onClick={() => { setZoom(zoomLevelIn(zoom)); }}>
           <ZoomIn size={14} aria-hidden="true" />
         </button>
+        <ToggleButton
+          label="Follow playhead"
+          action="follow-playhead"
+          pressed={props.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
+          onPress={() => {
+            props.onPlayheadFollow(props.playheadFollow === 'on' ? 'off' : 'on');
+          }}
+        >
+          <LocateFixed size={14} aria-hidden="true" /> Follow
+        </ToggleButton>
         <span className={styles['barEnd']}>
           <button type="button" className={styles['key']} data-action="section-add-to-song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
             Add to song
@@ -840,8 +913,14 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           : `x${String(uses.length)} in song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
       </p>
 
-      <div className={styles['timeline']} ref={timeline}>
-        <div className={styles['canvas']} style={{ width: `${String(HEADER_PIXELS + width)}px` }}>
+      <div
+        className={styles['timeline']}
+        ref={timeline}
+        onScroll={(event) => {
+          follow.noteElementScroll(event.currentTarget);
+        }}
+      >
+        <div className={styles['canvas']} style={{ width: `${String(headerPixels + width)}px` }}>
           <div className={styles['playhead']} ref={playhead} data-section-playhead="true" aria-hidden="true" />
           <div className={styles['lane']}>
             <div className={styles['laneLabel']}>Chords</div>
@@ -914,6 +993,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
             <div key={track.id} className={styles['trackRow']} data-section-track={track.index}>
               <div
                 className={styles['trackHeader']}
+                data-long-press-menu="true"
                 onContextMenu={(event) => {
                   editing.openMenu(event, `Track ${trackName(track)}`, [
                     { kind: 'action', label: 'Copy this track\'s blocks', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { copyBlocks(blocksOn(track)); } },
@@ -933,6 +1013,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                 onPointerDown={(event) => {
                   rowDown(track, event);
                 }}
+                data-long-press-menu="true"
                 onContextMenu={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
                   const start = snapTick(snap, project.timeSignature, pixelsToTicks(scale, event.clientX - rect.left));
@@ -995,6 +1076,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                         width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
                         opacity: standing?.placement.id === placement.id && standing.copy === 'move' ? 0.35 : 1,
                       }}
+                      data-long-press-menu="true"
                       onContextMenu={(event) => {
                         setSelectedId(placement.id);
                         editing.openMenu(event, `Block ${placement.clip}`, [

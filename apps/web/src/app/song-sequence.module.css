@@ -29,3 +29,40 @@
 .chip, .chipSelected { touch-action: none; user-select: none; }
 .chip[data-drop="before"], .chipSelected[data-drop="before"] { box-shadow: -4px 0 0 var(--cream); }
 .chip[data-drop="after"], .chipSelected[data-drop="after"] { box-shadow: 4px 0 0 var(--cream); }
+
+/* The small window (layout alone, ADR 0039): the chips keep their sideways
+   scroll and a swipe on a chip scrolls the strip - reordering by
+   touch drag gives way to the inspector's Move earlier and Move
+   later presses, which are already there. The inspector stacks its
+   lines full width and scrolls inside its own share. */
+@media (max-width: 48rem) {
+  .strip { gap: 0.4rem; padding: 0.35rem 0.5rem; }
+  .stripLabel { display: none; }
+  .chip, .chipSelected { min-width: 6.5rem; padding: 0.4rem 0.55rem; }
+  .chipName { max-width: 9rem; }
+  .inspector { max-height: 52%; padding: 0.5rem; }
+  .line { gap: 0.4rem; }
+  .lineEnd { margin-left: 0; }
+  .groupLabel { min-width: 0; flex: 1 1 100%; }
+  .field { flex: 1 1 9rem; min-width: 0; }
+    .input, .select { flex: 1; min-width: 0; max-width: none; }
+  .key, .primary, .toggle { padding: 0.4rem 0.7rem; }
+  .exception { padding: 0.1rem 0.1rem 0.1rem 0.55rem; }
+  .clear { align-items: center; justify-content: center; }
+}
+
+/* Chips, fields, and presses at a finger's size, at every width. */
+@media (pointer: coarse) {
+  .chip, .chipSelected { min-height: 2.75rem; }
+  .input, .select { min-height: 2.75rem; font-size: 1rem; }
+  .key, .primary, .toggle, .exception { min-height: 2.75rem; }
+  .clear { min-width: 2.75rem; min-height: 2.75rem; }
+}
+
+/* A swipe on a chip scrolls the strip wherever a finger may land;
+   reordering by touch drag gives way to the inspector's Move
+   earlier and Move later presses, and a long press is the chip's
+   menu (ADR 0039). A mouse drag never reads the touch action. */
+@media (any-pointer: coarse) {
+  .chip, .chipSelected { touch-action: pan-x pan-y; }
+}

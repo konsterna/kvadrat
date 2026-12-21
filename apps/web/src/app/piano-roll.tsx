@@ -44,6 +44,7 @@ import type {
 import {
   allNotesSelection,
   cellTickAtPixels,
+  clipTickToPixels,
   clipWidthPixels,
   DEFAULT_NOTE_SNAP,
   DEFAULT_PIANO_ROLL_ZOOM,
@@ -56,6 +57,7 @@ import {
   notesInMarquee,
   pianoRollHeightPixels,
   pianoRollLayoutAtZoom,
+  pianoRollZoomBySteps,
   pianoRollZoomIn,
   pianoRollZoomOut,
   pitchAtPixels,
@@ -116,7 +118,7 @@ import {
 import type { MidiInput } from '../midi/web-midi';
 import { midiCell } from '../midi/web-midi';
 import { pitchLabel as keyPitchLabel } from '../presets/panel';
-import type { AppSettings } from '../settings/app-settings';
+import type { AppSettings, SettingSwitch } from '../settings/app-settings';
 import { splitsOf } from '../settings/app-settings';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
 import { pressHeld, releaseHeld, useHeldNoteGuard } from './held-notes';
@@ -125,6 +127,9 @@ import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
 import { SegmentedControl, ToggleButton } from './shell';
+import { anchoredScrollPixels } from '../state/touch-gestures';
+import { usePlayheadFollow } from './use-playhead-follow';
+import { useCoarsePointer, useZoomGestures } from './use-window-axes';
 
 /**
  * The piano roll screen: one note clip on Canvas, every gesture one
@@ -135,7 +140,11 @@ import { SegmentedControl, ToggleButton } from './shell';
  * and states refusals in their words. A gesture previews the edit
  * it would commit and commits it once on release, Escape discards
  * it, and the playhead is read from the player per frame, never
- * held in React state. Looping a clip loops a placement of it
+ * held in React state. The view follows that playhead by the page
+ * (ADR 0038) - the pure reading asked in the drawing frame, in clip
+ * pixels, the flip instant because this scroll is React state and
+ * animating it would state it per frame - and a hand scrolling
+ * sideways, or any gesture standing, holds the page where it is. Looping a clip loops a placement of it
  * through the one transport - an unplaced clip is offered a
  * placement, never a shadow project - and the studio restores the
  * loop that stood before the editor opened when it closes.
@@ -247,6 +256,7 @@ export type PianoRollProps = {
   readonly onNewClip: () => void;
   readonly auditionPreset: PresetSlot;
   readonly onTogglePlay: () => void;
+  readonly onPlayheadFollow: (value: SettingSwitch) => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
 };
@@ -301,11 +311,29 @@ export const PianoRoll = (props: PianoRollProps) => {
     stepCell.write(next);
     setStep(next);
   };
+  // Whether this clip's music sounds, coarse: the roll is handed no
+  // transport standing - the audition is a buffer in the player and
+  // the song transport is Song's - so the drawing frame reads both
+  // from the player and states a change here, once a run, never a
+  // position. That transition is what follow needs: a run beginning
+  // follows again, however the last one was left. Paused is stopped,
+  // as in Song.
+  const [playback, setPlayback] = useState<'playing' | 'stopped'>('stopped');
+  const follow = usePlayheadFollow(props.settings.playheadFollow, playback);
   useHeldNoteGuard(player);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  const layout = pianoRollLayoutAtZoom(zoom, DEFAULT_ROW_HEIGHT_PIXELS);
+  // A coarse primary pointer is a finger, at every width (ADR 0039):
+  // rows stand taller under one, trading pitches in sight for a
+  // semitone a touch can land on, and a narrow window under a mouse
+  // keeps the dense roll. The layout is the one geometry drawing,
+  // hit testing, and drags all read, so no second number can
+  // disagree with it.
+  const layout = pianoRollLayoutAtZoom(
+    zoom,
+    useCoarsePointer() === 'coarse' ? 22 : DEFAULT_ROW_HEIGHT_PIXELS,
+  );
   const plan = clipLoopPlan(project, clip, props.session.placement);
   const held = selectionInClip(clip, selection);
   const preview =
@@ -325,6 +353,31 @@ export const PianoRoll = (props: PianoRollProps) => {
   const scrollX = clampedScrollPixels(scroll.x, contentWidth, clipViewportPixels(size.width));
   const scrollY = clampedScrollPixels(scroll.y, contentHeight, rollViewportPixels(size.height));
   const laneTop = RULER_PIXELS + rollViewportPixels(size.height);
+  // Two fingers or a modified wheel step the same levels the presses
+  // do, the music under the hand kept under it and the pitch view
+  // standing; a pinch beginning discards the note the first finger
+  // previewed (ADR 0039). Time alone zooms: the row height is the
+  // hand's, stated above, not a second zoom to fight the first.
+  useZoomGestures(canvas, {
+    onPinchStart: () => {
+      setGesture({ kind: 'none' });
+    },
+    onZoom: (steps, anchor) => {
+      const next = pianoRollZoomBySteps(zoom, steps);
+      if (next !== zoom && canvas.current !== null) {
+        setScroll((standing) => ({
+          ...standing,
+          x: anchoredScrollPixels({
+            scrollPixels: scrollX,
+            anchorPixels: anchor.xPixels - (canvas.current?.getBoundingClientRect().left ?? 0),
+            fixedPixels: GUTTER_PIXELS,
+            ratio: next / zoom,
+          }),
+        }));
+        setZoom(next);
+      }
+    },
+  });
 
   useEffect(() => {
     if (wrap.current === null) {
@@ -366,6 +419,16 @@ export const PianoRoll = (props: PianoRollProps) => {
       const context = element?.getContext('2d');
       if (element !== null && context !== null && context !== undefined && size.width > 0) {
         const ratio = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+        const audition = player.clipAuditionTick();
+        const transport = player.currentTransport();
+        const sounding =
+          O.isSome(audition) || (O.isSome(transport) && transport.value.kind === 'playing');
+        const playheadTick = O.isSome(audition)
+          ? audition
+          : clipTickAtSongTick(plan, player.currentTick());
+        if (sounding !== (playback === 'playing')) {
+          setPlayback(sounding ? 'playing' : 'stopped');
+        }
         if (element.width !== Math.round(size.width * ratio) || element.height !== Math.round(size.height * ratio)) {
           sizeCanvas(element, size.width, size.height, ratio);
         }
@@ -382,9 +445,7 @@ export const PianoRoll = (props: PianoRollProps) => {
             widthPixels: size.width,
             heightPixels: size.height,
             trackColor: TRACK_COLORS[track.index] ?? '#f0e6d2',
-            playheadTick: O.isSome(player.clipAuditionTick())
-              ? player.clipAuditionTick()
-              : clipTickAtSongTick(plan, player.currentTick()),
+            playheadTick,
             stepCursor: mode === 'step' ? O.some(step.cursorTick) : O.none,
             marquee:
               gesture.kind === 'marquee'
@@ -394,6 +455,39 @@ export const PianoRoll = (props: PianoRollProps) => {
           },
           ratio,
         );
+        // The page, read after the frame it was drawn from (ADR
+        // 0038). Clip pixels whole, so no sticky header stands in
+        // the reading: the gutter is painted beside the clip area,
+        // the clip area is the viewport, and the playhead stands
+        // where the drawing places it - at the scroll, it is at the
+        // gutter's edge. Only what sounds here is followed, a song
+        // playhead in another part of the song being absent rather
+        // than a place, and never under a gesture: a note held by
+        // its edge, a marquee, and a ruler scrub are all read from
+        // where the pointer pressed. The flip is instant and the
+        // pitch scroll is untouched; the hook states a page at most
+        // once a travel and the pure reading rests where it landed,
+        // so this scroll is stated at the rate pages turn, never a
+        // frame. A run whose transition this frame just stated is
+        // followed from the next, when the hook has heard it.
+        if (
+          opened === 'placed' &&
+          playback === 'playing' &&
+          sounding &&
+          gesture.kind === 'none' &&
+          O.isSome(playheadTick)
+        ) {
+          const page = follow.pageFor({
+            playheadPixels: clipTickToPixels(layout, playheadTick.value),
+            scrollPixels: scrollX,
+            viewportPixels: clipViewportPixels(size.width),
+            stickyPixels: 0,
+            contentPixels: contentWidth,
+          });
+          if (O.isSome(page)) {
+            setScroll((standing) => ({ ...standing, x: page.value }));
+          }
+        }
       }
       requestAnimationFrame(draw);
     };
@@ -408,11 +502,27 @@ export const PianoRoll = (props: PianoRollProps) => {
     if (element === null) {
       return undefined;
     }
-    /** The wheel scrolls the roll: time across, pitch down, shift for time alone. */
+    /**
+     * The wheel scrolls the roll: time across, pitch down, shift for
+     * time alone. A sideways travel worth the name is the hand
+     * taking the view, so follow suspends for the run (ADR 0038); a
+     * pitch scroll, sub-pixel sideways settling included, takes
+     * nothing. The suspension reads the hook's own cell rather than
+     * this render, so the listener stands for the editor's life.
+     */
     const wheel = (event: WheelEvent): void => {
+      if (event.ctrlKey || event.metaKey) {
+        // The modified wheel is the zoom's (ADR 0039), stated by the
+        // gesture shell beside this listener.
+        return;
+      }
       event.preventDefault();
+      const sideways = event.deltaX + (event.shiftKey ? event.deltaY : 0);
+      if (Math.abs(sideways) >= 1) {
+        follow.suspend();
+      }
       setScroll((standing) => ({
-        x: standing.x + event.deltaX + (event.shiftKey ? event.deltaY : 0),
+        x: standing.x + sideways,
         y: standing.y + (event.shiftKey ? 0 : event.deltaY),
       }));
     };
@@ -1187,6 +1297,16 @@ export const PianoRoll = (props: PianoRollProps) => {
         >
           +
         </button>
+        <ToggleButton
+          label="Follow playhead"
+          action="follow-playhead"
+          pressed={props.settings.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
+          onPress={() => {
+            props.onPlayheadFollow(props.settings.playheadFollow === 'on' ? 'off' : 'on');
+          }}
+        >
+          Follow
+        </ToggleButton>
         <button
           type="button"
           className={styles['key']}
@@ -1364,6 +1484,7 @@ export const PianoRoll = (props: PianoRollProps) => {
           data-canvas="piano-roll"
           tabIndex={0}
           aria-label={`Piano roll canvas for clip ${clip.id}: ${String(clip.notes.length)} notes over ${String(clip.bars)} bars. Notes are drawn, not listed; the keyboard auditions and writes here, and the toolbars carry the same edits.`}
+          data-long-press-menu="true"
           onContextMenu={rollMenu}
           onPointerDown={down}
           onPointerMove={move}
@@ -1383,6 +1504,11 @@ export const PianoRoll = (props: PianoRollProps) => {
             max={Math.max(0, contentWidth - clipViewportPixels(size.width))}
             value={scrollX}
             onChange={(event) => {
+              // The hand stating a place in time, as a sideways
+              // wheel is: follow suspends for the run. A page the
+              // follow itself turned states no change here, and the
+              // pitch slider beside it suspends nothing.
+              follow.suspend();
               setScroll((s) => ({ ...s, x: Number(event.currentTarget.value) }));
             }}
           />

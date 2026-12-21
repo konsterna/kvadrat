@@ -397,6 +397,7 @@ type ModeTabsProps = {
  */
 export const ModeTabs = (props: ModeTabsProps) => (
   <Tabs.Root
+    className={styles['modeTabs']}
     value={props.mode}
     activationMode="manual"
     onValueChange={(value) => {

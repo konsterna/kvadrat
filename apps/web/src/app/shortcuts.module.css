@@ -42,3 +42,41 @@
   padding: 0.28rem 0;
   border-bottom: 1px solid var(--grid-beat);
 }
+
+/* The small window (layout alone, ADR 0039): the keys column gives ground
+   first, and on a phone each shortcut stacks - the keys over what
+   they do - rather than two columns of three words. */
+@media (max-width: 48rem) {
+  .keys {
+    width: 36%;
+    padding-right: 0.55rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 30rem) {
+  .table,
+  .table tbody,
+  .table tr,
+  .keys,
+  .does {
+    display: block;
+    width: auto;
+  }
+
+  .table tr {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--grid-beat);
+  }
+
+  .keys,
+  .does {
+    border-bottom: 0;
+    padding: 0.1rem 0;
+  }
+
+  .keys {
+    font-weight: 700;
+    color: var(--cream);
+  }
+}

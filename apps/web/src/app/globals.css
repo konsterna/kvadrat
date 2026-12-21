@@ -42,3 +42,53 @@ a:focus-visible {
   outline: 2px solid var(--red);
   outline-offset: 3px;
 }
+
+/* The two window axes (ADR 0039). Size is layout alone: small at
+   48rem and under, 30rem refinements inside it, medium to 72rem,
+   large past it, each module stating its own layout at those
+   widths. Input is the hand alone, here and in every module: a
+   coarse primary pointer gets the finger's density at every size,
+   any coarse pointer the safe touch actions, hover dress only
+   where hover stands. No width block may carry a finger rule, and
+   a test holds that line. An application is not a document at any
+   size either: no pull-to-refresh or history swipe over a drag,
+   and no browser inflating the text it was given. */
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (any-pointer: coarse) {
+  /* A tap is a press, never half of a double-tap zoom. Surfaces that
+     own a drag whole state their own touch action in their module,
+     and a class stands over this element rule, so no drag is lost.
+     Any coarse pointer, not the primary alone: the action governs
+     touch alone, so a mouse beside the finger never reads it. */
+  button,
+  a,
+  input,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* A long press is this application's menu where one stands
+     (ADR 0039), never the platform's callout over it. */
+  [data-long-press-menu] {
+    -webkit-touch-callout: none;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Sixteen pixels where no module states a size of its own, so a
+     touch browser does not zoom the window to read a field. A module
+     that dresses its fields smaller restates this in its own coarse
+     rules, because its class stands over this rule. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}

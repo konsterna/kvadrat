@@ -4,10 +4,12 @@ import { defineConfig } from 'vitest/config';
  * Vitest configuration for the pure packages and the pure script logic.
  *
  * Coverage is measured over package sources and the pure script
- * modules (the English guard, and the browser smoke readings of
- * ADR 0026). The process entry points (the CLI's `main.ts`,
- * `scripts/check-english.mts`, and `scripts/browser-smoke.mts`,
- * whose check is the browser run itself) are the imperative shells that wire
+ * modules (the English guard, the browser smoke readings of
+ * ADR 0026, and the service worker plan and install icons of
+ * ADR 0037). The process entry points (the CLI's `main.ts`,
+ * `scripts/check-english.mts`, `scripts/browser-smoke.mts`, whose
+ * check is the browser run itself, and `scripts/emit-service-worker.mts`,
+ * whose check is the built export) are the imperative shells that wire
  * `process` into tested functions, so they are excluded here rather than
  * tested through a fake process.
  */
@@ -31,6 +33,8 @@ export default defineConfig({
         'packages/*/src/**/*.ts',
         'scripts/english-guard.mts',
         'scripts/browser-smoke-helpers.mts',
+        'scripts/service-worker-plan.mts',
+        'scripts/pwa-icons.mts',
         'apps/web/src/audio/worklet-core.ts',
         'apps/web/src/audio/display.ts',
         'apps/web/src/audio/audio-support.ts',
@@ -40,6 +44,8 @@ export default defineConfig({
         'apps/web/src/state/autosave.ts',
         'apps/web/src/state/demos.ts',
         'apps/web/src/state/keyboard-guard.ts',
+        'apps/web/src/state/window-axes.ts',
+        'apps/web/src/state/touch-gestures.ts',
         'apps/web/src/files/project-files.ts',
         'apps/web/src/arrange/*.ts',
         'apps/web/src/piano-roll/*.ts',

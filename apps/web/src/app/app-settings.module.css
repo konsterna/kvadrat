@@ -176,3 +176,34 @@
   color: var(--cream);
   min-height: 1.4rem;
 }
+
+/* The small window (layout alone, ADR 0039): the screen already scrolls inside
+   itself; here the keyboard keeps a readable key width and the
+   screen travels sideways to it - the split handles stand over the
+   keys they divide, so the wrap itself is the wide thing, never
+   the keys alone under handles stated in shares of it. Five
+   octaves over 64rem is about 28 pixels a white, still under a
+   full target and stated as such; this is a map to read and two
+   handles to drag, and the handles grow to a finger and own their
+   touch. MIDI hardware on a phone is the rare case either way. */
+@media (max-width: 48rem) {
+  .screen { padding: 0.8rem 0.7rem 1.1rem; gap: 0.7rem; }
+  .head { flex-wrap: wrap; gap: 0.3rem 0.8rem; }
+  .spacer { display: none; }
+  .zones { flex-wrap: wrap; gap: 0.35rem 1rem; }
+  .field { min-width: 0; }
+  .key { padding: 0.4rem 0.8rem; }
+    .select { max-width: 100%; }
+  .keyboardWrap { flex: none; width: 64rem; }
+  .screen[data-layout="compressed"] .keyboardWrap { width: 36rem; }
+  .keys { height: 11rem; }
+}
+
+/* The handles grow to a finger and own their touch, at every
+   width; five octaves of keys stay a map to read, under a full
+   target and stated as such. */
+@media (pointer: coarse) {
+  .key { min-height: 2.75rem; }
+  .select { min-height: 2.75rem; font-size: 1rem; }
+  .handle { width: 2rem; touch-action: none; }
+}

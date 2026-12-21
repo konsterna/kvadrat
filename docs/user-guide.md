@@ -37,11 +37,14 @@ Button and field names below are the words on the screen, in
   `http://192.168.1.10:8000`, cannot play. Kvadrat says so in words
   naming the origin, instead of failing quietly; the remedy is to
   serve the same build over HTTPS or `http://localhost`.
-- A keyboard and a pointing device are assumed. The grid screens
-  (drums, presets) are real buttons and work by
+- A keyboard and a pointing device are assumed for writing a song.
+  The grid screens (drums, presets) are real buttons and work by
   keyboard; the piano roll is a canvas with keyboard audition, step
-  input, and toolbar edits, and its notes are drawn, not listed.
-  Touch editing has not been checked on real hardware.
+  input, and toolbar edits, and its notes are drawn, not listed. A
+  small window gets a stacked layout for playback, browsing, and
+  basic edits, and a finger gets its own density and operations at
+  every size ([Phones, tablets, and hands](#phones-tablets-and-hands)
+  below); touch has not been checked on real hardware.
 
 No browser plug-in, no `SharedArrayBuffer`, and no special hosting
 headers are needed. Safari has not been checked yet; if playback
@@ -59,6 +62,77 @@ pnpm dev
 songs in place; a checkout without them fails the build by name
 rather than shipping a page whose kit is quietly absent. See
 [deployment.md](deployment.md).
+
+## Phones, tablets, and hands
+
+How wide the window is and what points at it are separate facts, and
+the page reads them separately. Size decides the layout alone:
+small at 48rem and under (the stacked single column, with
+refinements below 30rem), medium to 72rem (the multi-pane panel
+compressed), large past it. The hand decides the density and the
+operations alone: a coarse primary pointer - a finger - gets
+44-pixel main targets, fields no browser zooms to read, and taller
+lanes, rows, and steps at every size, while a mouse keeps the
+compact panel at every size. So a tablet gets the layout its width
+allows, slots beside the panel and full track headers, at a
+finger's density; a desktop window pulled narrow stacks without
+growing; and no device is detected or named anywhere - the browser
+states its window and its pointer, and a trackpad attached or a
+window turned restates both.
+
+What each hand does:
+
+- **Scroll.** One finger swipes a dense frame natively; a wheel or
+  trackpad does the same. The page itself never scrolls sideways,
+  in any mode at any size.
+- **Zoom.** Two fingers pinch the Song timeline, a part's timeline,
+  and the piano roll through the same zoom levels the presses
+  state, the music under your fingers staying under them. Control
+  or command with the wheel - a trackpad pinch included - does the
+  same for a pointer. The drum grid and the envelopes state no zoom
+  levels and are not pinched; their steps grow under a finger and
+  scroll.
+- **Menus and the clipboard.** A long press, held still, opens the
+  same menu a right press opens - cut, copy, paste, duplicate,
+  delete, wherever they stand. Moving, scrolling, or a second
+  finger cancels it, and the note or step previewed under the
+  finger is discarded, never written under the menu.
+- **Hover.** Tooltips and hover dress stand only where a hand can
+  hover. Nothing essential is behind them.
+
+A phone is still for playback, browsing, and basic edits, in that
+order: the transport reachable without hunting, all four modes read
+at a size a person can read, and the edits that are presses, picks,
+and now menus. It is not a place to write a song comfortably. The
+fine drags - a note trimmed exactly, an envelope painted frame by
+frame - are on the page and not promised under a finger; painting a
+run of drum steps by touch drag gives way to taps and the brush,
+because the swipe scrolls. Keyboard shortcuts, step input, and a
+MIDI keyboard remain keyboard work. A tablet is better furnished
+and is not promised parity either.
+
+Plainly: a smoke test states these contracts at emulated Chromium
+windows, size and hand emulated separately, and no real phone or
+tablet has verified any of it yet. Safari and iOS - audio as a
+phone grants it, the silent switch, an interruption mid-song, a
+pinch and a long press as Safari grants them - are unchecked, as
+are a phone's file picker and downloads. If playback fails on your
+phone, that is an open item, not something you did wrong; the
+desktop browser remains the checked place to work.
+
+## Installing it, and offline
+
+The hosted page can be installed as an app where the browser
+offers it (Install in Chromium, Add to Home Screen in Safari),
+and after a first visit it opens offline whole: the instrument,
+both demos, and the acoustic kit are cached as one release, so
+the page never mixes files from two versions. That first visit
+carries the kit, about 3.3 MB beside the page. A new version is
+offered, never taken: a banner asks, your song stays autosaved in
+that browser either way, and declining keeps the version you have
+until every tab closes. The cache is the browser's to evict under
+storage pressure, and an installed window on a real phone is
+unverified yet; a saved `.kvadrat` file remains the durable copy.
 
 ## First run: the demo songs
 
@@ -241,6 +315,34 @@ last bar reharmonizes is its own part.
   autosave, and travel into exports. If any track is solo, only solo
   tracks sound. Pressing the lit button again turns the track back
   on. Mute and solo are toggles: the lit LED is the state.
+
+### Following the playhead
+
+While music sounds, the view turns the page for you: it stands still
+while the playhead is in sight, then flips once, shortly before the
+playhead would leave, to the page the music is entering - a page at
+a time, never the music flowing under a pinned playhead. A loop
+returning, a clip wrapping, or playing from a seek far away turns
+the page the same way. This stands in **Song**, in a part in
+**Sections**, and in the piano roll, sideways only: the tracks or
+pitches you scrolled to stay yours. It is what makes a song watchable
+whole on a phone, where the timeline holds a few bars, and at a close
+zoom anywhere.
+
+Your hand wins. Scroll a surface sideways while it sounds and that
+surface stops following for the rest of that run, so you can look at
+the intro while the chorus plays; the next **Play** follows again,
+as does turning **Follow** off and on. Scrolling up and down suspends nothing,
+and no page turns in the middle of a drag. **Follow** is the LED
+toggle on each of those surfaces, one switch in three places, on by
+default; turn it off and no view moves on its own. It is an
+application setting kept in that browser, never part of a song, so a
+song you send somebody does not rearrange their window.
+
+The timelines turn with the browser's smooth scroll, instantly where
+you prefer reduced motion; the piano roll flips instantly for
+everyone. The drum sequencer does not follow at all, on purpose: its
+page is the one you chose, and it never jumps under a hand.
 
 ### A track's sound
 

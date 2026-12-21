@@ -91,9 +91,11 @@
   color: var(--cream-dim);
 }
 
-.slot:hover,
-.slotEmpty:hover {
-  border-color: var(--cream-dim);
+@media (hover: hover) {
+  .slot:hover,
+  .slotEmpty:hover {
+    border-color: var(--cream-dim);
+  }
 }
 
 .slot[aria-checked="true"],
@@ -161,8 +163,10 @@
   margin-left: auto;
 }
 
-.key:hover:not(:disabled) {
-  border-color: var(--cream-dim);
+@media (hover: hover) {
+  .key:hover:not(:disabled) {
+    border-color: var(--cream-dim);
+  }
 }
 
 .key:disabled,
@@ -178,4 +182,67 @@
 .search:focus-visible {
   outline: 2px solid var(--cream);
   outline-offset: 2px;
+}
+
+/* The small window (layout alone, ADR 0039): the search takes its own line,
+   the slots stand a full 44 pixels in their own scroll - 256 of
+   them is what the search is for - and the committing press stays
+   reachable under the list rather than beside a squeezed field. */
+@media (max-width: 48rem) {
+  .body {
+    gap: 0.7rem;
+    min-width: 0;
+  }
+
+  .row {
+    gap: 0.5rem;
+  }
+
+  .row .field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+    .search {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .slots {
+    max-height: min(24rem, 55dvh);
+  }
+
+  .slot,
+  .slotEmpty {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+
+  .slotMeta {
+    font-size: 0.66rem;
+  }
+
+  .key,
+  .primary {
+    padding: 0.4rem 0.8rem;
+  }
+
+  .primary {
+    flex: 1 1 auto;
+  }
+}
+
+/* Slots and keys at a finger's size, at every width. */
+@media (pointer: coarse) {
+  .search {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .slot,
+  .slotEmpty,
+  .key,
+  .primary {
+    min-height: 2.75rem;
+  }
 }

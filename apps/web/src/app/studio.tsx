@@ -12,6 +12,7 @@ import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import {
+  LocateFixed,
   Pause,
   Play,
   Redo2,
@@ -39,6 +40,7 @@ import {
   tickOfProven,
   tickToPixels,
   timelineWidthPixels,
+  zoomLevelBySteps,
   zoomLevelIn,
   zoomLevelOut,
 } from '../arrange/geometry';
@@ -75,7 +77,7 @@ import {
 import { localAutosaveStorage, readSettingsText, writeSettingsText } from '../state/browser-storage';
 import type { MidiStatus } from '../midi/web-midi';
 import { createMidiInput } from '../midi/web-midi';
-import type { AppSettings } from '../settings/app-settings';
+import type { AppSettings, SettingSwitch } from '../settings/app-settings';
 import { DEFAULT_APP_SETTINGS, serializeAppSettings, settingsFromStored } from '../settings/app-settings';
 import { AppSettingsScreen } from './app-settings';
 import type { EditorState } from '../state/editor-state';
@@ -142,6 +144,8 @@ import {
 import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { SectionsMode } from './sections-mode';
 import { TrackSoundDialog } from './track-sound-dialog';
+import { usePlayheadFollow } from './use-playhead-follow';
+import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
 import styles from './studio.module.css';
 
 /**
@@ -173,11 +177,24 @@ import styles from './studio.module.css';
  * over SOUND, beside SONG over SECTION over CLIP, and Sounds makes
  * sounds alone. Enabling a loop range brings a playhead outside it
  * to its start, so the toggle never lights over bars playback will
- * not reach.
+ * not reach. While the song sounds, the arrangement turns a page
+ * at a time to keep the playhead in sight, by the hand's one follow
+ * switch beside the loop; a hand scrolling sideways takes the view
+ * for that run, and the next run follows again.
  */
 
 /** The sticky track-header column, in pixels. */
 const HEADER_PIXELS = 220;
+
+/**
+ * The same column in a narrow window, in pixels: the track keeps its
+ * name, its sound, and mute and solo, and the song keeps the rest of
+ * a phone. The stylesheet states the same 160 at the same 48rem,
+ * because the canvas width, the loop column, and the playhead are
+ * counted from this column and a stylesheet alone would leave all
+ * three standing where the wide column ended.
+ */
+const NARROW_HEADER_PIXELS = 160;
 
 /**
  * How far a pointer travels before a press is a drag, in pixels.
@@ -265,6 +282,7 @@ const clipOf = (project: Project, placement: Placement): Clip | undefined =>
  */
 export const Studio = () => {
   const editing = useEditing();
+  const windowWidth = useSmallWindow();
   const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
   const [player] = useState(() => createPlayer(setStatus));
   const [editor, setEditor] = useState<EditorState | undefined>(undefined);
@@ -323,12 +341,44 @@ export const Studio = () => {
       setNotice({ kind: 'error', message: `Settings storage: ${written.left}` });
     }
   };
+
+  /**
+   * The one follow switch restated, from whichever screen states
+   * it: Song, a part, and the roll turn their pages by the same
+   * setting, kept in the browser like the rest.
+   */
+  const restatePlayheadFollow = (playheadFollow: SettingSwitch): void => {
+    restateSettings({ ...settings, playheadFollow });
+  };
   const counter = useRef<HTMLSpanElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
   const playheadHandle = useRef<HTMLButtonElement>(null);
+  const arrangement = useRef<HTMLElement>(null);
+  // Paused is stopped here: a playhead standing still turns no
+  // page, and playing again follows again, suspension included.
+  const songFollow = usePlayheadFollow(
+    settings.playheadFollow,
+    status.kind === 'playing' ? 'playing' : 'stopped',
+  );
 
   const project = editor?.project;
   const scale = scaleAtZoomLevel(zoom);
+  const headerPixels = windowWidth === 'small' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
+  // Two fingers or a modified wheel step the same levels the presses
+  // do, the music under the hand kept under it; a pinch beginning
+  // drops the ruler gesture the first finger began (ADR 0039).
+  useZoomGestures(arrangement, {
+    onPinchStart: () => {
+      setDrag({ kind: 'none' });
+    },
+    onZoom: (steps, anchor) => {
+      const next = zoomLevelBySteps(zoom, steps);
+      if (next !== zoom && arrangement.current !== null) {
+        scrollAfterZoom(arrangement.current, anchor, headerPixels, next / zoom);
+        setZoom(next);
+      }
+    },
+  });
 
   /** Tells the player a project stands, stating a refusal if one comes. */
   const tellPlayer = (song: Project): void => {
@@ -508,8 +558,20 @@ export const Studio = () => {
       }
       if (playhead.current !== null && project !== undefined) {
         const pixels =
-          HEADER_PIXELS + playheadPixels(scale, player.currentTick(), songTicks(project));
+          headerPixels + playheadPixels(scale, player.currentTick(), songTicks(project));
         playhead.current.style.setProperty('transform', `translateX(${String(pixels)}px)`);
+        // The same pixels, followed: a page at a time while the
+        // song sounds, the sticky headers the music area's edge.
+        // No page turns under a ruler gesture - a scrubbed playhead
+        // and a loop being dragged are both read from where the
+        // pointer pressed, and scrolling under either would move
+        // the music out from under the hand. Follow reads its
+        // switch, the playback, and its standing from its own cell,
+        // so this loop holding it across frames still hears them as
+        // they stand now; the gesture's kind is this effect's own.
+        if (arrangement.current !== null && drag.kind === 'none') {
+          songFollow.followElement(arrangement.current, pixels, headerPixels);
+        }
       }
       if (playheadHandle.current !== null && project !== undefined) {
         const tick = player.currentTick();
@@ -525,7 +587,7 @@ export const Studio = () => {
     return () => {
       stopped.abort();
     };
-  }, [player, project, scale.pixelsPerQuarter]);
+  }, [player, project, scale.pixelsPerQuarter, headerPixels, drag.kind]);
 
   /** Play, or pause where playing: the one transport toggle. */
   const togglePlay = (): void => {
@@ -1839,6 +1901,16 @@ export const Studio = () => {
                 <Repeat size={16} aria-hidden="true" />
                 <span className={styles['loopText']}>{loopText}</span>
               </IconButton>
+              <IconButton
+                label="Follow playhead"
+                action="follow-playhead"
+                pressed={settings.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
+                onPress={() => {
+                  restatePlayheadFollow(settings.playheadFollow === 'on' ? 'off' : 'on');
+                }}
+              >
+                <LocateFixed size={16} aria-hidden="true" />
+              </IconButton>
               <span className={styles['divider']} aria-hidden="true" />
             </>
           )}
@@ -1967,6 +2039,8 @@ export const Studio = () => {
           openId={openSectionId}
           paletteId={paletteId}
           audition={partLoop === undefined ? 'stopped' : 'playing'}
+          playheadFollow={settings.playheadFollow}
+          onPlayheadFollow={restatePlayheadFollow}
           onOpen={(id) => {
             setPartLoop(undefined);
             setOpenSectionId(id);
@@ -2054,6 +2128,7 @@ export const Studio = () => {
             session={session}
             player={player}
             settings={settings}
+            onPlayheadFollow={restatePlayheadFollow}
             midi={midi}
             auditionPreset={sound.preset}
             onCommand={apply}
@@ -2125,10 +2200,17 @@ export const Studio = () => {
       )}
           </div>
         )}
-        <section className={styles['scroller']} aria-label="Arrangement">
+        <section
+          className={styles['scroller']}
+          aria-label="Arrangement"
+          ref={arrangement}
+          onScroll={(event) => {
+            songFollow.noteElementScroll(event.currentTarget);
+          }}
+        >
           <div
             className={styles['canvas']}
-            style={{ width: `${String(HEADER_PIXELS + width)}px` }}
+            style={{ width: `${String(headerPixels + width)}px` }}
           >
             {shownLoop === undefined ? null : (
               <div
@@ -2136,7 +2218,7 @@ export const Studio = () => {
                 aria-hidden="true"
                 data-loop-range={`${String(shownLoop.start)}-${String(shownLoop.end)}`}
                 style={{
-                  left: `${String(HEADER_PIXELS + tickToPixels(scale, shownLoop.start))}px`,
+                  left: `${String(headerPixels + tickToPixels(scale, shownLoop.start))}px`,
                   width: `${String(tickToPixels(scale, shownLoop.end - shownLoop.start))}px`,
                 }}
               />
@@ -2159,6 +2241,7 @@ export const Studio = () => {
                       left: `${String(tickToPixels(scale, row.startTick))}px`,
                       width: `${String(tickToPixels(scale, row.definition.bars * barTicks(project.timeSignature)))}px`,
                     }}
+                    data-long-press-menu="true"
                     onContextMenu={(event) => {
                       setSelectedId(row.instance.id);
                       editing.openMenu(event, `Instance ${row.label}`, instanceItems(row));
@@ -2228,6 +2311,7 @@ export const Studio = () => {
                 data-ruler="true"
                 aria-label="Ruler: click to seek, drag to loop bars, drag the playhead to scrub"
                 style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
+                data-long-press-menu="true"
                 onContextMenu={(event) => {
                   editing.openMenu(event, 'Ruler', [
                     { kind: 'action', label: 'Cue the start', shortcut: 'Home', onSelect: () => { player.seek(tickOfProven(0)); } },
@@ -2315,6 +2399,7 @@ export const Studio = () => {
                       aria-haspopup="dialog"
                       aria-label={`Track ${String(track.index + 1)} ${trackName(track)}, ${trackDetail(project, track)}. Choose its sound`}
                       title="Choose this track's sound"
+                      data-long-press-menu="true"
                       onContextMenu={(event) => {
                         editing.openMenu(event, `Track ${trackName(track)}`, [
                           { kind: 'action', label: 'Choose sound...', onSelect: () => { setSoundTrack(track.index); } },
@@ -2372,6 +2457,7 @@ export const Studio = () => {
                         rowClick(event);
                       }
                     }}
+                    data-long-press-menu="true"
                     onContextMenu={(event) => {
                       const rect = event.currentTarget.getBoundingClientRect();
                       const row = instanceAtTick(pixelsToTicks(scale, event.clientX - rect.left));
@@ -2409,6 +2495,7 @@ export const Studio = () => {
                             left: `${String(tickToPixels(scale, placement.start))}px`,
                             width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
                           }}
+                          data-long-press-menu="true"
                           onContextMenu={(event) => {
                             if (row !== undefined) {
                               setSelectedId(row.instance.id);

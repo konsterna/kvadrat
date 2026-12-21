@@ -1,8 +1,10 @@
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
+
+import { PWA_ICONS, pwaIconPng } from './pwa-icons.mts';
 
 /**
  * Prepares what the static page fetches, before Next.js starts
@@ -25,6 +27,13 @@ import { build } from 'esbuild';
  * `demos/` directory. The cost is real and named: a renamed sound
  * or demo must be renamed here too, and the build refusing the
  * missing file by name is what catches it.
+ *
+ * The install icons are drawn here too (ADR 0037), from the one
+ * geometry in `pwa-icons.mts` that the committed SVG is held to, so
+ * no PNG binary stands in git for a drawing the build reproduces
+ * exactly. The service worker is the one generated file this script
+ * does not write: it precaches the finished export, so
+ * `emit-service-worker.mts` writes it after Next.js.
  */
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = join(root, 'apps', 'web', 'public');
@@ -79,4 +88,9 @@ await build({
   minify: true,
   sourcemap: false,
   logLevel: 'warning',
+});
+
+mkdirSync(join(publicDir, 'icons'), { recursive: true });
+PWA_ICONS.forEach((icon) => {
+  writeFileSync(join(publicDir, 'icons', icon.fileName), pwaIconPng(icon.size, icon.framing));
 });

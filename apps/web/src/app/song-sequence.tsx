@@ -238,6 +238,7 @@ export const SequenceBar = (props: SequenceProps) => {
         className={styles['chips']}
         ref={chips}
         data-insertion={carried?.insertion}
+        data-long-press-menu="true"
         onContextMenu={(event) => {
           editing.openMenu(event, 'Song sequence', [
             {
@@ -286,6 +287,7 @@ export const SequenceBar = (props: SequenceProps) => {
                 });
               }
             }}
+            data-long-press-menu="true"
             onContextMenu={(event) => {
               props.onSelect(row.instance.id);
               editing.openMenu(event, `Instance ${row.label}`, [

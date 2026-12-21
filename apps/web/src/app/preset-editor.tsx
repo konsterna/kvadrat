@@ -1510,6 +1510,7 @@ export const PresetEditor = (props: PresetEditorProps) => {
                     sound(entry.state.preset, lastPitch);
                   }
                 }}
+                data-long-press-menu="true"
                 onContextMenu={(event) => {
                   show(entry.slot);
                   editing.openMenu(

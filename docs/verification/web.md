@@ -1355,3 +1355,277 @@ not yet executed for this slice
 **Where:** `apps/web/tests/midi-message.test.ts`,
 `apps/web/tests/midi-split-step.test.ts`,
 `apps/web/tests/app-settings.test.ts`, `scripts/browser-smoke.mts`
+
+## A phone window
+
+### W36
+
+The narrow layout (ADR 0036: a 48rem breakpoint with 30rem
+refinements, CSS over the same page, playback, browsing, and
+basic edits rather than desktop parity), judged where a layout
+can be judged - measured in a browser, because the slice adds no
+pure module and a media query has no unit test to write. The
+committed smoke run of W19 grows a last pass, after every desktop
+path so none of them depends on it, and no allowlist with it: the
+window set through the DevTools protocol to 390 by 844 CSS pixels
+at a device scale factor of two, mobile and touch emulated, and
+the page reloaded there, so it opens at that size over the
+autosave as a phone opens it rather than being squeezed
+mid-session. Twelve checks, measurements and not screenshots. In
+Song as it opens, then Sounds, Clips, and Sections each reached by
+a real press on its tab, then Song returned to: the page itself
+never overflows sideways (the window stating 390 exactly, and the
+document's and the body's scroll widths at most a pixel of
+rounding past it), and the four mode tabs stand whole inside the
+window, the smallest of them at a touch target's height. Play in
+Song stands whole in the window at the same height. The 44 pixels
+ADR 0036 states are judged at 43, so subpixel rounding cannot
+fail a target that stands, and the measured sizes are printed
+either way. Layout failures are checks, not waits, so one mode
+overflowing still reports the others; every wait still polls a
+stated condition. Last, playback at that window: Play pressed,
+the transport stating Pause, the song non-silent at the desktop
+run's own analyser floor (a stated span of 50-millisecond windows,
+peak well above the floor, at least half of them non-silent), and
+Stop stopping it. No counter is read there, because what the
+transport may put away at this width is the layout's to decide
+and the sound is not. What the page states comes back as numbers
+judged in the run's own process, never interpolated into evaluated
+code, as everywhere in that file.
+
+Limits, plainly, and they are most of it. The grown run was
+executed in headless Chromium over the built export and passed
+whole - 71 checks, the phone pass among them, every mode at 390
+exactly, tabs and Play at 44 pixels, the song non-silent - which
+also ran W35's grown checks in the same environment. Even run and
+passing: one window, 390 upright,
+under both breakpoints, so the widths between 30rem and 48rem, a
+phone on its side, a small tablet, a shorter phone, browser zoom,
+and a larger reader font size (which the rem breakpoints follow
+by construction) are unmeasured. The modes are measured as they
+land - Song, the Sounds panel, the clip library, the parts list -
+so a piano roll, a drum pattern, a part, the Song and Mixer
+panels, the chord picker, and every other dialog and menu open at
+a phone width are not measured here, and a dialog standing past
+the edge would not be caught. No page overflow is not reachable:
+dense grids scrolling inside their frames is the decision, but a
+frame that clipped its content with no way to it would pass these
+checks whole, and nothing here scrolls a timeline to its last bar
+or a slot list to slot 255. Only the tabs' and Play's heights are
+judged, their widths printed; the rest of the main controls, and
+the dense grid cells ADR 0036 excepts, are unmeasured, as is
+whether anything is readable, pleasant, or findable - a
+measurement is not a person. The presses are the protocol's
+pointer events with touch emulated beside them, not a finger: no
+real touch, drag, long-press (not implemented), pinch zoom (not
+implemented), or canvas under a thumb. Chromium emulating a size
+is not a phone, so Safari and iOS whole - `AudioWorklet` as a
+phone grants it, the silent switch, sample rates, a context
+interrupted by a call or a lock screen, `100dvh` under a real
+moving toolbar - Android hardware, dropouts and latency on a
+phone, and opening and saving through a phone's picker and
+downloads are unchecked. Non-silent at an analyser tap is still
+not heard, and playback on a real phone remains owed real
+hardware.
+
+**Method:** The committed smoke run grown with an emulated phone
+window - DevTools protocol device metrics and touch emulation, a
+reload, measured layout in every mode, the injected analyser tap;
+executed headless, 71 checks passing
+
+**Where:** `scripts/browser-smoke.mts`
+
+### W37
+
+One release, whole, offline; an update offered, never taken
+(ADR 0037). The pure plan is tested in
+`scripts/tests/service-worker-plan.test.mts`: shell and samples
+separated and sorted, the worker never precaching itself, order
+deciding nothing, either cache renamed by its own bytes alone and
+by a rename, an export missing its document, manifest, worklet,
+demos, or samples refused by name. The icons are tested in
+`scripts/tests/pwa-icons.test.mts` by decoding the PNG chunks and
+pixels, not by trusting the encoder: sizes, opacity, determinism,
+the maskable artwork inside the safe zone, the committed SVG held
+to the geometry whole. In headless Chromium over the built export,
+the worker activated with 35 shell files and 12 samples; with the
+server stopped and the network offline, a reload opened the
+instrument whole, the worklet, both demos, and the samples
+answered 200 from cache, and localStorage stood untouched. A
+simulated second release installed beside the first, offered
+Reload without taking the page, and on that press served the new
+document, deleted the old shell cache, and kept the samples.
+
+Limits: this does not establish a real phone, an installed
+window, Safari or iOS, eviction under storage pressure, audibility
+offline, or an update across two real deployments; the second
+release was simulated by renaming its cache and changing its
+document, not built. The headless pass was a one-off harness, not
+the committed smoke run.
+
+**Method:** Pure plan and icon tests; a one-off headless Chromium
+pass over the built export, offline and across a simulated update
+
+**Where:** `scripts/tests/service-worker-plan.test.mts`,
+`scripts/tests/pwa-icons.test.mts`, `scripts/emit-service-worker.mts`
+
+## The playhead followed
+
+### W38
+
+The view turns the page, a hand wins, and the drums are left alone
+(ADR 0038). The reading is pure and tested whole in
+`apps/web/tests/playhead-follow.test.ts`: a playhead comfortably
+visible moves nothing; at the trigger - 64 pixels from the edge, or
+15% of the music area where that is less, a phone's few hundred
+pixels stated as their own example, header and all - the page flips
+to the 12% lead-in; a loop wrap and a seek back to the left of the
+music area are followed the same way, outside being outside; the
+end of the song clamps and never oscillates, the playhead crossing
+the trigger with no page left being no move; content that fits, a
+header swallowing the viewport, and a non-finite measurement in any
+field move nothing. Two properties, seeded, 500 runs each, over a
+window a real scroller could stand in (a viewport of 240 to 1600
+pixels, a sticky header of at most 200, content from exactly
+fitting to 5000 pixels past it, the scroll and the playhead
+anywhere a browser and a song would leave them; a swallowed
+viewport, a scroll past the end, and a playhead outside the
+content it cannot produce, and those stand as examples): every move
+lands in range with the playhead in the music area of the page it
+asked for, and the same standing asked again asks for nothing, so
+no chase and no oscillation at either end; and a playhead in the
+first four fifths of the music area never moves the view at all.
+The switch is in the settings tests: on by default, text stored
+before the field stood there read as following, on and off read as
+stated, and a boolean, a third word, or a null refused by name -
+version 1 whole, as ADR 0038 states it.
+
+The wiring is in the committed smoke run, where it can be stated as
+conditions rather than durations. At a first run, Follow stands on,
+a toggle in Song. At the phone window of W36, where the timeline
+holds a few bars: a cue walked eight bars in by the focused
+handle's arrows, each seek waited for in the tick the handle
+states, the view put back at the start while stopped, then Play,
+and the scroller waited for well past the start - the page turned
+to the sounding playhead, however the browser eased it there. Stop
+returns to the cue, so the same standing states the refusal:
+Follow off, the view at the start, Play, the tick waited for well
+past the cue, and the scroller still where it was put. Last, the
+switch off over a reload and on again by its toggle, because it is
+the application's and kept in the browser. The grown run was
+executed over the built export in headless Chromium in the change
+that wrote these checks: 77 checks, all passing, the timeline
+turning to a sounding playhead at the phone window and standing
+still with Follow off among them. One thing that run taught: the
+press that starts a run can nudge the scroller a few pixels -
+focus or anchoring, not following - so the refusal puts the view
+back once the run stands and judges the run, not the press.
+
+Limits, plainly. The pure tests establish the reading, not a
+surface: that Song, a part, and the roll state their pixels
+consistently with it - sticky headers inside the scrollers, the
+roll in clip pixels with the gutter beside the viewport and no
+header in the reading - is construction and, for Song at one phone
+window, the smoke checks above; a part's timeline and the roll's
+instant flip have no browser check, and a header measured a pixel
+off would flip a pixel early rather than fail anything. A hand
+scrolling mid-run suspending the follow, its own smooth travel
+known by its corridor, a hand grabbing the view mid-travel, a
+gesture holding a page, a vertical scroll suspending nothing, a
+zoom's clamp read as the hand, and the next run following again
+are untested in a browser: the hook is a shell over scroll events
+and a clock, and a scripted scroll is the very thing it judges, so
+a headless imitation would state the imitation. Reduced motion is
+asked at the flip and not emulated here. Nothing establishes the
+feel - whether 64 pixels, 15%, and a 12% lead-in are right, whether
+a smooth scroll in Safari lands where it was sent, whether the
+roll's instant flip is pleasant, a finger scrolling against a flip,
+touch, a real phone, iOS, a trackpad brushed sideways, or a long
+song watched whole at a close zoom. The drums not following is an
+absence no check states; the sequencer's page is unchanged code,
+which is the whole of that evidence.
+
+**Method:** Pure page-reading tests and seeded properties; settings
+tests for the switch and its absence; condition-based checks in the
+committed smoke run at the emulated phone window, executed as
+stated above
+
+**Where:** `apps/web/tests/playhead-follow.test.ts`,
+`apps/web/tests/app-settings.test.ts`, `scripts/browser-smoke.mts`
+
+## Size and hand
+
+### W39
+
+The two axes apart (ADR 0039), and the operations each hand does
+best. The contract is a test over the stylesheets themselves:
+every width from the shared list in rem, no finger token - the
+44-pixel target, a touch action, a safe-area inset, a pointer or
+hover reading - inside any width block, the hand read only through
+the shared input queries with coarse blocks across the surfaces,
+and no hover rule outside its query. A token reading, plainly: it
+proves no rule conflates the axes and nothing about how a window
+looks. The gesture judgments are pure and tested whole: a long
+press standing only after the hold and only still, travel judged
+first however long the hold; a pinch crossing a doubling level at
+half of one, in both directions, stating nothing with no span; the
+scroll that keeps the music under an anchor under it, a fixed
+header not zooming and the start a wall; a modified wheel gathered
+into whole levels with its rest kept.
+
+The wiring is in the committed smoke run, size and hand emulated
+separately through the protocol - device metrics for the window,
+emulated media for the pointer and hover - because that separation
+is the claim. The phone pass of W36 now states its coarse hand
+beside its 390 pixels rather than letting a width imply one. Then a
+tablet upright at 820 by 1180 under a coarse hand with no hover: no
+page overflow, tabs and Play at 44 pixels, the track header the
+wide 220 rather than the small 160, and Sounds with its slots
+beside the panel, each slot 44 - the medium layout, not the phone's
+stack, at a finger's density. A pinch scripted as the two touches
+it is widens the Song timeline a level, judged by the scroller's
+own width, and the run then waits for the zoom's anchor scroll to
+be delivered and two frames past it before touching anything
+else: the scroll is stated in an animation frame and its event
+arrives in no order against the render, and a scripted pinch
+standing in no time at all earns neither, where a real one earns
+both while the fingers stand. A slow hosted runner proved the
+race, delivering that scroll inside the long press after it, a
+scroll cancelling a hold as it should and the menu never standing;
+the wait is the gesture finishing, not a sleep tuned until a
+runner passes. A long press scripted as a still touch then opens
+the block's own menu, and Escape closes it. A tablet on its side at 1180 by 820
+and a large window at 1400 by 900, both coarse, keep the targets;
+a small window at 390 under a fine pointer with hover stacks at
+the 160-pixel header with compact 40-pixel tabs, no finger density
+and no overflow. The grown run was executed over the built export
+in headless Chromium in the change that wrote these checks: 84
+checks, all passing, the tablet tabs, Play, and slot at 44 pixels,
+the pinch taking the timeline's scroll width from 5980 to 11740,
+the small mouse window's tabs at 40.
+
+Limits, plainly. Emulated media is the browser stating a query, not
+hardware stating a hand, and scripted pointer events establish the
+wiring - the timer, the cancellation, the levels - not a finger:
+real touch timing and jitter, a platform's own long-press callout
+and context menu, pinch as Safari grants pointer events, momentum
+scrolling, a pen, a trackpad on a tablet and which hand its browser
+calls primary, a touch laptop, and a reader's larger font are
+unchecked. Only the Song timeline's pinch and one block's long
+press stand in a browser; a part's timeline and the roll share the
+shell and the pure readings by construction, and a note discarded
+under a menu, a second finger discarding a preview, a modified
+wheel have no browser check, and the anchor scroll is heard and
+its pixels printed, never judged to the pixel. The modes are measured as they land, as in W36, so a dialog
+crowded by coarse density in a medium window would not be caught.
+No real phone, tablet, or Safari has verified any of it, and
+playback on real hardware remains owed as ADR 0036 left it.
+
+**Method:** A stylesheet contract test and pure gesture tests, seen
+failing first; the committed smoke run grown with size and hand
+emulated separately - tablet upright and on its side, large touch,
+small pointer, a scripted pinch and long press - executed as stated
+above
+
+**Where:** `apps/web/tests/window-axes.test.ts`,
+`apps/web/tests/touch-gestures.test.ts`, `scripts/browser-smoke.mts`

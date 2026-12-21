@@ -12,8 +12,8 @@ import {
 
 /**
  * The application's own settings (ADR 0035), never the song's: how a
- * MIDI keyboard stands, which device is listened to, and the three
- * switches a hand may want off. They live in the browser beside the
+ * MIDI keyboard stands, which device is listened to, and the switches
+ * a hand may want off. They live in the browser beside the
  * autosave and in no project file, because a song sent to somebody
  * else must not rearrange their keyboard.
  *
@@ -34,7 +34,20 @@ export type MidiDeviceChoice =
   | { readonly kind: 'any' }
   | { readonly kind: 'device'; readonly id: string; readonly name: string };
 
-/** The settings whole, version 1. Each split layout keeps its own points. */
+/**
+ * The settings whole, version 1. Each split layout keeps its own points.
+ *
+ * Playhead follow joined version 1 without a new version, because the
+ * addition is safe in both directions: text an older build stored has
+ * no field, and absent reads as the default a first run would stand
+ * at; text this build stores carries a field an older build never
+ * reads, since the parser asks for the fields it knows and refuses
+ * nothing for standing beside them. A version 2 would instead make
+ * each build refuse the other's settings whole and fall to defaults,
+ * losing a keyboard arrangement to a switch. A field whose absence
+ * could not say one standing, or a meaning changed under a name,
+ * would earn the new version; an additive switch does not.
+ */
 export type AppSettings = {
   readonly version: 1;
   readonly layout: MidiLayout;
@@ -45,6 +58,7 @@ export type AppSettings = {
   readonly audition: SettingSwitch;
   readonly computerKeyboard: SettingSwitch;
   readonly autosave: SettingSwitch;
+  readonly playheadFollow: SettingSwitch;
 };
 
 /** As a first run stands: a plain keyboard, everything on. */
@@ -58,6 +72,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   audition: 'on',
   computerKeyboard: 'on',
   autosave: 'on',
+  playheadFollow: 'on',
 };
 
 /** Why stored settings are not settings, as data. */
@@ -84,6 +99,15 @@ const fieldOf = (value: unknown, field: string): unknown =>
 /** A switch read strictly: a boolean in the file is corruption, not a switch. */
 const switchOf = (value: unknown): Option<SettingSwitch> =>
   value === 'on' || value === 'off' ? O.some(value) : O.none;
+
+/**
+ * Playhead follow: absent where an older build stored the settings,
+ * which reads as on, the first run's standing; present, it is a
+ * switch strictly, so a hand-edited value is refused like any other.
+ * Stored JSON cannot state undefined, so absent says exactly that.
+ */
+const followSwitchOf = (value: unknown): Option<SettingSwitch> =>
+  value === undefined ? O.some('on') : switchOf(value);
 
 /** Split points from two numbers, held to a playable keyboard. */
 const pointsOf = (layout: MidiLayout, value: unknown): Option<SplitPoints> => {
@@ -119,6 +143,7 @@ export const parseAppSettings = (value: unknown): Either<AppSettingsError, AppSe
   const audition = switchOf(fieldOf(value, 'audition'));
   const computerKeyboard = switchOf(fieldOf(value, 'computerKeyboard'));
   const autosave = switchOf(fieldOf(value, 'autosave'));
+  const playheadFollow = followSwitchOf(fieldOf(value, 'playheadFollow'));
   if (fieldOf(value, 'version') !== 1) {
     return bad('version');
   }
@@ -135,7 +160,8 @@ export const parseAppSettings = (value: unknown): Either<AppSettingsError, AppSe
     O.isNone(midiInput) ||
     O.isNone(audition) ||
     O.isNone(computerKeyboard) ||
-    O.isNone(autosave)
+    O.isNone(autosave) ||
+    O.isNone(playheadFollow)
   ) {
     return bad('switches');
   }
@@ -149,6 +175,7 @@ export const parseAppSettings = (value: unknown): Either<AppSettingsError, AppSe
     audition: audition.value,
     computerKeyboard: computerKeyboard.value,
     autosave: autosave.value,
+    playheadFollow: playheadFollow.value,
   });
 };
 
