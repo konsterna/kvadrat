@@ -23,15 +23,20 @@ treat it as a permanent link. Browser autosaves belong to an origin:
 a song autosaved on this preview will not follow you to the final
 address. Save `.kvadrat` files of anything you care about.
 
-## Status: pre-release, played on real hardware
+## Status: 0.x, played on real hardware
 
-**v1.0.0 has not been released and has no date.** The screens, the
-sound engine, the formats, the CLI, and two demo songs exist and are
-tested, and the page has been driven in headless Chromium. Beyond
-headless checks, the maintainer has confirmed playback in Chrome on a
-Mac, auditioned both demo songs, made one complete song end to end,
-and verified the preview site above in a real browser. That is the
-whole of the real-hardware evidence, from one person on one machine:
+**Releases start at v0.1.0 and increment through 0.x**
+([docs/release-notes-v0.1.0.md](docs/release-notes-v0.1.0.md),
+[docs/releasing.md](docs/releasing.md)); **v1.0.0 has not been released
+and has no date**, and 0.x does not claim its acceptance. Releases are
+immutable: a published tag and its assets cannot be changed, so a
+defect is fixed in a new version. The screens, the sound engine, the
+formats, the CLI, and two demo songs exist and are tested, and the page
+has been driven in headless Chromium. Beyond headless checks, the
+maintainer has confirmed playback in Chrome on a Mac, auditioned both
+demo songs, made one complete song end to end, verified the preview in a real browser, and used the page on a real phone, where a tap defect was found, fixed, and the phone improvements deployed. Deployment
+from CI to Cloudflare Pages works. That is the whole of the
+real-hardware evidence, from one person on one Mac and one phone:
 Safari, dropouts under load, latency, and a real MIDI device are still
 unverified. A milestone here is done when its acceptance passes in CI
 and in the real browser, not when its code exists, so M2 and M3 are
@@ -43,9 +48,14 @@ mode ships in the v1 interface. The draft release notes
 state the blockers in one place:
 [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md).
 
-Please do not rely on Kvadrat for music production yet, and save
-`.kvadrat` files of anything you care about. The binary format is
-version 1 and is not frozen by a release until v1.0.0.
+Save `.kvadrat` files of anything you care about, and keep a JSON or
+WAV export beside one you cannot afford to lose. The binary format is
+version 1, 0.x does not freeze it, and the formats and the factory
+presets may change during 0.x - every such change stated in the release
+notes that makes it, with a tested migration or an explicit documented
+rejection, never a silent break ([docs/releasing.md](docs/releasing.md)).
+The CLI runs from a checkout only; there is no published package or
+binary.
 
 What exists, stated against its evidence:
 
@@ -109,7 +119,7 @@ the limits whole.
 Node 26.15.1 (`.nvmrc`; `engines` also allows the stated 24 line) and
 pnpm 12. pnpm only - do not use npm, yarn, bun, or `pnpm dlx`, and do not
 bypass the supply-chain settings in `.npmrc` (a stated registry, exact
-versions, and a 7-day minimum release age among them).
+versions, and a 3-day minimum release age among them).
 
 ```sh
 pnpm install        # exact, lockfile-pinned dependencies
@@ -198,9 +208,23 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   shorthand inside it) and sequences the parts by name; export refuses what JSON
   cannot say rather than losing it silently, and lossy export is an
   explicit choice that reports every change.
+- **A phone window, installable and offline** — playback, browsing, and
+  basic edits in a small layout, not parity: layout by width, density
+  and operations by the pointer the platform reports and never a
+  user-agent string, track headers above a small timeline, bottom
+  sheets, long press, pinch zoom, and a tap answered on its release
+  (ADR 0036, 0039 to 0042). A manifest and a service worker cache one
+  release whole, samples beside it, and an update is offered, never
+  taken unasked (ADR 0037). Used on one real phone, where a tap defect
+  was found and fixed; an installed window and Safari are unverified.
+- **Held notes and a MIDI keyboard** — held voices in the worklet and
+  Web MIDI step input, plain, split, or compressed, absence stated
+  (ADR 0034, 0035). No real MIDI device tested yet.
 
-Out of v1.0.0 by decision: the loop machine and any scene interface
-(code and format data kept, deferred to v2, ADR 0030),
+Out of v1.0.0 by decision: the loop machine and any scene editor
+(code and format data kept, deferred to v2, ADR 0030; reserved scenes
+can be cleared from the page, so a clip only a scene used can then be
+deleted),
 user-imported samples (v2.0.0), automation
 lanes, real-time recording, capturing a loop performance, tempo and meter
 changes inside a song, plug-ins, external MIDI output, collaboration,
@@ -222,16 +246,20 @@ The full scope is in [docs/specification.md](docs/specification.md) and
 | [docs/json-format.md](docs/json-format.md) | The JSON composition format, exactly |
 | [docs/binary-format.md](docs/binary-format.md) | The `.kvadrat` binary project format |
 | [docs/cli.md](docs/cli.md) | `validate`, convert, and `render`, with exit codes |
-| [docs/factory-presets.md](docs/factory-presets.md) | The 64 factory presets, a draft for audition |
+| [docs/factory-presets.md](docs/factory-presets.md) | The 64 factory presets, heard in use, may move in 0.x |
 | [docs/specification.md](docs/specification.md) | Product specification and planned scope |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Milestones, acceptance criteria, and what is not met |
 | [docs/future.md](docs/future.md) | Future direction after v1: making songs faster, uncommitted |
 | [docs/deployment.md](docs/deployment.md) | Static deployment, HTTPS, headers, and the subpath problem |
-| [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md) | Draft release notes, unreleased, blockers first |
+| [docs/release-notes-v0.1.0.md](docs/release-notes-v0.1.0.md) | v0.1.0 release notes: what 0.x means, evidence, known limits |
+| [docs/releasing.md](docs/releasing.md) | Versioning, immutable releases, and the release checklist |
+| [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md) | Draft v1.0.0 notes, unreleased, blockers first |
 | [docs/verification/](docs/verification/README.md) | What is claimed, how it is checked, and what none of it establishes |
 | [docs/adr/](docs/adr/README.md) | Architecture decision records |
 | [demos/](demos/README.md) | The two demo songs, provenance, and license |
-| [AGENTS.md](AGENTS.md) | Canonical contributor and AI-agent rules |
+| [AGENTS.md](AGENTS.md) | Canonical iron rules and index: read what, when |
+| [docs/conventions.md](docs/conventions.md) | Architecture and coding conventions in detail |
+| [docs/testing.md](docs/testing.md) | Testing rules and the proposition stance |
 
 ## Milestones
 
@@ -245,7 +273,7 @@ pass in CI and in the real browser, not when its code merely exists.
 | M2 | Sound engine: chip DSP, presets, drum kits, mixer, WAV export | In progress: core, worklet, kits, presets, render, and both demos exist and are headless-checked; dropouts under load, latency, and Safari unverified |
 | M3 | Editing UI: the four modes, undo/redo, autosave | In progress: Sounds, Clips, Sections, and Song exist, headless-checked, with a committed smoke test CI repeats; one song made end to end by the maintainer |
 | M4 | Loop machine: quantized clip and scene launching | v2, the performance axis (ADR 0030): domain and audio code exist and are tested, scenes reserved in the formats, not shipped in the v1 interface, acceptance not claimed |
-| M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress: demos, guides, and a maintainer-verified preview deployment exist; final domain, audit, and acceptance owed |
+| M5 | v1.0.0 release: demo songs, guides, static deployment, audit | In progress, with 0.x released first (v0.1.0): demos, guides, CI deployment, and a maintainer-verified preview exist; final domain, audit, and v1.0.0 acceptance owed |
 | v1.1 | Candidate: MIDI file import/export (MIDI keyboard input landed in v1, ADR 0035) | Candidate |
 | v2.0.0 | User-imported samples embedded in the project file, and the performance axis (Loop, compose versus perform) | Planned |
 

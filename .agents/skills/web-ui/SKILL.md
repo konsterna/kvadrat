@@ -1,11 +1,14 @@
 ---
 name: web-ui
-description: Build Kvadrat web UI - Next.js static export constraints, CSS Modules and design tokens, Canvas piano roll versus DOM arrangement and loop grid, keyboard operation, and accessibility. Use before touching apps/web.
+description: Build Kvadrat web UI - Next.js static export constraints, CSS Modules and design tokens, Canvas piano roll versus DOM timelines, keyboard operation, and accessibility. Use before touching apps/web.
 ---
 
 # Web UI
 
-Read [AGENTS.md](../../../AGENTS.md) first; it is canonical. The current interface whole - hierarchies, modes, the size and hand axes, selection versus toggle versus action, compact chrome (ADR 0040: one value standing, a tempo slider, no zoom buttons where pinch stands, bottom sheets, icons and readouts), track headers above a small timeline (ADR 0041: two rows of chips, a 28-pixel gutter, a track's sheet, one time axis never split), gestures, and accessibility - is [docs/ui-design.md](../../../docs/ui-design.md); a UI change keeps it true in the same pull request.
+Read [AGENTS.md](../../../AGENTS.md) first, then the parts of
+[docs/ui-design.md](../../../docs/ui-design.md) the change touches;
+that file is the current interface whole, and a UI change keeps it
+true in the same pull request.
 
 The web app is an imperative shell. It renders an immutable project,
 turns gestures into domain commands, and performs effects through ports.
@@ -40,6 +43,9 @@ rule is in the wrong place.
 
 ## State
 
+- Props are `type` aliases with `readonly` fields; no prop mutation,
+  no `defaultProps`. Lists use a stable domain key, never the index.
+
 - No state-management library. The project is immutable; edits are
   domain commands through `applyCommand`; undo/redo is snapshot history.
 - View state (selection, zoom, scroll, open panel, mode) is separate
@@ -54,26 +60,12 @@ rule is in the wrong place.
 ## Canvas versus DOM
 
 - Piano roll on Canvas: many notes, fine geometry, per-frame playhead.
-- Arrangement timeline and loop grid in the DOM: fewer, larger targets
+- Timelines and grids of large targets in the DOM: fewer, larger targets
   that benefit from real elements, focus, and labels.
-- The loop grid is a reading of the engine's reports (ADR 0024): a press
-  is one engine command and nothing is applied beside the audio thread,
-  the bar line clamps inside the reported bar, performance mute is never
-  project data, and scene editing is the grid's other face, domain
-  commands. The player holds the mode and routes every revision by it;
-  a component never compiles a plan or guesses which engine sounds.
-- Arrange mode edits placements directly, per
-  [ADR 0011](../../../docs/adr/0011-free-clip-placement-canonical-arrangement.md):
-  place, move, trim either end, duplicate to repeat. A placement may
-  start and end at any tick and may cross a section boundary; snapping
-  to bars and beats is this layer's behavior, never a domain
-  restriction to lean on. There is no base-clip or override editing,
-  because those exist only in JSON, and an imported song therefore
-  shows one block per repetition. Overlap and song-boundary rejections
-  come back as domain errors and are shown, not pre-empted by a second
-  copy of the rules in a component. Inserting or removing a section
-  does not shift placements in v1, so the UI must not imply ripple
-  editing it cannot do.
+- Sections are reusable parts and the Song timeline displays an
+  expansion only (ADR 0028-0031); the current screens, gestures, and
+  what each surface may edit are in docs/ui-design.md. Do not restate
+  them here, and never let a gesture guess which level it edits.
 - Canvas code is split into pure geometry (ticks and pitches to pixels,
   hit testing, snapping, drag interpretation) and a thin drawing shell.
   Geometry is unit-tested without a browser; drawing is not where rules
@@ -166,10 +158,9 @@ rule is in the wrong place.
   shortcuts still apply from a button so undo after a pointer press
   works. A new screen asks the guard; it never restates its own list
   of element kinds.
-- The browser smoke contract survives a shell change or the change
-  says why not: the song title in the header, `data-action` play,
-  stop, undo, redo, and mode-loop always visible as real buttons,
-  the play button's word in its text, the position by its label.
+- The browser smoke contract in `scripts/browser-smoke.mts` survives
+  a shell change, or the change updates it in the same pull request
+  and says why. Real buttons with accessible names, never test hooks.
 
 ## Tests and verification
 
@@ -178,8 +169,7 @@ rule is in the wrong place.
   snapping idempotence).
 - The committed browser smoke test (`pnpm smoke:browser`, ADR 0026)
   for the paths that matter: the demo opening, playback sounding, an
-  edit with undo and redo, the loop machine, and the autosave over a
-  reload, driven through the DevTools protocol with Node built-ins
+  edit with undo and redo, and the autosave over a reload, driven through the DevTools protocol with Node built-ins
   and an installed Chromium - no Playwright, no browser download, no
   test hook in the page. Smoke tests assert outcomes, not screenshots
   alone; a new path that matters extends that run or says why it does
