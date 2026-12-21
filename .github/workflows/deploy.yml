@@ -1,16 +1,11 @@
 name: Deploy
 
-# Production deployment is built in CI and released by hand.
-#
-# Every push to main builds and verifies the exact commit, then the
-# deploy job stops at the "production" environment and waits for a
-# required reviewer. The Cloudflare secrets are environment secrets,
-# so no job can read them before that approval. Approving an old run
-# deploys that run's commit, not whatever main is by then - reject
-# stale runs instead of approving them.
-#
-# This duplicates CI's verification on purpose: a deploy must never
-# depend on a parallel workflow having finished first.
+# Production deployment is verified by the same CI workflow a pull
+# request runs, called here so a push to main is verified exactly
+# once. The deploy job then stops at the "production" environment.
+# While the site is a preview the required reviewer is intentionally
+# off; it is turned on before the final domain. The Cloudflare
+# secrets are environment secrets either way.
 
 on:
   push:
@@ -21,35 +16,12 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - name: Install (frozen lockfile)
-        run: pnpm install --frozen-lockfile
-      - name: Verify
-        run: pnpm verify
-      - name: Check the static export exists
-        run: test -f apps/web/out/index.html && grep -q Kvadrat apps/web/out/index.html
-      - name: Browser smoke test (static export in headless Chrome)
-        timeout-minutes: 5
-        run: |
-          google-chrome --version
-          CHROMIUM_PATH="$(command -v google-chrome)" pnpm smoke:browser
+  verify:
+    uses: ./.github/workflows/ci.yml
 
   deploy:
     name: deploy
-    needs: build
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -67,8 +39,6 @@ jobs:
           cache: pnpm
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
-      # Rebuilt rather than passed as an artifact: the same commit, the
-      # same frozen lockfile, and no extra actions to pin and trust.
       - name: Build
         run: pnpm build
       - name: Deploy to Cloudflare Pages
