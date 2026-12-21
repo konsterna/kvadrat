@@ -334,7 +334,10 @@ exceptions: dropped tracks, per-bar replacements and silences, each
 clearing alone. The expanded timeline displays only - section and
 chord lanes, ruler seek and bar loop, mute and solo, provenance
 badges, a double-click into the part. A track header is a button beside
-mute and solo opening that track's sound: a preset slot searched,
+mute and solo opening that track's sound - in a small window the
+headers are two rows of chips above the timeline over a slim gutter,
+a chip opening its track's sheet of mute, solo, and that same sound
+(ADR 0041, docs/ui-design.md): a preset slot searched,
 auditioned alone, and used as one command, empty included - the
 sounds the song already plays grouped first, each stating its tracks
 and the current marked, the rest under their own heading, under the
@@ -538,7 +541,7 @@ uncommitted.
 - **Quality gates.** TypeScript strict, strict TDD, Vitest, fast-check
   properties, a committed DevTools-protocol browser smoke test (ADR 0026), coverage floor 80%, English-only
   guard, documentation-comment check, CI on every pull request, actions
-  pinned by full SHA, exact dependency versions with a 3-day minimum
+  pinned by full SHA, exact dependency versions with a 7-day minimum
   release age.
 - **Licensing.** MIT code and demo songs, CC0 third-party assets in
   principle, provenance recorded per asset, original demo content

@@ -78,9 +78,10 @@ browser may state a desktop agent.
 **Size governs layout alone**, in rem so it follows the reader's font:
 
 - **Small (S)**, 48rem and under, with 30rem refinements: the stacked
-  single column, compact chrome, icon controls, inspectors as bottom
-  sheets, dense grids scrolling inside their own frames, editor bars
-  as one sideways strip each.
+  single column, compact chrome, icon controls, track headers in two
+  rows above the timeline, inspectors as bottom sheets, dense grids
+  scrolling inside their own frames, editor bars as one sideways
+  strip each.
 - **Medium (M)**, to 72rem: the multi-pane panel compressed; a surface
   whose own content breaks at another width (the synth modules, a
   header word) states that width, for layout alone, from a tested
@@ -90,7 +91,8 @@ browser may state a desktop agent.
 **The hand governs density and operations alone:**
 
 - A **coarse primary** pointer gets the 44-pixel main targets, the
-  16-pixel fields, and the taller lanes and rows, at every size.
+  16-pixel fields, and the taller lanes and rows, at every size but
+  the small Song lane, whose budget is the window's (below).
 - **Any coarse pointer** gets the scroll-first touch actions, because
   touch-action governs touch alone and a mouse beside the finger never
   reads it.
@@ -168,9 +170,42 @@ smaller target; a coarse hand keeps its 44 pixels throughout.
   what the UI already shows, and the instance hint stands down small.
 
 Measured, coarse, on the built export: at 390 by 844 the header is
-159 pixels (19 percent) and the timeline about 570; at 360 by 740,
-159 (22 percent) and 467. Before compact chrome the header stood 352
-at both, and the timeline 300 and 145.
+159 pixels (19 percent); before compact chrome it stood 352, and
+352 again at 360 by 740, where it now stands 159 (22 percent).
+
+### Track headers in the small window
+
+Wide, the sticky header column stands beside the lanes - 220 pixels
+in Song, 180 in a part, the name and sound one press, mute and solo
+beside them. Small, that column was 160 of a 382-pixel timeline and
+the music showed about 2.3 bars, so the headers leave it: two rows
+of four chips above the timeline, Song and a part alike, each chip
+its color edge, number, name as far as a quarter of the window goes,
+and the **M** or **S** of its standing where one stands, never color
+alone, its accessible name whole. The timeline keeps a 28-pixel
+gutter - each lane's color and number, sticky, nothing pressed -
+and the Sections, Chords, and Bars words stay for a reader, hidden
+from the eye. One time axis still runs under all eight lanes, full
+width; the timeline is never split into columns of tracks, and no
+track hides behind a picker.
+
+A chip in Song opens that track's sheet: the detail whole, mute and
+solo as LED toggles with their words, and the one route to the same
+sound dialog the header opens wide, replacing the sheet rather than
+stacking over it; one sheet stands at the foot at a time. A chip in a
+part opens the track's menu there, because the blocks are the part's
+and the sound is Song's. A long press or right press on a chip is the
+track's own menu either way, the quick mute included, never the only
+route. A small Song lane stands 44 pixels under either hand, its
+block 40 - the row a part always stated - because the strip is
+height and the overview is what it was bought for; this is the one
+size where a coarse lane is not the taller one.
+
+Measured, coarse, at 390 by 844: strip 102 pixels, gutter 28, music
+353 where 221 stood - about 3.7 bars of 96 where about 2.3 stood -
+the timeline 464 where 571 stood, and all eight lanes whole. At 360
+by 740 the music is 323 and five lanes stand whole; a short window
+scrolls its lanes sooner and reads far more of each bar.
 
 ### Controls per size and hand
 
@@ -182,6 +217,7 @@ at both, and the timeline 300 and 145.
 | Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Stepper with tens |
 | Zoom, Song/part/roll | Pinch | Buttons, modified wheel, View menu | Pinch | Buttons, modified wheel, View menu |
 | Inspector | Bottom sheet | Bottom sheet | Docked | Docked |
+| Track headers | Two rows of chips, 44px, a track sheet; 28px gutter, 44px lanes | Two rows of chips, compact; 28px gutter, 44px lanes | The sticky column, taller lanes | The sticky column |
 | Targets and fields | 44px, 16px fields | Compact panel | 44px, 16px fields | Compact panel |
 | Hover, tooltips | None where no hover | Where hover stands | None where no hover | Where hover stands |
 
@@ -197,15 +233,18 @@ at both, and the timeline 300 and 145.
   editors' frame, the part's clip dock, and, wide, the instance and
   block inspectors.
 - **Half-modal bottom sheet**: in a small window, the settings of the
-  one thing in hand - a placed clip in a part, an instance in Song -
+  one thing in hand - a placed clip in a part, an instance or a track
+  in Song -
   over the foot of the window at no more than about half its height,
   the timeline standing above and keeping its height. Non-modal on
   purpose: the music above stays reachable and another press restates
   the sheet. Escape, the close, and a drag down on the handle put it
   away, which puts the selection down; it scrolls inside itself and
   keeps the safe area. Move and trim stay on the block itself.
-  Deferred: the docked Song settings and Mixer and the chord, clip,
-  and track-sound dialogs are not sheeted; the sheet does not resize.
+  One sheet stands at a time. Deferred: the docked Song settings and
+  Mixer and the chord, clip, and track-sound dialogs are not sheeted -
+  a track's sheet hands over to its sound dialog - and the sheet does
+  not resize.
 
 ## Gestures
 
@@ -243,8 +282,11 @@ listed, and its label says so; the keyboard auditions and writes
 there and the toolbars carry the same edits, but a note-by-note reader
 route does not exist. A semitone in the roll and a thirty-second step
 are under 44 pixels even coarse; precise work is zoom and the sliders,
-not a promise. Mute and solo in a small window give up width and the
-LED, keeping the letter, the border, and `aria-pressed`. The mode tabs
+not a promise. A small Song block stands 40 pixels tall in its
+44-pixel lane, and the 28-pixel gutter beside it is pressed by
+nobody; mute and solo are two presses through a track's sheet where
+the column stated one, and a long track name truncates on its chip,
+whole in the sheet and the accessible name. The mode tabs
 govern no tab-panel element, because the panels are the whole work
 area. A non-modal sheet does not trap focus. Mode icons must be
 learned where words were read. No real phone, tablet, finger, pen, or
@@ -288,3 +330,6 @@ This document is the current state; these are why, in order:
 - [0040](adr/0040-compact-chrome-the-music-keeps-the-window.md) -
   compact chrome: one value standing, a tempo slider, no zoom buttons
   where pinch stands, bottom sheets, icons and readouts.
+- [0041](adr/0041-track-headers-above-a-small-timeline.md) - track
+  headers above a small timeline: two rows of chips, a 28-pixel
+  gutter, a track's sheet, one time axis.

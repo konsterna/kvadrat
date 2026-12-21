@@ -5,7 +5,7 @@ description: Build Kvadrat web UI - Next.js static export constraints, CSS Modul
 
 # Web UI
 
-Read [AGENTS.md](../../../AGENTS.md) first; it is canonical. The current interface whole - hierarchies, modes, the size and hand axes, selection versus toggle versus action, compact chrome (ADR 0040: one value standing, a tempo slider, no zoom buttons where pinch stands, bottom sheets, icons and readouts), gestures, and accessibility - is [docs/ui-design.md](../../../docs/ui-design.md); a UI change keeps it true in the same pull request.
+Read [AGENTS.md](../../../AGENTS.md) first; it is canonical. The current interface whole - hierarchies, modes, the size and hand axes, selection versus toggle versus action, compact chrome (ADR 0040: one value standing, a tempo slider, no zoom buttons where pinch stands, bottom sheets, icons and readouts), track headers above a small timeline (ADR 0041: two rows of chips, a 28-pixel gutter, a track's sheet, one time axis never split), gestures, and accessibility - is [docs/ui-design.md](../../../docs/ui-design.md); a UI change keeps it true in the same pull request.
 
 The web app is an imperative shell. It renders an immutable project,
 turns gestures into domain commands, and performs effects through ports.

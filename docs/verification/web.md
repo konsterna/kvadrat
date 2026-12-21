@@ -1709,3 +1709,61 @@ desktop unchanged, executed as stated above
 
 **Where:** `apps/web/tests/compact-controls.test.ts`,
 `scripts/browser-smoke.mts`
+
+### W41
+
+Track headers above a small timeline (ADR 0041). The judgments are
+pure and tested whole, seen failing first: the strip or the column
+by size alone, the 28-pixel gutter small and each surface's own
+column wide (220 in Song, 180 in a part), mute and solo as a letter
+and nothing while on, and a chip's accessible name whole - number,
+name, detail, standing in a word, and the press.
+
+The wiring is in the committed smoke run. A small window under a
+mouse reads the same eight chips at compact density, its header edge
+the 28-pixel gutter, because the strip is the size's and not the
+finger's. A phone at 390 by 844, coarse: eight chips in two rows of
+four at 44 pixels, the gutter 28, no sound press standing in a lane,
+and the music measured from the gutter's edge to the frame's at 353
+pixels against a 96-pixel bar read off the ruler's own numbers -
+3.68 bars, where 221 pixels and about 2.3 bars stood on the prior
+export, measured the same way before the change - with all eight
+44-pixel lanes whole in a 464-pixel timeline. The first chip opens
+its track's sheet; Mute there stands on the chip as the letter, the
+muted standing in its accessible name, and `aria-pressed`, Solo
+beside it; mute again turns the track back on, and Choose sound
+hands over to the one track-sound dialog with the sheet gone, never
+stacked, Cancel leaving the sound standing. A part on the same
+phone states the strip above and a 28-pixel gutter where 104 stood,
+and its chip opens the track menu its header carried. Last, the wide
+pointer window is checked whole beside W40's desktop: no strip, the
+220-pixel column, 48-pixel lanes, all twenty-four header presses -
+sound, mute, and solo on eight tracks - and track one's color from
+the globals the four surfaces now share. The grown run was executed
+over the built export in headless Chromium: 106 checks, all passing.
+Beside it, not gated: 360 by 740 measured the music at 323 pixels
+with five lanes whole, and a tablet at 820 by 1180 coarse kept the
+220-pixel column and 56-pixel lanes.
+
+Limits, plainly. One phone size stands in the committed run, and all
+eight lanes whole at 844 holds by about five pixels of measured
+slack, so a taller font on another runner could state it false -
+which would be a fact about that window, not a flake to tune away
+unread. Only the first chip's sheet, mute, and sound route and one
+part chip's menu stand in a browser; solo pressed, the drum track's
+kit through the sheet, a long press on a chip, one sheet putting
+another down, a truncated long name, the strip under open Song
+settings, and the playhead, follow, and zoom anchor counted from
+the gutter to the pixel have no browser check - they read the one
+header edge the column always stated, by construction. Whether two
+rows read as tracks at a glance, and whether two presses for mute
+is the right price for a bar and a third, are not things a smoke
+run measures. No real phone, tablet, finger, notch, home bar, or
+Safari has verified any of it, as W36, W39, and W40 left them.
+
+**Method:** Pure track-strip tests, seen failing first; the committed
+smoke run grown with the strip measured, a track's sheet, a part's
+strip, and the wide column whole, executed as stated above
+
+**Where:** `apps/web/tests/track-strip.test.ts`,
+`scripts/browser-smoke.mts`

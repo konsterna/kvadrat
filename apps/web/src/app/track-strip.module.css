@@ -1,0 +1,154 @@
+/* The track headers of a small window (ADR 0041): two rows of four
+   chips above the timeline, in the panel's dress. The strip stands
+   only where the script states it - the small window, layout alone
+   - so no width block stands here at all; the hand's density is the
+   pointer query at the foot, as everywhere (ADR 0039). Four to a
+   row at every small width: eight tracks are two rows a hand can
+   read across, and a chip cut to a quarter of a phone still states
+   its number whole and its name as far as it goes. */
+
+.strip {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.35rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-left: 0.35rem solid var(--track);
+  background: var(--ink);
+  color: var(--cream);
+  font: inherit;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    border-color: var(--cream-dim);
+    border-left-color: var(--track);
+  }
+}
+
+.chip:focus-visible,
+.sound:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* A track silenced or alone says so on the chip whole, not only in
+   the badge: the name dims where the track does not sound, and the
+   letter states why. Solo is the accent border a lit toggle wears. */
+.chip[data-track-state="muted"] .name {
+  color: var(--cream-dim);
+}
+
+.chip[data-track-state="solo"] {
+  border-color: var(--red);
+  border-left-color: var(--track);
+}
+
+.number {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--cream-dim);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 0.02rem 0.3rem;
+  background: var(--red);
+  color: var(--cream);
+}
+
+/* The gutter the timeline keeps: the 28 pixels the script counts
+   the canvas, the loop column, and the playhead from
+   (TRACK_GUTTER_PIXELS), sticky past the bars, the lane's own
+   color at its edge. */
+.gutter {
+  position: sticky;
+  left: 0;
+  width: 28px;
+  flex: none;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-raised);
+  border-right: 1px solid var(--line);
+  border-left: 0.35rem solid var(--track);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--cream-dim);
+}
+
+/* One track's sheet: the detail the column stated, then its three
+   presses at the size the column never had room for. */
+.detail {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--cream-dim);
+}
+
+.controls {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.controls > button {
+  flex: 1 1 7rem;
+  justify-content: center;
+}
+
+.sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 0.4rem 0.7rem;
+  min-height: 2.1rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+/* A finger's targets, at every size the strip stands at: the chip
+   is the main control the column's three presses became, so it
+   keeps the whole 44 pixels, and the sheet's presses with it. */
+@media (pointer: coarse) {
+  .chip,
+  .sound {
+    min-height: 2.75rem;
+  }
+}

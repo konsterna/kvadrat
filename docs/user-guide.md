@@ -72,7 +72,8 @@ refinements below 30rem), medium to 72rem (the multi-pane panel
 compressed), large past it. The hand decides the density and the
 operations alone: a coarse primary pointer - a finger - gets
 44-pixel main targets, fields no browser zooms to read, and taller
-lanes, rows, and steps at every size, while a mouse keeps the
+lanes, rows, and steps - the small Song lane the one exception,
+below - while a mouse keeps the
 compact panel at every size. So a tablet gets the layout its width
 allows, slots beside the panel and full track headers, at a
 finger's density; a desktop window pulled narrow stacks without
@@ -117,6 +118,22 @@ its handle down. Modes and controls are icons at this size, with the
 position, tempo, and standing values still stated; every icon keeps
 its name. Targets do not shrink - there are fewer controls, in stated
 rows. [ui-design.md](ui-design.md) states the whole interface.
+
+The track headers move too. Wide, they are the column beside the
+lanes; small, that column took 42 percent of a phone's timeline and
+left about two bars of music, so the eight tracks stand above the
+timeline instead, two rows of four chips - color, number, name, and
+an **M** or **S** where a track is muted or solo - in **Song** and
+in a part in **Sections** alike. The lanes keep a slim gutter of
+color and number and run full width on the one time axis, about 3.7
+bars at 390 pixels where about 2.3 stood, all eight lanes standing
+whole at that height. Press a chip in **Song** for that track's
+sheet: **Mute** and **Solo** with their words, and **Choose sound**,
+the same dialog the header opens wide. In a part a chip opens the
+track's menu there - copy its blocks, paste, clear it - because the
+sound lives in **Song**. A long press on a chip is the track's menu
+either way, a quick mute in it. Mute is two presses where the column
+stated one; that is what the bars cost.
 
 A phone is still for playback, browsing, and basic edits, in that
 order: the transport reachable without hunting, all four modes read
@@ -282,8 +299,11 @@ never for the block, because the expanded timeline displays only.
 Under the strip, the expanded timeline displays what sounds: the
 **Sections** lane, the **Chords** lane, the **Bars** ruler, and the
 eight track rows, each header stating number, name, and preset or kit
-with **M** and **S**. The name and sound are one button: press it to
-choose that track's sound (below). A block that differs says why - **override** for
+with **M** and **S** - in a small window the headers are the two rows
+of chips above the timeline and the lanes keep a gutter of color and
+number ([Phones, tablets, and hands](#phones-tablets-and-hands)).
+The name and sound are one button: press it to choose that track's
+sound (below). A block that differs says why - **override** for
 a per-bar replacement, **cut** where an override cut the part's
 material out of its bar. Blocks do not drag here, on purpose: an
 expanded block is derived, and a drag would have to guess whether you
@@ -329,7 +349,8 @@ last bar reharmonizes is its own part.
   toggle playback never reaches. A playhead inside sounds on from
   where it stands, and seeking past the range afterward still hears
   what stands there: the loop never drags an explicit seek back.
-- **M** and **S** on a track header are project data here: they undo,
+- **M** and **S** on a track header - **Mute** and **Solo** in a
+  small window's track sheet - are project data here: they undo,
   autosave, and travel into exports. If any track is solo, only solo
   tracks sound. Pressing the lit button again turns the track back
   on. Mute and solo are toggles: the lit LED is the state.
@@ -364,7 +385,9 @@ page is the one you chose, and it never jumps under a hand.
 
 ### A track's sound
 
-Press a track's name and sound in its header. A chip track picks a
+Press a track's name and sound in its header, or, in a small window,
+its chip above the timeline and then **Choose sound** in the sheet. A
+chip track picks a
 preset slot - **Search**, **Occupied**, **Empty**, or **All 256**, the
 current slot marked, an empty slot allowed because silence is a stated
 choice. The sounds the song already plays stand first, under **Used

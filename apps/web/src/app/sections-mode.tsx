@@ -78,6 +78,8 @@ import { ToggleButton } from './shell';
 import { inspectorPresentation } from '../state/compact-controls';
 import { BottomSheet, ToolbarSelection, useZoomControl } from './compact-controls';
 import { usePlayheadFollow } from './use-playhead-follow';
+import { headerPixelsFor, trackChipLabel, trackHeaderPresentation } from '../state/track-strip';
+import { TrackGutter, TrackStrip } from './track-strip';
 import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
 
 /**
@@ -100,20 +102,8 @@ import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-a
  * that run.
  */
 
-/** The sticky track-header column, in pixels. */
+/** The sticky track-header column of a wide window, in pixels. */
 const HEADER_PIXELS = 180;
-
-/**
- * The same column on a narrow window, in pixels: half a phone of
- * track names leaves no music beside them. The stylesheet states
- * this width at the same breakpoint, and the playhead and the
- * canvas width read it here, so the three never disagree.
- */
-const NARROW_HEADER_PIXELS = 104;
-
-/** The header column the standing window gets, in pixels: size alone (ADR 0039). */
-const useHeaderPixels = (): number =>
-  useSmallWindow() === 'small' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
 
 /** One track row, in pixels. */
 const ROW_PIXELS = 44;
@@ -143,6 +133,10 @@ export type SectionsModeProps = {
 
 /** A track's name as shown: the stated name, or its identifier. */
 const trackName = (track: Track): string => (O.isSome(track.name) ? track.name.value : track.id);
+
+/** A track's second line in a part: its role, or the drum kit. */
+const trackDetail = (project: Project, track: Track): string =>
+  track.kind === 'drums' ? `drums / ${project.drumKit}` : track.role;
 
 /** The tracks in track order. */
 const orderedTracks = (project: Project): readonly Track[] =>
@@ -407,8 +401,11 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const playhead = useRef<HTMLDivElement>(null);
   const follow = usePlayheadFollow(props.playheadFollow, props.audition);
   const [clipDragged, setClipDragged] = useState<'dragged' | 'pressed'>('pressed');
-  const headerPixels = useHeaderPixels();
   const size = useSmallWindow();
+  // Small, the headers stand above the part and this edge is the
+  // gutter; wide, the column (ADR 0041). The playhead, the canvas
+  // width, the follow, and the zoom anchor read it here whole.
+  const headerPixels = headerPixelsFor(size, HEADER_PIXELS);
   const zoomButtons = useZoomControl();
   // Two fingers or a modified wheel step the same levels the presses
   // do; a pinch beginning drops the block or clip the first finger
@@ -531,6 +528,18 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   /** The blocks one track holds in this part. */
   const blocksOn = (track: Track): readonly Placement[] =>
     definition.placements.filter((placement) => placement.track === track.index);
+  /**
+   * One track's verbs in this part, where its header stands: the
+   * column wide, its chip small (ADR 0041). The blocks are the
+   * part's to state; the track's sound and standing live in Song,
+   * and no chip here guesses at them.
+   */
+  const trackItems = (track: Track): readonly ContextItem[] => [
+    { kind: 'action', label: "Copy this track's blocks", standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { copyBlocks(blocksOn(track)); } },
+    { kind: 'action', label: 'Paste at the part start', standing: pasteStanding, onSelect: () => { pasteBlocks(tickOfProven(0), O.some(track.index)); } },
+    { kind: 'rule' },
+    { kind: 'action', label: 'Clear this track', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { clearTrack(track); } },
+  ];
 
   /**
    * The cue at a ruler pixel, snapped as blocks are and held inside
@@ -949,6 +958,29 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           : `x${String(uses.length)} in song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
       </p>
 
+      {trackHeaderPresentation(size) === 'column' ? null : (
+        <TrackStrip
+          chips={orderedTracks(project).map((track) => ({
+            index: track.index,
+            name: trackName(track),
+            state: track.mixer.state,
+            label: trackChipLabel({
+              number: track.index + 1,
+              name: trackName(track),
+              detail: trackDetail(project, track),
+              state: track.mixer.state,
+              press: "Open this track's menu in the part",
+            }),
+            popup: 'menu' as const,
+            onPress: (event) => {
+              editing.openMenu(event, `Track ${trackName(track)}`, trackItems(track));
+            },
+            onMenu: (event) => {
+              editing.openMenu(event, `Track ${trackName(track)}`, trackItems(track));
+            },
+          }))}
+        />
+      )}
       <div
         className={styles['timeline']}
         ref={timeline}
@@ -959,7 +991,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         <div className={styles['canvas']} style={{ width: `${String(headerPixels + width)}px` }}>
           <div className={styles['playhead']} ref={playhead} data-section-playhead="true" aria-hidden="true" />
           <div className={styles['lane']}>
-            <div className={styles['laneLabel']}>Chords</div>
+            <div className={styles['laneLabel']}><span className={styles['laneWord']}>Chords</span></div>
             <div className={styles['laneArea']} style={{ width: `${String(width)}px` }}>
               {Array.from({ length: definition.bars }, (_, barIndex) =>
                 Array.from({ length: beats }, (_, beat) => {
@@ -990,7 +1022,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
             </div>
           </div>
           <div className={styles['lane']}>
-            <div className={styles['laneLabel']}>Bars</div>
+            <div className={styles['laneLabel']}><span className={styles['laneWord']}>Bars</span></div>
             <div
               className={styles['ruler']}
               data-section-ruler="true"
@@ -1027,21 +1059,20 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           </div>
           {orderedTracks(project).map((track) => (
             <div key={track.id} className={styles['trackRow']} data-section-track={track.index}>
+              {trackHeaderPresentation(size) === 'strip' ? (
+                <TrackGutter number={track.index + 1} />
+              ) : (
               <div
                 className={styles['trackHeader']}
                 data-long-press-menu="true"
                 onContextMenu={(event) => {
-                  editing.openMenu(event, `Track ${trackName(track)}`, [
-                    { kind: 'action', label: 'Copy this track\'s blocks', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { copyBlocks(blocksOn(track)); } },
-                    { kind: 'action', label: 'Paste at the part start', standing: pasteStanding, onSelect: () => { pasteBlocks(tickOfProven(0), O.some(track.index)); } },
-                    { kind: 'rule' },
-                    { kind: 'action', label: 'Clear this track', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { clearTrack(track); } },
-                  ]);
+                  editing.openMenu(event, `Track ${trackName(track)}`, trackItems(track));
                 }}
               >
                 {String(track.index + 1)} {trackName(track)}
-                <span className={styles['trackDetail']}>{track.kind === 'drums' ? `drums / ${project.drumKit}` : track.role}</span>
+                <span className={styles['trackDetail']}>{trackDetail(project, track)}</span>
               </div>
+              )}
               <div
                 className={paletteClip === undefined ? styles['rowArea'] : styles['rowAreaPlacing']}
                 data-section-row={track.index}
