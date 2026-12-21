@@ -257,7 +257,9 @@ The full scope is in [docs/specification.md](docs/specification.md) and
 | [docs/verification/](docs/verification/README.md) | What is claimed, how it is checked, and what none of it establishes |
 | [docs/adr/](docs/adr/README.md) | Architecture decision records |
 | [demos/](demos/README.md) | The two demo songs, provenance, and license |
-| [AGENTS.md](AGENTS.md) | Canonical contributor and AI-agent rules |
+| [AGENTS.md](AGENTS.md) | Canonical iron rules and index: read what, when |
+| [docs/conventions.md](docs/conventions.md) | Architecture and coding conventions in detail |
+| [docs/testing.md](docs/testing.md) | Testing rules and the proposition stance |
 
 ## Milestones
 
