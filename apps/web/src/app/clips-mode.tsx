@@ -167,6 +167,7 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
       </div>
       <div
         className={styles['clipScroll']}
+        data-long-press-menu="true"
         onContextMenu={(event) => {
           editing.openMenu(event, 'Clips', [
             { kind: 'action', label: 'New note clip...', onSelect: props.onNewClip },
@@ -198,6 +199,7 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
                     aria-pressed={clip.id === props.selected}
                     aria-label={`${facts}. ${props.standing === 'dock' ? 'Click to place it, double' : 'Double'}-click or Enter to edit it`}
                     title={facts}
+                    data-long-press-menu="true"
                     onContextMenu={(event) => {
                       editing.openMenu(event, `Clip ${clip.id}`, clipItems(clip));
                     }}

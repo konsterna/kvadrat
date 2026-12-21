@@ -83,10 +83,12 @@
   color: var(--cream-dim);
 }
 
-.choice:hover:not(:disabled),
-.segment:hover:not(:disabled),
-.key:hover:not(:disabled) {
-  border-color: var(--cream-dim);
+@media (hover: hover) {
+  .choice:hover:not(:disabled),
+  .segment:hover:not(:disabled),
+  .key:hover:not(:disabled) {
+    border-color: var(--cream-dim);
+  }
 }
 
 .choice[aria-checked="true"],
@@ -301,8 +303,10 @@
   border-right: 0;
 }
 
-.stepKey:hover:not(:disabled) {
-  background: var(--red);
+@media (hover: hover) {
+  .stepKey:hover:not(:disabled) {
+    background: var(--red);
+  }
 }
 
 .stepKey:disabled {
@@ -365,7 +369,7 @@
   color: var(--ink);
 }
 
-/* Narrow windows (phones first): the dialog frame already stands
+/* The small window (layout alone, ADR 0039): the dialog frame already stands
    inside the window and scrolls; here every grid fits a 360-pixel
    phone without a sideways scroll of its own. Six roots to a line
    still leaves each about 47 pixels, so the chord grid keeps its
@@ -394,15 +398,6 @@
   .row .field {
     flex: 1 1 10rem;
   }
-
-  .choice,
-  .segment,
-  .key,
-  .primary,
-  .danger {
-    min-height: 2.75rem;
-  }
-
   .choice {
     padding: 0.35rem 0.15rem;
     min-width: 0;
@@ -427,34 +422,11 @@
     font-size: 1.4rem;
     overflow-wrap: anywhere;
   }
-
-  .barNav .key {
-    min-width: 2.75rem;
-  }
-
-  /* 16px, so a phone browser does not zoom the page on focus. */
-  .input,
+    .input,
   .select {
-    min-height: 2.75rem;
-    font-size: 1rem;
     width: 100%;
     min-width: 0;
   }
-
-  .check {
-    min-height: 2.75rem;
-  }
-
-  .check input {
-    width: 1.4rem;
-    height: 1.4rem;
-  }
-
-  .stepKey {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
-
   .stepValue {
     min-width: 3rem;
   }
@@ -470,5 +442,36 @@
 
   .footer .primary {
     flex: 1 1 auto;
+  }
+}
+
+/* A dialog picked by finger, at every width: every choice, key,
+   and stepper at full target, the fields at the size no browser
+   zooms to read. */
+@media (pointer: coarse) {
+  .choice,
+  .segment,
+  .key,
+  .primary,
+  .danger,
+  .check {
+    min-height: 2.75rem;
+  }
+
+  .barNav .key,
+  .stepKey {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .input,
+  .select {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .check input {
+    width: 1.4rem;
+    height: 1.4rem;
   }
 }

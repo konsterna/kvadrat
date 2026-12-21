@@ -47,3 +47,11 @@
   outline: 2px solid var(--cream);
   outline-offset: 2px;
 }
+
+/* The offer's presses at a finger's size, at every width. */
+@media (pointer: coarse) {
+  .reload,
+  .later {
+    min-height: 2.75rem;
+  }
+}

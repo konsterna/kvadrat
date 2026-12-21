@@ -177,7 +177,7 @@
   min-height: 1.4rem;
 }
 
-/* Narrow windows (phones first): the screen already scrolls inside
+/* The small window (layout alone, ADR 0039): the screen already scrolls inside
    itself; here the keyboard keeps a readable key width and the
    screen travels sideways to it - the split handles stand over the
    keys they divide, so the wrap itself is the wide thing, never
@@ -192,11 +192,18 @@
   .spacer { display: none; }
   .zones { flex-wrap: wrap; gap: 0.35rem 1rem; }
   .field { min-width: 0; }
-  .key { min-height: 2.75rem; padding: 0.4rem 0.8rem; }
-  /* 16px, so a phone browser does not zoom the page on focus. */
-  .select { min-height: 2.75rem; font-size: 1rem; max-width: 100%; }
+  .key { padding: 0.4rem 0.8rem; }
+    .select { max-width: 100%; }
   .keyboardWrap { flex: none; width: 64rem; }
   .screen[data-layout="compressed"] .keyboardWrap { width: 36rem; }
   .keys { height: 11rem; }
+}
+
+/* The handles grow to a finger and own their touch, at every
+   width; five octaves of keys stay a map to read, under a full
+   target and stated as such. */
+@media (pointer: coarse) {
+  .key { min-height: 2.75rem; }
+  .select { min-height: 2.75rem; font-size: 1rem; }
   .handle { width: 2rem; touch-action: none; }
 }

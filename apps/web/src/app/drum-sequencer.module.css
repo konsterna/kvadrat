@@ -147,8 +147,10 @@
   color: var(--cream);
 }
 
-.sound:hover {
-  background: var(--panel-raised);
+@media (hover: hover) {
+  .sound:hover {
+    background: var(--panel-raised);
+  }
 }
 
 .stepNumber,
@@ -292,11 +294,10 @@
   }
 }
 
-/* Narrow windows (phones first): each toolbar is one sideways
+/* The small window (layout alone, ADR 0039): each toolbar is one sideways
    strip, the sound column narrows and stays sticky, and the grid
-   scrolls inside itself with steps grown toward a finger - 40
-   pixels a sixteenth, 30 a thirty-second, because a whole pattern
-   at 44 a step is a scroll nobody finishes. A swipe on the steps
+   scrolls inside itself; the steps' size and the swipe are the
+   hand's, below. A swipe on the steps
    scrolls the grid and a tap still writes one step whole; painting
    a run by touch drag is what that trade gives up (a mouse keeps
    it, since touch-action never governed it), and a cancelled
@@ -324,31 +325,18 @@
 
   .key,
   .keyWarn {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
     padding: 0.4rem 0.7rem;
     white-space: nowrap;
   }
 
-  /* 16px, so a phone browser does not zoom the page on focus. */
-  .select {
-    min-height: 2.75rem;
+    .select {
     max-width: 10rem;
-    font-size: 1rem;
   }
 
   .field input[type="range"] {
     width: 7rem;
-    height: 2.75rem;
+
     margin: 0;
-  }
-
-  .grid16 {
-    --step: 2.5rem;
-  }
-
-  .grid32 {
-    --step: 1.875rem;
   }
 
   .grid16,
@@ -370,18 +358,59 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
-  .step {
-    height: 2.75rem;
-    touch-action: pan-x pan-y;
-  }
-
   .chip {
-    min-height: 2.75rem;
     padding: 0.4rem 0.65rem;
   }
 
   .help {
     display: none;
+  }
+}
+
+/* Steps grown toward a finger, at every width: 40 pixels a
+   sixteenth, 30 a thirty-second, because a whole pattern at 44 a
+   step is a scroll nobody finishes, and the presses around the
+   grid at full target. */
+@media (pointer: coarse) {
+  .key,
+  .keyWarn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .select {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .field input[type="range"] {
+    height: 2.75rem;
+  }
+
+  .grid16 {
+    --step: 2.5rem;
+  }
+
+  .grid32 {
+    --step: 1.875rem;
+  }
+
+  .step {
+    height: 2.75rem;
+  }
+
+  .chip {
+    min-height: 2.75rem;
+  }
+}
+
+/* A swipe on the steps scrolls the grid and a tap still writes one
+   step whole, wherever a finger may land; painting a run by touch
+   drag is what that trade gives up (a mouse keeps it, since the
+   touch action never governed it), and a long press is the step's
+   menu (ADR 0039). */
+@media (any-pointer: coarse) {
+  .step {
+    touch-action: pan-x pan-y;
   }
 }

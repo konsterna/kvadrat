@@ -9,7 +9,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { ArrowLeft, Copy, LocateFixed, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
 import {
@@ -25,6 +25,7 @@ import {
   tickOfProven,
   tickToPixels,
   timelineWidthPixels,
+  zoomLevelBySteps,
   zoomLevelIn,
   zoomLevelOut,
 } from '../arrange/geometry';
@@ -75,6 +76,7 @@ import { Stepper } from './arrange-dialogs';
 import styles from './sections-mode.module.css';
 import { SegmentedControl, ToggleButton } from './shell';
 import { usePlayheadFollow } from './use-playhead-follow';
+import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
 
 /**
  * The Sections mode (ADR 0028): every reusable part once, with its
@@ -107,31 +109,9 @@ const HEADER_PIXELS = 180;
  */
 const NARROW_HEADER_PIXELS = 104;
 
-/** The narrow-window breakpoint every screen shares. */
-const NARROW_WINDOW_QUERY = '(max-width: 48rem)';
-
-/** Watches the window crossing the narrow breakpoint. */
-const subscribeNarrowWindow = (onChange: () => void): (() => void) => {
-  const query = window.matchMedia(NARROW_WINDOW_QUERY);
-  query.addEventListener('change', onChange);
-  return () => {
-    query.removeEventListener('change', onChange);
-  };
-};
-
-/** Whether the window stands narrow now. */
-const narrowWindowStanding = (): 'narrow' | 'wide' =>
-  window.matchMedia(NARROW_WINDOW_QUERY).matches ? 'narrow' : 'wide';
-
-/** The standing before a window exists: the wide panel, as drawn. */
-const narrowWindowOnServer = (): 'narrow' | 'wide' => 'wide';
-
-/** The header column the standing window gets, in pixels. */
+/** The header column the standing window gets, in pixels: size alone (ADR 0039). */
 const useHeaderPixels = (): number =>
-  useSyncExternalStore(subscribeNarrowWindow, narrowWindowStanding, narrowWindowOnServer) ===
-  'narrow'
-    ? NARROW_HEADER_PIXELS
-    : HEADER_PIXELS;
+  useSmallWindow() === 'small' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
 
 /** One track row, in pixels. */
 const ROW_PIXELS = 44;
@@ -298,6 +278,7 @@ const SectionList = (props: SectionsModeProps) => {
       </div>
       <div
         className={styles['scroll']}
+        data-long-press-menu="true"
         onContextMenu={(event) => {
           editing.openMenu(event, 'Sections', [
             { kind: 'action', label: 'New section', onSelect: create },
@@ -315,6 +296,7 @@ const SectionList = (props: SectionsModeProps) => {
                   className={styles['name']}
                   data-section-open={row.definition.id}
                   aria-label={`Open section ${row.definition.name}`}
+                  data-long-press-menu="true"
                   onContextMenu={(event) => {
                     editing.openMenu(event, `Section ${row.definition.name}`, [
                       { kind: 'action', label: 'Open section', shortcut: 'Enter', onSelect: () => { props.onOpen(row.definition.id); } },
@@ -424,6 +406,23 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const follow = usePlayheadFollow(props.playheadFollow, props.audition);
   const [clipDragged, setClipDragged] = useState<'dragged' | 'pressed'>('pressed');
   const headerPixels = useHeaderPixels();
+  // Two fingers or a modified wheel step the same levels the presses
+  // do; a pinch beginning drops the block or clip the first finger
+  // held, discarded rather than placed (ADR 0039).
+  useZoomGestures(timeline, {
+    onPinchStart: () => {
+      setDrag({ kind: 'none' });
+      setClipDrag({ kind: 'none' });
+      setScrub('idle');
+    },
+    onZoom: (steps, anchor) => {
+      const next = zoomLevelBySteps(zoom, steps);
+      if (next !== zoom && timeline.current !== null) {
+        scrollAfterZoom(timeline.current, anchor, headerPixels, next / zoom);
+        setZoom(next);
+      }
+    },
+  });
   const scale = scaleAtZoomLevel(zoom);
   const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
   const width = timelineWidthPixels(scale, project.timeSignature, definition.bars);
@@ -994,6 +993,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
             <div key={track.id} className={styles['trackRow']} data-section-track={track.index}>
               <div
                 className={styles['trackHeader']}
+                data-long-press-menu="true"
                 onContextMenu={(event) => {
                   editing.openMenu(event, `Track ${trackName(track)}`, [
                     { kind: 'action', label: 'Copy this track\'s blocks', standing: blocksOn(track).length === 0 ? 'disabled' : 'enabled', onSelect: () => { copyBlocks(blocksOn(track)); } },
@@ -1013,6 +1013,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                 onPointerDown={(event) => {
                   rowDown(track, event);
                 }}
+                data-long-press-menu="true"
                 onContextMenu={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
                   const start = snapTick(snap, project.timeSignature, pixelsToTicks(scale, event.clientX - rect.left));
@@ -1075,6 +1076,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                         width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
                         opacity: standing?.placement.id === placement.id && standing.copy === 'move' ? 0.35 : 1,
                       }}
+                      data-long-press-menu="true"
                       onContextMenu={(event) => {
                         setSelectedId(placement.id);
                         editing.openMenu(event, `Block ${placement.clip}`, [

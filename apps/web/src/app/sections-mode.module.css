@@ -12,7 +12,9 @@
 .list { list-style: none; margin: 0; padding: 0; }
 .row { display: flex; align-items: center; gap: 0.8rem; min-height: 2.6rem; padding: 0.3rem; border-bottom: 1px solid var(--grid-beat); border-left: 0.3rem solid var(--red); }
 .name { flex: 0 1 16rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-family: var(--font-mono); font-size: 0.92rem; font-weight: 700; background: transparent; border: 0; color: var(--cream); cursor: pointer; padding: 0.3rem; }
-.name:hover { color: var(--red); }
+@media (hover: hover) {
+  .name:hover { color: var(--red); }
+}
 .meta { flex: none; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); }
 .where { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key, .primary { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.04em; padding: 0.35rem 0.65rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
@@ -28,7 +30,9 @@
 .laneArea { position: relative; flex: none; height: 26px; }
 .chord, .chordQuiet { position: absolute; top: 0; bottom: 0; font-family: var(--font-mono); font-size: 0.8rem; color: var(--cream); background: transparent; border: 0; padding: 0 0 0 0.3rem; white-space: nowrap; text-align: left; cursor: pointer; }
 .chord { border-left: 2px solid var(--red); z-index: 1; }
-.chord:hover, .chordQuiet:hover { background: rgb(211 58 44 / 35%); }
+@media (hover: hover) {
+  .chord:hover, .chordQuiet:hover { background: rgb(211 58 44 / 35%); }
+}
 .barNumber { position: absolute; top: 5px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); padding-left: 0.3rem; pointer-events: none; }
 .trackRow { height: 44px; }
 .trackRow[data-section-track="0"] { --track: #e69f00; }
@@ -59,7 +63,7 @@
 .carried { position: fixed; z-index: 70; pointer-events: none; font-family: var(--font-mono); font-size: 0.74rem; padding: 0.25rem 0.55rem; border: 1px solid var(--cream); background: var(--ink); color: var(--cream); }
 .clip, .clipPicked { touch-action: none; user-select: none; }
 
-/* Narrow windows (phones first): the parts stack one a line with
+/* The small window (layout alone, ADR 0039): the parts stack one a line with
    their usage under the name, the editor bar becomes one sideways
    strip so the timeline keeps the height, and the sticky header
    column narrows to the 104 pixels the editor states at this width
@@ -80,20 +84,37 @@
   .standing { padding: 0.3rem 0.5rem; }
   .scroll { padding: 0.3rem 0.5rem; }
   .row { flex-wrap: wrap; gap: 0.3rem 0.6rem; min-height: 0; padding: 0.45rem 0.3rem; }
-  .name { flex: 1 1 55%; min-height: 2.75rem; }
+  .name { flex: 1 1 55%; }
   .where { flex: 1 1 100%; white-space: normal; }
-  .key, .primary { min-height: 2.75rem; padding: 0.4rem 0.7rem; }
-  /* 16px, so a phone browser does not zoom the page on focus. */
-  .input, .select { min-height: 2.75rem; font-size: 1rem; }
-  .input { width: 9rem; }
+  .key, .primary { padding: 0.4rem 0.7rem; }  .input { width: 9rem; }
   .laneLabel, .trackHeader { width: 104px; }
   .laneLabel { padding: 0 0.45rem; font-size: 0.66rem; }
+  .trackHeader { padding: 0.2rem 0.45rem; font-size: 0.78rem; border-left-width: 0.35rem; }
+  .trackDetail { overflow: hidden; text-overflow: ellipsis; }
+  .dock { max-height: 40%; padding: 0.4rem 0.5rem; }
+  .clip, .clipPicked { padding: 0.4rem 0.65rem; }
+}
+
+/* A finger in a part, at every width: taller chord and ruler
+   lanes, the block filling more of its row (the row itself stays
+   44 pixels, because the drag math states it), every press and
+   field at full target. A block drag still owns its touch - moving
+   a block is the point of the surface - so the timeline scrolls
+   from the headers, the chord lane, and empty track. */
+@media (pointer: coarse) {
+  .name, .key, .primary, .clip, .clipPicked { min-height: 2.75rem; }
+  .input, .select { min-height: 2.75rem; font-size: 1rem; }
   .laneArea { height: 44px; }
   .ruler { height: 36px; }
   .barNumber { top: 9px; }
-  .trackHeader { padding: 0.2rem 0.45rem; font-size: 0.78rem; border-left-width: 0.35rem; }
-  .trackDetail { overflow: hidden; text-overflow: ellipsis; }
   .placement, .placementSelected, .ghost, .ghostRefused { top: 2px; height: 40px; }
-  .dock { max-height: 40%; padding: 0.4rem 0.5rem; }
-  .clip, .clipPicked { min-height: 2.75rem; padding: 0.4rem 0.65rem; touch-action: pan-x pan-y; }
+}
+
+/* The clip dock gives its swipe back to scrolling wherever a
+   finger may land, since picking a clip and tapping a track
+   already places it; the timeline pans under one finger and
+   zooms under two, never the browser's own pinch (ADR 0039). */
+@media (any-pointer: coarse) {
+  .clip, .clipPicked { touch-action: pan-x pan-y; }
+  .timeline { touch-action: pan-x pan-y; }
 }

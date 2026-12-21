@@ -43,7 +43,7 @@
   border-bottom: 1px solid var(--grid-beat);
 }
 
-/* Narrow windows (phones first): the keys column gives ground
+/* The small window (layout alone, ADR 0039): the keys column gives ground
    first, and on a phone each shortcut stacks - the keys over what
    they do - rather than two columns of three words. */
 @media (max-width: 48rem) {

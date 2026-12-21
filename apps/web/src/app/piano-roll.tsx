@@ -57,6 +57,7 @@ import {
   notesInMarquee,
   pianoRollHeightPixels,
   pianoRollLayoutAtZoom,
+  pianoRollZoomBySteps,
   pianoRollZoomIn,
   pianoRollZoomOut,
   pitchAtPixels,
@@ -126,7 +127,9 @@ import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
 import { SegmentedControl, ToggleButton } from './shell';
+import { anchoredScrollPixels } from '../state/touch-gestures';
 import { usePlayheadFollow } from './use-playhead-follow';
+import { useCoarsePointer, useZoomGestures } from './use-window-axes';
 
 /**
  * The piano roll screen: one note clip on Canvas, every gesture one
@@ -321,14 +324,15 @@ export const PianoRoll = (props: PianoRollProps) => {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  // A narrow window is a finger's, in the usual case: rows stand
-  // taller there, by the roll's own measured width, trading
-  // pitches in sight for a semitone a touch can land on. The layout
-  // is the one geometry drawing, hit testing, and drags all read,
-  // so no second number can disagree with it.
+  // A coarse primary pointer is a finger, at every width (ADR 0039):
+  // rows stand taller under one, trading pitches in sight for a
+  // semitone a touch can land on, and a narrow window under a mouse
+  // keeps the dense roll. The layout is the one geometry drawing,
+  // hit testing, and drags all read, so no second number can
+  // disagree with it.
   const layout = pianoRollLayoutAtZoom(
     zoom,
-    size.width > 0 && size.width <= 768 ? 22 : DEFAULT_ROW_HEIGHT_PIXELS,
+    useCoarsePointer() === 'coarse' ? 22 : DEFAULT_ROW_HEIGHT_PIXELS,
   );
   const plan = clipLoopPlan(project, clip, props.session.placement);
   const held = selectionInClip(clip, selection);
@@ -349,6 +353,31 @@ export const PianoRoll = (props: PianoRollProps) => {
   const scrollX = clampedScrollPixels(scroll.x, contentWidth, clipViewportPixels(size.width));
   const scrollY = clampedScrollPixels(scroll.y, contentHeight, rollViewportPixels(size.height));
   const laneTop = RULER_PIXELS + rollViewportPixels(size.height);
+  // Two fingers or a modified wheel step the same levels the presses
+  // do, the music under the hand kept under it and the pitch view
+  // standing; a pinch beginning discards the note the first finger
+  // previewed (ADR 0039). Time alone zooms: the row height is the
+  // hand's, stated above, not a second zoom to fight the first.
+  useZoomGestures(canvas, {
+    onPinchStart: () => {
+      setGesture({ kind: 'none' });
+    },
+    onZoom: (steps, anchor) => {
+      const next = pianoRollZoomBySteps(zoom, steps);
+      if (next !== zoom && canvas.current !== null) {
+        setScroll((standing) => ({
+          ...standing,
+          x: anchoredScrollPixels({
+            scrollPixels: scrollX,
+            anchorPixels: anchor.xPixels - (canvas.current?.getBoundingClientRect().left ?? 0),
+            fixedPixels: GUTTER_PIXELS,
+            ratio: next / zoom,
+          }),
+        }));
+        setZoom(next);
+      }
+    },
+  });
 
   useEffect(() => {
     if (wrap.current === null) {
@@ -482,6 +511,11 @@ export const PianoRoll = (props: PianoRollProps) => {
      * this render, so the listener stands for the editor's life.
      */
     const wheel = (event: WheelEvent): void => {
+      if (event.ctrlKey || event.metaKey) {
+        // The modified wheel is the zoom's (ADR 0039), stated by the
+        // gesture shell beside this listener.
+        return;
+      }
       event.preventDefault();
       const sideways = event.deltaX + (event.shiftKey ? event.deltaY : 0);
       if (Math.abs(sideways) >= 1) {
@@ -1450,6 +1484,7 @@ export const PianoRoll = (props: PianoRollProps) => {
           data-canvas="piano-roll"
           tabIndex={0}
           aria-label={`Piano roll canvas for clip ${clip.id}: ${String(clip.notes.length)} notes over ${String(clip.bars)} bars. Notes are drawn, not listed; the keyboard auditions and writes here, and the toolbars carry the same edits.`}
+          data-long-press-menu="true"
           onContextMenu={rollMenu}
           onPointerDown={down}
           onPointerMove={move}

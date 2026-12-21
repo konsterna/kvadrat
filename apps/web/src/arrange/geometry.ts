@@ -135,6 +135,10 @@ export const zoomLevelIn = (level: ArrangeZoomLevel): ArrangeZoomLevel =>
 export const zoomLevelOut = (level: ArrangeZoomLevel): ArrangeZoomLevel =>
   zoomLevelStepped(level, -1);
 
+/** The level a pinch or a wheel states: whole steps, standing still at the ends. */
+export const zoomLevelBySteps = (level: ArrangeZoomLevel, steps: number): ArrangeZoomLevel =>
+  zoomLevelStepped(level, steps);
+
 /** Pixels one tick is drawn as. */
 export const pixelsPerTick = (scale: ArrangeScale): number => scale.pixelsPerQuarter / PPQ;
 

@@ -266,9 +266,11 @@
   line-height: 1.2;
 }
 
-.barChip:hover,
-.sectionName:hover {
-  border-color: var(--cream);
+@media (hover: hover) {
+  .barChip:hover,
+  .sectionName:hover {
+    border-color: var(--cream);
+  }
 }
 
 .barChip:focus-visible,
@@ -282,7 +284,7 @@
   color: var(--cream-dim);
 }
 
-/* Narrow windows (phones first): the docked panel takes more of
+/* The small window (layout alone, ADR 0039): the docked panel takes more of
    the height while it stands open and scrolls inside itself, its
    fields and mixer sliders one to a line where two will not fit,
    and every press and slider a finger's height. The transport
@@ -303,30 +305,18 @@
     min-width: 0;
   }
 
-  /* 16px, so a phone browser does not zoom the page on focus. */
-  .input,
+    .input,
   .inputWide,
   .inputShort,
   .textarea,
   .select {
     width: 100%;
     min-width: 0;
-    min-height: 2.75rem;
-    font-size: 1rem;
   }
 
   .fieldInline input {
     width: 4.5rem;
-    min-height: 2.75rem;
-    font-size: 1rem;
   }
-
-  .key,
-  .sectionName,
-  .barChip {
-    min-height: 2.75rem;
-  }
-
   .sectionName {
     flex: 1;
     min-width: 0;
@@ -346,11 +336,35 @@
   }
 
   .slider input {
-    min-height: 2.75rem;
     margin: 0;
   }
 
   .credits p {
     overflow-wrap: anywhere;
+  }
+}
+
+/* Every press, field, and mixer slider a finger's height, at every
+   width; the transport tempo field lives in this file too, so it
+   grows here with the rest. */
+@media (pointer: coarse) {
+  .input,
+  .inputWide,
+  .inputShort,
+  .textarea,
+  .select,
+  .fieldInline input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .key,
+  .sectionName,
+  .barChip {
+    min-height: 2.75rem;
+  }
+
+  .slider input {
+    min-height: 2.75rem;
   }
 }

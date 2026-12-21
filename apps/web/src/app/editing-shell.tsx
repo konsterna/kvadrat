@@ -1,13 +1,14 @@
 'use client';
 
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 import type { Clipboard } from '../editing/clipboard';
 import { EMPTY_CLIPBOARD } from '../editing/clipboard';
 import { contextMenuApplies } from '../state/keyboard-guard';
 import { focusStandingOf } from './keyboard-standing';
 import { MenuAction, MenuRule, MenuToggle, PointMenu } from './shell';
+import { installLongPressMenu } from './use-window-axes';
 
 /**
  * The editing shell every mode shares (ADR 0032): the one typed
@@ -95,6 +96,9 @@ export const EditingShell = (props: { readonly children: ReactNode }) => {
   const [clipboard, setClipboard] = useState<Clipboard>(EMPTY_CLIPBOARD);
   const [menu, setMenu] = useState<StandingMenu | undefined>(undefined);
   const [returnTo, setReturnTo] = useState<HTMLElement | undefined>(undefined);
+  // The finger's route to the same menus (ADR 0039): a long press on
+  // a surface stating one, installed once for the whole application.
+  useEffect(() => installLongPressMenu(), []);
 
   /** The menu closed, focus back on the work it stood over. */
   const close = (): void => {

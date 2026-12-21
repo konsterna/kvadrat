@@ -211,6 +211,12 @@ export const pianoRollZoomIn = (level: PianoRollZoomLevel): PianoRollZoomLevel =
 export const pianoRollZoomOut = (level: PianoRollZoomLevel): PianoRollZoomLevel =>
   zoomLevelStepped(level, -1);
 
+/** The level a pinch or a wheel states: whole steps, standing still at the ends. */
+export const pianoRollZoomBySteps = (
+  level: PianoRollZoomLevel,
+  steps: number,
+): PianoRollZoomLevel => zoomLevelStepped(level, steps);
+
 /**
  * Brands a pitch a formula here has already proven inside the domain
  * range. Reaching the throw is a programmer bug.

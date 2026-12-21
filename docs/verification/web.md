@@ -1552,3 +1552,71 @@ stated above
 
 **Where:** `apps/web/tests/playhead-follow.test.ts`,
 `apps/web/tests/app-settings.test.ts`, `scripts/browser-smoke.mts`
+
+## Size and hand
+
+### W39
+
+The two axes apart (ADR 0039), and the operations each hand does
+best. The contract is a test over the stylesheets themselves:
+every width from the shared list in rem, no finger token - the
+44-pixel target, a touch action, a safe-area inset, a pointer or
+hover reading - inside any width block, the hand read only through
+the shared input queries with coarse blocks across the surfaces,
+and no hover rule outside its query. A token reading, plainly: it
+proves no rule conflates the axes and nothing about how a window
+looks. The gesture judgments are pure and tested whole: a long
+press standing only after the hold and only still, travel judged
+first however long the hold; a pinch crossing a doubling level at
+half of one, in both directions, stating nothing with no span; the
+scroll that keeps the music under an anchor under it, a fixed
+header not zooming and the start a wall; a modified wheel gathered
+into whole levels with its rest kept.
+
+The wiring is in the committed smoke run, size and hand emulated
+separately through the protocol - device metrics for the window,
+emulated media for the pointer and hover - because that separation
+is the claim. The phone pass of W36 now states its coarse hand
+beside its 390 pixels rather than letting a width imply one. Then a
+tablet upright at 820 by 1180 under a coarse hand with no hover: no
+page overflow, tabs and Play at 44 pixels, the track header the
+wide 220 rather than the small 160, and Sounds with its slots
+beside the panel, each slot 44 - the medium layout, not the phone's
+stack, at a finger's density. A pinch scripted as the two touches
+it is widens the Song timeline a level, judged by the scroller's
+own width; a long press scripted as a still touch opens the block's
+own menu, and Escape closes it. A tablet on its side at 1180 by 820
+and a large window at 1400 by 900, both coarse, keep the targets;
+a small window at 390 under a fine pointer with hover stacks at
+the 160-pixel header with compact 40-pixel tabs, no finger density
+and no overflow. The grown run was executed over the built export
+in headless Chromium in the change that wrote these checks: 84
+checks, all passing, the tablet tabs, Play, and slot at 44 pixels,
+the pinch taking the timeline's scroll width from 5980 to 11740,
+the small mouse window's tabs at 40.
+
+Limits, plainly. Emulated media is the browser stating a query, not
+hardware stating a hand, and scripted pointer events establish the
+wiring - the timer, the cancellation, the levels - not a finger:
+real touch timing and jitter, a platform's own long-press callout
+and context menu, pinch as Safari grants pointer events, momentum
+scrolling, a pen, a trackpad on a tablet and which hand its browser
+calls primary, a touch laptop, and a reader's larger font are
+unchecked. Only the Song timeline's pinch and one block's long
+press stand in a browser; a part's timeline and the roll share the
+shell and the pure readings by construction, and a note discarded
+under a menu, a second finger discarding a preview, a modified
+wheel, and the anchor's landing in a rendered frame have no browser
+check. The modes are measured as they land, as in W36, so a dialog
+crowded by coarse density in a medium window would not be caught.
+No real phone, tablet, or Safari has verified any of it, and
+playback on real hardware remains owed as ADR 0036 left it.
+
+**Method:** A stylesheet contract test and pure gesture tests, seen
+failing first; the committed smoke run grown with size and hand
+emulated separately - tablet upright and on its side, large touch,
+small pointer, a scripted pinch and long press - executed as stated
+above
+
+**Where:** `apps/web/tests/window-axes.test.ts`,
+`apps/web/tests/touch-gestures.test.ts`, `scripts/browser-smoke.mts`

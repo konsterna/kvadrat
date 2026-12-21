@@ -3,7 +3,14 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 0.6rem 0.8rem 0.45rem;
+  /* The notch and the home bar get their own ground where the
+     platform states one, at every size and under every hand - the
+     insets are its numbers, zero where none stand (ADR 0039). */
+  padding:
+    max(var(--shell-top, 0.6rem), env(safe-area-inset-top))
+    max(var(--shell-side, 0.8rem), env(safe-area-inset-right))
+    max(var(--shell-bottom, 0.45rem), env(safe-area-inset-bottom))
+    max(var(--shell-side, 0.8rem), env(safe-area-inset-left));
   gap: 0.4rem;
 }
 
@@ -410,13 +417,17 @@
   cursor: pointer;
 }
 
-.trackNames:hover {
-  border-color: var(--line);
-  background: var(--ink);
+@media (hover: hover) {
+  .trackNames:hover {
+    border-color: var(--line);
+    background: var(--ink);
+  }
 }
 
-.trackNames:hover .trackDetail {
-  color: var(--cream);
+@media (hover: hover) {
+  .trackNames:hover .trackDetail {
+    color: var(--cream);
+  }
 }
 
 .trackName {
@@ -582,9 +593,11 @@ button.section {
   text-align: left;
 }
 
-button.section:hover {
-  background: var(--red);
-  color: var(--cream);
+@media (hover: hover) {
+  button.section:hover {
+    background: var(--red);
+    color: var(--cream);
+  }
 }
 
 button.chord,
@@ -608,9 +621,11 @@ button.chord {
   border-left: 2px solid var(--red);
 }
 
-button.chord:hover,
-.chordQuiet:hover {
-  background: rgb(211 58 44 / 35%);
+@media (hover: hover) {
+  button.chord:hover,
+  .chordQuiet:hover {
+    background: rgb(211 58 44 / 35%);
+  }
 }
 
 button.section:focus-visible,
@@ -622,7 +637,6 @@ button.chord:focus-visible,
 }
 
 button.chord { z-index: 1; }
-
 
 /* The lanes stand while the tracks scroll under them, the way the
    track headers stand while the bars scroll past: sections, chords,
@@ -693,7 +707,11 @@ button.sectionSelected {
   overflow: hidden;
   display: grid;
   place-items: center;
-  padding: 1rem;
+  padding:
+    max(1rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
 }
 
 .openingPanel {
@@ -781,25 +799,21 @@ button.sectionSelected {
   outline-offset: -2px;
 }
 
-/* A phone window, at the shared 48rem: playback, browsing, and the
+/* The small window, at the shared 48rem (layout alone, ADR 0039): playback, browsing, and the
    basic edits, not the desktop whole in miniature. The wordmark and
    the song share one row, the menus and the mode tabs each take a row
    of their own (the shell dresses those), the transport wraps under
    the tabs rather than scrolling away - play is never off the window
    in Song - and the timeline keeps scrolling inside its own frame
-   with narrower sticky headers and taller rows. The meta line and the
+   with narrower sticky headers. The meta line and the
    inspector text are already gone by 72rem and 56rem above; nothing
-   here restates them. Above 48rem the desktop layout stands whole. */
+   here restates them. Above 48rem the wider layout stands whole, whatever the hand. */
 @media (max-width: 48rem) {
   .shell {
     gap: 0.35rem;
-    /* The notch and the home bar get their own ground where the
-       window states one; the plain padding stands where it does not. */
-    padding:
-      max(0.4rem, env(safe-area-inset-top))
-      max(0.5rem, env(safe-area-inset-right))
-      max(0.35rem, env(safe-area-inset-bottom))
-      max(0.5rem, env(safe-area-inset-left));
+    --shell-top: 0.4rem;
+    --shell-side: 0.5rem;
+    --shell-bottom: 0.35rem;
   }
 
   .header {
@@ -838,7 +852,7 @@ button.sectionSelected {
      out of sight is a control a phone does not have. The tabs take
      the first row whole (the shell), play, stop, the counter, the
      tempo, the loop, history, snap, and zoom wrap under them in the
-     order they stand, each at finger size. */
+     order they stand; their size is the hand's, below. */
   .bar {
     gap: 0.4rem;
     padding: 0.45rem 0.5rem;
@@ -858,7 +872,7 @@ button.sectionSelected {
   .counter {
     display: inline-flex;
     align-items: center;
-    min-height: 2.75rem;
+
     font-size: 1.15rem;
     padding: 0.3rem 0.55rem;
   }
@@ -873,21 +887,12 @@ button.sectionSelected {
   .field {
     display: none;
   }
-
-  .play,
-  .key,
-  .keyWarn {
-    min-height: 2.75rem;
-  }
-
   .keyWarn {
     white-space: normal;
     text-align: left;
   }
 
   .select {
-    min-height: 2.75rem;
-    font-size: 1rem;
     max-width: 100%;
   }
 
@@ -950,25 +955,6 @@ button.sectionSelected {
     white-space: nowrap;
   }
 
-  /* Taller lanes for a finger, still one heading: 34 pixels and a
-     border each, so the three stack at 0, 35, and 70. */
-  .laneArea,
-  .ruler {
-    height: 34px;
-  }
-
-  .laneSections { top: 0; }
-  .laneChords { top: 35px; }
-  .laneBars { top: 70px; }
-
-  .barNumber {
-    top: 8px;
-  }
-
-  .trackRow {
-    height: 56px;
-  }
-
   .trackHeader {
     gap: 0.3rem;
     padding: 0.25rem 0.35rem;
@@ -976,11 +962,9 @@ button.sectionSelected {
 
   .trackSquare {
     width: 0.4rem;
-    height: 2.75rem;
   }
 
   .trackNames {
-    min-height: 2.75rem;
     align-content: center;
     padding: 0.15rem 0.2rem;
   }
@@ -998,14 +982,14 @@ button.sectionSelected {
     flex: none;
   }
 
-  /* Mute and solo keep the 44-pixel height and give up the width and
+  /* Mute and solo give up the width and
      the LED: the letter, the red border, and aria-pressed still state
      the standing, and the track keeps its name. This is the one main
-     control a phone does not get whole, stated rather than dressed
+     control a small window does not get whole, stated rather than dressed
      over. */
   .mixerKeys button {
     min-width: 2.125rem;
-    min-height: 2.75rem;
+
     padding: 0.2rem 0.3rem;
     gap: 0;
   }
@@ -1014,46 +998,6 @@ button.sectionSelected {
     display: none;
   }
 
-  /* A block in Song is a reading - a press selects its instance, no
-     drag stands here (ADR 0028) - so a finger that lands on one must
-     still scroll the timeline. The ruler and the playhead handle keep
-     touch-action: none above, because those two are real drags, and
-     the tracks under them scroll the frame. */
-  .placement,
-  .placementSelected {
-    top: 4px;
-    height: 48px;
-    touch-action: pan-x pan-y;
-  }
-
-  .ghost {
-    top: 4px;
-    height: 48px;
-  }
-
-  /* The same line, a wider hand on it: the triangle still stands at
-     the playhead, the press around it is 32 pixels. */
-  .playheadHandle {
-    left: -15px;
-    width: 32px;
-    height: 34px;
-  }
-
-  .playheadHandle::before {
-    left: 10px;
-  }
-
-  .inspectorKey {
-    min-height: 2.75rem;
-  }
-
-  .opening {
-    padding:
-      max(1rem, env(safe-area-inset-top))
-      max(1rem, env(safe-area-inset-right))
-      max(1rem, env(safe-area-inset-bottom))
-      max(1rem, env(safe-area-inset-left));
-  }
 
   .openingWordmark {
     font-size: 2rem;
@@ -1078,5 +1022,89 @@ button.sectionSelected {
 
   .bar {
     gap: 0.35rem;
+  }
+}
+
+/* A finger on the song, at every width (ADR 0039): the transport
+   and the presses at full target, taller lanes still one heading
+   (34 pixels and a border each, so the three stack at 0, 35, and
+   70), rows and blocks a finger can land on, and the playhead the
+   same line with a wider hand on it - the triangle still stands at
+   the playhead, the press around it is 32 pixels. Mute and solo
+   keep the 44-pixel height here; where a small window also narrows
+   the header they give up the width and the LED, the one main
+   control that window does not get whole. */
+@media (pointer: coarse) {
+  .counter,
+  .play,
+  .key,
+  .keyWarn,
+  .trackNames,
+  .inspectorKey {
+    min-height: 2.75rem;
+  }
+
+  .select {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .laneArea,
+  .ruler {
+    height: 34px;
+  }
+
+  .laneSections { top: 0; }
+  .laneChords { top: 35px; }
+  .laneBars { top: 70px; }
+
+  .barNumber {
+    top: 8px;
+  }
+
+  .trackRow {
+    height: 56px;
+  }
+
+  .trackSquare {
+    height: 2.75rem;
+  }
+
+  .mixerKeys button {
+    min-height: 2.75rem;
+  }
+
+  .placement,
+  .placementSelected,
+  .ghost {
+    top: 4px;
+    height: 48px;
+  }
+
+  .playheadHandle {
+    left: -15px;
+    width: 32px;
+    height: 34px;
+  }
+
+  .playheadHandle::before {
+    left: 10px;
+  }
+}
+
+/* A block in Song is a reading - a press selects its instance, no
+   drag stands here (ADR 0028) - so a finger that lands on one must
+   still scroll the timeline, wherever a finger may land. The ruler
+   and the playhead handle keep their own drags, and the frame pans
+   under one finger and zooms under two, never the browser's own
+   pinch (ADR 0039). */
+@media (any-pointer: coarse) {
+  .placement,
+  .placementSelected {
+    touch-action: pan-x pan-y;
+  }
+
+  .scroller {
+    touch-action: pan-x pan-y;
   }
 }

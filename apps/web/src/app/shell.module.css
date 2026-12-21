@@ -37,9 +37,11 @@
   min-width: 3.4rem;
 }
 
-.iconButton:hover:not(:disabled),
-.playButton:hover:not(:disabled) {
-  border-color: var(--cream-dim);
+@media (hover: hover) {
+  .iconButton:hover:not(:disabled),
+  .playButton:hover:not(:disabled) {
+    border-color: var(--cream-dim);
+  }
 }
 
 .iconButton[aria-pressed="true"] {
@@ -103,8 +105,10 @@
   color: var(--cream);
 }
 
-.menuTrigger:hover {
-  background: var(--panel-raised);
+@media (hover: hover) {
+  .menuTrigger:hover {
+    background: var(--panel-raised);
+  }
 }
 
 .menuTrigger[data-state="open"] {
@@ -182,10 +186,12 @@
   color: var(--cream-dim);
 }
 
-.overflowTrigger:hover {
-  border-color: var(--line);
-  background: var(--panel-raised);
-  color: var(--cream);
+@media (hover: hover) {
+  .overflowTrigger:hover {
+    border-color: var(--line);
+    background: var(--panel-raised);
+    color: var(--cream);
+  }
 }
 
 .overflowTrigger[data-state="open"] {
@@ -311,8 +317,10 @@
   white-space: nowrap;
 }
 
-.segment:hover {
-  color: var(--cream);
+@media (hover: hover) {
+  .segment:hover {
+    color: var(--cream);
+  }
 }
 
 .segment[aria-checked="true"] {
@@ -337,8 +345,10 @@
   white-space: nowrap;
 }
 
-.toggle:hover:not(:disabled) {
-  border-color: var(--cream-dim);
+@media (hover: hover) {
+  .toggle:hover:not(:disabled) {
+    border-color: var(--cream-dim);
+  }
 }
 
 .toggle[aria-pressed="true"] {
@@ -396,23 +406,12 @@
   pointer-events: none;
 }
 
-/* The furniture under a finger, at the shared 48rem: every main
-   control at least 44 pixels tall, the mode tabs a full row of their
+/* The furniture in the small window, layout alone (ADR 0039): the mode tabs a full row of their
    own so no label is clipped and no mode is a scroll away, the menus
    a row under the wordmark rather than a strip squeezed beside it,
    and nothing a menu or a dialog opens wider or taller than the
-   window it opens in. Above 48rem the desktop dress stands whole. */
+   window it opens in. Above 48rem the wider layout stands whole. */
 @media (max-width: 48rem) {
-  .iconButton,
-  .playButton {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
-
-  .playButton {
-    min-width: 3.5rem;
-  }
-
   /* Its own row in the header (the studio gives the title the row
      above), scrolling sideways inside itself only if a window is too
      narrow for the five words, so the page never scrolls sideways. */
@@ -426,7 +425,7 @@
 
   .menuTrigger {
     flex: none;
-    min-height: 2.75rem;
+
     padding: 0.42rem 0.6rem;
   }
 
@@ -436,11 +435,6 @@
     max-height: var(--radix-menubar-content-available-height, calc(100dvh - 1rem));
     overflow-y: auto;
   }
-
-  .menuItem {
-    min-height: 2.75rem;
-  }
-
   /* A long item wraps inside the window instead of running out of it;
      its shortcut stays beside it, closer than on a desktop. */
   .menuLabel {
@@ -452,12 +446,6 @@
     padding-left: 0.8rem;
     flex: none;
   }
-
-  .overflowTrigger {
-    width: 2.75rem;
-    min-height: 2.75rem;
-  }
-
   /* The four modes share the whole row evenly: the hierarchy is the
      first thing a hand reaches, so it is never what wraps away. */
   .modeTabs {
@@ -473,7 +461,7 @@
   .tab {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 2.75rem;
+
     padding: 0.5rem 0.2rem;
     font-size: 0.76rem;
     letter-spacing: 0.04em;
@@ -499,15 +487,6 @@
     padding: 0.7rem;
     min-height: 0;
   }
-
-  /* The control language at finger size, wherever a mode stands it.
-     A track header may narrow its own mute and solo in the studio,
-     where the timeline's width is the price; the height stands. */
-  .segment,
-  .toggle {
-    min-height: 2.75rem;
-  }
-
   .segment {
     padding: 0.25rem 0.55rem;
   }
@@ -535,5 +514,35 @@
 @media (hover: none) {
   .tooltip {
     display: none;
+  }
+}
+
+/* The furniture at a finger's size, at every width (ADR 0039): a
+   tablet gets the same targets a phone does, and a narrow window
+   under a mouse keeps the compact panel. A track header may narrow
+   its own mute and solo where the timeline's width is the price;
+   the height stands. */
+@media (pointer: coarse) {
+  .iconButton,
+  .playButton {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .playButton {
+    min-width: 3.5rem;
+  }
+
+  .menuTrigger,
+  .menuItem,
+  .tab,
+  .segment,
+  .toggle {
+    min-height: 2.75rem;
+  }
+
+  .overflowTrigger {
+    width: 2.75rem;
+    min-height: 2.75rem;
   }
 }

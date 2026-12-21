@@ -96,7 +96,9 @@
   color: var(--cream);
 }
 
-.slot:hover, .slotEmpty:hover { background: var(--panel-raised); }
+@media (hover: hover) {
+  .slot:hover, .slotEmpty:hover { background: var(--panel-raised); }
+}
 .slotEmpty { color: var(--cream-dim); }
 
 .slot[aria-pressed="true"], .slotEmpty[aria-pressed="true"] {
@@ -234,13 +236,13 @@
 .arpeggio { grid-column: span 7; }
 .vibrato { grid-column: span 5; }
 
-@media (width < 1250px) {
+@media (width < 78rem) {
   .oscillator, .vibrato { grid-column: span 5; }
   .envelopeModule, .arpeggio { grid-column: span 7; }
   .browser { width: 18rem; }
 }
 
-@media (width < 1000px) {
+@media (width < 62.5rem) {
   .oscillator, .envelopeModule, .arpeggio, .vibrato { grid-column: span 12; }
   .browser { width: 16rem; }
 }
@@ -476,7 +478,9 @@
   white-space: nowrap;
 }
 
-.key:hover:not(:disabled), .play:hover { border-color: var(--cream-dim); }
+@media (hover: hover) {
+  .key:hover:not(:disabled), .play:hover { border-color: var(--cream-dim); }
+}
 .key:disabled { opacity: 0.35; cursor: default; }
 .play { background: var(--red); border-color: var(--red); }
 .keyWarn { border-color: var(--red); color: var(--red); }
@@ -575,8 +579,12 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   z-index: 2;
 }
 
-.whiteKey:hover:not(:disabled) { background: #fff7e8; }
-.blackKey:hover:not(:disabled) { background: var(--panel-raised); }
+@media (hover: hover) {
+  .whiteKey:hover:not(:disabled) { background: #fff7e8; }
+}
+@media (hover: hover) {
+  .blackKey:hover:not(:disabled) { background: var(--panel-raised); }
+}
 
 .whiteKey[data-standing="last"], .blackKey[data-standing="last"] {
   background: var(--red);
@@ -587,7 +595,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .keyWord { font-size: 0.68rem; letter-spacing: 0.05em; pointer-events: none; }
 
-/* Narrow windows (phones first), under the two wider steps above:
+/* The small window (layout alone, ADR 0039), under the two wider steps above:
    the work area is one scrolling column - the slots first at a
    stated height, scrolling inside themselves, then the panel with
    its modules one to a line at their natural height, no scroll
@@ -613,15 +621,10 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     flex: none;
     height: 18rem;
     padding: 0.55rem 0.6rem;
-  }
-
-  /* 16px, so a phone browser does not zoom the page on focus. */
-  .search { min-height: 2.75rem; font-size: 1rem; }
-  .select, .name, .number { min-height: 2.75rem; font-size: 1rem; }
-  .name { flex: 1 1 10rem; min-width: 0; width: auto; }
+  }  .name { flex: 1 1 10rem; min-width: 0; width: auto; }
   .field { min-width: 0; }
 
-  .slot, .slotEmpty { min-height: 2.75rem; padding: 0.35rem 0.5rem; }
+  .slot, .slotEmpty { padding: 0.35rem 0.5rem; }
 
   .panel {
     flex: none;
@@ -643,20 +646,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .module { padding: 0.55rem 0.6rem 0.65rem; }
   .moduleHead { flex-wrap: wrap; }
 
-  .key, .keyWarn, .play { min-height: 2.75rem; min-width: 2.75rem; padding: 0.4rem 0.7rem; }
-
-  .range { height: 2.75rem; }
-
-  .range::-webkit-slider-thumb {
-    width: 20px;
-    height: 32px;
-    margin-top: -13px;
-  }
-
-  .range::-moz-range-thumb {
-    width: 16px;
-    height: 30px;
-  }
+  .key, .keyWarn, .play { padding: 0.4rem 0.7rem; }
 
   .keyboard {
     position: sticky;
@@ -691,4 +681,26 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   /* The name and the used badge outrank the filing word here. */
   .slotMeta { display: none; }
   .browser { height: 16.5rem; }
+}
+
+/* The panel at a finger's size, at every width: slots a full 44
+   pixels (256 of them is what the search is for), sliders with a
+   thumb a finger can hold, the envelope still owning its touch
+   whole, because painting frames is the surface. */
+@media (pointer: coarse) {
+  .search, .select, .name, .number { min-height: 2.75rem; font-size: 1rem; }
+  .slot, .slotEmpty { min-height: 2.75rem; }
+  .key, .keyWarn, .play { min-height: 2.75rem; min-width: 2.75rem; }
+  .range { height: 2.75rem; }
+
+  .range::-webkit-slider-thumb {
+    width: 20px;
+    height: 32px;
+    margin-top: -13px;
+  }
+
+  .range::-moz-range-thumb {
+    width: 16px;
+    height: 30px;
+  }
 }

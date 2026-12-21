@@ -151,13 +151,13 @@
 .midiKey[data-zone="function"] { background: #e8a49b; }
 .midiKey[data-zone="velocity"] { background: #f0cf8a; }
 
-/* Narrow windows (phones first): each toolbar is one sideways
+/* The small window (layout alone, ADR 0039): each toolbar is one sideways
    strip rather than four wrapped lines, so the canvas keeps the
    height a hand needs, and the keyboard help stands down (the
    shortcuts dialog still states it). The canvas already owns its
    touch whole - a drag there is a note, never a scroll - and the
    page itself never scrolls, so nothing is trapped: time and pitch
-   move by the two sliders under the roll, grown to a finger, and
+   move by the two sliders under the roll, and
    zoom by its presses in the strip. Rows are taller at this width
    (the editor states it), but a semitone is still well under a
    44-pixel target; precise work is zoom and the sliders, not a
@@ -190,17 +190,12 @@
 
   .key,
   .keyWarn {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
     padding: 0.4rem 0.7rem;
     white-space: nowrap;
   }
 
-  /* 16px, so a phone browser does not zoom the page on focus. */
-  .select {
-    min-height: 2.75rem;
+    .select {
     max-width: 10rem;
-    font-size: 1rem;
   }
 
   .status {
@@ -227,11 +222,33 @@
     flex: 1;
     min-width: 0;
     width: auto;
-    height: 2.75rem;
+
     margin: 0;
   }
 
   .help {
     display: none;
+  }
+}
+
+/* A finger in the roll, at every width: the presses and the two
+   sliders that move time and pitch at full target, the canvas
+   still owning its touch whole - a drag there is a note, two
+   fingers the zoom (ADR 0039), and precise work is zoom and the
+   sliders, not a semitone promised at 44 pixels. */
+@media (pointer: coarse) {
+  .key,
+  .keyWarn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .select {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .scrolls input[type="range"] {
+    height: 2.75rem;
   }
 }

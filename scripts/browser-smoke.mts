@@ -1510,6 +1510,16 @@ const run = async (): Promise<void> => {
       mobile: true,
     });
     await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    // The hand stated beside the size, never read from it (ADR 0039):
+    // a coarse primary with no hover, as a phone states itself.
+    await page('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'pointer', value: 'coarse' },
+        { name: 'any-pointer', value: 'coarse' },
+        { name: 'hover', value: 'none' },
+        { name: 'any-hover', value: 'none' },
+      ],
+    });
     await page('Page.reload');
     await waitFor('the song to open on a phone', titleStands);
     await waitFor(
@@ -1748,6 +1758,183 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'true'`,
     );
     check('Follow turns on again by its toggle', true);
+
+
+    // The two axes apart (ADR 0039), measured where ADR 0036 could
+    // not tell them apart: a tablet is a wide window under a finger,
+    // a small window under a mouse stays compact, and a large window
+    // under a finger still gets the targets. The size and the hand
+    // are emulated separately through the protocol, because that is
+    // the whole claim; the gestures are scripted pointer events of
+    // the stated type, which establishes the wiring and nothing
+    // about a finger, Safari, or hardware (docs/verification/web.md,
+    // W39). Every expression is fixed in this file.
+    /** One window and one hand, stated separately, the page reloaded under both. */
+    const axesWindow = async (
+      name: string,
+      width: number,
+      height: number,
+      hand: 'touch' | 'pointer',
+    ): Promise<void> => {
+      await page('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: hand === 'touch',
+      });
+      await page('Emulation.setTouchEmulationEnabled', {
+        enabled: hand === 'touch',
+        maxTouchPoints: 5,
+      });
+      await page('Emulation.setEmulatedMedia', {
+        features:
+          hand === 'touch'
+            ? [
+                { name: 'pointer', value: 'coarse' },
+                { name: 'any-pointer', value: 'coarse' },
+                { name: 'hover', value: 'none' },
+                { name: 'any-hover', value: 'none' },
+              ]
+            : [
+                { name: 'pointer', value: 'fine' },
+                { name: 'any-pointer', value: 'fine' },
+                { name: 'hover', value: 'hover' },
+                { name: 'any-hover', value: 'hover' },
+              ],
+      });
+      await page('Page.reload');
+      await waitFor(`the song to open, ${name}`, titleStands);
+      await waitFor(
+        `the arrangement, ${name}`,
+        `document.querySelectorAll('[data-track]').length === 8 && ` +
+          `window.innerWidth === ${String(width)}`,
+      );
+    };
+    /** The standing both axes are judged from: targets, header, overflow, queries. */
+    const axesStanding = async (): Promise<unknown> =>
+      read(
+        `(() => { const tabs = [...document.querySelectorAll('[role="tab"]')] ` +
+          `.map((e) => e.getBoundingClientRect()); ` +
+          `const play = document.querySelector('[data-action="play"]').getBoundingClientRect(); ` +
+          `const header = document.querySelector('[data-track]').firstElementChild.getBoundingClientRect(); ` +
+          `return { innerWidth: window.innerWidth, ` +
+          `documentWidth: document.documentElement.scrollWidth, ` +
+          `tabMinHeight: Math.min(...tabs.map((b) => b.height)), ` +
+          `playHeight: play.height, headerWidth: header.width, ` +
+          `coarse: matchMedia('(pointer: coarse)').matches, ` +
+          `hoverNone: matchMedia('(hover: none)').matches }; })()`,
+      );
+
+    await axesWindow('a tablet upright', 820, 1180, 'touch');
+    const tablet = await axesStanding();
+    check(
+      'a tablet upright: the wide layout at a finger size, not the phone',
+      (numberFieldOf(tablet, 'documentWidth') ?? 9999) <= 821 &&
+        (numberFieldOf(tablet, 'tabMinHeight') ?? 0) >= 43 &&
+        (numberFieldOf(tablet, 'playHeight') ?? 0) >= 43 &&
+        Math.round(numberFieldOf(tablet, 'headerWidth') ?? 0) === 220 &&
+        fieldOf(tablet, 'coarse') === true &&
+        fieldOf(tablet, 'hoverNone') === true,
+      `tabs ${String(Math.round(numberFieldOf(tablet, 'tabMinHeight') ?? 0))}, ` +
+        `Play ${String(Math.round(numberFieldOf(tablet, 'playHeight') ?? 0))}, ` +
+        `header ${String(Math.round(numberFieldOf(tablet, 'headerWidth') ?? 0))} pixels`,
+    );
+    await press('the sounds mode, on a tablet', '[data-action="mode-sounds"]');
+    await waitFor('the preset editor on a tablet', `document.querySelector('[data-preset-editor]') !== null`);
+    const tabletSounds = await read(
+      `(() => { const slots = document.querySelector('section[aria-label="Preset slots"]').getBoundingClientRect(); ` +
+        `const panel = document.querySelector('section[aria-label="Preset editor"]').getBoundingClientRect(); ` +
+        `const slot = document.querySelector('[data-preset-slot]').getBoundingClientRect(); ` +
+        `return { beside: slots.right <= panel.left + 1, slotHeight: slot.height }; })()`,
+    );
+    check(
+      'Sounds on a tablet: slots beside the panel, each a full target',
+      fieldOf(tabletSounds, 'beside') === true &&
+        (numberFieldOf(tabletSounds, 'slotHeight') ?? 0) >= 43,
+      `slot ${String(Math.round(numberFieldOf(tabletSounds, 'slotHeight') ?? 0))} pixels`,
+    );
+    await press('the song mode, on a tablet', '[data-action="mode-song"]');
+    await waitFor('the arrangement on a tablet again', `document.querySelectorAll('[data-track]').length === 8`);
+
+    // A pinch, scripted as the two touches it is: the span more than
+    // doubling states a wider level, and the timeline's own width is
+    // the measurement.
+    const widthBefore = await read(
+      `document.querySelector('section[aria-label="Arrangement"]').scrollWidth`,
+    );
+    await read(
+      `(() => { const e = document.querySelector('section[aria-label="Arrangement"]'); ` +
+        `const r = e.getBoundingClientRect(); const y = r.top + 120; ` +
+        `const at = (type, id, x) => e.dispatchEvent(new PointerEvent(type, ` +
+        `{ bubbles: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y })); ` +
+        `at('pointerdown', 11, r.left + 300); at('pointerdown', 12, r.left + 400); ` +
+        `at('pointermove', 11, r.left + 240); at('pointermove', 12, r.left + 460); ` +
+        `at('pointerup', 11, r.left + 240); at('pointerup', 12, r.left + 460); return true; })()`,
+    );
+    await waitUntil(
+      'the timeline wider after a pinch',
+      async () =>
+        Number(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)) >
+        Number(widthBefore),
+    );
+    check(
+      'two fingers pinch the Song timeline a level wider',
+      true,
+      `scroll width ${String(widthBefore)} to ` +
+        String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)),
+    );
+
+    // A long press, scripted as the still touch it is: the block's
+    // own menu, the same one a right press opens, and no click
+    // stated on the work when the finger leaves.
+    await read(
+      `(() => { const e = document.querySelector('[data-placement]'); ` +
+        `const r = e.getBoundingClientRect(); ` +
+        `e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 21, ` +
+        `pointerType: 'touch', clientX: r.left + 20, clientY: r.top + 10 })); return true; })()`,
+    );
+    await waitFor('the long-press menu', `document.querySelector('[data-context-menu]') !== null`);
+    check(
+      'a long press opens the block menu a right press opens',
+      true,
+      String(await read(`document.querySelector('[data-context-menu]').dataset.contextMenu`)),
+    );
+    await read(
+      `(() => { const e = document.querySelector('[data-placement]'); ` +
+        `e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 21, ` +
+        `pointerType: 'touch' })); return true; })()`,
+    );
+    await keyPress('Escape', 'Escape');
+    await waitFor('the menu closed', `document.querySelector('[data-context-menu]') === null`);
+
+    await axesWindow('a tablet on its side', 1180, 820, 'touch');
+    const landscape = await axesStanding();
+    check(
+      'a tablet on its side: large layout, finger targets, no overflow',
+      (numberFieldOf(landscape, 'documentWidth') ?? 9999) <= 1181 &&
+        (numberFieldOf(landscape, 'playHeight') ?? 0) >= 43 &&
+        Math.round(numberFieldOf(landscape, 'headerWidth') ?? 0) === 220,
+      `Play ${String(Math.round(numberFieldOf(landscape, 'playHeight') ?? 0))} pixels`,
+    );
+    await axesWindow('a large window under a finger', 1400, 900, 'touch');
+    const largeTouch = await axesStanding();
+    check(
+      'a large window under a finger still gets the targets',
+      (numberFieldOf(largeTouch, 'tabMinHeight') ?? 0) >= 43 &&
+        (numberFieldOf(largeTouch, 'playHeight') ?? 0) >= 43,
+      `tabs ${String(Math.round(numberFieldOf(largeTouch, 'tabMinHeight') ?? 0))} pixels`,
+    );
+    await axesWindow('a small window under a mouse', 390, 844, 'pointer');
+    const smallPointer = await axesStanding();
+    check(
+      'a small window under a mouse: stacked, compact, no finger density',
+      (numberFieldOf(smallPointer, 'documentWidth') ?? 9999) <= 391 &&
+        (numberFieldOf(smallPointer, 'tabMinHeight') ?? 99) < 43 &&
+        Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0) === 160 &&
+        fieldOf(smallPointer, 'coarse') === false,
+      `tabs ${String(Math.round(numberFieldOf(smallPointer, 'tabMinHeight') ?? 0))}, ` +
+        `header ${String(Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0))} pixels`,
+    );
 
     check(
       'no console, exception, log, or dialog error in the whole run',

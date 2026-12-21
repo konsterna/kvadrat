@@ -833,6 +833,7 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
                       audition(sound, mode.level);
                     }
                   }}
+                  data-long-press-menu="true"
                   onContextMenu={(event) => {
                     event.preventDefault();
                     event.stopPropagation();

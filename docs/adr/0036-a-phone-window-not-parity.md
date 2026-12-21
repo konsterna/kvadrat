@@ -1,6 +1,8 @@
 # ADR 0036: A phone window - playback, browsing, and basic edits, not parity
 
-- Status: Accepted
+- Status: Accepted; superseded in part by ADR 0039 (the scope and
+  the small layout stand; the finger no longer rides inside the
+  breakpoint, and a long press and a pinch now stand)
 - Date: 2026-12-21
 - Extends: [ADR 0027](0027-radix-primitives-and-lucide-icons.md) (the
   window is the surface, stated at desktop sizes) and

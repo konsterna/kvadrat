@@ -40,6 +40,7 @@ import {
   tickOfProven,
   tickToPixels,
   timelineWidthPixels,
+  zoomLevelBySteps,
   zoomLevelIn,
   zoomLevelOut,
 } from '../arrange/geometry';
@@ -144,6 +145,7 @@ import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { SectionsMode } from './sections-mode';
 import { TrackSoundDialog } from './track-sound-dialog';
 import { usePlayheadFollow } from './use-playhead-follow';
+import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
 import styles from './studio.module.css';
 
 /**
@@ -193,38 +195,6 @@ const HEADER_PIXELS = 220;
  * three standing where the wide column ended.
  */
 const NARROW_HEADER_PIXELS = 160;
-
-/** The shared narrow window, as every module states it. */
-const NARROW_WINDOW = '(max-width: 48rem)';
-
-/** Whether the window is the narrow one the modules answer. */
-type WindowWidth = 'wide' | 'narrow';
-
-/**
- * The window's width standing, read from the one media query the
- * stylesheets share and restated when it changes - a phone turned
- * sideways, a window dragged narrow. Wide until the browser stands,
- * so the static page and its first paint agree; the opening window
- * covers the moment before the reading lands.
- *
- * @returns The standing, narrow at 48rem and under.
- */
-const useWindowWidth = (): WindowWidth => {
-  const [width, setWidth] = useState<WindowWidth>('wide');
-  useEffect(() => {
-    const media = window.matchMedia(NARROW_WINDOW);
-    /** The standing, restated from the query itself. */
-    const restate = (): void => {
-      setWidth(media.matches ? 'narrow' : 'wide');
-    };
-    restate();
-    media.addEventListener('change', restate);
-    return () => {
-      media.removeEventListener('change', restate);
-    };
-  }, []);
-  return width;
-};
 
 /**
  * How far a pointer travels before a press is a drag, in pixels.
@@ -312,7 +282,7 @@ const clipOf = (project: Project, placement: Placement): Clip | undefined =>
  */
 export const Studio = () => {
   const editing = useEditing();
-  const windowWidth = useWindowWidth();
+  const windowWidth = useSmallWindow();
   const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
   const [player] = useState(() => createPlayer(setStatus));
   const [editor, setEditor] = useState<EditorState | undefined>(undefined);
@@ -393,7 +363,22 @@ export const Studio = () => {
 
   const project = editor?.project;
   const scale = scaleAtZoomLevel(zoom);
-  const headerPixels = windowWidth === 'narrow' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
+  const headerPixels = windowWidth === 'small' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
+  // Two fingers or a modified wheel step the same levels the presses
+  // do, the music under the hand kept under it; a pinch beginning
+  // drops the ruler gesture the first finger began (ADR 0039).
+  useZoomGestures(arrangement, {
+    onPinchStart: () => {
+      setDrag({ kind: 'none' });
+    },
+    onZoom: (steps, anchor) => {
+      const next = zoomLevelBySteps(zoom, steps);
+      if (next !== zoom && arrangement.current !== null) {
+        scrollAfterZoom(arrangement.current, anchor, headerPixels, next / zoom);
+        setZoom(next);
+      }
+    },
+  });
 
   /** Tells the player a project stands, stating a refusal if one comes. */
   const tellPlayer = (song: Project): void => {
@@ -2256,6 +2241,7 @@ export const Studio = () => {
                       left: `${String(tickToPixels(scale, row.startTick))}px`,
                       width: `${String(tickToPixels(scale, row.definition.bars * barTicks(project.timeSignature)))}px`,
                     }}
+                    data-long-press-menu="true"
                     onContextMenu={(event) => {
                       setSelectedId(row.instance.id);
                       editing.openMenu(event, `Instance ${row.label}`, instanceItems(row));
@@ -2325,6 +2311,7 @@ export const Studio = () => {
                 data-ruler="true"
                 aria-label="Ruler: click to seek, drag to loop bars, drag the playhead to scrub"
                 style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
+                data-long-press-menu="true"
                 onContextMenu={(event) => {
                   editing.openMenu(event, 'Ruler', [
                     { kind: 'action', label: 'Cue the start', shortcut: 'Home', onSelect: () => { player.seek(tickOfProven(0)); } },
@@ -2412,6 +2399,7 @@ export const Studio = () => {
                       aria-haspopup="dialog"
                       aria-label={`Track ${String(track.index + 1)} ${trackName(track)}, ${trackDetail(project, track)}. Choose its sound`}
                       title="Choose this track's sound"
+                      data-long-press-menu="true"
                       onContextMenu={(event) => {
                         editing.openMenu(event, `Track ${trackName(track)}`, [
                           { kind: 'action', label: 'Choose sound...', onSelect: () => { setSoundTrack(track.index); } },
@@ -2469,6 +2457,7 @@ export const Studio = () => {
                         rowClick(event);
                       }
                     }}
+                    data-long-press-menu="true"
                     onContextMenu={(event) => {
                       const rect = event.currentTarget.getBoundingClientRect();
                       const row = instanceAtTick(pixelsToTicks(scale, event.clientX - rect.left));
@@ -2506,6 +2495,7 @@ export const Studio = () => {
                             left: `${String(tickToPixels(scale, placement.start))}px`,
                             width: `${String(Math.max(6, tickToPixels(scale, placement.length)))}px`,
                           }}
+                          data-long-press-menu="true"
                           onContextMenu={(event) => {
                             if (row !== undefined) {
                               setSelectedId(row.instance.id);
