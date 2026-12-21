@@ -227,6 +227,11 @@
   color: var(--cream-dim);
 }
 
+/* The mode icon stands only where the word gives ground (ADR 0040). */
+.tabIcon {
+  display: none;
+}
+
 .tab[data-state="active"] {
   background: var(--cream);
   color: var(--ink);
@@ -416,8 +421,7 @@
      above), scrolling sideways inside itself only if a window is too
      narrow for the five words, so the page never scrolls sideways. */
   .menubar {
-    order: 3;
-    flex: 1 1 100%;
+    flex: 1 1 auto;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
@@ -448,24 +452,35 @@
   }
   /* The four modes share the whole row evenly: the hierarchy is the
      first thing a hand reaches, so it is never what wraps away. */
+  /* Icons alone, in hierarchy order, sharing their row with
+     history and snap (ADR 0040): the words were a whole row of a
+     phone, and the accessible name and title keep each mode named.
+     The targets are the hand's, below; only the dress is smaller. */
   .modeTabs {
-    flex: 1 1 100%;
+    flex: none;
     min-width: 0;
   }
 
   .tabs {
     display: flex;
-    width: 100%;
+    gap: 1px;
+    padding: 1px;
   }
 
   .tab {
-    flex: 1 1 0;
-    min-width: 0;
-
-    padding: 0.5rem 0.2rem;
-    font-size: 0.76rem;
-    letter-spacing: 0.04em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.3rem 0.45rem;
     white-space: nowrap;
+  }
+
+  .tabIcon {
+    display: inline-flex;
+  }
+
+  .tabLabel {
+    display: none;
   }
 
   .dialog {
@@ -498,8 +513,9 @@
 
 @media (max-width: 30rem) {
   .menuTrigger {
-    padding: 0.42rem 0.5rem;
-    letter-spacing: 0.04em;
+    padding: 0.42rem 0.38rem;
+    letter-spacing: 0.02em;
+    font-size: 0.74rem;
   }
 
   .tab {
@@ -539,6 +555,10 @@
   .segment,
   .toggle {
     min-height: 2.75rem;
+  }
+
+  .tab {
+    min-width: 2.75rem;
   }
 
   .overflowTrigger {

@@ -75,6 +75,10 @@
    track; the clip dock gives its swipe back to scrolling, since
    picking a clip and tapping a track already places it. */
 @media (max-width: 48rem) {
+  /* Icons alone in the bar, the standing line one line (ADR 0040). */
+  .wideWord { display: none; }
+  .standing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar > span.field { display: none; }
   .bar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; gap: 0.4rem; padding: 0.35rem 0.5rem; }
   .bar > * { flex: none; }
   /* Playback first in the strip, the way back beside it: the name

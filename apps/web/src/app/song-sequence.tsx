@@ -30,6 +30,9 @@ import type { CommandOutcome } from './arrange-dialogs';
 import { useEditing } from './editing-shell';
 import styles from './song-sequence.module.css';
 import { ToggleButton } from './shell';
+import { inspectorPresentation } from '../state/compact-controls';
+import { BottomSheet } from './compact-controls';
+import { useSmallWindow } from './use-window-axes';
 
 /**
  * The song's sequence and one instance's exceptions (ADR 0028): the
@@ -335,7 +338,7 @@ export const SequenceBar = (props: SequenceProps) => {
         ))}
       </div>
       <label className={styles['field']}>
-        Add
+        <span className={styles['wideWord']}>Add</span>
         <select
           className={styles['select']}
           data-field="add-instance-section"
@@ -351,8 +354,8 @@ export const SequenceBar = (props: SequenceProps) => {
           ))}
         </select>
       </label>
-      <button type="button" className={styles['primary']} data-action="add-instance" onClick={add}>
-        <Plus size={14} aria-hidden="true" /> {selected === undefined ? 'At end' : 'After this'}
+      <button type="button" className={styles['primary']} data-action="add-instance" aria-label={selected === undefined ? 'Add instance at end' : 'Add instance after this'} onClick={add}>
+        <Plus size={14} aria-hidden="true" /> <span className={styles['wideWord']}>{selected === undefined ? 'At end' : 'After this'}</span>
       </button>
     </div>
   );
@@ -571,12 +574,30 @@ const Inspector = (props: SequenceProps & { readonly row: InstanceRow }) => {
  * @returns The inspector, keyed to its instance.
  */
 export const InstanceInspector = (props: SequenceProps) => {
+  const size = useSmallWindow();
   const row = instanceRows(props.project).find((candidate) => candidate.instance.id === props.selectedId);
-  return row === undefined ? (
-    <p className={styles['hint']} data-instance-hint="true">
-      Click a section in the song to drop tracks or except a bar. Double-click edits the part
-      itself, for every instance.
-    </p>
+  if (row === undefined) {
+    return (
+      <p className={styles['hint']} data-instance-hint="true">
+        Click a section in the song to drop tracks or except a bar. Double-click edits the part
+        itself, for every instance.
+      </p>
+    );
+  }
+  // Small, the exceptions are a half-modal sheet over the foot of
+  // the timeline rather than a docked panel taking its height
+  // (ADR 0040); closing the sheet puts the instance down.
+  return inspectorPresentation(size) === 'bottom-sheet' ? (
+    <BottomSheet
+      title={row.label}
+      description="This instance: its label, its place, dropped tracks, and per-bar exceptions."
+      mark="instance"
+      onClose={() => {
+        props.onSelect(undefined);
+      }}
+    >
+      <Inspector key={row.instance.id} {...props} row={row} />
+    </BottomSheet>
   ) : (
     <Inspector key={row.instance.id} {...props} row={row} />
   );

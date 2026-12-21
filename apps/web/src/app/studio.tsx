@@ -13,6 +13,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import {
   LocateFixed,
+  Magnet,
   Pause,
   Play,
   Redo2,
@@ -117,7 +118,6 @@ import {
   ShellMenu,
   ShellMenubar,
   ShellSubmenu,
-  SegmentedControl,
   ShellTooltips,
   ToggleButton,
 } from './shell';
@@ -145,7 +145,9 @@ import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { SectionsMode } from './sections-mode';
 import { TrackSoundDialog } from './track-sound-dialog';
 import { usePlayheadFollow } from './use-playhead-follow';
-import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
+import { scrollAfterZoom, useCoarsePointer, useSmallWindow, useZoomGestures } from './use-window-axes';
+import { tempoControl, zoomControl } from '../state/compact-controls';
+import { TempoButton, ToolbarSelection } from './compact-controls';
 import styles from './studio.module.css';
 
 /**
@@ -283,6 +285,7 @@ const clipOf = (project: Project, placement: Placement): Clip | undefined =>
 export const Studio = () => {
   const editing = useEditing();
   const windowWidth = useSmallWindow();
+  const hand = useCoarsePointer();
   const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
   const [player] = useState(() => createPlayer(setStatus));
   const [editor, setEditor] = useState<EditorState | undefined>(undefined);
@@ -1847,7 +1850,7 @@ export const Studio = () => {
           <ModeTabs mode={mode} onMode={switchMode} />
           <span className={styles['divider']} aria-hidden="true" />
           {songTransportStanding(mode) === 'hidden' ? null : (
-            <>
+            <div className={styles['transportGroup']}>
               <IconButton
                 label={status.kind === 'playing' ? 'Pause' : 'Play'}
                 shortcut="Space"
@@ -1875,6 +1878,19 @@ export const Studio = () => {
               <span className={styles['counter']} ref={counter} aria-label="Position">
                 001.1
               </span>
+              {tempoControl(windowWidth, hand) === 'dialog' ? (
+                <TempoButton
+                  value={project.tempo}
+                  onValue={(value) => {
+                    const reading = tempoCommand(String(value));
+                    if (E.isLeft(reading)) {
+                      setNotice({ kind: 'error', message: reading.left });
+                    } else {
+                      apply(reading.right);
+                    }
+                  }}
+                />
+              ) : (
               <Stepper
                 label="BPM"
                 action="transport-tempo"
@@ -1892,6 +1908,7 @@ export const Studio = () => {
                   }
                 }}
               />
+              )}
               <IconButton
                 label={`Loop ${loopText}`}
                 action="loop"
@@ -1912,8 +1929,9 @@ export const Studio = () => {
                 <LocateFixed size={16} aria-hidden="true" />
               </IconButton>
               <span className={styles['divider']} aria-hidden="true" />
-            </>
+            </div>
           )}
+          <div className={styles['historyGroup']}>
           <IconButton
             label="Undo"
             shortcut="Ctrl/Cmd+Z"
@@ -1936,20 +1954,24 @@ export const Studio = () => {
           >
             <Redo2 size={16} aria-hidden="true" />
           </IconButton>
+          </div>
           {songTransportStanding(mode) === 'hidden' ? null : (
-            <>
+            <div className={styles['viewGroup']}>
               <span className={styles['field']}>Snap</span>
-              <SegmentedControl
+              <ToolbarSelection
                 label="Snap"
                 field="snap"
                 value={snap}
+                icon={<Magnet size={15} aria-hidden="true" />}
                 options={[
                   { value: 'bar', label: 'Bar' },
-                  { value: 'beat', label: 'Beat' },
+                  { value: 'beat', label: 'Beat', compact: 'Beat' },
                   { value: 'off', label: 'Off' },
                 ]}
                 onValue={setSnap}
               />
+              {zoomControl(hand) === 'pinch' ? null : (
+                <>
               <IconButton
                 label="Zoom out"
                 onPress={() => {
@@ -1966,7 +1988,9 @@ export const Studio = () => {
               >
                 <ZoomIn size={16} aria-hidden="true" />
               </IconButton>
-            </>
+                </>
+              )}
+            </div>
           )}
         </div>
       </header>
@@ -2159,18 +2183,19 @@ export const Studio = () => {
               setPanel(panel === 'none' ? 'song' : 'none');
             }}
           >
-            <Settings2 size={16} aria-hidden="true" /> Settings
+            <Settings2 size={16} aria-hidden="true" /> <span className={styles['wideWord']}>Settings</span>
           </ToggleButton>
         </div>
         {panel === 'none' ? null : (
           <div className={styles['songSettings']} data-song-settings="true">
             <div className={styles['songSettingsBar']}>
-              <SegmentedControl
+              <ToolbarSelection
                 label="Song settings"
+                icon={<Settings2 size={15} aria-hidden="true" />}
                 field="song-panel"
                 value={panel}
                 options={[
-                  { value: 'song', label: 'Song settings', action: 'song-panel' },
+                  { value: 'song', label: 'Song settings', compact: 'Song', action: 'song-panel' },
                   { value: 'mixer', label: 'Mixer', action: 'mixer-panel' },
                 ]}
                 onValue={setPanel}

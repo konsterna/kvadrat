@@ -1,0 +1,399 @@
+'use client';
+
+import * as Dialog from '@radix-ui/react-dialog';
+import { Check, Gauge, Minus, Plus, X } from 'lucide-react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import { useState } from 'react';
+
+import {
+  selectionPresentation,
+  selectionStep,
+  TEMPO_MAXIMUM,
+  TEMPO_MINIMUM,
+  tempoDraftOf,
+  zoomControl,
+} from '../state/compact-controls';
+import styles from './compact-controls.module.css';
+import type { ControlStanding, Segment } from './shell';
+import { SegmentedControl, ShellDialog } from './shell';
+import { useCoarsePointer, useSmallWindow } from './use-window-axes';
+
+/**
+ * The compact chrome of ADR 0040: a toolbar selection collapsed to
+ * the value standing, the tempo as one readout and a slider, and
+ * an inspector as a bottom sheet. The judgments of where each
+ * shape stands are pure in `state/compact-controls`; this file is
+ * the presses, the dialogs, and the sheet. Nothing here knows what
+ * a song is.
+ */
+
+/** How a pinching surface is zoomed under the hand standing now. */
+export const useZoomControl = (): 'pinch' | 'buttons' => zoomControl(useCoarsePointer());
+
+/** One choice of a toolbar selection: a segment, and its compact dress. */
+export type ToolbarChoice<Value extends string> = Segment<Value> & {
+  /** The value in words, where the value itself is not the word. */
+  readonly words?: string;
+  /** What the one compact button shows, where the segment is too wide. */
+  readonly compact?: ReactNode;
+};
+
+/** What a toolbar selection states: its name, its icon, its choices. */
+type ToolbarSelectionProps<Value extends string> = {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: readonly ToolbarChoice<Value>[];
+  readonly field?: string;
+  readonly standing?: ControlStanding;
+  readonly icon?: ReactNode;
+  /**
+   * What a tap does in the small window. Cycling is for view state
+   * a press may walk through - snap, a tool, a grid. A choice that
+   * edits the music on the way past, a clip's bars above all, opens
+   * the dialog on the tap itself, so no intermediate value is ever
+   * committed by passing through it.
+   */
+  readonly tap?: 'cycle' | 'dialog';
+  readonly onValue: (value: Value) => void;
+};
+
+/**
+ * One of many in a toolbar. Wide, it is the connected segmented
+ * control of ADR 0030, unchanged. Small, the segments side by side
+ * are the width and the wrapped rows a phone cannot afford, so one
+ * button stands: the control's icon and the value standing, a tap
+ * cycling to the next value (or opening the dialog, where cycling
+ * would edit), and the whole list in a dialog on a long press.
+ * The long press is the one installed shell of ADR 0039 - the
+ * button states `data-long-press-menu`, travel or a scroll cancels
+ * it, and the release after it states no click, so opening the
+ * dialog never also cycles. A long press alone would not be a
+ * route, so the same dialog stands on a right press and on the
+ * down arrow, and the arrows beside walk the values; the button's
+ * name says all of it. Independent toggles are not this control:
+ * an LED toggle is already one press and keeps its shape.
+ *
+ * @returns The selection, in the shape the size states.
+ */
+export const ToolbarSelection = <Value extends string>(props: ToolbarSelectionProps<Value>) => {
+  const size = useSmallWindow();
+  const [dialog, setDialog] = useState<'open' | 'closed'>('closed');
+  if (selectionPresentation(size) === 'segmented') {
+    return (
+      <SegmentedControl
+        label={props.label}
+        value={props.value}
+        options={props.options}
+        {...(props.field === undefined ? {} : { field: props.field })}
+        {...(props.standing === undefined ? {} : { standing: props.standing })}
+        onValue={props.onValue}
+      />
+    );
+  }
+  const standing = props.options.find((option) => option.value === props.value);
+  const words = standing?.words ?? props.value;
+  const tap = props.tap ?? 'cycle';
+  /** The values alone, in segment order, for the pure step. */
+  const values = props.options.map((option) => option.value);
+  /** Arrows: beside walks a cycling selection, down opens the list. */
+  const arrows = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setDialog('open');
+    } else if (tap === 'cycle' && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      event.preventDefault();
+      props.onValue(
+        selectionStep(values, props.value, event.key === 'ArrowRight' ? 'next' : 'previous'),
+      );
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className={styles['compact']}
+        data-compact-selection={props.label}
+        data-field={props.field}
+        data-value={props.value}
+        data-long-press-menu="true"
+        aria-haspopup="dialog"
+        aria-label={
+          tap === 'cycle'
+            ? `${props.label}: ${words}. Press for the next, long press, right-click, or the down arrow for every choice`
+            : `${props.label}: ${words}. Press for every choice`
+        }
+        disabled={props.standing === 'disabled'}
+        onClick={() => {
+          if (tap === 'cycle') {
+            props.onValue(selectionStep(values, props.value, 'next'));
+          } else {
+            setDialog('open');
+          }
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setDialog('open');
+        }}
+        onKeyDown={arrows}
+      >
+        {props.icon}
+        <span className={styles['compactValue']}>{standing?.compact ?? standing?.label ?? words}</span>
+      </button>
+      <ShellDialog
+        title={props.label}
+        description={`Every ${props.label} choice, the one standing marked.`}
+        standing={dialog}
+        onStanding={setDialog}
+      >
+        <div className={styles['choices']} role="radiogroup" aria-label={props.label}>
+          {props.options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              className={styles['choice']}
+              aria-checked={option.value === props.value}
+              data-compact-option={option.value}
+              data-action={option.action}
+              onClick={() => {
+                props.onValue(option.value);
+                setDialog('closed');
+              }}
+            >
+              <span className={styles['choiceMark']} aria-hidden="true">
+                {option.value === props.value ? <Check size={16} aria-hidden="true" /> : null}
+              </span>
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </ShellDialog>
+    </>
+  );
+};
+
+/** What the tempo readout states: the tempo, and the one command route. */
+type TempoButtonProps = {
+  readonly value: number;
+  readonly onValue: (value: number) => void;
+};
+
+/**
+ * The tempo where a stepper does not fit or a finger would fumble
+ * it (ADR 0040): the number itself is the button, and its dialog
+ * holds a slider at the domain's 40 to 240, steppers and a field
+ * for the exact beat, and the draft stated large. Sliding states
+ * a draft and nothing else - no command, no undo step, no autosave
+ * per pixel - Done commits the one tempo command, and Cancel,
+ * Escape, or the close discards the draft whole. That is the
+ * preview-then-commit-once shape the synth sliders already use,
+ * with the commit on the word rather than the release, because a
+ * dialog owes a way back.
+ *
+ * @returns The readout and its dialog.
+ */
+export const TempoButton = (props: TempoButtonProps) => {
+  const [dialog, setDialog] = useState<'open' | 'closed'>('closed');
+  const [draft, setDraft] = useState(props.value);
+  /** The dialog opened on the tempo standing, never a stale draft. */
+  const open = (): void => {
+    setDraft(props.value);
+    setDialog('open');
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className={styles['tempo']}
+        data-action="bpm"
+        data-value={props.value}
+        aria-haspopup="dialog"
+        aria-label={`Tempo ${String(props.value)} BPM. Press to change it`}
+        onClick={open}
+      >
+        <Gauge size={15} aria-hidden="true" />
+        {String(props.value)}
+      </button>
+      <ShellDialog
+        title="Tempo"
+        description="The song tempo in beats a minute, 40 to 240. Done states it, Cancel keeps the tempo standing."
+        standing={dialog}
+        onStanding={setDialog}
+      >
+        <div className={styles['tempoBody']}>
+          <output className={styles['tempoReadout']} data-tempo-draft={draft} aria-label="Tempo draft">
+            {String(draft)}
+            <span className={styles['tempoUnit']}>BPM</span>
+          </output>
+          <input
+            type="range"
+            className={styles['tempoSlider']}
+            data-field="bpm-slider"
+            aria-label="Tempo in BPM"
+            min={TEMPO_MINIMUM}
+            max={TEMPO_MAXIMUM}
+            step={1}
+            value={draft}
+            onChange={(event) => {
+              setDraft(tempoDraftOf(Number(event.currentTarget.value), draft));
+            }}
+          />
+          <div className={styles['tempoRow']}>
+            <button
+              type="button"
+              className={styles['key']}
+              aria-label="Tempo down"
+              data-action="bpm-down"
+              onClick={() => {
+                setDraft(tempoDraftOf(draft - 1, draft));
+              }}
+            >
+              <Minus size={16} aria-hidden="true" />
+            </button>
+            <label className={styles['tempoField']}>
+              <span className={styles['visuallyHidden']}>Exact tempo in BPM</span>
+              <input
+                type="number"
+                className={styles['tempoNumber']}
+                data-field="bpm-number"
+                min={TEMPO_MINIMUM}
+                max={TEMPO_MAXIMUM}
+                step={1}
+                value={draft}
+                onChange={(event) => {
+                  setDraft(tempoDraftOf(Number(event.currentTarget.value), draft));
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className={styles['key']}
+              aria-label="Tempo up"
+              data-action="bpm-up"
+              onClick={() => {
+                setDraft(tempoDraftOf(draft + 1, draft));
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className={styles['tempoRow']}>
+            <button
+              type="button"
+              className={styles['key']}
+              data-action="bpm-cancel"
+              onClick={() => {
+                setDialog('closed');
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles['primary']}
+              data-action="bpm-done"
+              onClick={() => {
+                setDialog('closed');
+                if (draft !== props.value) {
+                  props.onValue(draft);
+                }
+              }}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </ShellDialog>
+    </>
+  );
+};
+
+/** What a bottom sheet states: whose settings, and the way out. */
+type BottomSheetProps = {
+  readonly title: string;
+  readonly description: string;
+  readonly mark: string;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+};
+
+/**
+ * A half-modal bottom sheet (ADR 0040): the settings of the one
+ * thing in hand, over the foot of a small window at no more than
+ * about half its height, the timeline still standing above it.
+ * It is the Radix dialog primitive non-modal, on purpose: the
+ * music above stays reachable and pressing another block or
+ * instance restates the sheet rather than being refused by an
+ * overlay, while Escape, the close, and a drag on the handle all
+ * put it away. The sheet scrolls inside itself, keeps the
+ * platform's safe area at its foot, and states no height the
+ * window did not give it. Wide, the same settings stay docked;
+ * this shape is the small window's alone.
+ *
+ * @returns The sheet.
+ */
+export const BottomSheet = (props: BottomSheetProps) => {
+  const [grab, setGrab] = useState<number | undefined>(undefined);
+  return (
+    <Dialog.Root
+      open
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) {
+          props.onClose();
+        }
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Content
+          className={styles['sheet']}
+          data-bottom-sheet={props.mark}
+          aria-label={props.title}
+          onInteractOutside={(event) => {
+            // Non-modal on purpose: the timeline above is still the
+            // surface, and a press there picks the next thing.
+            event.preventDefault();
+          }}
+        >
+          <div
+            className={styles['sheetHandle']}
+            data-sheet-handle="true"
+            aria-hidden="true"
+            onPointerDown={(event) => {
+              setGrab(event.clientY);
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (grab !== undefined && event.clientY - grab > 56) {
+                setGrab(undefined);
+                props.onClose();
+              }
+            }}
+            onPointerUp={() => {
+              setGrab(undefined);
+            }}
+            onPointerCancel={() => {
+              setGrab(undefined);
+            }}
+          />
+          <div className={styles['sheetHeader']}>
+            <Dialog.Title className={styles['sheetTitle']}>{props.title}</Dialog.Title>
+            <button
+              type="button"
+              className={styles['key']}
+              aria-label={`Close ${props.title}`}
+              data-action="sheet-close"
+              onClick={props.onClose}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <Dialog.Description className={styles['visuallyHidden']}>
+            {props.description}
+          </Dialog.Description>
+          <div className={styles['sheetBody']}>{props.children}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+};

@@ -40,7 +40,13 @@
   .stripLabel { display: none; }
   .chip, .chipSelected { min-width: 6.5rem; padding: 0.4rem 0.55rem; }
   .chipName { max-width: 9rem; }
-  .inspector { max-height: 52%; padding: 0.5rem; }
+  /* In the sheet (ADR 0040) the sheet states the height; the
+     hint is text a phone does not spend a row on. */
+  .inspector { max-height: none; padding: 0; border: 0; }
+  .hint { display: none; }
+  .wideWord { display: none; }
+  .strip .field { flex: none; }
+  .strip .select { width: 6.5rem; }
   .line { gap: 0.4rem; }
   .lineEnd { margin-left: 0; }
   .groupLabel { min-width: 0; flex: 1 1 100%; }

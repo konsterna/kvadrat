@@ -61,7 +61,8 @@ import type { ContextItem } from './editing-shell';
 import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './drum-sequencer.module.css';
-import { SegmentedControl } from './shell';
+import { ToolbarSelection } from './compact-controls';
+import { Brush, Drum, Grid2x2, Plus, Ruler } from 'lucide-react';
 import type { EditorNotice } from './piano-roll';
 
 /**
@@ -607,12 +608,14 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
             ))}
           </select>
         </label>
-        <button type="button" className={styles['key']} data-action="new-clip" onClick={props.onNewClip}>
-          New pattern
+        <button type="button" className={styles['key']} data-action="new-clip" aria-label="New pattern" onClick={props.onNewClip}>
+          <Plus size={15} aria-hidden="true" /> <span className={styles['wideWord']}>New pattern</span>
         </button>
         <span className={styles['field']}>Bars</span>
-        <SegmentedControl
+        <ToolbarSelection
           label="Bars"
+          tap="dialog"
+          icon={<Ruler size={15} aria-hidden="true" />}
           field="bars"
           value={String(clip.bars)}
           options={[...new Set([1, 2, 4, 8, 16, 32, clip.bars])]
@@ -632,12 +635,13 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
         />
         <span className={styles['divider']} aria-hidden="true" />
         <span className={styles['field']}>Temporary kit, not saved</span>
-        <SegmentedControl
+        <ToolbarSelection
           label="Temporary kit, not saved"
+          icon={<Drum size={15} aria-hidden="true" />}
           value={props.temporaryKit}
           options={[
-            { value: 'acoustic', label: 'Acoustic', action: 'kit-acoustic' },
-            { value: 'electronic', label: 'Electronic', action: 'kit-electronic' },
+            { value: 'acoustic', label: 'Acoustic', compact: 'Ac', action: 'kit-acoustic' },
+            { value: 'electronic', label: 'Electronic', compact: 'El', action: 'kit-electronic' },
           ]}
           onValue={setKit}
         />
@@ -647,8 +651,9 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
       </div>
 
       <div className={styles['bar']} role="toolbar" aria-label="Steps">
-        <SegmentedControl
+        <ToolbarSelection
           label="Brush"
+          icon={<Brush size={15} aria-hidden="true" />}
           value={brush}
           options={BRUSHES.map((entry) => ({
             value: entry.brush,
@@ -658,8 +663,9 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
           onValue={setBrush}
         />
         <span className={styles['divider']} aria-hidden="true" />
-        <SegmentedControl
+        <ToolbarSelection
           label="Grid"
+          icon={<Grid2x2 size={15} aria-hidden="true" />}
           value={resolution}
           options={[
             { value: 'sixteenth', label: '1/16', action: 'steps-16' },

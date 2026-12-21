@@ -100,6 +100,24 @@ What each hand does:
 - **Hover.** Tooltips and hover dress stand only where a hand can
   hover. Nothing essential is behind them.
 
+In a small window the chrome is compact, so the music keeps the
+window. A toolbar choice - snap, a tool, a grid - is one button
+stating the value standing: tap it for the next value, long-press it
+(or right-click, or the down arrow) for every choice in a dialog. A
+choice that edits the music, a clip's bars, opens that dialog on the
+tap itself. The tempo is the number itself; press it for a slider at
+40 to 240, steppers, and an exact field - Done states it as one
+change, Cancel keeps the tempo standing. That dialog stands under a
+finger at every size, and zoom buttons stand only where no pinch
+does: a finger pinches, a mouse keeps its buttons, the modified
+wheel, and the View menu. A placed clip in a part and an instance in
+Song answer in a sheet over the foot of the window, about half of it
+at most, the timeline still above; close it, press Escape, or drag
+its handle down. Modes and controls are icons at this size, with the
+position, tempo, and standing values still stated; every icon keeps
+its name. Targets do not shrink - there are fewer controls, in stated
+rows. [ui-design.md](ui-design.md) states the whole interface.
+
 A phone is still for playback, browsing, and basic edits, in that
 order: the transport reachable without hunting, all four modes read
 at a size a person can read, and the edits that are presses, picks,
