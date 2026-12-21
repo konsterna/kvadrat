@@ -9,16 +9,16 @@ import { CLI_VERSION } from '../../packages/cli/src/cli.ts';
 /**
  * One release version, stated everywhere a person can read it.
  *
- * There is no single module every surface can import without a
- * boundary paying for it: the root `package.json` would need JSON
- * imports the NodeNext CLI and the static web build do not share,
- * and a version constant in the domain would put a release fact in
- * the pure model, which knows songs, not releases. So each shell
- * states its own constant beside the surface that shows it, every
- * `package.json` states the workspace version, and this test is the
- * one place that holds them together: a release that moves one and
- * forgets another fails here, by file name, rather than shipping a
- * page and a CLI that disagree about what they are.
+ * No shell restates it: the page reads `apps/web/package.json` and
+ * the CLI reads `packages/cli/package.json`, each by a JSON import
+ * with its type stated, which Node, the test runner, and the static
+ * build all accept - and the build keeps the version string alone,
+ * not the manifest (checked in the export when this landed). What
+ * remains to hold together is the manifests themselves, so this
+ * test holds every workspace manifest, the page, and the CLI to
+ * the root version: a release that moves one and forgets another
+ * fails here, by file name. The version itself is never written
+ * here, so a bump does not edit this test.
  */
 
 /** The repository root, two levels over this file. */
@@ -52,15 +52,19 @@ const manifests = (): readonly string[] =>
   ].sort();
 
 describe('the release version', () => {
-  it('stands at 0.1.0 in every manifest, the page, and the CLI alike', () => {
+  it('stands at the root version in every manifest, the page, and the CLI alike', () => {
     const found = manifests();
     // The root and the five workspaces standing now; a scan that
     // quietly found nothing would pass everything below.
     expect(found.length).toBeGreaterThanOrEqual(6);
+    const root = versionOf(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+    const parts = root?.split('.') ?? [];
+    expect(parts).toHaveLength(3);
+    expect(parts.every((part) => Number.isInteger(Number(part)) && part !== '')).toBe(true);
     expect(
       found.map((manifest) => [manifest, versionOf(readFileSync(join(ROOT, manifest), 'utf8'))]),
-    ).toEqual(found.map((manifest) => [manifest, '0.1.0']));
-    expect(APP_VERSION).toBe('0.1.0');
-    expect(CLI_VERSION).toBe('0.1.0');
+    ).toEqual(found.map((manifest) => [manifest, root]));
+    expect(APP_VERSION).toBe(root);
+    expect(CLI_VERSION).toBe(root);
   });
 });

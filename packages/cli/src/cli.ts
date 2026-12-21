@@ -1,3 +1,4 @@
+import manifest from '../package.json' with { type: 'json' };
 import {
   ACOUSTIC_KIT_ASSETS,
   acousticKitFromBytes,
@@ -69,8 +70,12 @@ import * as O from 'fp-ts/lib/Option.js';
  *   checkout whose samples have not landed.
  */
 
-/** The CLI version, held to the workspace version and the page's by `scripts/tests/version.test.mts`. */
-export const CLI_VERSION = '0.1.0';
+/**
+ * The CLI version, read from this package's own `package.json`,
+ * never restated. `scripts/tests/version.test.mts` holds every
+ * workspace manifest to the one version.
+ */
+export const CLI_VERSION: string = manifest.version;
 
 /**
  * The factory preset catalog this CLI ships: the 64 factory presets

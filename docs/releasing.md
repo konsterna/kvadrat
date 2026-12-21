@@ -72,9 +72,12 @@ release yet; immutability alone already locks a published one.
 The version in `package.json`, the version the application shows (the
 About surface), the CLI's `--version`, the release notes file name and
 heading, the git tag, and the GitHub release title **must all be the
-same version**. The application and the CLI read it from one stated
-source rather than restating a literal each, where the build allows it;
-where a literal must stand, the checklist below greps for the old one.
+same version**. No shell restates a literal: the page reads
+`apps/web/package.json` and the CLI reads `packages/cli/package.json`
+by JSON import (the static build keeps the version string alone, not
+the manifest), and `scripts/tests/version.test.mts` holds every
+workspace manifest to the root version, so a partial bump fails the
+suite. The checklist below still greps for the old version in prose.
 A page that says a different version than its tag is a defect, and
 under immutable releases it costs a whole version number to fix.
 
