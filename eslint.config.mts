@@ -156,13 +156,13 @@ export default defineConfig(
     rules: { 'functional/immutable-data': 'off' },
   },
   {
-    // The English guard's shell states its failure the way Node asks a
-    // process to: `process.exitCode`, so the violation list it just
-    // wrote is flushed rather than cut off by `process.exit`. That one
-    // accessor is the whole exception; the rule still judges the rest
-    // of the file, and the judgment itself is pure in
-    // `scripts/english-guard.mts`.
-    files: ['scripts/check-english.mts'],
+    // The check shells state failure the way Node asks a process to:
+    // `process.exitCode`, so the list just written is flushed rather
+    // than cut off by `process.exit`. That one accessor is the whole
+    // exception; the rule still judges the rest of each file, and the
+    // judgments themselves are pure in `scripts/english-guard.mts`
+    // and `scripts/deployed-check.mts`.
+    files: ['scripts/check-english.mts', 'scripts/check-deployed.mts'],
     rules: {
       'functional/immutable-data': [
         'error',

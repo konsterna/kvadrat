@@ -21,6 +21,7 @@
     "test:coverage": "vitest run --coverage",
     "guard:english": "node scripts/check-english.mts",
     "smoke:browser": "node scripts/browser-smoke.mts",
+    "check:deployed": "node scripts/check-deployed.mts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test:coverage && pnpm guard:english && pnpm build"
   },
   "devDependencies": {
