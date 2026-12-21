@@ -10,10 +10,12 @@
     "./commands": "./src/commands.ts",
     "./draft": "./src/draft.ts",
     "./errors": "./src/errors.ts",
+    "./harmony": "./src/harmony.ts",
     "./music": "./src/music.ts",
     "./preset": "./src/preset.ts",
     "./primitives": "./src/primitives.ts",
     "./project": "./src/project.ts",
+    "./template": "./src/template.ts",
     "./timeline": "./src/timeline.ts",
     "./track-index": "./src/track-index.ts"
   },

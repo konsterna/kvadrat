@@ -5,7 +5,7 @@ import type { Identifier } from '@kvadrat/domain/primitives';
 import type { Project, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { ChevronLeft, ChevronRight, Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { InstanceRow } from '../sections/sequence';
@@ -30,6 +30,7 @@ import type { CommandOutcome } from './arrange-dialogs';
 import { useEditing } from './editing-shell';
 import styles from './song-sequence.module.css';
 import { ToggleButton } from './shell';
+import { TemplateDialog } from './template-dialog';
 import { inspectorPresentation } from '../state/compact-controls';
 import { BottomSheet } from './compact-controls';
 import { useSmallWindow, useTapGate } from './use-window-axes';
@@ -105,6 +106,7 @@ export const SequenceBar = (props: SequenceProps) => {
   // swipe along the sequence scrolls it and selects nothing.
   const tapGate = useTapGate();
   const rows = instanceRows(project);
+  const [templateDialog, setTemplateDialog] = useState<'open' | 'closed'>('closed');
   const [adding, setAdding] = useState<string>(project.sectionDefinitions[0]?.id ?? '');
   const selected = rows.find((row) => row.instance.id === props.selectedId);
   const definition =
@@ -378,6 +380,14 @@ export const SequenceBar = (props: SequenceProps) => {
           ))}
         </select>
       </label>
+      <button type="button" className={styles['key']} data-action="song-template" aria-label="Apply a structure template" onClick={() => { setTemplateDialog('open'); }}>
+        <LayoutTemplate size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Template</span>
+      </button>
+      <TemplateDialog
+        standing={templateDialog}
+        onStanding={setTemplateDialog}
+        onCommand={props.onCommand}
+      />
       <button type="button" className={styles['primary']} data-action="add-instance" aria-label={selected === undefined ? 'Add instance at end' : 'Add instance after this'} onClick={add}>
         <Plus size={14} aria-hidden="true" /> <span className={styles['wideWord']}>{selected === undefined ? 'At end' : 'After this'}</span>
       </button>

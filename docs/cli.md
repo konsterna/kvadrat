@@ -24,6 +24,7 @@ pnpm kvadrat binary-to-json song.kvadrat song.json
 pnpm kvadrat binary-to-json --lossy song.kvadrat song.json
 pnpm kvadrat render song.json song.wav
 pnpm kvadrat draft --section=chorus --style=chiptune song.json song.kvadrat
+pnpm kvadrat template --template=pop-form --harmony=suggested song.kvadrat song2.kvadrat
 ```
 
 The workspace packages publish TypeScript source and Node 24 strips
@@ -99,6 +100,20 @@ kvadrat draft --section=<id> [--style=<style>] [--parts=<list>] [--replace] <inp
   and an unknown style, part, or option is a usage error. A section
   with no chords, a voice with no track of its role, and a part past
   32 bars are exit 1, no file written.
+
+- `template` judges one file by content and writes one named
+  structure template ([ADR 0044](adr/0044-structure-templates-and-visible-harmony.md)):
+  the domain's one `apply-structure-template` command, so the CLI
+  and the Song dialog cannot drift. `--template` is `pop-form`
+  (the default), `aaba`, or `technopop-form`; `--harmony` is
+  `empty` (the default) or `suggested`, the template's progression
+  stated as scale degrees in the song's key, C major where it
+  states none. A template writes parts and a sequence only, no
+  clips; the pop form's dropped chorus is the chorus instance with
+  the drum, bass, and arpeggio tracks silenced. A part already
+  holding placed clips refuses the whole template by name, exit 1,
+  no file written. The output is always the canonical binary
+  project, for the draft's reason.
 
 `--help` and `--version` stand alone, `-h` and `-v` are their short
 spellings, a command asked for `--help` alone prints the usage, and a

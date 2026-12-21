@@ -14,6 +14,8 @@ import { defaultRenderOptions, renderProject } from '@kvadrat/audio-core/render'
 import { encodeWavPcm16 } from '@kvadrat/audio-core/wav';
 import { applyCommand } from '@kvadrat/domain/commands';
 import type { DraftPart, DraftRequest, DraftStyle } from '@kvadrat/domain/draft';
+import type { StructureTemplate, StructureTemplateRequest, TemplateHarmony } from '@kvadrat/domain/template';
+import { STRUCTURE_TEMPLATES } from '@kvadrat/domain/template';
 import { DRAFT_PARTS, DRAFT_STYLES } from '@kvadrat/domain/draft';
 import type { DomainError } from '@kvadrat/domain/errors';
 import { parseIdentifier } from '@kvadrat/domain/primitives';
@@ -78,6 +80,11 @@ bass,arpeggio,pad,drums. Without --replace an occupied track refuses
 the whole draft; --replace replaces only the stated tracks' placements
 in that section and keeps the old clips. The same input always drafts
 the same output.
+ * - template judges its input by content and writes one named structure
+template - parts and a sequence, no clips - as a binary project, for
+the draft's reason. Harmony is empty by default; --harmony=suggested
+states the template's progression in the song's key. A part already
+holding placed clips refuses the whole template by name.
 
 Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O,
  *   the bundled kit assets included: a song is not at fault for a
@@ -124,6 +131,7 @@ Usage:
   kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>
   kvadrat render <input> <output.wav>
   kvadrat draft --section=<id> [--style=<style>] [--parts=<list>] [--replace] <input> <output.kvadrat>
+  kvadrat template [--template=<name>] [--harmony=<empty|suggested>] <input> <output.kvadrat>
 
 validate judges a JSON song, or a .kvadrat project by its magic bytes.
 The conversions judge the format their name states, never the extension,
@@ -151,6 +159,11 @@ bass,arpeggio,pad,drums. Without --replace an occupied track refuses
 the whole draft; --replace replaces only the stated tracks' placements
 in that section and keeps the old clips. The same input always drafts
 the same output.
+ * - template judges its input by content and writes one named structure
+template - parts and a sequence, no clips - as a binary project, for
+the draft's reason. Harmony is empty by default; --harmony=suggested
+states the template's progression in the song's key. A part already
+holding placed clips refuses the whole template by name.
 
 Exit codes:
   0  success
@@ -160,7 +173,7 @@ Exit codes:
 `;
 
 /** The file commands, named once so usage, dispatch, and tests cannot drift. */
-export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json', 'render', 'draft'] as const;
+export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json', 'render', 'draft', 'template'] as const;
 
 /** A file command name. */
 export type CommandName = (typeof COMMANDS)[number];
@@ -189,6 +202,12 @@ export type CliRequest =
       readonly input: string;
       readonly output: string;
       readonly draft: DraftRequest;
+    }
+  | {
+      readonly kind: 'template';
+      readonly input: string;
+      readonly output: string;
+      readonly template: StructureTemplateRequest;
     };
 
 /** A request that reads a file: every command but help and version. */
@@ -324,6 +343,8 @@ const EXPECTED: Readonly<Record<CommandName, string>> = {
   render: 'exactly an input and an output file: kvadrat render <input> <output.wav>',
   draft:
     'a --section=<id>, an optional --style=<technopop|chiptune|lullaby>, --parts=<bass,arpeggio,pad,drums> and --replace, and exactly an input and an output file',
+  template:
+    'an optional --template=<pop-form|aaba|technopop-form> and --harmony=<empty|suggested>, and exactly an input and an output file',
 };
 
 /** Arguments after a command, split at `--`: options before it, paths after. */
@@ -400,6 +421,46 @@ const parseDraft = (rest: readonly string[]): Either<UsageError, CliRequest> => 
 };
 
 /**
+ * `template` arguments: the shape and its harmony as `--name=value`
+ * options, and exactly two paths. An unknown template, harmony, or
+ * option is a usage error naming it, never a guess.
+ */
+const parseTemplate = (rest: readonly string[]): Either<UsageError, CliRequest> => {
+  const { before, after } = splitAtSeparator(rest);
+  const options = before.filter(isOption);
+  /** Whether one option is a template option at all. */
+  const known = (option: string): boolean =>
+    ['--template=', '--harmony='].some((prefix) => option.startsWith(prefix));
+  const unknown = options.find((option) => !known(option));
+  if (unknown !== undefined) {
+    return E.left({ kind: 'unknown-option', command: 'template', option: unknown });
+  }
+  const duplicated = ['--template', '--harmony'].find(
+    (name) => options.filter((option) => option.startsWith(`${name}=`)).length > 1,
+  );
+  if (duplicated !== undefined) {
+    return E.left({ kind: 'duplicate-option', command: 'template', option: duplicated });
+  }
+  const paths = [...before.filter((token) => !isOption(token)), ...after];
+  const input = paths[0];
+  const output = paths[1];
+  if (paths.length !== 2 || input === undefined || output === undefined) {
+    return E.left({ kind: 'wrong-arguments', command: 'template', expected: EXPECTED.template, found: paths });
+  }
+  const named = optionValue(options, '--template') ?? 'pop-form';
+  const harmony = optionValue(options, '--harmony') ?? 'empty';
+  const template: StructureTemplate | undefined = STRUCTURE_TEMPLATES.find(
+    (candidate) => candidate === named,
+  );
+  const parsedHarmony: TemplateHarmony | undefined =
+    harmony === 'empty' || harmony === 'suggested' ? harmony : undefined;
+  if (template === undefined || parsedHarmony === undefined) {
+    return E.left({ kind: 'wrong-arguments', command: 'template', expected: EXPECTED.template, found: paths });
+  }
+  return E.right({ kind: 'template', input, output, template: { template, harmony: parsedHarmony } });
+};
+
+/**
  * One file command's arguments as a request: `--lossy` where the command
  * states it, anywhere among the options and at most once, and exactly
  * the paths the command takes.
@@ -410,6 +471,9 @@ const parseCommand = (command: CommandName, rest: readonly string[]): Either<Usa
   }
   if (command === 'draft') {
     return parseDraft(rest);
+  }
+  if (command === 'template') {
+    return parseTemplate(rest);
   }
   const { before, after } = splitAtSeparator(rest);
   const options = before.filter(isOption);
@@ -824,7 +888,49 @@ export const planFileRequest = (
       return planRender(catalog, request, bytes);
     case 'draft':
       return planDraft(catalog, request, bytes);
+    case 'template':
+      return planTemplate(catalog, request, bytes);
   }
+};
+
+/** A template refusal in the CLI's words; the domain named the reason. */
+const templateRefusal = (error: DomainError): string =>
+  error.kind === 'template-would-discard'
+    ? `section "${error.section}" already holds placed clips, so the template was not applied; a template replaces the arrangement only where no part holds music yet`
+    : renderDomainError(error);
+
+/**
+ * `template`: the input judged by content, the one domain command
+ * applied whole, and the result written as the canonical binary
+ * project, for the draft's reason: the skeleton is ordinary data,
+ * and no JSON representability question should lose it.
+ */
+const planTemplate = (
+  catalog: FactoryPresetCatalog,
+  request: Extract<FileRequest, { readonly kind: 'template' }>,
+  bytes: Uint8Array,
+): CliPlan => {
+  const project = judgedProject(catalog, request, bytes);
+  if (E.isLeft(project)) {
+    return project.left;
+  }
+  const applied = applyCommand(project.right, {
+    kind: 'apply-structure-template',
+    template: request.template,
+  });
+  if (E.isLeft(applied)) {
+    return refused(`${request.input}: ${templateRefusal(applied.left)}. No file was written.\n`);
+  }
+  const encoded = encodeBinaryProject(applied.right);
+  return E.isLeft(encoded)
+    ? refused(`${request.input}: ${renderBinaryEncodeError(encoded.left)} No file was written.\n`)
+    : {
+        kind: 'write',
+        path: request.output,
+        bytes: encoded.right,
+        stdout: `${request.output}: written\n`,
+        stderr: '',
+      };
 };
 
 /** A stated kit need met from the shell's directory, or the whole refusal. */

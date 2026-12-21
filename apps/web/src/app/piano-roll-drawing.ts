@@ -10,6 +10,7 @@ import type {
   PianoRollLayout,
   PixelPoint,
 } from '../piano-roll/geometry';
+import type { ChordMark } from '../piano-roll/chord-tones';
 import {
   clipGridLines,
   clipTickToPixels,
@@ -104,6 +105,7 @@ export type PianoRollFrame = {
   readonly stepCursor: Option<Tick>;
   readonly marquee: Option<{ readonly anchor: PixelPoint; readonly current: PixelPoint }>;
   readonly clipWindow: Option<{ readonly start: Tick; readonly end: Tick }>;
+  readonly chords: readonly ChordMark[];
 };
 
 /** Paints one rectangle. */
@@ -196,6 +198,22 @@ export const drawPianoRoll = (
           : '#1b1b21';
     rect(context, color, x(line.pixels), RULER_PIXELS, line.kind === 'clip-end' ? 2 : 1, rollHeight);
   });
+  frame.chords.forEach((mark) => {
+    // The chord standing over this span: its tone rows lit, so the
+    // harmony is visible under the hand (ADR 0044). Assistance, not
+    // correction - every row still takes a note.
+    const left = Math.max(GUTTER_PIXELS, tickX(mark.start));
+    const right = Math.min(width, tickX(mark.end));
+    if (right <= left) {
+      return;
+    }
+    rows.forEach((row) => {
+      if (mark.pitchClasses.includes(row.pitch % 12)) {
+        context.fillStyle = 'rgba(240, 230, 210, 0.07)';
+        context.fillRect(left, y(row.topPixels), right - left, row.heightPixels);
+      }
+    });
+  });
   if (O.isSome(frame.clipWindow)) {
     // What the placement does not play stands shaded, window stated.
     context.fillStyle = 'rgba(16, 16, 19, 0.62)';
@@ -207,6 +225,20 @@ export const drawPianoRoll = (
     const left = x(note.leftPixels);
     const top = y(note.topPixels);
     const noteWidth = Math.max(3, note.widthPixels - 1);
+    // A note outside the chord standing at its start is dimmed,
+    // never forbidden (ADR 0044): it may be exactly what the
+    // melody wants, and the roll says so quietly.
+    const source = frame.clip.notes[note.index];
+    const standing =
+      source === undefined
+        ? undefined
+        : frame.chords.find((mark) => source.start >= mark.start && source.start < mark.end);
+    context.globalAlpha =
+      standing !== undefined &&
+      source !== undefined &&
+      !standing.pitchClasses.includes(source.pitch % 12)
+        ? 0.42
+        : 1;
     rect(
       context,
       selected ? CREAM : frame.trackColor,
@@ -221,6 +253,7 @@ export const drawPianoRoll = (
       context.fillStyle = 'rgba(16, 16, 19, 0.35)';
       context.fillRect(left, top + note.heightPixels - 4, noteWidth, 3);
     }
+    context.globalAlpha = 1;
   });
   if (O.isSome(frame.marquee)) {
     const { anchor, current } = frame.marquee.value;
@@ -250,6 +283,13 @@ export const drawPianoRoll = (
     if (line.kind === 'bar') {
       text(context, DIM, String(line.bar), x(line.pixels) + 4, 17);
       rect(context, LINE, x(line.pixels), 0, 1, RULER_PIXELS);
+    }
+  });
+  frame.chords.forEach((mark) => {
+    // The chord's name stands in the ruler where it takes over.
+    const at = tickX(mark.start);
+    if (at >= GUTTER_PIXELS && at <= width) {
+      text(context, CREAM, mark.label, at + 20, 17);
     }
   });
 

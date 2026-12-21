@@ -84,6 +84,7 @@ import {
   stepInputNote,
   stepInputRest,
 } from '../piano-roll/keyboard';
+import { chordMarksFor } from '../piano-roll/chord-tones';
 import { centerPitchOf, clampedScrollPixels } from '../piano-roll/view';
 import {
   clipViewportPixels,
@@ -462,6 +463,7 @@ export const PianoRoll = (props: PianoRollProps) => {
                 ? O.some({ anchor: gesture.anchor, current: gesture.current })
                 : O.none,
             clipWindow: O.none,
+            chords: chordMarksFor(props.project, props.session),
           },
           ratio,
         );
