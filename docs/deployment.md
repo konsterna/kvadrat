@@ -65,13 +65,14 @@ for any build machine:
 | Node | `26.15.1`, stated in both `.nvmrc` and `.node-version`. `engines` allows `>=24.24.0 <25.0.0` or `>=26.15.1 <27.0.0` and nothing else, so a host default of Node 22 or 25 is outside it |
 | pnpm | `12.29.0`, stated as `packageManager` in `package.json`; `engines` asks for pnpm 12 or later. pnpm only - a preinstall script refuses npm, yarn, and bun |
 | Install | `pnpm install --frozen-lockfile`, exact versions from the committed lockfile |
-| Registry | `.npmrc` points at `https://npm.flatt.tech/` and sets a 7-day minimum release age, exact saves, a frozen lockfile, strict peers, and `ignore-scripts=true` |
+| Registry | `.npmrc` points at `https://npm.flatt.tech/` and states nothing else, because pnpm 11 and later honor only registry and auth there. `pnpm-workspace.yaml` sets a 3-day minimum release age, exact saves, strict peers, and no auto-installed peers, and denies the esbuild build; dependency build scripts are blocked by default, and the frozen lockfile is the CI install flag above, not a file setting |
 
 The registry line is the one most likely to surprise a deployment:
 the build host must be able to reach that registry, and the
-supply-chain settings in `.npmrc` are authoritative. Do not bypass
-them to make a host build - no registry override, no editing the
-lockfile by hand, no `--ignore-scripts=false`. If a host cannot reach
+supply-chain settings in `.npmrc` and `pnpm-workspace.yaml` are
+authoritative. Do not bypass them to make a host build - no registry
+override, no editing the lockfile by hand, no allowing dependency
+build scripts. If a host cannot reach
 the registry or cannot provide the stated Node and pnpm, build
 elsewhere (CI, or a maintainer machine) and upload `apps/web/out` as
 a finished directory. That is a supported shape, not a workaround:

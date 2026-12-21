@@ -347,11 +347,19 @@ document or a path exception for one file. See
 
 - pnpm only: `pnpm install`, `pnpm add`, `pnpm exec`, `pnpm <script>`.
   npm, npx, yarn, bun, and `pnpm dlx` are forbidden.
-- Exact versions, a committed lockfile, frozen installs in CI, and a
-  7-day minimum release age for new package versions. The settings in
-  `.npmrc` are authoritative.
+- Exact versions, a committed lockfile, frozen installs in CI
+  (`--frozen-lockfile`, a CI flag rather than a file setting), and a
+  3-day minimum release age for new package versions. `.npmrc` states
+  the registry only, because pnpm 11 and later honor nothing else
+  there but auth; the remaining settings live in
+  `pnpm-workspace.yaml`, and both files are authoritative. The
+  registry analyzes packages at publication, so the three days are a
+  second layer for misses, not the only one. `ignoreScripts` is
+  deliberately not set: it would disable the project's own preinstall
+  pnpm-only guard, and dependency build scripts are already blocked
+  by default plus `allowBuilds`.
 - Never bypass a blocked or too-new package: no registry overrides, no
-  `--ignore-scripts=false` workarounds, no editing the lockfile by hand,
+  allowing dependency build scripts, no editing the lockfile by hand,
   no vendoring a tarball to dodge the delay. If a needed version is too
   new, wait, or raise it for a maintainer decision with the reason
   stated. A security patch is still a maintainer decision, not a silent

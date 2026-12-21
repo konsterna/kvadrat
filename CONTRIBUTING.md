@@ -34,9 +34,9 @@ well-scoped, and inside the current milestone.
 ## Development
 
 pnpm only. No npm, npx, yarn, bun, or `pnpm dlx`, and no bypassing the
-supply-chain settings in `.npmrc` (exact versions, 7-day minimum release
-age). If a package version you need is too new, wait or raise it in the
-issue.
+supply-chain settings (the registry in `.npmrc`; exact versions and a
+3-day minimum release age in `pnpm-workspace.yaml`). If a package
+version you need is too new, wait or raise it in the issue.
 
 ```sh
 pnpm install
