@@ -35,6 +35,7 @@ export default defineConfig({
         'scripts/browser-smoke-helpers.mts',
         'scripts/service-worker-plan.mts',
         'scripts/pwa-icons.mts',
+        'scripts/deployed-check.mts',
         'apps/web/src/audio/worklet-core.ts',
         'apps/web/src/audio/display.ts',
         'apps/web/src/audio/audio-support.ts',

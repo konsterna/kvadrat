@@ -24,3 +24,8 @@ to the same branch cancels the run it supersedes.
 
 `pnpm verify` remains the local equivalent of the three jobs, serial,
 for anyone who wants it before pushing.
+
+A green run is not a deployment, and a deployment is not a release.
+Releases wait for the Deploy run green at the exact SHA, then
+`pnpm check:deployed` and a real browser on the live page, before any
+tag exists ([releasing.md](releasing.md)).

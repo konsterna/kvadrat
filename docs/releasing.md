@@ -81,6 +81,40 @@ suite. The checklist below still greps for the old version in prose.
 A page that says a different version than its tag is a defect, and
 under immutable releases it costs a whole version number to fix.
 
+## Deployed before tagged, always
+
+**A release is cut only from a commit already deployed and verified
+live.** No exceptions, and no tagging first on the strength of green
+CI: CI proves the commit builds and passes, not that the host serves
+it, and under immutable releases a tag on a commit that never
+arrived - or arrived broken, as the service worker once did on a
+clean-URL host - costs a whole version number and leaves the tag
+pointing at a page nobody could open.
+
+The order is therefore fixed. The version bump and its notes merge to
+`main`; the Deploy workflow deploys that exact commit and its run is
+green, read by commit SHA, not by recency - a stale waiting run once
+deployed the previous commit while the new one sat cancelled, so
+"a deployment succeeded" is not the claim, "this SHA deployed" is.
+Then the live page is checked, both ways:
+
+- `pnpm check:deployed` - the document, `manifest.webmanifest`, and
+  `sw.js` each at 200, and a script the worker precaches carrying the
+  exact version in `package.json`. An older bundle still live fails
+  here, by name.
+- A real browser on the real URL: Credits states the version being
+  released, the demo plays, a reload still opens the page (the
+  service worker's second visit, not only its first), no console
+  errors. The script proves what the host serves; it does not hear
+  anything, and never stands in for this.
+
+Only then is the tag created, at that same SHA. If anything merges to
+`main` between the deployment and the tag, the release is either the
+deployed commit, targeted by its SHA in the command below, or the
+newer commit goes through deployment and both checks again. There is
+no third shape where the tag and the live page are different commits
+and nobody said so.
+
 ## Repository description
 
 The GitHub repository description states the product as it ships, and
@@ -139,13 +173,20 @@ the previous release passed it.
 8. **Immutability, read back.**
    `gh api repos/konsterna/kvadrat/immutable-releases` answers
    `"enabled":true`. Check the field, not the status code.
-9. **Deploy.** Merge, let CI deploy that exact commit (see
+9. **Deploy, and verify it live.** Mandatory, in the shape stated
+   above. Merge, let CI deploy that exact commit (see
    [deployment.md](deployment.md); the production approval gate is
    intentionally off during the preview and is enabled before the page
-   is called production), and open the deployed page: the About surface
-   states the version being released, the demo plays, no console
-   errors. Tagging a commit whose deployment failed is not a release.
-10. **Publish, once.** From a checkout of the exact merged commit:
+   is called production), and read the Deploy run green **at that
+   SHA**. `pnpm check:deployed` passes, and a real browser confirms
+   Credits states the version being released, the demo plays, a reload
+   still opens the page, and the console is clean. A failed, cancelled,
+   waiting, or merely older deployment stops the release here; tagging
+   a commit whose deployment is not live and checked is not a release,
+   however green CI was.
+10. **Publish, once.** From a checkout of the exact deployed commit -
+    `HEAD` below is that SHA, confirmed, not whatever `main` has since
+    become:
 
     ```sh
     gh release create vX.Y.Z \
