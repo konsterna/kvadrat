@@ -106,6 +106,65 @@ export const staticFileFor = (root: string, pathname: string): string | undefine
 };
 
 /**
+ * What a clean-URL host answers one request path with: a permanent
+ * redirect to the extensionless address, the files worth trying in
+ * order, or a refusal where the path leaves the export.
+ */
+export type CleanUrlRoute =
+  | { readonly kind: 'redirect'; readonly location: string }
+  | { readonly kind: 'files'; readonly files: readonly string[] }
+  | { readonly kind: 'refused' };
+
+/**
+ * The route a clean-URL host - Cloudflare Pages is one - takes for
+ * one request path, because the smoke server must be that host and
+ * not a kinder one.
+ *
+ * Such a host never serves an `.html` name itself: `index.html`
+ * redirects to its directory and every other page to its name
+ * without the extension, permanently (308), and the extensionless
+ * address is then served from the `.html` file beside it. Serving
+ * the names directly, as this server once did, hid a real defect
+ * whole: the service worker precached `index.html` through that
+ * redirect, kept a response the platform marks redirected, and a
+ * browser refuses a redirected response from a worker to a
+ * navigation, so the first visit worked and every reload failed
+ * (ADR 0037, addendum). The export must also work on plain hosting
+ * that does none of this, which is the worker's problem to solve;
+ * the smoke run stands on the stricter host, where the defect can
+ * stand again if it returns.
+ *
+ * The files stand exact first, then the `.html` beside the name: a
+ * directory may stand where a page's clean address points - the
+ * export holds both `_not-found/` and `_not-found.html` - so the
+ * shell reads in order and moves on where a candidate is not a
+ * readable file. Nothing here leaves the export; both candidates
+ * are judged by `staticFileFor` above.
+ */
+export const cleanUrlRouteFor = (root: string, pathname: string): CleanUrlRoute => {
+  // No file stands under a double slash, and a redirect stated with
+  // one would point at another host entirely.
+  if (pathname.startsWith('//')) {
+    return { kind: 'refused' };
+  }
+  if (pathname.endsWith('.html')) {
+    const without = pathname.slice(0, -'.html'.length);
+    const location = without.endsWith('/index')
+      ? without.slice(0, -'index'.length)
+      : without === 'index' || without === ''
+        ? '/'
+        : without;
+    return { kind: 'redirect', location };
+  }
+  const candidates = [
+    staticFileFor(root, pathname),
+    pathname.endsWith('/') ? undefined : staticFileFor(root, `${pathname}.html`),
+  ].filter((file): file is string => file !== undefined);
+  const files = [...new Set(candidates)];
+  return files.length === 0 ? { kind: 'refused' } : { kind: 'files', files };
+};
+
+/**
  * The content type one exported file is served as.
  *
  * The kinds a static export of this page holds, stated whole: a

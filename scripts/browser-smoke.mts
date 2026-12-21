@@ -1,11 +1,16 @@
 /**
  * The committed browser smoke test (ADR 0026): the static export,
- * served as plain files on the loopback and driven in headless
+ * served on the loopback as a clean-URL host serves it - an
+ * `.html` name redirected permanently to its extensionless
+ * address, ADR 0037's addendum - and driven in headless
  * Chromium through the DevTools protocol, with Node's own HTTP
  * server, child process, and WebSocket and no dependency at all.
  *
  * What it states, end to end and in order: the export serves and a
- * first run opens on the demo song with its eight tracks; playing
+ * first run opens on the demo song with its eight tracks, the
+ * service worker takes control with no redirected document in its
+ * precache, and a reload under it opens the instrument again;
+ * playing
  * the arrangement is non-silent at an analyser tap and the counter
  * moves; a real pointer edit (muting a track, project data through
  * a domain command) stands, Control-Z takes it back, and redo
@@ -81,13 +86,13 @@ import { join, resolve } from 'node:path';
 
 import {
   chromiumCandidates,
+  cleanUrlRouteFor,
   contentTypeFor,
   devToolsUrlFrom,
   fieldOf,
   numberFieldOf,
   pageErrorOf,
   parseCdpMessage,
-  staticFileFor,
   stringFieldOf,
 } from './browser-smoke-helpers.mts';
 
@@ -153,20 +158,52 @@ const findChromium = (): string => {
   return found;
 };
 
-/** One request answered from the export, or refused where it names nothing there. */
+/**
+ * The first candidate that stands as a readable file, with its
+ * bytes: a directory may stand where a page's clean address points,
+ * and reading it refuses, which is the signal to move on.
+ */
+const firstReadable = async (
+  rest: readonly string[],
+): Promise<{ readonly file: string; readonly bytes: Buffer } | undefined> => {
+  const [first, ...later] = rest;
+  if (first === undefined) {
+    return undefined;
+  }
+  const bytes = await readFile(first).catch(() => undefined);
+  return bytes === undefined ? firstReadable(later) : { file: first, bytes };
+};
+
+/**
+ * One request answered as a clean-URL host answers it (see
+ * `cleanUrlRouteFor`): an `.html` name redirected permanently to
+ * its clean address, the query carried over as such hosts carry it,
+ * an extensionless address served from the file beside it, and a
+ * refusal where the export holds nothing by either name. This
+ * server once served every name directly, and that kindness hid
+ * the redirected precache that broke every reload on the real
+ * deployment (ADR 0037, addendum); the stricter host is the one
+ * worth smoking on.
+ */
 const serve = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
-  const file = staticFileFor(root, new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
-  const bytes =
-    file === undefined
-      ? undefined
-      : await readFile(file).catch(() => undefined);
-  if (file === undefined || bytes === undefined) {
+  const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+  const route = cleanUrlRouteFor(root, url.pathname);
+  if (route.kind === 'redirect') {
+    response.writeHead(308, { location: `${route.location}${url.search}` });
+    response.end();
+    return;
+  }
+  const found = route.kind === 'files' ? await firstReadable(route.files) : undefined;
+  if (found === undefined) {
     response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     response.end('not in the static export\n');
     return;
   }
-  response.writeHead(200, { 'content-type': contentTypeFor(file), 'cache-control': 'no-store' });
-  response.end(bytes);
+  response.writeHead(200, {
+    'content-type': contentTypeFor(found.file),
+    'cache-control': 'no-store',
+  });
+  response.end(found.bytes);
 };
 
 /**
@@ -703,6 +740,45 @@ const run = async (): Promise<void> => {
         `document.querySelector('[data-action="follow-playhead"]')?.getAttribute('aria-pressed')`,
       )) === 'true',
     );
+
+    // The worker, on this clean-URL host, before any edit stands to
+    // be lost (ADR 0037, addendum). The first load registers it and
+    // its install precaches index.html through the host's 308 to the
+    // root; a response kept redirected is one the browser refuses
+    // from a worker to a navigation, which is exactly how the real
+    // deployment opened once and failed every reload while this run,
+    // on a server that served the name directly, stayed green. So:
+    // wait until the worker actually controls the page - install is
+    // asynchronous, and a reload raced ahead of it would prove
+    // nothing - read the precached document's own standing, then
+    // reload under the worker and open the instrument again. Early,
+    // because no edit, audition, or window standing yet can be
+    // disturbed by it, and every later reload in this run then also
+    // stands under the worker.
+    await waitFor(
+      'the service worker to control the page',
+      `navigator.serviceWorker !== undefined && navigator.serviceWorker.controller !== null`,
+      30_000,
+    );
+    const cachedDocument = await read(
+      `(async () => { const names = await caches.keys(); ` +
+        `const shell = names.find((name) => name.startsWith('kvadrat-shell-')); ` +
+        `if (shell === undefined) { return 'no shell cache'; } ` +
+        `const kept = await (await caches.open(shell)).match('index.html'); ` +
+        `return kept === undefined ? 'missing' : kept.redirected ? 'redirected' : 'whole'; })()`,
+    );
+    check(
+      'the precached document is not a redirected response',
+      cachedDocument === 'whole',
+      String(cachedDocument),
+    );
+    await page('Page.reload');
+    await waitFor('the song to open under the worker', titleStands);
+    await waitFor(
+      'the arrangement to stand under the worker',
+      `document.querySelectorAll('[data-track]').length === 8`,
+    );
+    check('a reload under the service worker opens the instrument on a clean-URL host', true);
 
     // One route to the source: the Help menu's GitHub item, and no
     // second link standing in the status strip. Credits keeps its

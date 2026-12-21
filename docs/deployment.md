@@ -65,14 +65,13 @@ for any build machine:
 | Node | `26.15.1`, stated in both `.nvmrc` and `.node-version`. `engines` allows `>=24.24.0 <25.0.0` or `>=26.15.1 <27.0.0` and nothing else, so a host default of Node 22 or 25 is outside it |
 | pnpm | `12.29.0`, stated as `packageManager` in `package.json`; `engines` asks for pnpm 12 or later. pnpm only - a preinstall script refuses npm, yarn, and bun |
 | Install | `pnpm install --frozen-lockfile`, exact versions from the committed lockfile |
-| Registry | `.npmrc` points at `https://npm.flatt.tech/` and states nothing else, because pnpm 11 and later honor only registry and auth there. `pnpm-workspace.yaml` sets a 3-day minimum release age, exact saves, strict peers, and no auto-installed peers, and denies the esbuild build; dependency build scripts are blocked by default, and the frozen lockfile is the CI install flag above, not a file setting |
+| Registry | `.npmrc` points at `https://npm.flatt.tech/` and sets a 7-day minimum release age, exact saves, a frozen lockfile, strict peers, and `ignore-scripts=true` |
 
 The registry line is the one most likely to surprise a deployment:
 the build host must be able to reach that registry, and the
-supply-chain settings in `.npmrc` and `pnpm-workspace.yaml` are
-authoritative. Do not bypass them to make a host build - no registry
-override, no editing the lockfile by hand, no allowing dependency
-build scripts. If a host cannot reach
+supply-chain settings in `.npmrc` are authoritative. Do not bypass
+them to make a host build - no registry override, no editing the
+lockfile by hand, no `--ignore-scripts=false`. If a host cannot reach
 the registry or cannot provide the stated Node and pnpm, build
 elsewhere (CI, or a maintainer machine) and upload `apps/web/out` as
 a finished directory. That is a supported shape, not a workaround:
@@ -198,7 +197,24 @@ What a deployment has to know:
   update and no version floor, and "the fix is deployed" and "the fix
   is in front of a given person" are different sentences. That is the
   trade ADR 0037 chose over reloading a page under a song, and over a
-  new document served beside a cached old worklet.
+  new document served beside a cached old worklet. The one exception
+  is the addendum's: a standing shell whose document was kept as a
+  redirected response - the clean-URL defect below - opens no page
+  to offer anything in, so an install that finds one takes over
+  unasked, and a visitor already at the failed page may see it once
+  more while the new worker installs, then opens the new release on
+  the next reload. That judges one broken cache, never a version; it
+  is not a way to make a release arrive.
+- **A clean-URL host needs no setting, and now gets none wrong.**
+  Cloudflare Pages and its kind redirect `index.html` to the root and
+  every other page to its extensionless name. The worker precaches
+  the export's own names - plain hosting, which serves them
+  directly, keeps working - and takes the redirect off an answer
+  before keeping it, because a browser refuses a redirected response
+  from a worker to a navigation: kept as it arrived, the first visit
+  opened and every reload failed, which is what the first deployment
+  did (ADR 0037, addendum). Do not "fix" a deployment by turning
+  clean URLs off or on for Kvadrat's sake; either host stands.
 - **Deploy when something changed.** The framework's build identifier
   stands in a directory name under `_next/`; a rebuild that renames it
   is a different export, a renamed shell cache, and a reload offered

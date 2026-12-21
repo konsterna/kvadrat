@@ -23,7 +23,10 @@ import styles from './pwa-registration.module.css';
  * the browser activates the waiting one itself. Edits autosave as they
  * are made, in localStorage no cache can reach, so the reload loses
  * the undo history and the playhead and not the song - which is why
- * it is offered and never done unasked.
+ * it is offered and never done unasked. The worker's one exception
+ * (ADR 0037, addendum) stands outside this file: a standing shell
+ * kept redirected opens no page for this banner to stand in, so that
+ * install takes over alone, and this leaf neither knows nor needs to.
  */
 
 /**

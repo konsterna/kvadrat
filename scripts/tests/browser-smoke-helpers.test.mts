@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   chromiumCandidates,
+  cleanUrlRouteFor,
   contentTypeFor,
   devToolsUrlFrom,
   numberFieldOf,
@@ -73,6 +74,57 @@ describe('the static file a request names', () => {
     expect(contentTypeFor('kick.wav')).toBe('audio/wav');
     expect(contentTypeFor('soda-pop-heart.json')).toBe('application/json');
     expect(contentTypeFor('mystery.bin')).toBe('application/octet-stream');
+  });
+});
+
+describe('the route a clean-URL host takes', () => {
+  it('redirects every .html name to its clean address, index to its directory', () => {
+    expect(cleanUrlRouteFor('/site/out', '/index.html')).toEqual({
+      kind: 'redirect',
+      location: '/',
+    });
+    expect(cleanUrlRouteFor('/site/out', '/404.html')).toEqual({
+      kind: 'redirect',
+      location: '/404',
+    });
+    expect(cleanUrlRouteFor('/site/out', '/_not-found.html')).toEqual({
+      kind: 'redirect',
+      location: '/_not-found',
+    });
+    expect(cleanUrlRouteFor('/site/out', '/guide/index.html')).toEqual({
+      kind: 'redirect',
+      location: '/guide/',
+    });
+  });
+
+  it('serves an extensionless address from the .html beside it, exact file first', () => {
+    expect(cleanUrlRouteFor('/site/out', '/404')).toEqual({
+      kind: 'files',
+      files: ['/site/out/404', '/site/out/404.html'],
+    });
+    // The export holds both _not-found/ and _not-found.html; the shell
+    // reads in order, so the directory standing first costs nothing.
+    expect(cleanUrlRouteFor('/site/out', '/_not-found')).toEqual({
+      kind: 'files',
+      files: ['/site/out/_not-found', '/site/out/_not-found.html'],
+    });
+    expect(cleanUrlRouteFor('/site/out', '/')).toEqual({
+      kind: 'files',
+      files: ['/site/out/index.html'],
+    });
+  });
+
+  it('leaves every other name alone and still refuses to leave the export', () => {
+    expect(cleanUrlRouteFor('/site/out', '/sw.js')).toEqual({
+      kind: 'files',
+      files: ['/site/out/sw.js', '/site/out/sw.js.html'],
+    });
+    expect(cleanUrlRouteFor('/site/out', '/../package.json')).toEqual({ kind: 'refused' });
+    expect(cleanUrlRouteFor('/site/out', '/%2e%2e/package')).toEqual({ kind: 'refused' });
+    // A redirect under a double slash would point at another host.
+    expect(cleanUrlRouteFor('/site/out', '//elsewhere.example/index.html')).toEqual({
+      kind: 'refused',
+    });
   });
 });
 

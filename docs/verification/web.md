@@ -1456,18 +1456,48 @@ simulated second release installed beside the first, offered
 Reload without taking the page, and on that press served the new
 document, deleted the old shell cache, and kept the samples.
 
+The addendum's defect and fix stand here too. The smoke server is a
+clean-URL host now - every `.html` name redirected 308 to its
+extensionless address, that address served from the file beside it,
+the route pure in `scripts/browser-smoke-helpers.mts` and tested in
+its tests (index to its directory, the 404 and not-found pages to
+their clean names, exact file before the `.html` beside it, nothing
+leaving the export) - and the committed run, before any edit, waits
+until the worker controls the page, states the precached document
+not redirected, and reloads under the worker into the instrument
+again. Seen red first, against the worker that shipped on that same
+server: the document redirected, the reload opening nothing to its
+timeout, which is the failure the real deployment showed. The
+recovery exception was exercised in a one-off headless harness over
+a synthetic shell and the real worker bundled over it: a standing
+shell kept redirected by the old install failed its reload, the
+first reload after the fixed worker was deployed still showed the
+failed page while the browser's update check installed it, and the
+next reload opened the new release unasked, the broken cache
+deleted; beside a healthy standing shell the same worker installed,
+waited, and a reload still served the standing release, so the
+exception takes nothing a page could have been offered.
+
 Limits: this does not establish a real phone, an installed
 window, Safari or iOS, eviction under storage pressure, audibility
 offline, or an update across two real deployments; the second
 release was simulated by renaming its cache and changing its
-document, not built. The headless pass was a one-off harness, not
-the committed smoke run.
+document, not built, and the recovery's broken and healthy shells
+were synthetic, on a local clean-URL server rather than the host
+that taught the defect. The offline, update, and recovery passes
+were one-off harnesses; the clean-URL reload is the committed smoke
+run's.
 
-**Method:** Pure plan and icon tests; a one-off headless Chromium
-pass over the built export, offline and across a simulated update
+**Method:** Pure plan, icon, and clean-URL route tests; the committed
+smoke run on a clean-URL server, red against the shipped worker and
+green after; one-off headless Chromium passes over the built export,
+offline and across a simulated update, and over a synthetic shell
+for the broken-shell recovery and the healthy shell still waiting
 
 **Where:** `scripts/tests/service-worker-plan.test.mts`,
-`scripts/tests/pwa-icons.test.mts`, `scripts/emit-service-worker.mts`
+`scripts/tests/pwa-icons.test.mts`, `scripts/emit-service-worker.mts`,
+`scripts/browser-smoke-helpers.mts`, `scripts/browser-smoke.mts`,
+`apps/web/src/pwa/service-worker.ts`
 
 ## The playhead followed
 
