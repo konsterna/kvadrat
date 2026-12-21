@@ -1,12 +1,15 @@
 # Dependabot proposes updates; versions are never floated by hand.
-# The 7-day minimum release age in .npmrc still applies at install time,
-# so a proposal for a too-new version waits rather than bypassing it.
+# The cooldown below holds version updates for 3 days, matching the
+# minimumReleaseAge in pnpm-workspace.yaml that applies at install time.
+# Security updates are not subject to cooldown.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     groups:
       dev-dependencies:

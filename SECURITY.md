@@ -31,7 +31,9 @@ are releases.
   protection, CodeQL code scanning, and private vulnerability reporting
   are enabled on the repository.
 - Dependencies are exact versions with a committed lockfile, frozen CI
-  installs, and a 7-day minimum release age. GitHub Actions are pinned
+  installs, and a 3-day minimum release age, fetched through the
+  registry stated in `.npmrc`, with the remaining settings in
+  `pnpm-workspace.yaml`. GitHub Actions are pinned
   by full commit SHA, and the default workflow token is read-only.
 - Parsers are strict, limits are explicit and checked before allocation,
   and errors are data. See

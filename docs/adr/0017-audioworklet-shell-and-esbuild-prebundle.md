@@ -117,3 +117,13 @@ decision.
   the position advancing; audible sound, dropouts under load, and
   latency are listened to and measured on real hardware, and M2's
   acceptance stands until they are.
+
+## Addendum, 2026-12-21: the supply-chain parenthesis
+
+The supply-chain parenthesis above said a 7-day minimum release age,
+under settings pnpm was in fact ignoring in `.npmrc`. The correction
+is the addendum on ADR 0004: three days, stated in
+`pnpm-workspace.yaml`, the registry alone in `.npmrc`. Nothing here
+changes with it - esbuild stays one exact version through that
+registry and lockfile, and its install script stays explicitly
+denied in `allowBuilds`.
