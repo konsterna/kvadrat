@@ -1811,3 +1811,28 @@ and a swipe across a chip, executed as stated above
 
 **Where:** `apps/web/tests/touch-gestures.test.ts`,
 `scripts/browser-smoke.mts`
+
+## Structure templates and visible harmony (ADR 0044)
+
+### W43
+
+**Proposition:** The piano roll's chord marks are the part's own
+lane, aligned and honest. Where the session names a placement, the
+marks are its part's resolved lane read through the placement's
+window - one mark per standing chord, labels spelled as the arrange
+screen spells them, pitch classes from the domain's one table - and
+a pitch is a chord tone exactly where the mark at its start names
+its class. An unplaced clip, and a part stating no chords, state no
+marks.
+
+**Method:** Examples
+
+**Where:** `apps/web/tests/piano-roll-chord-tones.test.ts`
+
+Limits, plainly: the marks' drawing - lit tone rows, ruler labels,
+dimmed notes - is canvas paint, judged by eye in a browser, not by
+these examples; no browser run of the template dialog or the marks
+was made in this change, and Actions' smoke stands as the first
+browser judgment. Whether the dimming reads as guidance rather
+than error is a person's eye, owed at the same audition as the
+draft band's.

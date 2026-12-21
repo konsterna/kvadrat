@@ -57,7 +57,16 @@ Rules it would have to keep:
   eight-beat pop band, a sparse ballad) beat a parameter panel. The
   point is a starting point to react to, not a composer.
 
-## 2. Structure templates
+## 2. Structure templates - built
+
+Built 2026-12-22 as the 0.2.0 second slice
+([ADR 0044](adr/0044-structure-templates-and-visible-harmony.md)):
+three named shapes (pop form, AABA, technopop form) behind one
+domain command, in the Song dialog and `kvadrat template` alike,
+structure only or structure plus a suggested diatonic lane in the
+song's key, the dropped chorus stated as instance silences, and a
+named refusal where any part already holds placed music. What
+remains of this section is the reasoning as recorded.
 
 A whole song skeleton in one press: parts and a sequence in a common
 pop shape — intro, verse, pre-chorus, chorus, verse, pre-chorus,
@@ -80,7 +89,17 @@ pattern clips, in either kit, since the kits share one layout. Fills
 matter most: they are the per-bar override a sequenced part most often
 wants, and the hardest thing for a beginner to write cold.
 
-## 4. Melody assistance in the piano roll
+## 4. Melody assistance in the piano roll - first slice built
+
+Built 2026-12-22 with the second slice (ADR 0044): where the roll's
+session names a placement, its part's chord lane stands over the
+clip - the chord's name in the ruler, its tone rows lit, notes
+outside the chord at their start dimmed rather than forbidden. The
+lane is resolved once in the domain, so the roll and the draft band
+read the same harmony. What remains of this section is the
+reasoning as recorded, and what the slice does not do: a clip opened
+from the library shows no lane, and no lint beyond the dimming is
+offered.
 
 The piano roll knows the clip; the part knows the chords. Show them
 together: the chord standing over each bar, chord tones marked, notes

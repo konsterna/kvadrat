@@ -207,6 +207,8 @@ export const renderDomainError = (error: DomainError): string => {
       return `track ${String(error.track)} already holds material where the draft ${error.part} would stand`;
     case 'draft-section-too-long':
       return `section "${error.section}" is ${String(error.bars)} bars, past a draft clip`;
+    case 'template-would-discard':
+      return `section "${error.section}" already holds placed clips, so a structure template would discard them`;
     case 'invalid-envelope':
     case 'invalid-project':
       return error.reason;

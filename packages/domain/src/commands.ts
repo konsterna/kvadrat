@@ -6,6 +6,8 @@ import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { DraftRequest } from './draft.ts';
 import { draftProjectData } from './draft.ts';
+import type { StructureTemplateRequest } from './template.ts';
+import { templateProjectData } from './template.ts';
 import type { DomainError } from './errors.ts';
 import type { ChipRole, DrumKit, Key, TimeSignature } from './music.ts';
 import type { Effects, MixerSettings, PresetSlotState } from './preset.ts';
@@ -177,7 +179,8 @@ export type Command =
   | { readonly kind: 'set-track-role'; readonly track: TrackIndex; readonly role: ChipRole }
   | { readonly kind: 'set-track-name'; readonly track: TrackIndex; readonly name: Option<string> }
   | { readonly kind: 'set-preset-slot'; readonly slot: PresetSlot; readonly state: PresetSlotState }
-  | { readonly kind: 'generate-draft'; readonly draft: DraftRequest };
+  | { readonly kind: 'generate-draft'; readonly draft: DraftRequest }
+  | { readonly kind: 'apply-structure-template'; readonly template: StructureTemplateRequest };
 
 /**
  * A position in a list, checked as written: a fractional index is not
@@ -786,6 +789,10 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
       // refusal and nothing (ADR 0043). Revalidation below judges the
       // result by the same invariants as a parser.
       return draftProjectData(project, command.draft);
+    case 'apply-structure-template':
+      // One gesture, one undo step: the whole skeleton, or the named
+      // refusal and nothing (ADR 0044).
+      return templateProjectData(project, command.template);
   }
 };
 

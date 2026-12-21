@@ -117,6 +117,7 @@ const ACTIONS = [
   'set-track-name',
   'set-preset-slot',
   'generate-draft',
+  'apply-structure-template',
 ] as const satisfies readonly Command['kind'][];
 
 /** Command kinds this generator does not make. There are none. */
@@ -686,6 +687,14 @@ const commandOf = (project: Project, step: number, spec: CommandSpec): Command =
         kind: 'set-preset-slot',
         slot: unwrap(parsePresetSlot(spec.first % 256)),
         state: statedPreset(step, spec),
+      };
+    case 'apply-structure-template':
+      return {
+        kind: 'apply-structure-template',
+        template: {
+          template: (['pop-form', 'aaba', 'technopop-form'] as const)[spec.first % 3] ?? 'pop-form',
+          harmony: spec.second % 2 === 0 ? 'empty' : 'suggested',
+        },
       };
     case 'generate-draft':
       return {

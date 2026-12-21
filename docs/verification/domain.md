@@ -344,3 +344,54 @@ progression, through the factory presets, in a browser - is owed
 before any claim of musical quality. Odd meters past 3/4 and 6/8,
 32-bar parts, and chord lanes changing every beat are covered by
 construction and the stateful sequences, not by named examples.
+
+## Structure templates and the resolved lane (ADR 0044)
+
+### D3
+
+**Proposition:** A template is structure and only structure. Each
+named shape lands as its stated parts and sequence - the pop form's
+one chorus definition sequenced four times, its dropped chorus the
+chorus instance with the drum track and the bass and arpeggio roles
+silenced - with no clips and no placements written, clips, tracks,
+scenes, and the stated key untouched, and the whole skeleton
+revalidating through `createProject`. Suggested chords are the
+shape's degrees read in the stated key, major and minor, one
+whole-bar slot per bar; the same project and request build
+byte-identical skeletons. `apply-structure-template` also stands
+in the stateful command generator.
+
+**Method:** Examples, stateful
+
+**Where:** `packages/domain/tests/template.test.ts`,
+`verification-stateful.test.ts`, `packages/cli/tests/template.test.ts`
+
+### D4
+
+**Proposition:** A template never discards placed music. Where any
+part holds a placement, the whole application is refused as
+`template-would-discard` naming the first such part, in the domain,
+the CLI (exit 1, no file written), and the Song dialog alike.
+
+**Method:** Examples
+
+**Where:** `packages/domain/tests/template.test.ts`,
+`packages/cli/tests/template.test.ts`
+
+### D5
+
+**Proposition:** The resolved chord lane is one reading. Per beat,
+a stated chord stands, a continuation carries the state before it,
+and a no-chord beat resolves to none; a chord's pitch classes are
+its root's intervals from the draft's one table, the slash bass
+included where it is not already a tone.
+
+**Method:** Examples
+
+**Where:** `packages/domain/tests/template.test.ts`
+
+Limits, plainly: no test hears music, and none judges taste. Bar
+counts, progressions, and the dropped chorus's choice of tracks are
+conventions stated for replacement; whether the pop form as stated
+is the fastest road to a song is a person's audition, owed before
+any claim of musical quality.

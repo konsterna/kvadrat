@@ -294,7 +294,18 @@ sideways inside itself where the song is long. **Add** sequences a
 part **After this** instance, or **At end** where none stands
 selected. A click selects an instance; a double-click, on the chip,
 the section lane, a chord, or a block, opens the part itself in
-**Sections**. Left and Right walk the sequence; they never move an
+**Sections**. **Template** in the sequence bar replaces the parts and the
+sequence whole with one named shape - **Pop form**, **AABA**, or
+**Technopop** - with **Suggested** chords in the song's key (C major
+where it states none) or **None**. Parts are reused, never copied:
+the pop form's chorus is one part sequenced four times, its dropped
+chorus that same part with the drum, bass, and arpeggio tracks
+silenced on that one appearance. A template writes no clips; where
+any part already holds a placed clip the whole template is refused
+by name, and the one press is one undo step. The CLI states the
+same template headlessly (`kvadrat template`, below).
+
+Left and Right walk the sequence; they never move an
 instance by accident. Drag a chip along the strip to reorder the
 sequence - the cream edge states where it would land, and its own
 place is no command - and right-click a chip, the section lane, or a
@@ -561,6 +572,14 @@ under its notes is refused rather than deleting them quietly. Where
 the editor was opened from a trimmed block, notes outside that window
 stand dimmed; the clip alone still plays whole, because the window is
 the block's, not the clip's.
+
+Where the editor was opened from a block in a part that states
+chords, the part's harmony stands over the clip: the chord's name
+in the ruler where it takes over, its tone rows lit, and a note
+outside the chord standing at its start drawn dimmed. Dimmed is
+not forbidden - a melody may go anywhere, and the roll only makes
+the harmony visible while you decide. A clip opened from the
+library, or a part stating no chords, shows no chord marks.
 
 ### Tools and mouse
 
