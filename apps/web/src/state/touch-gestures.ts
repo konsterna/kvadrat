@@ -116,3 +116,168 @@ export const wheelZoomSteps = (
   const crossed = Math.trunc(gathered / WHEEL_ZOOM_DELTA);
   return { steps: crossed === 0 ? 0 : -crossed, rest: gathered - crossed * WHEEL_ZOOM_DELTA };
 };
+
+/**
+ * How far a finger may drift and still be tapping, in pixels: the
+ * long press's own stillness, because one hand states both and two
+ * numbers would let a press be still for one and travelled for the
+ * other. Past it the press is a swipe, a scroll, or a drag.
+ */
+export const TAP_STILL_PIXELS = LONG_PRESS_STILL_PIXELS;
+
+/**
+ * How long a tap's verdict waits for the click it answers, in
+ * milliseconds. The click a release states follows it at once; a
+ * verdict no click collected - a scroll the browser took, a pinch
+ * that stated none - goes stale rather than eating a later press.
+ */
+export const TAP_CLICK_MILLISECONDS = 1000;
+
+/** What one finished touch press was: a tap on its subject, or no tap at all. */
+export type TapVerdict =
+  | { readonly kind: 'tap'; readonly subject: string }
+  | { readonly kind: 'refused' };
+
+/**
+ * One touch press standing on a surface that answers a tap (ADR
+ * 0042): nothing, a finger still where it landed, a press spent
+ * whole by travel or a second finger and waiting for every finger
+ * to leave, or a verdict waiting for the click the release states.
+ * The subject is the surface's own name for what was landed on - a
+ * block, a row, a chip - so a click stated on other ground is
+ * refused rather than answered for the wrong thing.
+ */
+export type TapPress =
+  | { readonly kind: 'idle' }
+  | {
+      readonly kind: 'pressed';
+      readonly pointerId: number;
+      readonly origin: HandPoint;
+      readonly subject: string;
+    }
+  | { readonly kind: 'spent'; readonly pointerIds: readonly number[] }
+  | { readonly kind: 'answered'; readonly verdict: TapVerdict; readonly atMilliseconds: number };
+
+/** One touch event as the tap machine reads it; a landing names its subject. */
+export type TapPointer =
+  | {
+      readonly kind: 'down';
+      readonly pointerId: number;
+      readonly point: HandPoint;
+      readonly subject: string;
+    }
+  | { readonly kind: 'move' | 'up' | 'cancel'; readonly pointerId: number; readonly point: HandPoint };
+
+/** A verdict standing at one moment, waiting for its click. */
+const answered = (verdict: TapVerdict, atMilliseconds: number): TapPress => ({
+  kind: 'answered',
+  verdict,
+  atMilliseconds,
+});
+
+/**
+ * One touch event read into the tap standing. A tap is answered on
+ * the release and never on the landing: a finger that travels past
+ * stillness is the swipe or drag it looked like, a second finger is
+ * a pinch spending the press whole however still the first stood,
+ * and a cancellation - a scroll the browser claimed, a long press
+ * menu standing - is no tap either. Travelling back buys nothing
+ * back, and a spent press answers nothing until every finger has
+ * left, so the click a pinch's last release may state is refused
+ * like the rest. A new landing starts clean, whatever verdict the
+ * last press left uncollected.
+ *
+ * @param standing - The press as it stands.
+ * @param event - The touch event, in client pixels.
+ * @param atMilliseconds - When it arrived, the event's own stamp.
+ * @returns The standing now.
+ */
+export const tapPressStep = (
+  standing: TapPress,
+  event: TapPointer,
+  atMilliseconds: number,
+): TapPress => {
+  switch (standing.kind) {
+    case 'idle':
+    case 'answered':
+      return event.kind === 'down'
+        ? { kind: 'pressed', pointerId: event.pointerId, origin: event.point, subject: event.subject }
+        : standing;
+    case 'pressed': {
+      if (event.kind === 'down') {
+        return event.pointerId === standing.pointerId
+          ? standing
+          : { kind: 'spent', pointerIds: [standing.pointerId, event.pointerId] };
+      }
+      if (event.pointerId !== standing.pointerId) {
+        return standing;
+      }
+      if (event.kind === 'cancel') {
+        return answered({ kind: 'refused' }, atMilliseconds);
+      }
+      const still = pointDistance(standing.origin, event.point) <= TAP_STILL_PIXELS;
+      if (event.kind === 'move') {
+        return still ? standing : { kind: 'spent', pointerIds: [standing.pointerId] };
+      }
+      return answered(
+        still ? { kind: 'tap', subject: standing.subject } : { kind: 'refused' },
+        atMilliseconds,
+      );
+    }
+    case 'spent': {
+      if (event.kind === 'down') {
+        return standing.pointerIds.includes(event.pointerId)
+          ? standing
+          : { kind: 'spent', pointerIds: [...standing.pointerIds, event.pointerId] };
+      }
+      if (event.kind === 'move') {
+        return standing;
+      }
+      const left = standing.pointerIds.filter((pointerId) => pointerId !== event.pointerId);
+      return left.length === 0
+        ? answered({ kind: 'refused' }, atMilliseconds)
+        : { kind: 'spent', pointerIds: left };
+    }
+  }
+};
+
+/**
+ * The click a surface is handed, judged against the touch press
+ * standing. The click stays the committing event - a real button
+ * keeps its semantics, its focus, and its double click - and this
+ * is only its gate: where a finger stood, the click acts exactly
+ * where that finger tapped, still, alone, and uncancelled, and is
+ * refused for a swipe, a pinch, a scroll, or a long press however
+ * the platform states it. Where no finger stood the click is the
+ * mouse's or the pen's own and acts as it always did, a keyboard
+ * click acts whatever a finger left, and a verdict gone stale acts
+ * rather than eating a press it never judged. A collected verdict
+ * is spent, never answered twice.
+ *
+ * @param standing - The press as it stands.
+ * @param subject - What the click stands on, in the surface's names.
+ * @param atMilliseconds - When the click arrived, its own stamp.
+ * @param source - A keyboard click states no pointer; the rest do.
+ * @returns Whether the click acts, and the standing now.
+ */
+export const tapClick = (
+  standing: TapPress,
+  subject: string,
+  atMilliseconds: number,
+  source: 'pointer' | 'keyboard',
+): { readonly outcome: 'act' | 'refuse'; readonly standing: TapPress } => {
+  if (source === 'keyboard' || standing.kind === 'idle') {
+    return { outcome: 'act', standing: { kind: 'idle' } };
+  }
+  if (standing.kind !== 'answered') {
+    // A finger still standing, or a pinch not yet let go: no click
+    // of theirs is a tap, and the press stands until it finishes.
+    return { outcome: 'refuse', standing };
+  }
+  const fresh = atMilliseconds - standing.atMilliseconds <= TAP_CLICK_MILLISECONDS;
+  const tapped = standing.verdict.kind === 'tap' && standing.verdict.subject === subject;
+  return {
+    outcome: !fresh || tapped ? 'act' : 'refuse',
+    standing: { kind: 'idle' },
+  };
+};

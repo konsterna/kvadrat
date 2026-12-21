@@ -24,7 +24,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
@@ -145,7 +145,13 @@ import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { SectionsMode } from './sections-mode';
 import { TrackSoundDialog } from './track-sound-dialog';
 import { usePlayheadFollow } from './use-playhead-follow';
-import { scrollAfterZoom, useCoarsePointer, useSmallWindow, useZoomGestures } from './use-window-axes';
+import {
+  scrollAfterZoom,
+  useCoarsePointer,
+  useSmallWindow,
+  useTapGate,
+  useZoomGestures,
+} from './use-window-axes';
 import { tempoControl, zoomControl } from '../state/compact-controls';
 import { TempoButton, ToolbarSelection } from './compact-controls';
 import { headerPixelsFor, trackChipLabel, trackHeaderPresentation } from '../state/track-strip';
@@ -372,12 +378,19 @@ export const Studio = () => {
       setTrackSheet(undefined);
     }
   }, [selectedId]);
+  // A tap on the timeline is answered on its release, never its
+  // landing (ADR 0042): a block, a row, a section, and a chord all
+  // commit by click, gated so the swipe, scroll, pinch, or long
+  // press a landing may become selects nothing.
+  const tapGate = useTapGate();
   // Two fingers or a modified wheel step the same levels the presses
   // do, the music under the hand kept under it; a pinch beginning
-  // drops the ruler gesture the first finger began (ADR 0039).
+  // drops the ruler gesture the first finger began (ADR 0039) and
+  // refuses its tap whole, wherever either finger landed.
   useZoomGestures(arrangement, {
     onPinchStart: () => {
       setDrag({ kind: 'none' });
+      tapGate.refuse(performance.now());
     },
     onZoom: (steps, anchor) => {
       const next = zoomLevelBySteps(zoom, steps);
@@ -1050,12 +1063,13 @@ export const Studio = () => {
     );
 
   /**
-   * A press on empty track selects the appearance under it. The
-   * expanded timeline edits nothing: a block belongs to a part, an
-   * exception to an instance, and neither is the derived `x-<n>`
+   * A press on empty track selects the appearance under it, on the
+   * click its release states and never on the landing (ADR 0042).
+   * The expanded timeline edits nothing: a block belongs to a part,
+   * an exception to an instance, and neither is the derived `x-<n>`
    * block under the pointer (ADR 0028).
    */
-  const rowClick = (event: ReactPointerEvent<HTMLDivElement>): void => {
+  const rowClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
     const rect = event.currentTarget.getBoundingClientRect();
     const row = instanceAtTick(pixelsToTicks(scale, event.clientX - rect.left));
     setSelectedId(row?.instance.id);
@@ -2297,6 +2311,15 @@ export const Studio = () => {
           onScroll={(event) => {
             songFollow.noteElementScroll(event.currentTarget);
           }}
+          onPointerMove={(event) => {
+            tapGate.move(event);
+          }}
+          onPointerUp={(event) => {
+            tapGate.up(event);
+          }}
+          onPointerCancel={(event) => {
+            tapGate.cancel(event);
+          }}
         >
           <div
             className={styles['canvas']}
@@ -2336,8 +2359,13 @@ export const Studio = () => {
                       setSelectedId(row.instance.id);
                       editing.openMenu(event, `Instance ${row.label}`, instanceItems(row));
                     }}
-                    onClick={() => {
-                      setSelectedId(row.instance.id);
+                    onPointerDown={(event) => {
+                      tapGate.down(`instance-lane:${row.instance.id}`, event);
+                    }}
+                    onClick={(event) => {
+                      if (tapGate.click(`instance-lane:${row.instance.id}`, event) === 'act') {
+                        setSelectedId(row.instance.id);
+                      }
                     }}
                     onDoubleClick={() => {
                       openSection(row.definition.id);
@@ -2378,8 +2406,13 @@ export const Studio = () => {
                         left: `${String(slot.leftPixels)}px`,
                         width: `${String(slot.widthPixels)}px`,
                       }}
-                      onClick={() => {
-                        setSelectedId(row?.instance.id);
+                      onPointerDown={(event) => {
+                        tapGate.down(`chord:${String(slot.startTick)}`, event);
+                      }}
+                      onClick={(event) => {
+                        if (tapGate.click(`chord:${String(slot.startTick)}`, event) === 'act') {
+                          setSelectedId(row?.instance.id);
+                        }
                       }}
                       onDoubleClick={() => {
                         if (row !== undefined) {
@@ -2414,7 +2447,9 @@ export const Studio = () => {
                   ]);
                 }}
                 onPointerDown={(event) => {
-                  if (event.button !== 0) {
+                  if (event.button !== 0 || !event.isPrimary) {
+                    // A later finger is the pinch that already
+                    // dropped this drag, never a drag of its own.
                     return;
                   }
                   const rect = event.currentTarget.getBoundingClientRect();
@@ -2449,7 +2484,7 @@ export const Studio = () => {
                   aria-label="Playhead: drag to scrub, arrows move a bar"
                   title="Drag to scrub"
                   onPointerDown={(event) => {
-                    if (event.button !== 0) {
+                    if (event.button !== 0 || !event.isPrimary) {
                       return;
                     }
                     event.stopPropagation();
@@ -2494,8 +2529,13 @@ export const Studio = () => {
                       onContextMenu={(event) => {
                         editing.openMenu(event, `Track ${trackName(track)}`, trackItems(track));
                       }}
-                      onClick={() => {
-                        setSoundTrack(track.index);
+                      onPointerDown={(event) => {
+                        tapGate.down(`track-sound:${String(track.index)}`, event);
+                      }}
+                      onClick={(event) => {
+                        if (tapGate.click(`track-sound:${String(track.index)}`, event) === 'act') {
+                          setSoundTrack(track.index);
+                        }
                       }}
                     >
                       <span className={styles['trackName']}>
@@ -2531,6 +2571,11 @@ export const Studio = () => {
                     style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
                     onPointerDown={(event) => {
                       if (event.button === 0) {
+                        tapGate.down(`row:${String(track.index)}`, event);
+                      }
+                    }}
+                    onClick={(event) => {
+                      if (tapGate.click(`row:${String(track.index)}`, event) === 'act') {
                         rowClick(event);
                       }
                     }}
@@ -2580,12 +2625,17 @@ export const Studio = () => {
                             }
                           }}
                           onPointerDown={(event) => {
+                            // The landing selects nothing (ADR 0042):
+                            // it may be a swipe, a scroll, or half of
+                            // a pinch, and only the release knows.
                             event.stopPropagation();
-                            setSelectedId(placement.instance);
+                            tapGate.down(`block:${placement.id}`, event);
                           }}
                           onClick={(event) => {
                             event.stopPropagation();
-                            setSelectedId(placement.instance);
+                            if (tapGate.click(`block:${placement.id}`, event) === 'act') {
+                              setSelectedId(placement.instance);
+                            }
                           }}
                           onDoubleClick={() => {
                             if (row !== undefined) {

@@ -1937,6 +1937,61 @@ const run = async (): Promise<void> => {
     await press('the song mode, on a tablet', '[data-action="mode-song"]');
     await waitFor('the arrangement on a tablet again', `document.querySelectorAll('[data-track]').length === 8`);
 
+    // A tap is answered on its release, never its landing (ADR
+    // 0042). One unselected block, three presses scripted as the
+    // touches they are, each stating the click a platform may state
+    // for its release: a swipe across the block selects nothing, a
+    // pinch beginning on it selects nothing, and a clean tap - down,
+    // still, up - selects it. Each press is one scripted word, so no
+    // hold timer or scroll frame stands between its events; the
+    // pinch states no travel, so no zoom and no anchor scroll is
+    // owed here either.
+    const tapTarget = await read(
+      `(() => { const e = [...document.querySelectorAll('[data-placement]')] ` +
+        `.find((b) => b.getAttribute('aria-pressed') !== 'true'); ` +
+        `window.__kvadratSmokeTap = e.dataset.placement; return e.dataset.placement; })()`,
+    );
+    /** One scripted touch press on the tap target, its release click included. */
+    const tapPress = async (body: string): Promise<unknown> =>
+      read(
+        `(() => { const e = document.querySelector( ` +
+          `'[data-placement="' + window.__kvadratSmokeTap + '"]'); ` +
+          `const r = e.getBoundingClientRect(); const x = r.left + 20; const y = r.top + 10; ` +
+          `const at = (type, id, px, primary) => e.dispatchEvent(new PointerEvent(type, ` +
+          `{ bubbles: true, pointerId: id, pointerType: 'touch', isPrimary: primary, ` +
+          `button: 0, clientX: px, clientY: y })); ` +
+          `const click = () => e.dispatchEvent(new MouseEvent('click', ` +
+          `{ bubbles: true, detail: 1, clientX: x, clientY: y })); ` +
+          body +
+          ` return new Promise((done) => requestAnimationFrame(() => ` +
+          `requestAnimationFrame(() => done(e.getAttribute('aria-pressed'))))); })()`,
+      );
+    const swiped = await tapPress(
+      `at('pointerdown', 41, x, true); at('pointermove', 41, x + 70, true); ` +
+        `at('pointerup', 41, x + 70, true); click();`,
+    );
+    check(
+      'a swipe beginning on a block selects nothing',
+      swiped !== 'true',
+      `block ${String(tapTarget)} aria-pressed ${String(swiped)}`,
+    );
+    const pinched = await tapPress(
+      `at('pointerdown', 42, x, true); at('pointerdown', 43, x + 120, false); ` +
+        `at('pointerup', 42, x, true); at('pointerup', 43, x + 120, false); click();`,
+    );
+    check(
+      'a pinch beginning on a block selects nothing',
+      pinched !== 'true',
+      `block ${String(tapTarget)} aria-pressed ${String(pinched)}`,
+    );
+    await tapPress(`at('pointerdown', 44, x, true); at('pointerup', 44, x + 3, true); click();`);
+    await waitFor(
+      'the tapped block selected',
+      `document.querySelector('[data-placement="' + window.__kvadratSmokeTap + '"]')` +
+        `.getAttribute('aria-pressed') === 'true'`,
+    );
+    check('a clean tap selects on its release', true, `block ${String(tapTarget)}`);
+
     // A pinch, scripted as the two touches it is: the span more than
     // doubling states a wider level, and the timeline's own width is
     // the measurement. The gesture is not over when the width lands:
@@ -2199,6 +2254,23 @@ const run = async (): Promise<void> => {
         `${((numberFieldOf(strip, 'musicWidth') ?? 0) / (numberFieldOf(strip, 'barWidth') ?? 1)).toFixed(2)} bars ` +
         `of ${String(Math.round(numberFieldOf(strip, 'barWidth') ?? 0))}, lanes ` +
         `${String(numberFieldOf(strip, 'laneHeight') ?? 0)} pixels`,
+    );
+
+    // The strip scrolls nothing, so its gate is what refuses a
+    // swipe across a chip (ADR 0042): travelled, released, and the
+    // click stated whole, no sheet stands.
+    await read(
+      `(() => { const e = document.querySelector('[data-track-chip="0"]'); ` +
+        `const r = e.getBoundingClientRect(); const x = r.left + 10; const y = r.top + 10; ` +
+        `const at = (type, px) => e.dispatchEvent(new PointerEvent(type, ` +
+        `{ bubbles: true, pointerId: 51, pointerType: 'touch', isPrimary: true, ` +
+        `button: 0, clientX: px, clientY: y })); ` +
+        `at('pointerdown', x); at('pointermove', x + 60); at('pointerup', x + 60); ` +
+        `e.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return true; })()`,
+    );
+    check(
+      'a swipe across a track chip opens no sheet',
+      (await read(`document.querySelector('[data-bottom-sheet="track"]') === null`)) === true,
     );
 
     // A chip opens its track's sheet: mute whole, the chip stating

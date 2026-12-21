@@ -57,6 +57,8 @@ import {
   renderClipboardError,
 } from '../editing/clipboard';
 import { screenShortcutsApply, spaceTogglesTransport } from '../state/keyboard-guard';
+import type { HandPoint } from '../state/touch-gestures';
+import { pointDistance, TAP_STILL_PIXELS } from '../state/touch-gestures';
 import type { ContextItem } from './editing-shell';
 import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
@@ -97,10 +99,22 @@ export type DrumSession = {
   readonly placement: Option<Identifier>;
 };
 
-/** A paint or erase drag in flight, or none. */
+/**
+ * A paint or erase drag in flight, or none. The hand and its
+ * landing stand in it (ADR 0042): a mouse paints a run, a finger
+ * writes the one step it tapped, and only where its release proves
+ * it tapped rather than swiped.
+ */
 type Gesture =
   | { readonly kind: 'none' }
-  | { readonly kind: 'steps'; readonly mode: GestureMode; readonly cells: readonly StepCell[] };
+  | {
+      readonly kind: 'steps';
+      readonly mode: GestureMode;
+      readonly cells: readonly StepCell[];
+      readonly hand: 'touch' | 'fine';
+      readonly pointerId: number;
+      readonly origin: HandPoint;
+    };
 
 /**
  * The sampled kit as the screen may state it: not asked for, loading,
@@ -263,11 +277,31 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
     if (gesture.kind === 'none') {
       return undefined;
     }
-    /** A pointer released anywhere: the drag's one command, once. */
-    const up = (): void => {
+    /**
+     * A pointer released anywhere: the drag's one command, once.
+     * A finger that travelled past stillness was a swipe the grid
+     * had no scroll left to claim, and writes nothing; a finger
+     * that tapped sounds its step here, on the release, never on a
+     * landing a second finger might have spent (ADR 0042).
+     */
+    const up = (event: PointerEvent): void => {
+      if (event.pointerId !== gesture.pointerId) {
+        return;
+      }
       setGesture({ kind: 'none' });
+      if (
+        gesture.hand === 'touch' &&
+        pointDistance(gesture.origin, { xPixels: event.clientX, yPixels: event.clientY }) >
+          TAP_STILL_PIXELS
+      ) {
+        return;
+      }
       if (O.isSome(preview)) {
         props.onCommand(preview.value.command);
+        const cell = gesture.cells[0];
+        if (gesture.hand === 'touch' && gesture.mode.kind === 'paint' && cell !== undefined) {
+          audition(cell.sound, gesture.mode.level);
+        }
       }
     };
     /**
@@ -812,6 +846,13 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
                     setFocus({ soundIndex, step: position.step });
                   }}
                   onPointerDown={(event) => {
+                    if (!event.isPrimary) {
+                      // A second finger spends the press whole: no
+                      // step previewed under the first is committed,
+                      // and this landing writes none of its own.
+                      setGesture({ kind: 'none' });
+                      return;
+                    }
                     if (event.button !== 0 && event.button !== 2) {
                       return;
                     }
@@ -834,8 +875,15 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
                       return;
                     }
                     const mode: GestureMode = gestureModeFor(clip, sound, position.tick, brush);
-                    setGesture({ kind: 'steps', mode, cells: [{ sound, tick: position.tick }] });
-                    if (mode.kind === 'paint') {
+                    setGesture({
+                      kind: 'steps',
+                      mode,
+                      cells: [{ sound, tick: position.tick }],
+                      hand: event.pointerType === 'touch' ? 'touch' : 'fine',
+                      pointerId: event.pointerId,
+                      origin: { xPixels: event.clientX, yPixels: event.clientY },
+                    });
+                    if (mode.kind === 'paint' && event.pointerType !== 'touch') {
                       audition(sound, mode.level);
                     }
                   }}
@@ -853,7 +901,12 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
                       editing.openMenu(event, 'Drum step', stepItems(sound, position.tick));
                     }
                   }}
-                  onPointerEnter={() => {
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'touch') {
+                      // A finger writes one step; a run is the mouse's
+                      // drag, and a swipe here is the grid's scroll.
+                      return;
+                    }
                     const press = rightPress;
                     if (
                       press !== undefined &&
@@ -867,6 +920,9 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
                           { sound: press.sound, tick: press.tick },
                           { sound, tick: position.tick },
                         ],
+                        hand: 'fine',
+                        pointerId: event.pointerId,
+                        origin: { xPixels: press.xPixels, yPixels: press.yPixels },
                       });
                       return;
                     }

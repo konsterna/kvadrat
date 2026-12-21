@@ -32,7 +32,7 @@ import styles from './song-sequence.module.css';
 import { ToggleButton } from './shell';
 import { inspectorPresentation } from '../state/compact-controls';
 import { BottomSheet } from './compact-controls';
-import { useSmallWindow } from './use-window-axes';
+import { useSmallWindow, useTapGate } from './use-window-axes';
 
 /**
  * The song's sequence and one instance's exceptions (ADR 0028): the
@@ -101,6 +101,9 @@ export const SequenceBar = (props: SequenceProps) => {
   const [drag, setDrag] = useState<ChipDrag>({ kind: 'none' });
   const chips = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<'dragged' | 'pressed'>('pressed');
+  // A chip answers its release, never its landing (ADR 0042): a
+  // swipe along the sequence scrolls it and selects nothing.
+  const tapGate = useTapGate();
   const rows = instanceRows(project);
   const [adding, setAdding] = useState<string>(project.sectionDefinitions[0]?.id ?? '');
   const selected = rows.find((row) => row.instance.id === props.selectedId);
@@ -205,10 +208,10 @@ export const SequenceBar = (props: SequenceProps) => {
         return;
       }
       setDragged('dragged');
+      props.onSelect(finished.id);
       const to = moveIndexForInsertion(finished.index, finished.insertion, project.sequence.length);
       if (O.isSome(to)) {
         props.onCommand({ kind: 'move-instance', instance: finished.id, to: to.value });
-        props.onSelect(finished.id);
       }
     };
     /** A cancelled pointer: the chip put down where it stood. */
@@ -241,6 +244,15 @@ export const SequenceBar = (props: SequenceProps) => {
         className={styles['chips']}
         ref={chips}
         data-insertion={carried?.insertion}
+        onPointerMove={(event) => {
+          tapGate.move(event);
+        }}
+        onPointerUp={(event) => {
+          tapGate.up(event);
+        }}
+        onPointerCancel={(event) => {
+          tapGate.cancel(event);
+        }}
         data-long-press-menu="true"
         onContextMenu={(event) => {
           editing.openMenu(event, 'Song sequence', [
@@ -272,11 +284,20 @@ export const SequenceBar = (props: SequenceProps) => {
                     : undefined
             }
             style={carried?.id === row.instance.id ? { opacity: 0.4 } : undefined}
-            onFocus={() => {
-              props.onSelect(row.instance.id);
+            onFocus={(event) => {
+              // Focus a finger or a mouse states on the landing is
+              // no selection (ADR 0042); focus the keyboard walks
+              // to is, as it always was.
+              if (event.currentTarget.matches(':focus-visible')) {
+                props.onSelect(row.instance.id);
+              }
             }}
             onPointerDown={(event) => {
-              if (event.button === 0) {
+              tapGate.down(`instance-chip:${row.instance.id}`, event);
+              if (event.button === 0 && event.pointerType !== 'touch') {
+                // Reordering by drag is the mouse's; a finger
+                // scrolls the sequence and moves a chip by its
+                // menu's Move earlier and later, as ADR 0039 stated.
                 setDragged('pressed');
                 setDrag({
                   kind: 'chip',
@@ -312,7 +333,10 @@ export const SequenceBar = (props: SequenceProps) => {
                 { kind: 'action', label: 'Remove', shortcut: 'Delete', onSelect: () => { remove(row); } },
               ]);
             }}
-            onClick={() => {
+            onClick={(event) => {
+              if (tapGate.click(`instance-chip:${row.instance.id}`, event) !== 'act') {
+                return;
+              }
               if (dragged === 'dragged') {
                 setDragged('pressed');
                 return;

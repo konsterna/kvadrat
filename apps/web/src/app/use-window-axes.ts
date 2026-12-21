@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { midiCell } from '../midi/web-midi';
-import type { HandPoint } from '../state/touch-gestures';
+import type { HandPoint, TapPointer, TapPress } from '../state/touch-gestures';
 import {
   anchoredScrollPixels,
   LONG_PRESS_MILLISECONDS,
@@ -12,6 +12,9 @@ import {
   pinchSteps,
   pointDistance,
   pointMidpoint,
+  TAP_CLICK_MILLISECONDS,
+  tapClick,
+  tapPressStep,
   wheelZoomSteps,
 } from '../state/touch-gestures';
 import { COARSE_POINTER_QUERY, SMALL_WINDOW_QUERY } from '../state/window-axes';
@@ -226,6 +229,7 @@ type GestureStanding = {
   readonly touches: readonly StandingTouch[];
   readonly pinch: { readonly spanPixels: number; readonly steps: number } | undefined;
   readonly wheelRest: number;
+  readonly pinchClickRefusedUntil: number;
 };
 
 /**
@@ -249,7 +253,7 @@ export const useZoomGestures = <Surface extends HTMLElement>(
   const [stated] = useState(() => midiCell(gestures));
   stated.write(gestures);
   const [standing] = useState(() =>
-    midiCell<GestureStanding>({ touches: [], pinch: undefined, wheelRest: 0 }),
+    midiCell<GestureStanding>({ touches: [], pinch: undefined, wheelRest: 0, pinchClickRefusedUntil: 0 }),
   );
   const [attached] = useState(() =>
     midiCell<{ readonly element: Element; readonly down: () => void } | undefined>(undefined),
@@ -277,10 +281,17 @@ export const useZoomGestures = <Surface extends HTMLElement>(
           ...before,
           touches,
           pinch: { spanPixels: pointDistance(one.point, other.point), steps: 0 },
+          pinchClickRefusedUntil: Number.POSITIVE_INFINITY,
         });
         return;
       }
-      standing.write({ ...before, touches });
+      standing.write({
+        ...before,
+        touches,
+        // A fresh first finger is a new press, never the pinch's
+        // click: that click, if any, stood before this landing.
+        pinchClickRefusedUntil: before.touches.length === 0 ? 0 : before.pinchClickRefusedUntil,
+      });
     };
     /** Two fingers travelling: the levels crossed since the last word. */
     const move = (event: PointerEvent): void => {
@@ -307,7 +318,29 @@ export const useZoomGestures = <Surface extends HTMLElement>(
     const end = (event: PointerEvent): void => {
       const before = standing.read();
       const touches = before.touches.filter((touch) => touch.pointerId !== event.pointerId);
-      standing.write({ ...before, touches, pinch: touches.length < 2 ? undefined : before.pinch });
+      standing.write({
+        ...before,
+        touches,
+        pinch: touches.length < 2 ? undefined : before.pinch,
+        // The last finger gone, the refusal outlives it just long
+        // enough for the click its release may state (ADR 0042).
+        pinchClickRefusedUntil:
+          touches.length === 0 && before.pinchClickRefusedUntil === Number.POSITIVE_INFINITY
+            ? event.timeStamp + TAP_CLICK_MILLISECONDS
+            : before.pinchClickRefusedUntil,
+      });
+    };
+    /**
+     * No click of a pinch acts, on any ground in the surface: a
+     * toggle or a header stating no tap gate of its own is still
+     * never pressed by half a zoom, whatever click the platform
+     * states for a release.
+     */
+    const click = (event: MouseEvent): void => {
+      if (event.timeStamp <= standing.read().pinchClickRefusedUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
     };
     /** A modified wheel: the pointer's pinch, the plain wheel untouched. */
     const wheel = (event: WheelEvent): void => {
@@ -327,6 +360,7 @@ export const useZoomGestures = <Surface extends HTMLElement>(
     surface.addEventListener('pointerup', end);
     surface.addEventListener('pointercancel', end);
     surface.addEventListener('wheel', wheel, { passive: false });
+    surface.addEventListener('click', click, true);
     attached.write({
       element: surface,
       down: () => {
@@ -335,6 +369,7 @@ export const useZoomGestures = <Surface extends HTMLElement>(
         surface.removeEventListener('pointerup', end);
         surface.removeEventListener('pointercancel', end);
         surface.removeEventListener('wheel', wheel);
+        surface.removeEventListener('click', click, true);
       },
     });
   });
@@ -372,4 +407,115 @@ export const scrollAfterZoom = (
   requestAnimationFrame(() => {
     element.scrollTo({ left });
   });
+};
+
+/** A pointer event as the tap gate reads it, React's or the platform's alike. */
+export type TapEvent = {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  readonly isPrimary: boolean;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly timeStamp: number;
+};
+
+/** A click as the tap gate reads it: its stamp, and the detail a keyboard states none of. */
+export type TapClickEvent = { readonly detail: number; readonly timeStamp: number };
+
+/** One surface's tap gate: the press fed in, the click judged, a pinch refusing whole. */
+export type TapGate = {
+  readonly down: (subject: string, event: TapEvent) => void;
+  readonly move: (event: TapEvent) => void;
+  readonly up: (event: TapEvent) => void;
+  readonly cancel: (event: TapEvent) => void;
+  readonly refuse: (atMilliseconds: number) => void;
+  readonly click: (subject: string, event: TapClickEvent) => 'act' | 'refuse';
+};
+
+/**
+ * A surface's tap gate (ADR 0042): a touch press read through the
+ * pure machine in `state/touch-gestures`, so selection and
+ * activation commit on the release of a still, lone, uncancelled
+ * finger and never on its landing, where a pinch, a swipe, and a
+ * scroll all begin looking exactly like a tap. The click stays the
+ * committing event - real buttons keep their semantics - and the
+ * gate only answers for the finger: a mouse or a pen landing
+ * clears it whole, because their press is their own and stands as
+ * it always did, and a keyboard click is never a finger's to
+ * refuse. A pinch beginning anywhere on the surface refuses the
+ * press whole, including a finger that landed on ground stating
+ * no tap of its own. The surface feeds moves, releases, and
+ * cancellations from its frame, where every subject's events
+ * arrive by bubbling; a subject states only its landing and its
+ * click.
+ *
+ * @returns The gate, standing for the component's life.
+ */
+export const useTapGate = (): TapGate => {
+  const [standing] = useState(() => midiCell<TapPress>({ kind: 'idle' }));
+  /** One touch event into the machine; any other hand is not read here. */
+  const step = (event: TapPointer, source: TapEvent): void => {
+    if (source.pointerType !== 'touch') {
+      return;
+    }
+    const current = standing.read();
+    if (current.kind === 'answered' && current.verdict.kind === 'refused' && event.kind !== 'down') {
+      // Fingers a pinch or a menu already refused, still travelling
+      // or letting go: the refusal stands as fresh as their last
+      // word, however long the pinch held, so the click a last
+      // release may state is the one it refuses.
+      standing.write({ ...current, atMilliseconds: source.timeStamp });
+      return;
+    }
+    standing.write(tapPressStep(current, event, source.timeStamp));
+  };
+  /** Where an event stands, in client pixels. */
+  const point = (event: TapEvent): HandPoint => ({
+    xPixels: event.clientX,
+    yPixels: event.clientY,
+  });
+  return {
+    down: (subject, event) => {
+      if (event.pointerType !== 'touch') {
+        standing.write({ kind: 'idle' });
+        return;
+      }
+      const current = standing.read();
+      if (!event.isPrimary && (current.kind === 'idle' || current.kind === 'answered')) {
+        // A later finger where no press stands tracked - the first
+        // landed on ground stating no tap, or a pinch refused it
+        // before this landing was read: no tap begins with a second
+        // finger, ever.
+        standing.write({
+          kind: 'answered',
+          verdict: { kind: 'refused' },
+          atMilliseconds: event.timeStamp,
+        });
+        return;
+      }
+      step({ kind: 'down', pointerId: event.pointerId, point: point(event), subject }, event);
+    },
+    move: (event) => {
+      step({ kind: 'move', pointerId: event.pointerId, point: point(event) }, event);
+    },
+    up: (event) => {
+      step({ kind: 'up', pointerId: event.pointerId, point: point(event) }, event);
+    },
+    cancel: (event) => {
+      step({ kind: 'cancel', pointerId: event.pointerId, point: point(event) }, event);
+    },
+    refuse: (atMilliseconds) => {
+      standing.write({ kind: 'answered', verdict: { kind: 'refused' }, atMilliseconds });
+    },
+    click: (subject, event) => {
+      const judged = tapClick(
+        standing.read(),
+        subject,
+        event.timeStamp,
+        event.detail === 0 ? 'keyboard' : 'pointer',
+      );
+      standing.write(judged.standing);
+      return judged.outcome;
+    },
+  };
 };

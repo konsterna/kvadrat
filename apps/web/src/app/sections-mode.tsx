@@ -8,7 +8,7 @@ import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { ArrowLeft, Copy, ListPlus, LocateFixed, Magnet, Pencil, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
@@ -80,7 +80,7 @@ import { BottomSheet, ToolbarSelection, useZoomControl } from './compact-control
 import { usePlayheadFollow } from './use-playhead-follow';
 import { headerPixelsFor, trackChipLabel, trackHeaderPresentation } from '../state/track-strip';
 import { TrackGutter, TrackStrip } from './track-strip';
-import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
+import { scrollAfterZoom, useSmallWindow, useTapGate, useZoomGestures } from './use-window-axes';
 
 /**
  * The Sections mode (ADR 0028): every reusable part once, with its
@@ -410,11 +410,17 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   // Two fingers or a modified wheel step the same levels the presses
   // do; a pinch beginning drops the block or clip the first finger
   // held, discarded rather than placed (ADR 0039).
+  // A tap in the part is answered on its release (ADR 0042): a
+  // block, an empty row, a chord, and a dock clip commit by click,
+  // gated so a swipe, a scroll, a pinch, or a long press selects
+  // and places nothing. A block's own drag still owns its touch.
+  const tapGate = useTapGate();
   useZoomGestures(timeline, {
     onPinchStart: () => {
       setDrag({ kind: 'none' });
       setClipDrag({ kind: 'none' });
       setScrub('idle');
+      tapGate.refuse(performance.now());
     },
     onZoom: (steps, anchor) => {
       const next = zoomLevelBySteps(zoom, steps);
@@ -721,6 +727,10 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       setDrag({ kind: 'none' });
       const finished = { ...drag, currentX: event.clientX, currentY: event.clientY };
       if (Math.hypot(finished.currentX - finished.startX, finished.currentY - finished.startY) >= DRAG_THRESHOLD_PIXELS) {
+        // The block the drag edited is the block in hand, stated on
+        // the release: a finger's landing selected nothing, and a
+        // pinch or a cancellation never reaches this release whole.
+        setSelectedId(finished.placement.id);
         const command = dragCommand(project, definition.id, grid, finished);
         if (command !== undefined) {
           props.onCommand(command);
@@ -752,13 +762,27 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       ? previewCommand.placement
       : undefined;
 
-  /** A press on a block: select it, remember the zone, Option copies. */
+  /**
+   * A press on a block: remember the zone, Option copies. A mouse
+   * or a pen selects it on the landing, as it always did; a finger
+   * selects nothing yet (ADR 0042), because its landing may be
+   * half of a pinch - the tap's release or the drag's own release
+   * states the selection, and a pinch states none.
+   */
   const placementDown = (placement: Placement, event: ReactPointerEvent<HTMLButtonElement>): void => {
     if (event.button !== 0) {
       return;
     }
     event.stopPropagation();
-    setSelectedId(placement.id);
+    if (!event.isPrimary) {
+      setDrag({ kind: 'none' });
+      tapGate.down(`block:${placement.id}`, event);
+      return;
+    }
+    tapGate.down(`block:${placement.id}`, event);
+    if (event.pointerType !== 'touch') {
+      setSelectedId(placement.id);
+    }
     const rect = event.currentTarget.getBoundingClientRect();
     const zone = placementZoneAtOffset(rect.width, event.clientX - rect.left);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -773,11 +797,12 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       currentY: event.clientY,
     });
   };
-  /** A press on empty track: place the clip in hand, or deselect. */
-  const rowDown = (track: Track, event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0) {
-      return;
-    }
+  /**
+   * A press on empty track, answered on its release (ADR 0042):
+   * place the clip in hand, or deselect. On the landing this placed
+   * a clip under a swipe and half a pinch alike.
+   */
+  const rowClick = (track: Track, event: ReactMouseEvent<HTMLDivElement>): void => {
     if (paletteClip === undefined) {
       setSelectedId(undefined);
       return;
@@ -987,6 +1012,15 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         onScroll={(event) => {
           follow.noteElementScroll(event.currentTarget);
         }}
+        onPointerMove={(event) => {
+          tapGate.move(event);
+        }}
+        onPointerUp={(event) => {
+          tapGate.up(event);
+        }}
+        onPointerCancel={(event) => {
+          tapGate.cancel(event);
+        }}
       >
         <div className={styles['canvas']} style={{ width: `${String(headerPixels + width)}px` }}>
           <div className={styles['playhead']} ref={playhead} data-section-playhead="true" aria-hidden="true" />
@@ -1006,7 +1040,13 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                       data-section-chord={`${String(barIndex)}-${String(beat)}`}
                       aria-label={`Chord ${definition.name} bar ${String(barIndex + 1)} beat ${String(beat + 1)}${label === '' ? '' : `: ${label}`}. Pick a chord`}
                       style={{ left: `${String(barIndex * barPixels + beat * beatPixels)}px`, width: `${String(beatPixels)}px` }}
-                      onClick={() => {
+                      onPointerDown={(event) => {
+                        tapGate.down(`chord:${String(barIndex)}-${String(beat)}`, event);
+                      }}
+                      onClick={(event) => {
+                        if (tapGate.click(`chord:${String(barIndex)}-${String(beat)}`, event) !== 'act') {
+                          return;
+                        }
                         props.onChord(
                           definition.id,
                           barIndex,
@@ -1029,19 +1069,26 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
               aria-label="Part ruler: click or drag to cue the part"
               style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
               onPointerDown={(event) => {
-                if (event.button !== 0) {
+                if (event.button !== 0 || !event.isPrimary) {
                   return;
                 }
                 event.currentTarget.setPointerCapture(event.pointerId);
                 setScrub('scrubbing');
-                cueAt(event.clientX - event.currentTarget.getBoundingClientRect().left);
+                if (event.pointerType !== 'touch') {
+                  // A finger cues on its travel or its release, so
+                  // a pinch landing here moves no playhead (ADR 0042).
+                  cueAt(event.clientX - event.currentTarget.getBoundingClientRect().left);
+                }
               }}
               onPointerMove={(event) => {
                 if (scrub === 'scrubbing') {
                   cueAt(event.clientX - event.currentTarget.getBoundingClientRect().left);
                 }
               }}
-              onPointerUp={() => {
+              onPointerUp={(event) => {
+                if (scrub === 'scrubbing' && event.pointerType === 'touch') {
+                  cueAt(event.clientX - event.currentTarget.getBoundingClientRect().left);
+                }
                 setScrub('idle');
               }}
               onPointerCancel={() => {
@@ -1078,7 +1125,14 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                 data-section-row={track.index}
                 style={{ width: `${String(width)}px`, backgroundImage: gridBackground }}
                 onPointerDown={(event) => {
-                  rowDown(track, event);
+                  if (event.button === 0) {
+                    tapGate.down(`row:${String(track.index)}`, event);
+                  }
+                }}
+                onClick={(event) => {
+                  if (tapGate.click(`row:${String(track.index)}`, event) === 'act') {
+                    rowClick(track, event);
+                  }
                 }}
                 data-long-press-menu="true"
                 onContextMenu={(event) => {
@@ -1164,7 +1218,9 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                       }}
                       onClick={(event) => {
                         event.stopPropagation();
-                        setSelectedId(placement.id);
+                        if (tapGate.click(`block:${placement.id}`, event) === 'act') {
+                          setSelectedId(placement.id);
+                        }
                       }}
                       onDoubleClick={() => {
                         props.onEditPlacement(placement);
@@ -1193,7 +1249,18 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         <span className={styles['count']}>
           {paletteClip === undefined ? 'Clips: drag one onto a track, or pick one and click a track.' : `Placing ${paletteClip.id}: click a track. Pick it again to put it down.`}
         </span>
-        <div className={styles['clips']}>
+        <div
+          className={styles['clips']}
+          onPointerMove={(event) => {
+            tapGate.move(event);
+          }}
+          onPointerUp={(event) => {
+            tapGate.up(event);
+          }}
+          onPointerCancel={(event) => {
+            tapGate.cancel(event);
+          }}
+        >
           {[...project.clips]
             .sort((first, second) => (first.id < second.id ? -1 : 1))
             .map((clip) => (
@@ -1205,7 +1272,11 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                 aria-pressed={clip.id === props.paletteId}
                 title="Click to pick up, or drag onto a track"
                 onPointerDown={(event) => {
-                  if (event.button === 0) {
+                  tapGate.down(`dock-clip:${clip.id}`, event);
+                  if (event.button === 0 && event.pointerType !== 'touch') {
+                    // A finger taps a clip up or scrolls the dock;
+                    // carrying one onto a track is the mouse's drag,
+                    // as the dock's touch action already stated.
                     setClipDragged('pressed');
                     setClipDrag({
                       kind: 'clip',
@@ -1218,7 +1289,10 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
                     });
                   }
                 }}
-                onClick={() => {
+                onClick={(event) => {
+                  if (tapGate.click(`dock-clip:${clip.id}`, event) !== 'act') {
+                    return;
+                  }
                   if (clipDragged === 'dragged') {
                     setClipDragged('pressed');
                     return;

@@ -350,7 +350,14 @@ export const PianoRoll = (props: PianoRollProps) => {
           gesture.base,
           notesInMarquee(layout, clip, gesture.anchor, gesture.current),
         )
-      : (preview?.selection ?? held);
+      : (preview?.selection ??
+        (gesture.kind === 'move' || gesture.kind === 'resize' || gesture.kind === 'velocity'
+          ? // The notes a gesture holds, shown held without the
+            // selection standing yet: a finger's landing selects
+            // nothing (ADR 0042), and a pinch discarding the
+            // gesture leaves the selection as it stood.
+            gesture.selection
+          : held));
   const contentWidth = clipWidthPixels(layout, signature, clip.bars);
   const contentHeight = pianoRollHeightPixels(layout);
   const scrollX = clampedScrollPixels(scroll.x, contentWidth, clipViewportPixels(size.width));
@@ -738,6 +745,15 @@ export const PianoRoll = (props: PianoRollProps) => {
       // note drawn or dragged by the press that asked for a menu.
       return;
     }
+    if (!event.isPrimary) {
+      // A later finger is a pinch, never an edit of its own: the
+      // preview the first finger held is discarded whole, and this
+      // landing draws, drags, and selects nothing (ADR 0042). The
+      // zoom shell states the same, in whichever order the events
+      // arrive.
+      setGesture({ kind: 'none' });
+      return;
+    }
     event.currentTarget.focus();
     event.currentTarget.setPointerCapture(event.pointerId);
     const at = pointOf(event);
@@ -750,7 +766,11 @@ export const PianoRoll = (props: PianoRollProps) => {
     }
     if (at.canvasY < RULER_PIXELS) {
       setGesture({ kind: 'ruler' });
-      cueAt(at.clip.xPixels);
+      if (event.pointerType !== 'touch') {
+        // A finger cues on its travel or its release, so a pinch
+        // landing in the ruler moves no playhead (ADR 0042).
+        cueAt(at.clip.xPixels);
+      }
       return;
     }
     if (at.canvasY >= laneTop) {
@@ -759,7 +779,9 @@ export const PianoRoll = (props: PianoRollProps) => {
         return;
       }
       const chosen = selectionIncludes(held, stem.value) ? held : singleNoteSelection(stem.value);
-      setSelection(chosen);
+      if (event.pointerType !== 'touch') {
+        setSelection(chosen);
+      }
       const edit = setSelectedVelocity(clip, chosen, laneVelocity(at.canvasY));
       setGesture({
         kind: 'velocity',
@@ -779,8 +801,13 @@ export const PianoRoll = (props: PianoRollProps) => {
       const chosen = selectionIncludes(held, hit.value.index)
         ? held
         : singleNoteSelection(hit.value.index);
-      setSelection(chosen);
-      audition(hit.value.note.pitch, hit.value.note.velocity);
+      if (event.pointerType !== 'touch') {
+        // A finger selects and sounds the note on its release, if
+        // the press stayed a press: its landing may be half of a
+        // pinch, and a pinch selects and sounds nothing.
+        setSelection(chosen);
+        audition(hit.value.note.pitch, hit.value.note.velocity);
+      }
       if (hit.value.zone === 'body') {
         setGesture({
           kind: 'move',
@@ -830,7 +857,9 @@ export const PianoRoll = (props: PianoRollProps) => {
       duration: noteSnapStepTicks(duration, signature),
       velocity: DEFAULT_VELOCITY,
     });
-    audition(pitch.value, DEFAULT_VELOCITY);
+    if (event.pointerType !== 'touch') {
+      audition(pitch.value, DEFAULT_VELOCITY);
+    }
     setGesture({
       kind: 'add',
       origin: clip,
@@ -844,6 +873,9 @@ export const PianoRoll = (props: PianoRollProps) => {
 
   /** A drag: the preview is the pure edit read from the whole delta. */
   const move = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (!event.isPrimary) {
+      return;
+    }
     const at = pointOf(event);
     if (gesture.kind === 'ruler') {
       cueAt(at.clip.xPixels);
@@ -931,15 +963,38 @@ export const PianoRoll = (props: PianoRollProps) => {
     }
   };
 
-  /** A release: one command where a preview stands, a selection where a marquee does. */
-  const up = (): void => {
-    if (gesture.kind === 'marquee') {
+  /**
+   * A release: one command where a preview stands, a selection
+   * where a marquee does. A finger's selection and audition stand
+   * here too, on the release that proved the press no pinch, no
+   * scroll, and no menu (ADR 0042); a gesture a pinch or a
+   * cancellation discarded reaches this release as none.
+   */
+  const up = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (!event.isPrimary) {
+      return;
+    }
+    if (gesture.kind === 'ruler' && event.pointerType === 'touch') {
+      cueAt(pointOf(event).clip.xPixels);
+    } else if (gesture.kind === 'marquee') {
       setSelection(shownSelection);
     } else if (gesture.kind !== 'none' && gesture.kind !== 'ruler') {
       if (gesture.preview !== undefined) {
         commitEdit(gesture.preview);
+        if (gesture.kind === 'add' && event.pointerType === 'touch') {
+          audition(gesture.pitch, DEFAULT_VELOCITY);
+        }
       } else if (gesture.refusal !== undefined) {
         props.onNotice({ kind: 'error', message: gesture.refusal });
+      } else if (gesture.kind === 'move' || gesture.kind === 'resize') {
+        setSelection(gesture.selection);
+        const note =
+          gesture.selection.indices.length === 1
+            ? gesture.origin.notes[gesture.selection.indices[0] ?? -1]
+            : undefined;
+        if (note !== undefined && event.pointerType === 'touch') {
+          audition(note.pitch, note.velocity);
+        }
       }
     }
     setGesture({ kind: 'none' });
