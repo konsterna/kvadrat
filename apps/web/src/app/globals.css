@@ -42,3 +42,40 @@ a:focus-visible {
   outline: 2px solid var(--red);
   outline-offset: 3px;
 }
+
+/* A narrow window is still the whole surface: the page never gains a
+   horizontal scroll of its own, and areas that hold more than they
+   show keep scrolling inside their own frames. The shared contract
+   every module answers is 48rem, with 30rem for a small phone where
+   a module needs it; above 48rem nothing here stands. */
+@media (max-width: 48rem) {
+  html,
+  body {
+    /* A drag that reaches an edge is the song's, not a pull-to-refresh
+       or a history swipe over it. */
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* A tap is a press, never half of a double-tap zoom. Surfaces that
+     own a drag whole state touch-action: none in their own module,
+     and a class stands over this element rule, so no drag is lost. */
+  button,
+  a,
+  input,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* Sixteen pixels where no module states a size of its own, so a
+     phone browser does not zoom the window to read a field. A module
+     that dresses its fields smaller must restate this in its own
+     narrow rules, because its class stands over this rule. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}

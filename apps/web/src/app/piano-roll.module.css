@@ -150,3 +150,88 @@
 
 .midiKey[data-zone="function"] { background: #e8a49b; }
 .midiKey[data-zone="velocity"] { background: #f0cf8a; }
+
+/* Narrow windows (phones first): each toolbar is one sideways
+   strip rather than four wrapped lines, so the canvas keeps the
+   height a hand needs, and the keyboard help stands down (the
+   shortcuts dialog still states it). The canvas already owns its
+   touch whole - a drag there is a note, never a scroll - and the
+   page itself never scrolls, so nothing is trapped: time and pitch
+   move by the two sliders under the roll, grown to a finger, and
+   zoom by its presses in the strip. Rows are taller at this width
+   (the editor states it), but a semitone is still well under a
+   44-pixel target; precise work is zoom and the sliders, not a
+   promise this surface can keep. */
+@media (max-width: 48rem) {
+  .editor {
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .bar,
+  .midiStrip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    gap: 0.4rem;
+    padding: 0.35rem 0.5rem;
+    flex: none;
+  }
+
+  .bar > *,
+  .midiStrip > * {
+    flex: none;
+  }
+
+  .midiMap {
+    flex-wrap: nowrap;
+  }
+
+  .key,
+  .keyWarn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0.4rem 0.7rem;
+    white-space: nowrap;
+  }
+
+  /* 16px, so a phone browser does not zoom the page on focus. */
+  .select {
+    min-height: 2.75rem;
+    max-width: 10rem;
+    font-size: 1rem;
+  }
+
+  .status {
+    font-size: 0.72rem;
+    flex: none;
+  }
+
+  .wrap {
+    min-width: 0;
+  }
+
+  .scrolls {
+    flex-wrap: nowrap;
+    gap: 0.6rem;
+    flex: none;
+  }
+
+  .scrolls .field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .scrolls input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    height: 2.75rem;
+    margin: 0;
+  }
+
+  .help {
+    display: none;
+  }
+}

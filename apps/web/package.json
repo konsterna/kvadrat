@@ -7,7 +7,7 @@
   "scripts": {
     "prepare:web": "node ../../scripts/prepare-web.mts",
     "dev": "pnpm prepare:web && next dev",
-    "build": "pnpm prepare:web && next build"
+    "build": "pnpm prepare:web && next build && node ../../scripts/emit-service-worker.mts"
   },
   "dependencies": {
     "@kvadrat/audio-core": "workspace:*",

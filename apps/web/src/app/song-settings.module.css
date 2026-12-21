@@ -281,3 +281,76 @@
   font-size: 0.74rem;
   color: var(--cream-dim);
 }
+
+/* Narrow windows (phones first): the docked panel takes more of
+   the height while it stands open and scrolls inside itself, its
+   fields and mixer sliders one to a line where two will not fit,
+   and every press and slider a finger's height. The transport
+   tempo field lives in this file too, so it grows here with the
+   rest. */
+@media (max-width: 48rem) {
+  .panel {
+    max-height: min(34rem, 58dvh);
+    padding: 0.6rem;
+  }
+
+  .row {
+    gap: 0.5rem;
+  }
+
+  .row .field {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+  /* 16px, so a phone browser does not zoom the page on focus. */
+  .input,
+  .inputWide,
+  .inputShort,
+  .textarea,
+  .select {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .fieldInline input {
+    width: 4.5rem;
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .key,
+  .sectionName,
+  .barChip {
+    min-height: 2.75rem;
+  }
+
+  .sectionName {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .barSpan {
+    min-width: 0;
+    padding-bottom: 0.35rem;
+  }
+
+  .sliders {
+    gap: 0.35rem 0.8rem;
+  }
+
+  .slider {
+    min-width: 0;
+  }
+
+  .slider input {
+    min-height: 2.75rem;
+    margin: 0;
+  }
+
+  .credits p {
+    overflow-wrap: anywhere;
+  }
+}

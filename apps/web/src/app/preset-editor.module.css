@@ -586,3 +586,109 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .whiteKey:disabled, .blackKey:disabled { cursor: default; opacity: 0.45; }
 
 .keyWord { font-size: 0.68rem; letter-spacing: 0.05em; pointer-events: none; }
+
+/* Narrow windows (phones first), under the two wider steps above:
+   the work area is one scrolling column - the slots first at a
+   stated height, scrolling inside themselves, then the panel with
+   its modules one to a line at their natural height, no scroll
+   inside a scroll. The audition keyboard sticks to the foot of
+   the column while the panel passes, so a tweak can be heard
+   without travelling back, and its keys keep a finger's width by
+   scrolling sideways (15 whites over 36rem, not 15 over a phone).
+   Slots stand a full 44 pixels; 256 of them is what the search is
+   for. The envelope still owns its touch whole - painting frames
+   is the surface - so the column scrolls from everywhere else. */
+@media (max-width: 48rem) {
+  .editor { min-width: 0; }
+
+  .work {
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    gap: 0.5rem;
+  }
+
+  .browser {
+    width: auto;
+    flex: none;
+    height: 18rem;
+    padding: 0.55rem 0.6rem;
+  }
+
+  /* 16px, so a phone browser does not zoom the page on focus. */
+  .search { min-height: 2.75rem; font-size: 1rem; }
+  .select, .name, .number { min-height: 2.75rem; font-size: 1rem; }
+  .name { flex: 1 1 10rem; min-width: 0; width: auto; }
+  .field { min-width: 0; }
+
+  .slot, .slotEmpty { min-height: 2.75rem; padding: 0.35rem 0.5rem; }
+
+  .panel {
+    flex: none;
+    padding: 0.55rem 0.6rem 0.6rem;
+  }
+
+  .headSpacer { display: none; }
+  .presetName { min-width: 0; overflow-wrap: anywhere; }
+
+  .modules {
+    flex: none;
+    overflow: visible;
+    grid-template-columns: 1fr;
+    padding-right: 0;
+  }
+
+  .oscillator, .envelopeModule, .arpeggio, .vibrato { grid-column: auto; }
+
+  .module { padding: 0.55rem 0.6rem 0.65rem; }
+  .moduleHead { flex-wrap: wrap; }
+
+  .key, .keyWarn, .play { min-height: 2.75rem; min-width: 2.75rem; padding: 0.4rem 0.7rem; }
+
+  .range { height: 2.75rem; }
+
+  .range::-webkit-slider-thumb {
+    width: 20px;
+    height: 32px;
+    margin-top: -13px;
+  }
+
+  .range::-moz-range-thumb {
+    width: 16px;
+    height: 30px;
+  }
+
+  .keyboard {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 0.45rem;
+    padding: 0.5rem 0.6rem 0.6rem;
+  }
+
+  .keyboardSide {
+    width: 100%;
+    min-width: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .keyboardSide .slider { flex: 1 1 9rem; }
+
+  .keys {
+    flex: none;
+    width: 36rem;
+    height: 7rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  /* The name and the used badge outrank the filing word here. */
+  .slotMeta { display: none; }
+  .browser { height: 16.5rem; }
+}

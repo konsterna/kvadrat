@@ -269,11 +269,19 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
         props.onCommand(preview.value.command);
       }
     };
+    /**
+     * A pointer taken away - a phone swipe the browser claimed for
+     * scrolling the grid, above all: the gesture is discarded whole,
+     * never committed, so scrolling across the steps writes nothing.
+     */
+    const cancel = (): void => {
+      setGesture({ kind: 'none' });
+    };
     window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    window.addEventListener('pointercancel', cancel);
     return () => {
       window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('pointercancel', cancel);
     };
   });
 

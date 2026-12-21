@@ -347,3 +347,105 @@
   outline: 2px solid var(--cream);
   outline-offset: 2px;
 }
+
+/* Narrow windows (phones first): one column of full-height rows a
+   finger can land on, the filter on its own line, and the editor
+   frame edge to edge with its audition and close wrapped under the
+   name instead of squeezed beside it. The header stays docked, so
+   play and close are always on screen; the editor below scrolls
+   inside itself. */
+@media (max-width: 48rem) {
+  .palette {
+    max-height: min(16rem, 42%);
+  }
+
+  .paletteBar {
+    gap: 0.4rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .paletteKey {
+    min-height: 2.75rem;
+    padding: 0.35rem 0.7rem;
+  }
+
+  .paletteFilter {
+    flex: 1 1 100%;
+  }
+
+  .paletteFilter input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    min-height: 2.75rem;
+    /* 16px, so a phone browser does not zoom the page on focus. */
+    font-size: 1rem;
+  }
+
+  .clipScroll {
+    padding: 0.25rem 0.5rem 0.4rem;
+  }
+
+  .clipList,
+  .library .clipList {
+    columns: 1;
+  }
+
+  .clipRow {
+    min-height: 2.75rem;
+  }
+
+  .clip,
+  .clipSelected,
+  .library .clip,
+  .library .clipSelected {
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0.3rem;
+  }
+
+  .frameHeader {
+    gap: 0.4rem 0.5rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .crumbs {
+    min-width: 0;
+  }
+
+  .crumbBack {
+    min-height: 2.75rem;
+    padding: 0.3rem 0.2rem;
+  }
+
+  .frameTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .audition {
+    margin-left: 0;
+    flex: 1 1 100%;
+    gap: 0.4rem;
+  }
+
+  .field {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+  .select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .playKey,
+  .closeKey {
+    min-height: 2.75rem;
+  }
+}

@@ -180,6 +180,48 @@ import styles from './studio.module.css';
 const HEADER_PIXELS = 220;
 
 /**
+ * The same column in a narrow window, in pixels: the track keeps its
+ * name, its sound, and mute and solo, and the song keeps the rest of
+ * a phone. The stylesheet states the same 160 at the same 48rem,
+ * because the canvas width, the loop column, and the playhead are
+ * counted from this column and a stylesheet alone would leave all
+ * three standing where the wide column ended.
+ */
+const NARROW_HEADER_PIXELS = 160;
+
+/** The shared narrow window, as every module states it. */
+const NARROW_WINDOW = '(max-width: 48rem)';
+
+/** Whether the window is the narrow one the modules answer. */
+type WindowWidth = 'wide' | 'narrow';
+
+/**
+ * The window's width standing, read from the one media query the
+ * stylesheets share and restated when it changes - a phone turned
+ * sideways, a window dragged narrow. Wide until the browser stands,
+ * so the static page and its first paint agree; the opening window
+ * covers the moment before the reading lands.
+ *
+ * @returns The standing, narrow at 48rem and under.
+ */
+const useWindowWidth = (): WindowWidth => {
+  const [width, setWidth] = useState<WindowWidth>('wide');
+  useEffect(() => {
+    const media = window.matchMedia(NARROW_WINDOW);
+    /** The standing, restated from the query itself. */
+    const restate = (): void => {
+      setWidth(media.matches ? 'narrow' : 'wide');
+    };
+    restate();
+    media.addEventListener('change', restate);
+    return () => {
+      media.removeEventListener('change', restate);
+    };
+  }, []);
+  return width;
+};
+
+/**
  * How far a pointer travels before a press is a drag, in pixels.
  * Below it a press is a click and no command is asked for, so
  * clicking a block that stands off the grid never snaps it.
@@ -265,6 +307,7 @@ const clipOf = (project: Project, placement: Placement): Clip | undefined =>
  */
 export const Studio = () => {
   const editing = useEditing();
+  const windowWidth = useWindowWidth();
   const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
   const [player] = useState(() => createPlayer(setStatus));
   const [editor, setEditor] = useState<EditorState | undefined>(undefined);
@@ -329,6 +372,7 @@ export const Studio = () => {
 
   const project = editor?.project;
   const scale = scaleAtZoomLevel(zoom);
+  const headerPixels = windowWidth === 'narrow' ? NARROW_HEADER_PIXELS : HEADER_PIXELS;
 
   /** Tells the player a project stands, stating a refusal if one comes. */
   const tellPlayer = (song: Project): void => {
@@ -508,7 +552,7 @@ export const Studio = () => {
       }
       if (playhead.current !== null && project !== undefined) {
         const pixels =
-          HEADER_PIXELS + playheadPixels(scale, player.currentTick(), songTicks(project));
+          headerPixels + playheadPixels(scale, player.currentTick(), songTicks(project));
         playhead.current.style.setProperty('transform', `translateX(${String(pixels)}px)`);
       }
       if (playheadHandle.current !== null && project !== undefined) {
@@ -525,7 +569,7 @@ export const Studio = () => {
     return () => {
       stopped.abort();
     };
-  }, [player, project, scale.pixelsPerQuarter]);
+  }, [player, project, scale.pixelsPerQuarter, headerPixels]);
 
   /** Play, or pause where playing: the one transport toggle. */
   const togglePlay = (): void => {
@@ -2128,7 +2172,7 @@ export const Studio = () => {
         <section className={styles['scroller']} aria-label="Arrangement">
           <div
             className={styles['canvas']}
-            style={{ width: `${String(HEADER_PIXELS + width)}px` }}
+            style={{ width: `${String(headerPixels + width)}px` }}
           >
             {shownLoop === undefined ? null : (
               <div
@@ -2136,7 +2180,7 @@ export const Studio = () => {
                 aria-hidden="true"
                 data-loop-range={`${String(shownLoop.start)}-${String(shownLoop.end)}`}
                 style={{
-                  left: `${String(HEADER_PIXELS + tickToPixels(scale, shownLoop.start))}px`,
+                  left: `${String(headerPixels + tickToPixels(scale, shownLoop.start))}px`,
                   width: `${String(tickToPixels(scale, shownLoop.end - shownLoop.start))}px`,
                 }}
               />

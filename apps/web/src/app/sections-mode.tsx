@@ -9,7 +9,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import { ArrowLeft, Copy, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { ArrangeZoomLevel, SnapMode } from '../arrange/geometry';
 import {
@@ -92,6 +92,40 @@ import { SegmentedControl, ToggleButton } from './shell';
 
 /** The sticky track-header column, in pixels. */
 const HEADER_PIXELS = 180;
+
+/**
+ * The same column on a narrow window, in pixels: half a phone of
+ * track names leaves no music beside them. The stylesheet states
+ * this width at the same breakpoint, and the playhead and the
+ * canvas width read it here, so the three never disagree.
+ */
+const NARROW_HEADER_PIXELS = 104;
+
+/** The narrow-window breakpoint every screen shares. */
+const NARROW_WINDOW_QUERY = '(max-width: 48rem)';
+
+/** Watches the window crossing the narrow breakpoint. */
+const subscribeNarrowWindow = (onChange: () => void): (() => void) => {
+  const query = window.matchMedia(NARROW_WINDOW_QUERY);
+  query.addEventListener('change', onChange);
+  return () => {
+    query.removeEventListener('change', onChange);
+  };
+};
+
+/** Whether the window stands narrow now. */
+const narrowWindowStanding = (): 'narrow' | 'wide' =>
+  window.matchMedia(NARROW_WINDOW_QUERY).matches ? 'narrow' : 'wide';
+
+/** The standing before a window exists: the wide panel, as drawn. */
+const narrowWindowOnServer = (): 'narrow' | 'wide' => 'wide';
+
+/** The header column the standing window gets, in pixels. */
+const useHeaderPixels = (): number =>
+  useSyncExternalStore(subscribeNarrowWindow, narrowWindowStanding, narrowWindowOnServer) ===
+  'narrow'
+    ? NARROW_HEADER_PIXELS
+    : HEADER_PIXELS;
 
 /** One track row, in pixels. */
 const ROW_PIXELS = 44;
@@ -380,6 +414,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const timeline = useRef<HTMLDivElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
   const [clipDragged, setClipDragged] = useState<'dragged' | 'pressed'>('pressed');
+  const headerPixels = useHeaderPixels();
   const scale = scaleAtZoomLevel(zoom);
   const grid: GestureGrid = { scale, timeSignature: project.timeSignature, snap };
   const width = timelineWidthPixels(scale, project.timeSignature, definition.bars);
@@ -514,7 +549,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         const tick = O.isSome(sounding) ? sounding.value : cue;
         playhead.current.style.setProperty(
           'transform',
-          `translateX(${String(HEADER_PIXELS + tickToPixels(scale, tick))}px)`,
+          `translateX(${String(headerPixels + tickToPixels(scale, tick))}px)`,
         );
         playhead.current.setAttribute('data-cue-tick', String(cue));
       }
@@ -841,7 +876,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       </p>
 
       <div className={styles['timeline']} ref={timeline}>
-        <div className={styles['canvas']} style={{ width: `${String(HEADER_PIXELS + width)}px` }}>
+        <div className={styles['canvas']} style={{ width: `${String(headerPixels + width)}px` }}>
           <div className={styles['playhead']} ref={playhead} data-section-playhead="true" aria-hidden="true" />
           <div className={styles['lane']}>
             <div className={styles['laneLabel']}>Chords</div>

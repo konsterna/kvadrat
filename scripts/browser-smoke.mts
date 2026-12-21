@@ -25,8 +25,11 @@
  * whole, both keyboards sounding the preset alone, a slot's own
  * menu (ADR 0033); a drum pattern's kit
  * switched in Clips as a temporary sound alone, the project, its
- * history, and its autosave untouched; and a reload restores
- * the edits from the autosave. No console
+ * history, and its autosave untouched; a reload restores
+ * the edits from the autosave; and, last, the same page at a
+ * phone window (ADR 0036) - no page horizontal overflow and the
+ * four mode tabs standing in the window in every mode, Play a
+ * full touch target in Song, and the song sounding there. No console
  * error, uncaught exception, browser log error, or unexpected
  * dialog stands at the end, with no allowlist: an error this run
  * learns to tolerate is an error nobody reads again.
@@ -1471,6 +1474,139 @@ const run = async (): Promise<void> => {
     await read(`window.__kvadratSmokeMidi([0x90, 44, 90])`);
     await waitFor('a rest advancing the cursor', `document.querySelector('[data-piano-roll]').dataset.stepCursor === '960'`);
     check('the rest key advances without writing', true);
+
+    // A phone window (ADR 0036), last, so no check above depends on
+    // it: 390 by 844 CSS pixels - under the 48rem breakpoint and the
+    // 30rem refinements both, an ordinary phone held upright - mobile
+    // and touch emulated through the protocol, then a reload, so the
+    // page opens at that size as a phone opens it rather than being
+    // squeezed mid-session. What stands is the contract, measured,
+    // never a screenshot: the page itself never overflows sideways
+    // (dense grids scroll inside their own frames, which is theirs to
+    // do and not measured here), the four mode tabs stand whole in
+    // the window in every mode, Play in Song is a full touch target,
+    // and the song sounds. The 44-pixel target is judged at 43, so
+    // subpixel rounding cannot fail a target that stands; the
+    // measured size is printed either way. Layout failures are
+    // checks, not waits, so one mode overflowing still reports the
+    // other three. The presses are the protocol's pointer events, as
+    // everywhere above: this establishes a narrow Chromium window,
+    // not a finger, Safari, or a phone (docs/verification/web.md,
+    // W36).
+    await page('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await page('Page.reload');
+    await waitFor('the song to open on a phone', titleStands);
+    await waitFor(
+      'the arrangement at a phone window',
+      `document.querySelectorAll('[data-track]').length === 8 && ` +
+        `window.innerWidth === 390 && window.innerHeight === 844`,
+    );
+
+    /**
+     * One mode measured at the phone window, from the top of the page
+     * as a hand arrives at it: no page horizontal overflow past a
+     * pixel of rounding, and the four mode tabs whole in the window
+     * at a touch target's height. A fixed expression written in this
+     * file alone; what the page states comes back as numbers and is
+     * judged here, never interpolated into evaluated code. The
+     * standing returns whole, so Song can judge Play from the same
+     * measurement.
+     */
+    const checkPhoneMode = async (mode: string): Promise<unknown> => {
+      await read(`window.scrollTo(0, 0); true`);
+      const stood = await read(
+        `(() => { const tabs = [...document.querySelectorAll('[role="tab"]')] ` +
+          `.map((e) => e.getBoundingClientRect()); ` +
+          `const play = document.querySelector('[data-action="play"]')?.getBoundingClientRect(); ` +
+          `const inside = (b) => b.width > 0 && b.height > 0 && b.left >= -1 && b.top >= -1 && ` +
+          `b.right <= window.innerWidth + 1 && b.bottom <= window.innerHeight + 1; ` +
+          `return { innerWidth: window.innerWidth, ` +
+          `documentWidth: document.documentElement.scrollWidth, ` +
+          `bodyWidth: document.body.scrollWidth, ` +
+          `tabs: tabs.length, ` +
+          `tabsInside: tabs.length === 4 && tabs.every(inside), ` +
+          `tabMinHeight: tabs.length === 0 ? 0 : Math.min(...tabs.map((b) => b.height)), ` +
+          `tabMinWidth: tabs.length === 0 ? 0 : Math.min(...tabs.map((b) => b.width)), ` +
+          `playInside: play !== undefined && inside(play), ` +
+          `playHeight: play?.height ?? 0, playWidth: play?.width ?? 0 }; })()`,
+      );
+      const width = numberFieldOf(stood, 'innerWidth') ?? 0;
+      check(
+        `no page horizontal overflow on a phone in ${mode}`,
+        width === 390 &&
+          (numberFieldOf(stood, 'documentWidth') ?? 999) <= width + 1 &&
+          (numberFieldOf(stood, 'bodyWidth') ?? 999) <= width + 1,
+        `window ${String(width)}, document ${String(numberFieldOf(stood, 'documentWidth') ?? -1)}, ` +
+          `body ${String(numberFieldOf(stood, 'bodyWidth') ?? -1)}`,
+      );
+      check(
+        `the four mode tabs stand in the phone window in ${mode}`,
+        numberFieldOf(stood, 'tabs') === 4 &&
+          fieldOf(stood, 'tabsInside') === true &&
+          (numberFieldOf(stood, 'tabMinHeight') ?? 0) >= 43,
+        `${String(numberFieldOf(stood, 'tabs') ?? 0)} tabs, smallest ` +
+          `${String(Math.round(numberFieldOf(stood, 'tabMinWidth') ?? 0))} by ` +
+          `${String(Math.round(numberFieldOf(stood, 'tabMinHeight') ?? 0))} pixels`,
+      );
+      return stood;
+    };
+
+    const phoneSong = await checkPhoneMode('Song');
+    check(
+      'Play stands in the phone window at a touch target',
+      fieldOf(phoneSong, 'playInside') === true &&
+        (numberFieldOf(phoneSong, 'playHeight') ?? 0) >= 43,
+      `${String(Math.round(numberFieldOf(phoneSong, 'playWidth') ?? 0))} by ` +
+        `${String(Math.round(numberFieldOf(phoneSong, 'playHeight') ?? 0))} pixels`,
+    );
+    await press('the sounds mode, on a phone', '[data-action="mode-sounds"]');
+    await waitFor(
+      'the preset editor on a phone',
+      `document.querySelector('[data-preset-editor]') !== null`,
+    );
+    await checkPhoneMode('Sounds');
+    await press('the clips mode, on a phone', '[data-action="mode-clips"]');
+    await waitFor(
+      'the clip library on a phone',
+      `document.querySelector('[data-clip-library]') !== null`,
+    );
+    await checkPhoneMode('Clips');
+    await press('the sections mode, on a phone', '[data-action="mode-sections"]');
+    await waitFor(
+      'the parts on a phone',
+      `document.querySelectorAll('[data-section-open]').length >= 2`,
+    );
+    await checkPhoneMode('Sections');
+    await press('the song mode, on a phone', '[data-action="mode-song"]');
+    await waitFor(
+      'the arrangement returned to, on a phone',
+      `document.querySelectorAll('[data-track]').length === 8`,
+    );
+    await checkPhoneMode('Song, returned to');
+
+    // Playback at that window, the one thing a phone must do whole:
+    // the same analyser floor as the desktop run, no counter read,
+    // because what the transport may put away at this width is the
+    // layout's to decide and the sound is not.
+    await read('window.__kvadratSmokeReset()');
+    await press('Play, on a phone', '[data-action="play"]');
+    await waitFor(
+      'the transport to play on a phone',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    const phoneSound = await waitForSound('the song on a phone');
+    check('the song is non-silent on a phone', true, audioWords(phoneSound));
+    await press('Stop, on a phone', '[data-action="stop"]');
+    await waitFor(
+      'the transport to stop on a phone',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
 
     check(
       'no console, exception, log, or dialog error in the whole run',

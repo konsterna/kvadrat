@@ -1355,3 +1355,116 @@ not yet executed for this slice
 **Where:** `apps/web/tests/midi-message.test.ts`,
 `apps/web/tests/midi-split-step.test.ts`,
 `apps/web/tests/app-settings.test.ts`, `scripts/browser-smoke.mts`
+
+## A phone window
+
+### W36
+
+The narrow layout (ADR 0036: a 48rem breakpoint with 30rem
+refinements, CSS over the same page, playback, browsing, and
+basic edits rather than desktop parity), judged where a layout
+can be judged - measured in a browser, because the slice adds no
+pure module and a media query has no unit test to write. The
+committed smoke run of W19 grows a last pass, after every desktop
+path so none of them depends on it, and no allowlist with it: the
+window set through the DevTools protocol to 390 by 844 CSS pixels
+at a device scale factor of two, mobile and touch emulated, and
+the page reloaded there, so it opens at that size over the
+autosave as a phone opens it rather than being squeezed
+mid-session. Twelve checks, measurements and not screenshots. In
+Song as it opens, then Sounds, Clips, and Sections each reached by
+a real press on its tab, then Song returned to: the page itself
+never overflows sideways (the window stating 390 exactly, and the
+document's and the body's scroll widths at most a pixel of
+rounding past it), and the four mode tabs stand whole inside the
+window, the smallest of them at a touch target's height. Play in
+Song stands whole in the window at the same height. The 44 pixels
+ADR 0036 states are judged at 43, so subpixel rounding cannot
+fail a target that stands, and the measured sizes are printed
+either way. Layout failures are checks, not waits, so one mode
+overflowing still reports the others; every wait still polls a
+stated condition. Last, playback at that window: Play pressed,
+the transport stating Pause, the song non-silent at the desktop
+run's own analyser floor (a stated span of 50-millisecond windows,
+peak well above the floor, at least half of them non-silent), and
+Stop stopping it. No counter is read there, because what the
+transport may put away at this width is the layout's to decide
+and the sound is not. What the page states comes back as numbers
+judged in the run's own process, never interpolated into evaluated
+code, as everywhere in that file.
+
+Limits, plainly, and they are most of it. The grown run was
+executed in headless Chromium over the built export and passed
+whole - 71 checks, the phone pass among them, every mode at 390
+exactly, tabs and Play at 44 pixels, the song non-silent - which
+also ran W35's grown checks in the same environment. Even run and
+passing: one window, 390 upright,
+under both breakpoints, so the widths between 30rem and 48rem, a
+phone on its side, a small tablet, a shorter phone, browser zoom,
+and a larger reader font size (which the rem breakpoints follow
+by construction) are unmeasured. The modes are measured as they
+land - Song, the Sounds panel, the clip library, the parts list -
+so a piano roll, a drum pattern, a part, the Song and Mixer
+panels, the chord picker, and every other dialog and menu open at
+a phone width are not measured here, and a dialog standing past
+the edge would not be caught. No page overflow is not reachable:
+dense grids scrolling inside their frames is the decision, but a
+frame that clipped its content with no way to it would pass these
+checks whole, and nothing here scrolls a timeline to its last bar
+or a slot list to slot 255. Only the tabs' and Play's heights are
+judged, their widths printed; the rest of the main controls, and
+the dense grid cells ADR 0036 excepts, are unmeasured, as is
+whether anything is readable, pleasant, or findable - a
+measurement is not a person. The presses are the protocol's
+pointer events with touch emulated beside them, not a finger: no
+real touch, drag, long-press (not implemented), pinch zoom (not
+implemented), or canvas under a thumb. Chromium emulating a size
+is not a phone, so Safari and iOS whole - `AudioWorklet` as a
+phone grants it, the silent switch, sample rates, a context
+interrupted by a call or a lock screen, `100dvh` under a real
+moving toolbar - Android hardware, dropouts and latency on a
+phone, and opening and saving through a phone's picker and
+downloads are unchecked. Non-silent at an analyser tap is still
+not heard, and playback on a real phone remains owed real
+hardware.
+
+**Method:** The committed smoke run grown with an emulated phone
+window - DevTools protocol device metrics and touch emulation, a
+reload, measured layout in every mode, the injected analyser tap;
+executed headless, 71 checks passing
+
+**Where:** `scripts/browser-smoke.mts`
+
+### W37
+
+One release, whole, offline; an update offered, never taken
+(ADR 0037). The pure plan is tested in
+`scripts/tests/service-worker-plan.test.mts`: shell and samples
+separated and sorted, the worker never precaching itself, order
+deciding nothing, either cache renamed by its own bytes alone and
+by a rename, an export missing its document, manifest, worklet,
+demos, or samples refused by name. The icons are tested in
+`scripts/tests/pwa-icons.test.mts` by decoding the PNG chunks and
+pixels, not by trusting the encoder: sizes, opacity, determinism,
+the maskable artwork inside the safe zone, the committed SVG held
+to the geometry whole. In headless Chromium over the built export,
+the worker activated with 35 shell files and 12 samples; with the
+server stopped and the network offline, a reload opened the
+instrument whole, the worklet, both demos, and the samples
+answered 200 from cache, and localStorage stood untouched. A
+simulated second release installed beside the first, offered
+Reload without taking the page, and on that press served the new
+document, deleted the old shell cache, and kept the samples.
+
+Limits: this does not establish a real phone, an installed
+window, Safari or iOS, eviction under storage pressure, audibility
+offline, or an update across two real deployments; the second
+release was simulated by renaming its cache and changing its
+document, not built. The headless pass was a one-off harness, not
+the committed smoke run.
+
+**Method:** Pure plan and icon tests; a one-off headless Chromium
+pass over the built export, offline and across a simulated update
+
+**Where:** `scripts/tests/service-worker-plan.test.mts`,
+`scripts/tests/pwa-icons.test.mts`, `scripts/emit-service-worker.mts`

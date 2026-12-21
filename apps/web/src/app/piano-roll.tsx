@@ -305,7 +305,15 @@ export const PianoRoll = (props: PianoRollProps) => {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  const layout = pianoRollLayoutAtZoom(zoom, DEFAULT_ROW_HEIGHT_PIXELS);
+  // A narrow window is a finger's, in the usual case: rows stand
+  // taller there, by the roll's own measured width, trading
+  // pitches in sight for a semitone a touch can land on. The layout
+  // is the one geometry drawing, hit testing, and drags all read,
+  // so no second number can disagree with it.
+  const layout = pianoRollLayoutAtZoom(
+    zoom,
+    size.width > 0 && size.width <= 768 ? 22 : DEFAULT_ROW_HEIGHT_PIXELS,
+  );
   const plan = clipLoopPlan(project, clip, props.session.placement);
   const held = selectionInClip(clip, selection);
   const preview =

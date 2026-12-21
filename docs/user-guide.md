@@ -37,11 +37,13 @@ Button and field names below are the words on the screen, in
   `http://192.168.1.10:8000`, cannot play. Kvadrat says so in words
   naming the origin, instead of failing quietly; the remedy is to
   serve the same build over HTTPS or `http://localhost`.
-- A keyboard and a pointing device are assumed. The grid screens
-  (drums, presets) are real buttons and work by
+- A keyboard and a pointing device are assumed for writing a song.
+  The grid screens (drums, presets) are real buttons and work by
   keyboard; the piano roll is a canvas with keyboard audition, step
-  input, and toolbar edits, and its notes are drawn, not listed.
-  Touch editing has not been checked on real hardware.
+  input, and toolbar edits, and its notes are drawn, not listed. A
+  phone-width window gets a narrow layout for playback, browsing,
+  and basic edits ([On a phone](#on-a-phone) below); touch has not
+  been checked on real hardware.
 
 No browser plug-in, no `SharedArrayBuffer`, and no special hosting
 headers are needed. Safari has not been checked yet; if playback
@@ -59,6 +61,62 @@ pnpm dev
 songs in place; a checkout without them fails the build by name
 rather than shipping a page whose kit is quietly absent. See
 [deployment.md](deployment.md).
+
+## On a phone
+
+Below a 48rem window - a phone, a small tablet held upright, a
+desktop window pulled narrow - the same page stands in a narrow
+layout, with further refinements below 30rem. It is the same song,
+the same four modes, and the same commands; nothing is a separate
+phone version, and a song autosaved in that browser is the song
+that opens there.
+
+What it is for, in order:
+
+- **Playback.** The mode tabs and the transport stand in the
+  window at a finger's size, so the demo, your song, a clip alone,
+  a part alone, and a sound can be heard without hunting for
+  **Play**.
+- **Browsing.** All four modes read at that width. The page itself
+  never scrolls sideways; what is dense - the timelines, the drum
+  grid, the piano roll, the preset slots, the sequence - keeps its
+  size and scrolls inside its own frame, so you scroll to a bar or
+  a step rather than reading it squeezed.
+- **Basic edits.** The edits that are presses and picks: switching
+  modes, selecting, mute and solo, the dialogs, sliders and
+  steppers, undo and redo.
+
+What it is not: a place to write a song comfortably. The fine
+drags - a note trimmed exactly, an envelope painted frame by
+frame, a block dragged across tracks - are still on the page, but
+they were designed for a pointer and are not promised under a
+finger. Right-click menus have no touch equivalent yet, so the
+clipboard and the other verbs only those menus carry are desktop
+work, as are keyboard shortcuts, step input, and a MIDI keyboard.
+Dense grid cells (drum steps, chord beats, envelope frames) keep
+the size their music needs rather than growing to a finger's.
+
+Plainly: a smoke test states this layout's contract at an emulated
+narrow Chromium window, and no real phone has verified it yet. Safari and iOS -
+audio as a phone grants it, the silent switch, an interruption
+mid-song - are unchecked, as are a phone's file picker and
+downloads. If playback fails on your phone, that is an open item,
+not something you did wrong; the desktop browser remains the
+checked place to work.
+
+## Installing it, and offline
+
+The hosted page can be installed as an app where the browser
+offers it (Install in Chromium, Add to Home Screen in Safari),
+and after a first visit it opens offline whole: the instrument,
+both demos, and the acoustic kit are cached as one release, so
+the page never mixes files from two versions. That first visit
+carries the kit, about 3.3 MB beside the page. A new version is
+offered, never taken: a banner asks, your song stays autosaved in
+that browser either way, and declining keeps the version you have
+until every tab closes. The cache is the browser's to evict under
+storage pressure, and an installed window on a real phone is
+unverified yet; a saved `.kvadrat` file remains the durable copy.
 
 ## First run: the demo songs
 

@@ -58,3 +58,42 @@
 .ghostRefused { position: absolute; top: 4px; height: 36px; z-index: 3; border: 2px dashed var(--red); background: rgb(211 58 44 / 25%); pointer-events: none; }
 .carried { position: fixed; z-index: 70; pointer-events: none; font-family: var(--font-mono); font-size: 0.74rem; padding: 0.25rem 0.55rem; border: 1px solid var(--cream); background: var(--ink); color: var(--cream); }
 .clip, .clipPicked { touch-action: none; user-select: none; }
+
+/* Narrow windows (phones first): the parts stack one a line with
+   their usage under the name, the editor bar becomes one sideways
+   strip so the timeline keeps the height, and the sticky header
+   column narrows to the 104 pixels the editor states at this width
+   (the playhead and the canvas width read the same number there).
+   Track rows stay 44 pixels because the drag math states them; the
+   block fills more of its row instead. A block drag still owns its
+   touch - moving a block is the point of the surface - so the
+   timeline scrolls from the headers, the chord lane, and empty
+   track; the clip dock gives its swipe back to scrolling, since
+   picking a clip and tapping a track already places it. */
+@media (max-width: 48rem) {
+  .bar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; gap: 0.4rem; padding: 0.35rem 0.5rem; }
+  .bar > * { flex: none; }
+  /* Playback first in the strip, the way back beside it: the name
+     field and the rest are a swipe away, never the other way. */
+  .bar [data-action="audition-section"] { order: -1; }
+  .barEnd { margin-left: 0; flex-wrap: nowrap; }
+  .standing { padding: 0.3rem 0.5rem; }
+  .scroll { padding: 0.3rem 0.5rem; }
+  .row { flex-wrap: wrap; gap: 0.3rem 0.6rem; min-height: 0; padding: 0.45rem 0.3rem; }
+  .name { flex: 1 1 55%; min-height: 2.75rem; }
+  .where { flex: 1 1 100%; white-space: normal; }
+  .key, .primary { min-height: 2.75rem; padding: 0.4rem 0.7rem; }
+  /* 16px, so a phone browser does not zoom the page on focus. */
+  .input, .select { min-height: 2.75rem; font-size: 1rem; }
+  .input { width: 9rem; }
+  .laneLabel, .trackHeader { width: 104px; }
+  .laneLabel { padding: 0 0.45rem; font-size: 0.66rem; }
+  .laneArea { height: 44px; }
+  .ruler { height: 36px; }
+  .barNumber { top: 9px; }
+  .trackHeader { padding: 0.2rem 0.45rem; font-size: 0.78rem; border-left-width: 0.35rem; }
+  .trackDetail { overflow: hidden; text-overflow: ellipsis; }
+  .placement, .placementSelected, .ghost, .ghostRefused { top: 2px; height: 40px; }
+  .dock { max-height: 40%; padding: 0.4rem 0.5rem; }
+  .clip, .clipPicked { min-height: 2.75rem; padding: 0.4rem 0.65rem; touch-action: pan-x pan-y; }
+}
