@@ -1584,8 +1584,17 @@ wide 220 rather than the small 160, and Sounds with its slots
 beside the panel, each slot 44 - the medium layout, not the phone's
 stack, at a finger's density. A pinch scripted as the two touches
 it is widens the Song timeline a level, judged by the scroller's
-own width; a long press scripted as a still touch opens the block's
-own menu, and Escape closes it. A tablet on its side at 1180 by 820
+own width, and the run then waits for the zoom's anchor scroll to
+be delivered and two frames past it before touching anything
+else: the scroll is stated in an animation frame and its event
+arrives in no order against the render, and a scripted pinch
+standing in no time at all earns neither, where a real one earns
+both while the fingers stand. A slow hosted runner proved the
+race, delivering that scroll inside the long press after it, a
+scroll cancelling a hold as it should and the menu never standing;
+the wait is the gesture finishing, not a sleep tuned until a
+runner passes. A long press scripted as a still touch then opens
+the block's own menu, and Escape closes it. A tablet on its side at 1180 by 820
 and a large window at 1400 by 900, both coarse, keep the targets;
 a small window at 390 under a fine pointer with hover stacks at
 the 160-pixel header with compact 40-pixel tabs, no finger density
@@ -1606,8 +1615,8 @@ unchecked. Only the Song timeline's pinch and one block's long
 press stand in a browser; a part's timeline and the roll share the
 shell and the pure readings by construction, and a note discarded
 under a menu, a second finger discarding a preview, a modified
-wheel, and the anchor's landing in a rendered frame have no browser
-check. The modes are measured as they land, as in W36, so a dialog
+wheel have no browser check, and the anchor scroll is heard and
+its pixels printed, never judged to the pixel. The modes are measured as they land, as in W36, so a dialog
 crowded by coarse density in a medium window would not be caught.
 No real phone, tablet, or Safari has verified any of it, and
 playback on real hardware remains owed as ADR 0036 left it.

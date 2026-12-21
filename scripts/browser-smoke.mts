@@ -1858,12 +1858,26 @@ const run = async (): Promise<void> => {
 
     // A pinch, scripted as the two touches it is: the span more than
     // doubling states a wider level, and the timeline's own width is
-    // the measurement.
+    // the measurement. The gesture is not over when the width lands:
+    // the zoom keeps the music under the hand by a scroll stated in
+    // an animation frame, and its scroll event is delivered later
+    // still, in no order against the render a poll can see. A real
+    // pinch earns that frame while the fingers stand; this one is
+    // scripted in no time at all, so the run waits for the scroll
+    // itself, heard by a listener standing before the touches, and
+    // then two frames, which flush any scroll the render queued
+    // beside it. Without that, a slow runner delivers the anchor
+    // scroll inside the long press below, a scroll cancels a hold
+    // as it should - the view moved under the finger - and the menu
+    // never stands, however long the run waits for it.
     const widthBefore = await read(
       `document.querySelector('section[aria-label="Arrangement"]').scrollWidth`,
     );
     await read(
       `(() => { const e = document.querySelector('section[aria-label="Arrangement"]'); ` +
+        `window.__kvadratSmokePinchScrolled = false; ` +
+        `e.addEventListener('scroll', () => { window.__kvadratSmokePinchScrolled = true; }, ` +
+        `{ once: true }); ` +
         `const r = e.getBoundingClientRect(); const y = r.top + 120; ` +
         `const at = (type, id, x) => e.dispatchEvent(new PointerEvent(type, ` +
         `{ bubbles: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y })); ` +
@@ -1877,11 +1891,19 @@ const run = async (): Promise<void> => {
         Number(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)) >
         Number(widthBefore),
     );
+    await waitFor(
+      'the pinch anchor scroll to land',
+      `window.__kvadratSmokePinchScrolled === true`,
+    );
+    await read(
+      `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`,
+    );
     check(
       'two fingers pinch the Song timeline a level wider',
       true,
       `scroll width ${String(widthBefore)} to ` +
-        String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)),
+        String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)) +
+        `, scroller at ${String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollLeft`))} pixels`,
     );
 
     // A long press, scripted as the still touch it is: the block's
