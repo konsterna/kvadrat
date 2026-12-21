@@ -1,7 +1,12 @@
 # Kvadrat v1.0.0 release notes - DRAFT, UNRELEASED
 
 **This is a draft. v1.0.0 has not been released, has no date, and has no
-tag.** A preview site stands at <https://kvadrat-5fo.pages.dev>, a
+tag.** It is not the next release either: releases start at v0.1.0 and
+increment through 0.x, immutable once published
+([release-notes-v0.1.0.md](release-notes-v0.1.0.md),
+[releasing.md](releasing.md)), and this file stands as the criteria
+1.0.0 must earn, kept true as 0.x moves so the bar is never quietly
+lowered to whatever shipped last. A preview site stands at <https://kvadrat-5fo.pages.dev>, a
 preview address whose URL will change when a custom domain or
 subdomain is put in place; it is not a release. Nothing below is an announcement,
 and the blockers in the next section are the reason. The draft exists
@@ -35,11 +40,15 @@ its code tested and its scenes reserved, with no v1 interface.
 2. **Safari.** Unchecked. `AudioWorklet` behavior, latency, and file
    download there are unknown, and a WebKit build that is not Safari
    would not establish it.
-3. **A static deployment, checked on its real URL.** A preview
-   exists at <https://kvadrat-5fo.pages.dev>, a direct upload verified
-   by the maintainer in a real browser, at a preview address whose URL
-   will change when a custom domain or subdomain is put in place. The
-   Git-connected build on the host is still unchecked, and
+3. **A static deployment, checked on its real URL, at its final
+   address.** A preview exists at <https://kvadrat-5fo.pages.dev>,
+   verified by the maintainer in a real browser and on a real phone,
+   and deployment from CI to Cloudflare Pages works - deliberately not
+   a Git-connected host build, which stays unchecked and unneeded. What
+   is owed is the final address: the preview URL will change when a
+   custom domain or subdomain is put in place, the production approval
+   gate is intentionally off during the preview and is enabled before
+   the page is called production, and
    [deployment.md](deployment.md) states what the build needs and the
    checks a deployment owes, including one real defect for
    forks: the export references `/_next/...` from the origin root, so
@@ -48,10 +57,12 @@ its code tested and its scenes reserved, with no v1 interface.
    v1.0.0 states root-of-origin hosting as its requirement.
 4. **The build-completion audit (M5).** Versions current, docs
    consistent with the code, dependency and code-scanning alerts
-   clean, CI green on a clean clone, and the acoustic sample binaries
-   present with their provenance and the asset-presence test owed with
-   them. The test suite reads no bundled binary on purpose, so CI does
-   not verify the real samples at all until that lands.
+   clean, and CI green on a clean clone. The acoustic sample binaries
+   are committed with their provenance and the asset-presence test
+   exists (verification A20: exactly the twelve files, the manifest's
+   SHA-256 each, the contract whole), so CI does read the real samples;
+   the rest of the suite stays synthetic on purpose. The audit whole,
+   at the v1.0.0 commit, is what remains.
 5. **M5 acceptance, whole, by a person.** The maintainer has made one
    complete song end to end and verified the preview; the acceptance
    whole, stated against a final address, is still owed. Open the static page, hear
@@ -60,20 +71,25 @@ its code tested and its scenes reserved, with no v1 interface.
    save and reload a binary project, import an AI-written JSON song,
    and export JSON and WAV. CI green. That end-to-end song is the v1
    goal (ADR 0030); launching loops is v2 and no part of it.
-6. **Decisions a release freezes.** The binary format is version 1 and
-   is not frozen until v1.0.0; releasing promises migrations from it.
-   The 64 factory presets are a draft for audition whose numbers are
-   expected to move once heard, so listening (blocker 1) may change
-   them, and a binary project carries the preset data it was made
-   with. Version numbers in the workspace are `0.0.0`, the CLI runs
-   from a checkout with no published binary, and whether v1.0.0 ships
-   one is a decision not yet taken.
+6. **Decisions v1.0.0 freezes.** The binary format is version 1 and
+   is not frozen until v1.0.0: it may change during 0.x, every change
+   stated in that release's notes with a tested migration or an
+   explicit documented rejection ([releasing.md](releasing.md)), and
+   v1.0.0 is where migrations from it are promised. The 64 factory
+   presets have been heard in use with no systematic tuning pass over
+   all 64, so that pass may still move numbers during 0.x, stated in
+   the notes; a binary project carries the preset data it was made
+   with either way. Versions run from v0.1.0 through 0.x, one version
+   in `package.json`, the application, the CLI, the tag, and the title;
+   the CLI is checkout-only in 0.x, and whether v1.0.0 ships a
+   published binary is a decision not yet taken.
 7. **Known product gaps to accept or close, explicitly.** The song
    and mixer settings slice closed the largest: the **Song** and
    **Mixer** panels, clip duplicate, rename, and delete, **Open**
    asking before replacing edited or stored work, the credits
-   surface, and the asset-presence test (verification W20, W21, A20),
-   headless-checked and not yet listened to. What remains to accept:
+   surface, and the asset-presence test (verification W20, W21, A20);
+   the page has since been played on a Mac and a real phone, with
+   Safari, dropouts under load, and latency still unchecked. What remains to accept:
    WAV export blocks the page while it renders, the song timeline
    displays only and there is no per-instance chord override, a meter change under written music is refused whole,
    and there is no master volume, metronome, or count-in. v1.0.0
@@ -111,8 +127,10 @@ decisions are in [adr/](adr/README.md).
 - 64 factory presets in 256 editable slots: lead, arp, bass, pad,
   pluck, FX, percussion. A preset is a waveform, volume, pitch, and
   duty envelopes over exact 1/60-second frames, an arpeggio, and
-  vibrato. Draft for audition; names and slot order meant to last,
-  numbers expected to move.
+  vibrato. Heard in use, no systematic tuning pass yet; names and slot
+  order meant to last,
+  numbers free to move in 0.x, stated in the notes, and settled by a
+  tuning pass before v1.0.0 freezes the expectation.
 - Two drum kits with identical twelve-sound layouts, so switching kits
   never changes the pattern: a synthesized electronic kit, and a
   sampled acoustic kit of CC0 recordings with provenance per sample.
@@ -170,16 +188,19 @@ decisions are in [adr/](adr/README.md).
   as compose versus perform (ADR 0030). The loop domain and audio code
   stay tested in the core and scenes stay reserved in the model and
   formats, round-tripped unchanged and never shown, edited, or played
-  in v1. A clip a reserved scene uses cannot be deleted in the page.
+  in v1. A clip a reserved scene uses is still used, and the reserved
+  scenes can be cleared from the page, so such a clip can then be
+  deleted.
 
 - One gesture is one undoable command. Undo and redo are immutable
   snapshots; autosave is the canonical binary project in
   `localStorage`, exact, and unable to prevent the app opening
   (ADR 0018).
 
-Each screen was driven in headless Chromium over the static export.
-None of that is a person using it, and the release notes will not say
-it was.
+Each screen was driven in headless Chromium over the static export,
+and a person has since used the page on a Mac and a real phone. One
+maintainer's hardware is not Safari, a device matrix, or a dropout
+measurement, and the release notes will not say it was.
 
 ## Formats and AI composition
 
@@ -240,7 +261,7 @@ what was actually run before it is published.
 - No triplet snap in the piano roll. Triplets from JSON play and are
   kept; quantize moves them.
 - No per-preset noise mode, no envelope release stage, factory preset
-  numbers a draft until heard.
+  numbers heard in use but not yet through a systematic tuning pass.
 - A subpath deployment does not work as the export stands; root of an
   origin does.
 - Out of v1 by decision: the loop machine and any scene interface and

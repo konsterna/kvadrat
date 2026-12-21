@@ -6,12 +6,21 @@ them without defining a preset of its own
 ([json-format.md](json-format.md) section 7); slots are editable, so this
 is a starting point, not protected content.
 
-**Status: a draft for audition.** The set was designed before the DSP
-could be listened to. Levels, decay lengths, and vibrato depths are
-reasoned from the domain model, not measured against a render, and they
-are expected to move once heard. The names and the shape of the set are
-the part meant to last; the numbers are the part meant to be tuned. What
-has not been checked at all is stated at the end.
+**Status: heard in use, not yet tuned as a set.** The set was designed
+before the DSP could be listened to, and it has since been heard: both
+demo songs auditioned in Chrome on a Mac, one complete song made end to
+end, the page used on a real phone. That is listening in use, not a
+systematic tuning pass over all 64 - no preset-by-preset level and
+decay check against the rest of the set has been done, and levels,
+decay lengths, and vibrato depths remain partly reasoned from the
+domain model rather than measured. The names and the shape of the set
+are the part meant to last; the numbers are the part meant to be tuned.
+**They may change during 0.x, and any change is stated in the release
+notes that makes it** ([releasing.md](releasing.md)): a binary project
+carries the preset data it was made with, so a saved song keeps its
+sounds, while a JSON song naming a factory preset plays the numbers of
+the release that reads it. What has not been checked is stated at the
+end.
 
 ## Direction
 
@@ -182,13 +191,15 @@ domain parsers, so nothing here is a preset the domain would refuse.
 
 ## Not yet checked
 
-Honest limits, to be settled by listening once the DSP renders:
+Honest limits. The set has been heard in use (above); what remains is
+what only a systematic tuning pass would settle:
 
-- **Nothing has been heard.** Every level and decay above is a reasoned
-  guess. The balance between triangle and pulse, in particular, depends
-  on how the DSP scales the voices and what the 4-bit volume curve is;
-  triangle presets are written hot on the assumption that triangle is the
-  quieter voice, and that assumption may be wrong in either direction.
+- **No tuning pass over all 64.** The demos and one complete song
+  exercise a subset, in a mix, on one person's hardware. Levels and
+  decays outside that subset are still reasoned guesses, and the
+  balance between triangle and pulse across the whole set - triangle
+  presets written hot on the assumption that triangle is the quieter
+  voice - has not been checked preset by preset in either direction.
 - **Noise pitch.** How a written note and a pitch envelope move the noise
   is the DSP's decision. `noise-sweep`, `chip-snare`, and the hats say
   which way the noise should move, not how far it will, and the hats may

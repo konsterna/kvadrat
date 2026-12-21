@@ -69,8 +69,8 @@ import * as O from 'fp-ts/lib/Option.js';
  *   checkout whose samples have not landed.
  */
 
-/** The CLI version, kept in step with the workspace version. */
-export const CLI_VERSION = '0.0.0';
+/** The CLI version, held to the workspace version and the page's by `scripts/tests/version.test.mts`. */
+export const CLI_VERSION = '0.1.0';
 
 /**
  * The factory preset catalog this CLI ships: the 64 factory presets

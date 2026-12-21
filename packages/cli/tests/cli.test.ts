@@ -15,7 +15,7 @@ import type { Either } from 'fp-ts/lib/Either.js';
 import { describe, expect, it } from 'vitest';
 
 import type { CliEnvironment } from '../src/cli.ts';
-import { parseCliRequest, runCli, SHIPPED_FACTORY_CATALOG } from '../src/cli.ts';
+import { CLI_VERSION, parseCliRequest, runCli, SHIPPED_FACTORY_CATALOG } from '../src/cli.ts';
 
 /** The value of a result a test states must succeed, or a loud failure. */
 const rightOf = <Left, Right>(result: Either<Left, Right>): Right => {
@@ -162,7 +162,7 @@ describe('help and version', () => {
     ['--version', '-v'].forEach((flag) => {
       const result = world.run([flag]);
       expect(result.code).toBe(0);
-      expect(result.out.trim()).toMatch(/^kvadrat \d+\.\d+\.\d+$/);
+      expect(result.out).toBe(`kvadrat ${CLI_VERSION}\n`);
     });
   });
 });

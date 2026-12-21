@@ -10,13 +10,16 @@ browser. **It is a preview address and the URL will change** when a
 custom domain or subdomain is put in place; do not treat it as a
 permanent link, and remember that browser autosaves belong to an
 origin and will not follow a song to the final address. The preview
-was a direct upload of a locally built `apps/web/out` to Cloudflare
-Pages, so what it establishes is that the finished directory serves
-and plays at a real HTTPS root. It does not establish the
-Git-connected build: whether Cloudflare's build host reaches the
-stated registry and provides the stated Node and pnpm is still
-unchecked, and the settings below remain what that build needs rather
-than a record of one that worked. Cloudflare Pages is the intended
+began as a direct upload of a locally built `apps/web/out` to Cloudflare
+Pages, and **deployment from CI now works**: GitHub Actions builds the
+exact commit and uploads the finished directory to Cloudflare Pages
+(below), and the phone improvements reached the preview that way. That
+is deliberately not a Git-connected Cloudflare build, so whether
+Cloudflare's own build host reaches the stated registry and provides
+the stated Node and pnpm is still unchecked, and the host settings
+below remain what such a build would need rather than a record of one
+that worked. The production approval gate is intentionally off during
+the preview (below). Cloudflare Pages is the intended
 primary host ([ADR 0007](adr/0007-static-first-electron-later-via-ports.md)).
 Where a host's own interface is concerned, confirm the field
 names and versions in its current documentation and in the build log.
@@ -65,7 +68,7 @@ for any build machine:
 | Node | `26.15.1`, stated in both `.nvmrc` and `.node-version`. `engines` allows `>=24.24.0 <25.0.0` or `>=26.15.1 <27.0.0` and nothing else, so a host default of Node 22 or 25 is outside it |
 | pnpm | `12.29.0`, stated as `packageManager` in `package.json`; `engines` asks for pnpm 12 or later. pnpm only - a preinstall script refuses npm, yarn, and bun |
 | Install | `pnpm install --frozen-lockfile`, exact versions from the committed lockfile |
-| Registry | `.npmrc` points at `https://npm.flatt.tech/` and sets a 7-day minimum release age, exact saves, a frozen lockfile, strict peers, and `ignore-scripts=true` |
+| Registry | `.npmrc` points at `https://npm.flatt.tech/` and sets a 3-day minimum release age, exact saves, a frozen lockfile, strict peers, and `ignore-scripts=true` |
 
 The registry line is the one most likely to surprise a deployment:
 the build host must be able to reach that registry, and the
@@ -249,8 +252,11 @@ What a deployment has to know:
   clearing site data whole takes both, as it did before. Files are the
   portable form.
 
-Unverified, plainly: no real phone, no installed window on iOS or
-Android, no Safari, and no update taken across two real deployments.
+Unverified, plainly: no installed window on iOS or Android, no
+Safari, and no update taken across two real deployments. A real phone
+has used the page - a tap defect found there was fixed and deployed -
+but installing it, opening it offline standing alone, and taking an
+offered update on that phone are not among the things checked.
 iOS installs by hand from the share sheet, reads the manifest partly,
 evicts sooner, and decides for itself how audio, file picking, and
 downloads behave standing alone. What has been checked is in the
@@ -324,7 +330,7 @@ Serve the built directory with any static file server on `localhost`.
 Opening `apps/web/out/index.html` as a file will not play, and the
 page says why.
 
-## Deploying from CI, with a human approval
+## Deploying from CI, and the approval gate that is off for now
 
 The production path is a GitHub Actions workflow
 (`.github/workflows/deploy.yml`), not a Git-connected Cloudflare
@@ -341,21 +347,33 @@ The shape:
   guard, the static build, and the browser smoke. This duplicates
   CI on purpose: a deploy must never depend on a parallel workflow
   having finished first.
-- The **deploy** job then stops at the `production` environment and
-  waits for a **required reviewer**. Nothing reaches Cloudflare
-  without that approval. The environment also restricts deployment
-  to `main`, so a dispatch from another branch cannot deploy even if
-  approved.
+- The **deploy** job runs in the `production` environment, which
+  restricts deployment to `main`, so a dispatch from another branch
+  cannot deploy. **The required-reviewer approval gate is
+  intentionally off during the preview**: a merge to `main` that passes
+  the build job deploys without a human approval, on purpose, while
+  the address is a preview, the audience is the maintainer, and a fast
+  fix on a real phone is worth more than a gate. It is a stated
+  decision, not a missing setting, and it ends before the page is
+  called production: **enable the required reviewer on the
+  `production` environment before real production** - with the custom
+  domain, or earlier if people other than the maintainer start relying
+  on the preview. Until then, the protection is the build job itself
+  (the exact commit verified, smoke included), branch protection on
+  `main`, and environment secrets no other job can read.
 - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are
-  **environment secrets**, not repository secrets, so no job can read
-  them before the approval. The token is scoped to Cloudflare Pages
+  **environment secrets**, not repository secrets, so no job outside
+  the `production` environment can read them - and, once the gate is
+  on, none before the approval either. The token is scoped to Cloudflare Pages
   edit for the one account, nothing wider.
 - The deploy job rebuilds the same commit from the same frozen
   lockfile rather than passing an artifact between jobs, then uploads
   `apps/web/out` with a pinned Wrangler. Actions are pinned by full
   commit SHA, as in CI.
 
-Three behaviors worth knowing before the first run:
+This path has run: CI deployment works, and the preview is what it
+deploys. Three behaviors worth knowing, the first two of them the
+gate's, so they arrive when it is enabled:
 
 - **Approving an old run deploys that run's commit**, not whatever
   `main` is by then. Reject stale pending runs rather than approving
@@ -401,10 +419,12 @@ browser, on the real URL:
 The maintainer has verified the preview site
 (<https://kvadrat-5fo.pages.dev>, a preview address whose URL will
 change) in a real browser, on top of Chrome playback on a Mac, both
-demos auditioned, and one complete song made end to end. That is one
-person on one machine, not this list whole: item 8 in particular -
+demos auditioned, one complete song made end to end, and the page used
+on a real phone, where a tap defect was found, fixed, and deployed
+from CI. That is one person, one Mac, and one phone, not this list
+whole: item 8 in particular -
 Safari, a second browser - and dropouts under load, latency, and a
 real MIDI device are still unverified, so M2 and M5 acceptance is not
 claimed (M4, the loop machine, is deferred to v2, ADR 0030)
 ([MILESTONES.md](MILESTONES.md)). Until then, a deployed page
-is a pre-release page, and it should be described as one.
+is a 0.x preview page, and it should be described as one.

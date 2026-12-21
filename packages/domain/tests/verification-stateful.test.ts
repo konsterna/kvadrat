@@ -110,6 +110,7 @@ const ACTIONS = [
   'add-scene',
   'update-scene',
   'remove-scene',
+  'clear-scenes',
   'set-track-preset',
   'set-track-mixer',
   'set-track-role',
@@ -159,6 +160,7 @@ const commandSpec: fc.Arbitrary<CommandSpec> = fc.record({
         'add-scene' as const,
         'update-scene' as const,
         'remove-scene' as const,
+        'clear-scenes' as const,
         'set-time-signature' as const,
       ),
     },
@@ -649,6 +651,8 @@ const commandOf = (project: Project, step: number, spec: CommandSpec): Command =
       };
     case 'remove-scene':
       return { kind: 'remove-scene', sceneIndex: spec.first % (project.scenes.length + 1) };
+    case 'clear-scenes':
+      return { kind: 'clear-scenes' };
     case 'set-track-preset':
       return {
         kind: 'set-track-preset',

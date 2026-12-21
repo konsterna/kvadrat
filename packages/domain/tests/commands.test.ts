@@ -569,6 +569,37 @@ describe('track, preset, and scene commands', () => {
     );
   });
 
+  it('clears every reserved scene in one command, the song itself untouched', () => {
+    // Scenes are reserved performance data with no editor yet, and a
+    // clip one uses cannot be deleted, so a song that carries them -
+    // a demo, say - needs one way out that is one undoable gesture,
+    // not a removal a scene at a time through a screen that does not
+    // exist. The clips, placements, and parts stand exactly as they
+    // did; only the scenes go.
+    const project = applyAll(starting(), [
+      { kind: 'add-clip', clip: noteClip('scene-only', 1) },
+      {
+        kind: 'add-scene',
+        scene: { name: 'Verse', clips: [{ track: trackIndex(0), clip: id('scene-only') }] },
+      },
+      { kind: 'add-scene', scene: { name: 'Chorus', clips: [] } },
+    ]);
+    // The trap, stated: the scene alone keeps its clip undeletable.
+    expect(E.isLeft(applyCommand(project, { kind: 'remove-clip', clip: id('scene-only') }))).toBe(
+      true,
+    );
+    const cleared = unwrap(applyCommand(project, { kind: 'clear-scenes' }));
+    expect(cleared).toEqual({ ...project, scenes: [] });
+    // And the clip the scenes held is deletable now.
+    expect(
+      unwrap(applyCommand(cleared, { kind: 'remove-clip', clip: id('scene-only') })).clips.map(
+        (clip) => clip.id,
+      ),
+    ).toEqual(['lead-a', 'drums-a']);
+    // A song with no scenes clears to itself, never an invented error.
+    expect(unwrap(applyCommand(cleared, { kind: 'clear-scenes' }))).toEqual(cleared);
+  });
+
   it('no command mutates the project it was given', async () => {
     await fc.assert(
       fc.property(fc.integer({ min: 40, max: 240 }), fc.string({ minLength: 1, maxLength: 40 }), (tempo, title) => {

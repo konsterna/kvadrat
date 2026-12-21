@@ -1,6 +1,6 @@
 import type { Command } from '@kvadrat/domain/commands';
 import { applyCommand } from '@kvadrat/domain/commands';
-import { parseBarCount, parseIdentifier } from '@kvadrat/domain/primitives';
+import { parseBarCount, parseDurationTicks, parseIdentifier, parseTick } from '@kvadrat/domain/primitives';
 import type { ChordSlot } from '@kvadrat/domain/music';
 import type { Clip, Project } from '@kvadrat/domain/project';
 import { createEmptyProject } from '@kvadrat/domain/project';
@@ -22,6 +22,7 @@ import {
   keyCommand,
   mixerFieldCommand,
   removeClipCommand,
+  reservedScenesOf,
   renameClipCommand,
   tempoCommand,
   timeSignatureCommand,
@@ -240,5 +241,63 @@ describe('clips', () => {
     const refused = clip === undefined ? E.right(titleCommand('x')) : removeClipCommand(inScene, clip);
     expect(E.isLeft(refused) ? refused.left : '').toContain('lead-a');
     expect(E.isLeft(refused) ? refused.left : '').toContain('1 scene');
+  });
+
+  it('states the reserved scenes a song carries, or none where it carries none', () => {
+    expect(reservedScenesOf(empty())).toEqual(O.none);
+    const clip = noteClip('lead-a');
+    const track = unwrap(parseTrackIndex(0));
+    const withScenes = [
+      { name: 'Verse', clips: [{ track, clip: clip.id }] },
+      { name: 'Chorus', clips: [] },
+    ].reduce<Project>(
+      (project, scene) => applied(project, { kind: 'add-scene', scene }),
+      applied(empty(), { kind: 'add-clip', clip }),
+    );
+    const reserved = reservedScenesOf(withScenes);
+    expect(O.isSome(reserved) ? reserved.value.count : 0).toBe(2);
+    expect(O.isSome(reserved) ? reserved.value.counted : '').toBe('2 scenes');
+    // The confirmation names what goes, what stands, and the way back.
+    expect(O.isSome(reserved) ? reserved.value.confirmation : '').toContain('2 scenes');
+    expect(O.isSome(reserved) ? reserved.value.confirmation : '').toContain('undo');
+    expect(O.isSome(reserved) ? reserved.value.command : undefined).toEqual({
+      kind: 'clear-scenes',
+    });
+    // One scene is one scene, never "1 scenes".
+    const one = applied(empty(), { kind: 'add-scene', scene: { name: 'Verse', clips: [] } });
+    const single = reservedScenesOf(one);
+    expect(O.isSome(single) ? single.value.counted : '').toBe('1 scene');
+  });
+
+  it('sends a clip a scene holds to Song settings, placements named beside it', () => {
+    const clip = noteClip('lead-a');
+    const track = unwrap(parseTrackIndex(0));
+    const inScene = applied(applied(empty(), { kind: 'add-clip', clip }), {
+      kind: 'add-scene',
+      scene: { name: 'Verse', clips: [{ track, clip: clip.id }] },
+    });
+    // "Remove those first" alone is a trap where no scene editor
+    // stands; the refusal names the one place scenes can be cleared.
+    expect(removeClipCommand(inScene, clip)).toEqual(
+      E.left(
+        '"lead-a" is used by 1 scene; clear the reserved scenes in Song settings first, or keep the clip.',
+      ),
+    );
+    const placed = applied(inScene, {
+      kind: 'place-clip',
+      placement: {
+        id: idOf('block-1'),
+        track,
+        clip: clip.id,
+        start: unwrap(parseTick(0)),
+        offset: unwrap(parseTick(0)),
+        length: unwrap(parseDurationTicks(1920)),
+      },
+    });
+    expect(removeClipCommand(placed, clip)).toEqual(
+      E.left(
+        '"lead-a" is used by 1 placement and 1 scene; remove the placements and clear the reserved scenes in Song settings first, or keep the clip.',
+      ),
+    );
   });
 });

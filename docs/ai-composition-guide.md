@@ -491,7 +491,8 @@ Fragment, from the validated song below:
 A custom name must not shadow a factory name. Slot numbers never
 appear in JSON. Presets are data in the project, so a binary converted
 today carries the preset data it was converted with, and the factory
-numbers are a draft for audition that may move before v1.0.0 - the
+numbers have been heard in use and may move during 0.x, stated in that
+release's notes - the
 names and slot order are the part meant to last.
 
 ## Effects and swing
@@ -527,8 +528,9 @@ performance view deferred to v2 (ADR 0030). The v1 page has no
 Loop mode and neither shows, edits, nor plays them; they never affect
 the arrangement or the WAV export, and they round-trip unchanged.
 Stating them is optional and buys nothing in v1 - and one cost is
-real: a clip a scene uses cannot be deleted in the page, which has no
-scene editor to clear the use. Leave scenes out unless the song is
+real: a clip a scene uses cannot be deleted while the scene stands,
+and the page has no scene editor - its escape is clearing the reserved
+scenes, which loses them. Leave scenes out unless the song is
 meant to carry them for later. The demo songs keep the five each they
 were written with, as data.
 

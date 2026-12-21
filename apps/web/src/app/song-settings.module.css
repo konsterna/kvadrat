@@ -207,6 +207,27 @@
   color: var(--cream-dim);
 }
 
+/* The reserved scenes a song carries: a count and one way out,
+   standing only where scenes do. */
+.reservedScenes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  border: 1px solid var(--line);
+  border-left: 0.35rem solid var(--red);
+  padding: 0.5rem 0.6rem;
+}
+
+.reservedScenes .uses {
+  margin: 0;
+}
+
+.confirmation {
+  margin: 0 0 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
 .credits {
   max-width: 62rem;
   display: flex;

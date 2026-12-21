@@ -1,6 +1,6 @@
 {
   "name": "@kvadrat/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Command line tools for Kvadrat project files.",

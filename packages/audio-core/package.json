@@ -1,6 +1,6 @@
 {
   "name": "@kvadrat/audio-core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Pure audio DSP core for Kvadrat: no Web Audio, no DOM, no I/O.",

@@ -76,7 +76,13 @@ import type { TrackIndex } from './track-index.ts';
  *   revalidation rather than truncating or moving music silently.
  * - Section and scene indexes are positions in song order, checked
  *   against the project they are applied to. Adding a section states
- *   where, or `none` for the end; scenes append.
+ *   where, or `none` for the end; scenes append. Clearing the scenes
+ *   is a command of its own beside removing one: scenes are reserved
+ *   performance data with no editor yet (ADR 0030), a clip one uses
+ *   cannot be deleted, and a song that carries them is owed one
+ *   undoable way out rather than a removal a scene at a time. It
+ *   states nothing to find, so a song with no scenes clears to
+ *   itself; the screen offers it only where scenes stand.
  *
  * Nothing here carries a clock, a generated id, or randomness: a shell
  * that needs a fresh identifier passes it in.
@@ -163,6 +169,7 @@ export type Command =
   | { readonly kind: 'add-scene'; readonly scene: Scene }
   | { readonly kind: 'update-scene'; readonly sceneIndex: number; readonly scene: Scene }
   | { readonly kind: 'remove-scene'; readonly sceneIndex: number }
+  | { readonly kind: 'clear-scenes' }
   | { readonly kind: 'set-track-preset'; readonly track: TrackIndex; readonly preset: PresetSlot }
   | { readonly kind: 'set-track-mixer'; readonly track: TrackIndex; readonly mixer: MixerSettings }
   | { readonly kind: 'set-track-role'; readonly track: TrackIndex; readonly role: ChipRole }
@@ -741,6 +748,11 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
           scenes: project.scenes.filter((_, position) => position !== index),
         })),
       );
+    case 'clear-scenes':
+      // The reserved performance data whole, and nothing else: clips,
+      // parts, and the sequence stand, so revalidation has no
+      // reference left dangling by it.
+      return E.right({ ...project, scenes: [] });
     case 'set-track-preset':
       return withTrack(project, command.track, (track) =>
         track.kind === 'chip'
