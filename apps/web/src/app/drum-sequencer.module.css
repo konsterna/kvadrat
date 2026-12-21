@@ -304,6 +304,9 @@
    gesture commits nothing. The keyboard help stands down here -
    it also claims the drag a phone no longer paints with. */
 @media (max-width: 48rem) {
+  /* Icons and readouts alone in the strips (ADR 0040). */
+  .wideWord { display: none; }
+  .bar > span.field { display: none; }
   .editor {
     gap: 0.35rem;
     min-width: 0;

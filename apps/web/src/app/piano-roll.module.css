@@ -163,6 +163,9 @@
    44-pixel target; precise work is zoom and the sliders, not a
    promise this surface can keep. */
 @media (max-width: 48rem) {
+  /* Icons and readouts alone in the strips (ADR 0040). */
+  .wideWord { display: none; }
+  .bar > span.field { display: none; }
   .editor {
     gap: 0.35rem;
     min-width: 0;

@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as Menubar from '@radix-ui/react-menubar';
 import * as Tabs from '@radix-ui/react-tabs';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { Check, ChevronRight, Ellipsis, X } from 'lucide-react';
+import { AudioWaveform, Blocks, Check, ChevronRight, Ellipsis, ListMusic, Scissors, X } from 'lucide-react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 
 import * as O from 'fp-ts/lib/Option.js';
@@ -372,6 +372,14 @@ export const OverflowMenu = (props: OverflowMenuProps) => (
 /** A rule between families of menu items. */
 export const MenuRule = () => <Menubar.Separator className={styles['menuRule']} />;
 
+/** One icon a mode, for the small window where the word gives ground (ADR 0040). */
+const MODE_ICONS: Readonly<Record<AppMode, ReactNode>> = {
+  sounds: <AudioWaveform size={18} aria-hidden="true" />,
+  clips: <Scissors size={18} aria-hidden="true" />,
+  sections: <Blocks size={18} aria-hidden="true" />,
+  song: <ListMusic size={18} aria-hidden="true" />,
+};
+
 /** What the mode tabs state: the mode standing, and the way to another. */
 type ModeTabsProps = {
   readonly mode: AppMode;
@@ -414,8 +422,13 @@ export const ModeTabs = (props: ModeTabsProps) => (
           className={styles['tab']}
           value={entry.mode}
           data-action={`mode-${entry.mode}`}
+          aria-label={entry.label}
+          title={entry.label}
         >
-          {entry.label}
+          <span className={styles['tabIcon']} aria-hidden="true">
+            {MODE_ICONS[entry.mode]}
+          </span>
+          <span className={styles['tabLabel']}>{entry.label}</span>
         </Tabs.Trigger>
       ))}
     </Tabs.List>

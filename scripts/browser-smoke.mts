@@ -2034,6 +2034,181 @@ const run = async (): Promise<void> => {
         `header ${String(Math.round(numberFieldOf(smallPointer, 'headerWidth') ?? 0))} pixels`,
     );
 
+
+    // Compact chrome (ADR 0040). The small window under a mouse
+    // above first: compact by size, but its zoom buttons stand,
+    // because a mouse has no pinch to fall back on.
+    check(
+      'a small window under a mouse keeps its zoom buttons and compacts snap',
+      (await read(
+        `document.querySelector('[aria-label="Zoom in"]') !== null && ` +
+          `document.querySelector('[data-compact-selection="Snap"]') !== null`,
+      )) === true,
+    );
+
+    await axesWindow('a phone, compact', 390, 844, 'touch');
+    const compact = await read(
+      `(() => { const header = document.querySelector('header').getBoundingClientRect(); ` +
+        `const timeline = document.querySelector('section[aria-label="Arrangement"]')` +
+        `.getBoundingClientRect(); ` +
+        `const bar = document.querySelector('[role="toolbar"]'); ` +
+        `return { headerHeight: header.height, timelineHeight: timeline.height, ` +
+        `zoom: document.querySelector('[aria-label="Zoom in"]') !== null, ` +
+        `bpm: document.querySelector('[data-action="bpm"]') !== null, ` +
+        `snap: document.querySelector('[data-compact-selection="Snap"]')?.dataset.value ?? '', ` +
+        `words: bar.innerText }; })()`,
+    );
+    check(
+      'a phone header is at most a quarter of the window, the timeline the rest',
+      (numberFieldOf(compact, 'headerHeight') ?? 999) <= 211 &&
+        (numberFieldOf(compact, 'timelineHeight') ?? 0) >= 480,
+      `header ${String(Math.round(numberFieldOf(compact, 'headerHeight') ?? 0))} of 844, ` +
+        `timeline ${String(Math.round(numberFieldOf(compact, 'timelineHeight') ?? 0))} pixels`,
+    );
+    check(
+      'no zoom buttons where pinch stands, tempo one readout, icons and readouts alone',
+      fieldOf(compact, 'zoom') === false &&
+        fieldOf(compact, 'bpm') === true &&
+        ['SOUNDS', 'SECTIONS', 'Snap', 'Settings', 'Beat', 'Off'].every(
+          (word) => !(stringFieldOf(compact, 'words') ?? '').includes(word),
+        ),
+      JSON.stringify(stringFieldOf(compact, 'words') ?? ''),
+    );
+
+    // A tap cycles the one snap button; a long press opens every
+    // choice without also cycling, and the release click it states
+    // is the suppressed one, as a finger leaving would state it.
+    await press('snap, one tap', '[data-compact-selection="Snap"]');
+    await waitFor(
+      'snap cycled to the beat',
+      `document.querySelector('[data-compact-selection="Snap"]').dataset.value === 'beat'`,
+    );
+    check('a tap cycles a compact selection', true);
+    await read(
+      `(() => { const e = document.querySelector('[data-compact-selection="Snap"]'); ` +
+        `const r = e.getBoundingClientRect(); ` +
+        `e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 31, ` +
+        `pointerType: 'touch', clientX: r.left + 10, clientY: r.top + 10 })); return true; })()`,
+    );
+    await waitFor('the snap dialog', `document.querySelector('[data-compact-option="off"]') !== null`);
+    await read(
+      `(() => { const e = document.querySelector('[data-compact-selection="Snap"]'); ` +
+        `e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 31, ` +
+        `pointerType: 'touch' })); e.dispatchEvent(new MouseEvent('click', { bubbles: true })); ` +
+        `return true; })()`,
+    );
+    check(
+      'a long press opens every snap choice and cycles nothing',
+      (await read(`document.querySelector('[data-compact-selection="Snap"]').dataset.value`)) ===
+        'beat',
+    );
+    await press('snap off, in the dialog', '[data-compact-option="off"]');
+    await waitFor(
+      'snap off, stated directly',
+      `document.querySelector('[data-compact-selection="Snap"]').dataset.value === 'off'`,
+    );
+    check('the dialog states a choice directly', true);
+
+    // The tempo dialog: a slider draft that commits once on Done,
+    // and one undo takes the whole change back.
+    await press('the tempo readout', '[data-action="bpm"]');
+    await waitFor('the tempo slider', `document.querySelector('[data-field="bpm-slider"]') !== null`);
+    await read(
+      `(() => { const e = document.querySelector('[data-field="bpm-slider"]'); ` +
+        `const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; ` +
+        `set.call(e, '151'); e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`,
+    );
+    await waitFor('the tempo draft', `document.querySelector('[data-tempo-draft="151"]') !== null`);
+    check(
+      'sliding states a draft, not yet the song',
+      (await read(`document.querySelector('[data-action="bpm"]').dataset.value`)) !== '151',
+    );
+    await press('tempo Done', '[data-action="bpm-done"]');
+    await waitFor(
+      'the tempo stated',
+      `document.querySelector('[data-action="bpm"]').dataset.value === '151'`,
+    );
+    await press('undo, after the tempo', '[data-action="undo"]');
+    await waitUntil(
+      'one undo taking the tempo back whole',
+      async () =>
+        (await read(`document.querySelector('[data-action="bpm"]').dataset.value`)) !== '151',
+    );
+    check('the tempo slider commits one command, undone whole', true);
+
+    // The instance exceptions as a half-modal sheet: the timeline
+    // still standing above it, no docked height taken.
+    await press('an instance, on a phone', '[data-instance]');
+    await waitFor('the instance sheet', `document.querySelector('[data-bottom-sheet="instance"]') !== null`);
+    const instanceSheet = await read(
+      `(() => { const sheet = document.querySelector('[data-bottom-sheet="instance"]')` +
+        `.getBoundingClientRect(); ` +
+        `const timeline = document.querySelector('section[aria-label="Arrangement"]')` +
+        `.getBoundingClientRect(); ` +
+        `return { sheetHeight: sheet.height, sheetTop: sheet.top, timelineTop: timeline.top, ` +
+        `timelineHeight: timeline.height }; })()`,
+    );
+    check(
+      'instance settings are a half-modal sheet over a timeline that keeps its height',
+      (numberFieldOf(instanceSheet, 'sheetHeight') ?? 999) <= 844 * 0.54 &&
+        (numberFieldOf(instanceSheet, 'sheetTop') ?? 0) >
+          (numberFieldOf(instanceSheet, 'timelineTop') ?? 999) &&
+        (numberFieldOf(instanceSheet, 'timelineHeight') ?? 0) >= 480,
+      `sheet ${String(Math.round(numberFieldOf(instanceSheet, 'sheetHeight') ?? 0))} of 844 pixels`,
+    );
+    await press('the sheet close', '[data-action="sheet-close"]');
+    await waitFor('the sheet put away', `document.querySelector('[data-bottom-sheet]') === null`);
+
+    // A placed clip in a part, the same sheet.
+    await press('the sections mode, compact', '[data-action="mode-sections"]');
+    await waitFor('the parts, compact', `document.querySelector('[data-section-open]') !== null`);
+    await press('a part, compact', '[data-section-open]');
+    await waitFor('a part open, compact', `document.querySelector('[data-section-placement]') !== null`);
+    check(
+      'a part on a phone: no zoom buttons, snap one button',
+      (await read(
+        `document.querySelector('[aria-label="Zoom in"]') === null && ` +
+          `document.querySelector('[data-compact-selection="Snap"]') !== null`,
+      )) === true,
+    );
+    await press('a placed clip, compact', '[data-section-placement]');
+    await waitFor('the block sheet', `document.querySelector('[data-bottom-sheet="block"]') !== null`);
+    const blockSheet = await read(
+      `(() => { const sheet = document.querySelector('[data-bottom-sheet="block"]')` +
+        `.getBoundingClientRect(); return { sheetHeight: sheet.height, ` +
+        `edit: document.querySelector('[data-action="section-block-edit"]') !== null }; })()`,
+    );
+    check(
+      'a placed clip answers in a bottom sheet, its verbs whole',
+      (numberFieldOf(blockSheet, 'sheetHeight') ?? 999) <= 844 * 0.54 &&
+        fieldOf(blockSheet, 'edit') === true,
+      `sheet ${String(Math.round(numberFieldOf(blockSheet, 'sheetHeight') ?? 0))} pixels`,
+    );
+    await press('the block sheet close', '[data-action="sheet-close"]');
+    await waitFor('the block sheet put away', `document.querySelector('[data-bottom-sheet]') === null`);
+
+    // The desktop whole, unchanged: segments side by side, the
+    // tempo stepper, zoom buttons, the mode words.
+    await axesWindow('a desktop, after the phone', 1440, 950, 'pointer');
+    const desktop = await read(
+      `(() => ({ segments: document.querySelectorAll('[data-field="snap"] [role="radio"]').length, ` +
+        `compact: document.querySelector('[data-compact-selection]') !== null, ` +
+        `stepper: document.querySelector('[data-stepper="transport-tempo"]') !== null, ` +
+        `bpm: document.querySelector('[data-action="bpm"]') !== null, ` +
+        `zoom: document.querySelector('[aria-label="Zoom in"]') !== null, ` +
+        `words: document.querySelector('[role="toolbar"]').innerText }))()`,
+    );
+    check(
+      'a wide pointer window is the desktop it always was',
+      numberFieldOf(desktop, 'segments') === 3 &&
+        fieldOf(desktop, 'compact') === false &&
+        fieldOf(desktop, 'stepper') === true &&
+        fieldOf(desktop, 'bpm') === false &&
+        fieldOf(desktop, 'zoom') === true &&
+        (stringFieldOf(desktop, 'words') ?? '').includes('SOUNDS'),
+      JSON.stringify((stringFieldOf(desktop, 'words') ?? '').slice(0, 90)),
+    );
+
     check(
       'no console, exception, log, or dialog error in the whole run',
       pageErrors.length === 0,

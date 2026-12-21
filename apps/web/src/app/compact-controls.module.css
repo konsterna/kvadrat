@@ -1,0 +1,268 @@
+/* The compact chrome (ADR 0040), in the panel's dress: one button
+   where segments stood side by side, the tempo as a readout, and a
+   sheet over the foot of the window. Compaction comes from fewer
+   controls and rows, never from a smaller target - the coarse
+   block below states the same 44 pixels as everywhere else. */
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.compact,
+.tempo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.35rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-raised);
+  color: var(--cream);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  white-space: nowrap;
+  flex: none;
+}
+
+.tempo {
+  background: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.compactValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.compact:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .compact:hover:not(:disabled),
+  .tempo:hover,
+  .choice:hover,
+  .key:hover {
+    border-color: var(--cream-dim);
+  }
+}
+
+.compact:focus-visible,
+.tempo:focus-visible,
+.choice:focus-visible,
+.key:focus-visible,
+.primary:focus-visible,
+.tempoSlider:focus-visible,
+.tempoNumber:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* Every choice, one a line, the standing one marked: the dialog is
+   where the words the compact button put away are read whole. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.7rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-raised);
+  color: var(--cream);
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  text-align: left;
+}
+
+.choice[aria-checked="true"] {
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.choiceMark {
+  display: inline-flex;
+  width: 1rem;
+  flex: none;
+  justify-content: center;
+}
+
+.tempoBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.tempoReadout {
+  font-family: var(--font-mono);
+  font-size: 3rem;
+  line-height: 1;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tempoUnit {
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  color: var(--cream-dim);
+  margin-left: 0.5rem;
+}
+
+.tempoSlider {
+  width: 100%;
+  min-height: 2.5rem;
+  accent-color: var(--red);
+}
+
+.tempoRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.tempoField {
+  display: inline-flex;
+}
+
+.tempoNumber {
+  width: 6rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  text-align: center;
+}
+
+.key,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-raised);
+  color: var(--cream);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.primary {
+  background: var(--red);
+  border-color: var(--red);
+  font-weight: 700;
+}
+
+/* The half-modal sheet: the foot of the window, no more than about
+   half of it, the timeline standing above. The safe area is the
+   platform's own number, unconditional, zero where none stands. */
+.sheet {
+  position: fixed;
+  z-index: 55;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 52dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  border-top: 0.35rem solid var(--red);
+  box-shadow: 0 -0.6rem 1.2rem rgb(0 0 0 / 55%);
+  padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+}
+
+.sheetHandle {
+  flex: none;
+  align-self: center;
+  width: 3.5rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  border-top: 0.3rem solid var(--cream-dim);
+  cursor: grab;
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 0.6rem 0.35rem 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.sheetTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sheetBody {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0.5rem 0.6rem;
+}
+
+/* A finger gets the same targets here as anywhere (ADR 0039): the
+   compact button is fewer controls, not a smaller one. */
+@media (pointer: coarse) {
+  .compact,
+  .tempo,
+  .choice,
+  .key,
+  .primary,
+  .tempoNumber {
+    min-height: 2.75rem;
+  }
+
+  .compact,
+  .tempo,
+  .key {
+    min-width: 2.75rem;
+  }
+
+  .tempoSlider {
+    min-height: 2.75rem;
+  }
+}
+
+/* The handle's drag is the sheet's own wherever a finger may land. */
+@media (any-pointer: coarse) {
+  .sheetHandle {
+    touch-action: none;
+  }
+}

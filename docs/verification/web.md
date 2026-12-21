@@ -1659,3 +1659,53 @@ above
 
 **Where:** `apps/web/tests/window-axes.test.ts`,
 `apps/web/tests/touch-gestures.test.ts`, `scripts/browser-smoke.mts`
+
+### W40
+
+Compact chrome (ADR 0040): the music keeps the window. The judgments
+are pure and tested whole, seen failing first: a toolbar selection
+and an inspector compact by size alone, zoom buttons by the hand
+alone at every size, tempo a dialog where space or a finger asks and
+a stepper only wide under a fine pointer, a selection cycling both
+ways and wrapping with a lone or unknown value standing, and a tempo
+draft held whole inside 40 to 240 with no number leaving it standing.
+
+The wiring is in the committed smoke run, after the axes of W39. A
+small window under a mouse keeps its zoom buttons and compacts snap.
+A phone at 390 by 844, coarse: the header measured at most a quarter
+of the window with the timeline the rest (159 of 844, the timeline
+571, in the run that wrote these checks; 352 and about 300 stood
+before, measured on the prior export, and 159 and 467 at 360 by 740
+beside it), no zoom buttons where pinch stands, the tempo one
+readout, and the toolbar's visible words icons and readouts alone.
+A tap cycles snap to the beat; a long press scripted as a still touch
+opens every choice and cycles nothing, its release click the
+suppressed one; the dialog states Off directly. The tempo slider
+states a draft of 151 that is not yet the song, Done commits it, and
+one undo takes it back whole. An instance answers in a half-modal
+sheet, 439 of 844, over a timeline that keeps its height, and the
+close puts it away; a placed clip in a part answers in the same
+sheet, 192 pixels, its verbs whole, that part stating no zoom
+buttons and snap one button. Last, a wide pointer window is checked
+as the desktop it always was: three snap segments, no compact
+control, the tempo stepper, zoom buttons, the mode words. The grown
+run was executed over the built export in headless Chromium: 98
+checks, all passing.
+
+Limits, plainly. One phone size stands in the committed run; the
+360-pixel measurement was made beside it, not gated. Only snap's tap
+and long press, the Song tempo, and the two sheets stand in a
+browser; the roll, drum, and panel selections share the one control
+by construction, and a clip's bars opening the dialog on the tap, a
+right press and the down arrow, Cancel discarding a tempo draft, a
+sheet dragged down, and a tablet's tempo dialog and missing zoom
+buttons have no browser check. Icon discoverability is not a thing a
+smoke run measures. No real phone, tablet, finger, notch, home bar,
+or Safari has verified any of it, as W36 and W39 left them.
+
+**Method:** Pure compact-control tests, seen failing first; the
+committed smoke run grown with the compact phone, its sheets, and the
+desktop unchanged, executed as stated above
+
+**Where:** `apps/web/tests/compact-controls.test.ts`,
+`scripts/browser-smoke.mts`

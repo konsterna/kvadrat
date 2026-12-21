@@ -108,9 +108,8 @@ the limits whole.
 
 Node 26.15.1 (`.nvmrc`; `engines` also allows the stated 24 line) and
 pnpm 12. pnpm only - do not use npm, yarn, bun, or `pnpm dlx`, and do not
-bypass the supply-chain settings (the registry stated in `.npmrc`;
-exact versions and a 3-day minimum release age in
-`pnpm-workspace.yaml`, among them).
+bypass the supply-chain settings in `.npmrc` (a stated registry, exact
+versions, and a 7-day minimum release age among them).
 
 ```sh
 pnpm install        # exact, lockfile-pinned dependencies
@@ -218,6 +217,7 @@ The full scope is in [docs/specification.md](docs/specification.md) and
 | --- | --- |
 | [docs/tutorial.md](docs/tutorial.md) | Twinkle Twinkle Little Star from zero: sound, clips, parts, song, WAV |
 | [docs/user-guide.md](docs/user-guide.md) | Using the page: every screen, files, autosave, shortcuts, known limits |
+| [docs/ui-design.md](docs/ui-design.md) | The interface whole: hierarchies, modes, size and hand, controls, sheets, gestures, accessibility |
 | [docs/ai-composition-guide.md](docs/ai-composition-guide.md) | Writing a song as JSON in one pass, for an AI agent or a person, with validated examples |
 | [docs/json-format.md](docs/json-format.md) | The JSON composition format, exactly |
 | [docs/binary-format.md](docs/binary-format.md) | The `.kvadrat` binary project format |

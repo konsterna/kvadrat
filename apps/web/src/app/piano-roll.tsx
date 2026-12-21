@@ -126,7 +126,9 @@ import type { ContextItem } from './editing-shell';
 import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
-import { SegmentedControl, ToggleButton } from './shell';
+import { ToggleButton } from './shell';
+import { ToolbarSelection, useZoomControl } from './compact-controls';
+import { Copy, Footprints, LocateFixed, Magnet, MousePointer2, Pencil, Plus, Ruler, Timer, Trash2, WandSparkles } from 'lucide-react';
 import { anchoredScrollPixels } from '../state/touch-gestures';
 import { usePlayheadFollow } from './use-playhead-follow';
 import { useCoarsePointer, useZoomGestures } from './use-window-axes';
@@ -273,6 +275,7 @@ export const PianoRoll = (props: PianoRollProps) => {
   const signature = project.timeSignature;
   const [tool, setTool] = useState<'draw' | 'select'>('draw');
   const [snap, setSnap] = useState<NoteSnap>(DEFAULT_NOTE_SNAP);
+  const zoomButtons = useZoomControl();
   const [zoom, setZoom] = useState<PianoRollZoomLevel>(DEFAULT_PIANO_ROLL_ZOOM);
   const [selection, setSelection] = useState<NoteSelection>(emptySelection());
   const [gesture, setGesture] = useState<Gesture>({ kind: 'none' });
@@ -1239,12 +1242,14 @@ export const PianoRoll = (props: PianoRollProps) => {
             ))}
           </select>
         </label>
-        <button type="button" className={styles['key']} data-action="new-clip" onClick={props.onNewClip}>
-          New clip
+        <button type="button" className={styles['key']} data-action="new-clip" aria-label="New clip" onClick={props.onNewClip}>
+          <Plus size={15} aria-hidden="true" /> <span className={styles['wideWord']}>New clip</span>
         </button>
         <span className={styles['field']}>Bars</span>
-        <SegmentedControl
+        <ToolbarSelection
           label="Bars"
+          tap="dialog"
+          icon={<Ruler size={15} aria-hidden="true" />}
           field="bars"
           value={String(clip.bars)}
           options={[...new Set([1, 2, 4, 8, 16, 32, clip.bars])]
@@ -1260,23 +1265,26 @@ export const PianoRoll = (props: PianoRollProps) => {
       </div>
 
       <div className={styles['bar']} role="toolbar" aria-label="Notes">
-        <SegmentedControl
+        <ToolbarSelection
           label="Tool"
           value={tool}
           options={[
-            { value: 'draw', label: 'Draw', action: 'tool-draw' },
-            { value: 'select', label: 'Select', action: 'tool-select' },
+            { value: 'draw', label: 'Draw', compact: <Pencil size={16} aria-hidden="true" />, action: 'tool-draw' },
+            { value: 'select', label: 'Select', compact: <MousePointer2 size={16} aria-hidden="true" />, action: 'tool-select' },
           ]}
           onValue={setTool}
         />
         <span className={styles['field']}>Snap</span>
-        <SegmentedControl
+        <ToolbarSelection
           label="Snap"
+          icon={<Magnet size={15} aria-hidden="true" />}
           field="snap"
           value={snap}
           options={NOTE_SNAPS.map((entry) => ({ value: entry, label: SNAP_LABELS[entry] }))}
           onValue={setSnap}
         />
+        {zoomButtons === 'pinch' ? null : (
+          <>
         <button
           type="button"
           className={styles['key']}
@@ -1297,6 +1305,8 @@ export const PianoRoll = (props: PianoRollProps) => {
         >
           +
         </button>
+          </>
+        )}
         <ToggleButton
           label="Follow playhead"
           action="follow-playhead"
@@ -1305,45 +1315,46 @@ export const PianoRoll = (props: PianoRollProps) => {
             props.onPlayheadFollow(props.settings.playheadFollow === 'on' ? 'off' : 'on');
           }}
         >
-          Follow
+          <LocateFixed size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Follow</span>
         </ToggleButton>
         <button
           type="button"
           className={styles['key']}
-          data-action="quantize"
+          data-action="quantize" aria-label="Quantize"
           onClick={() => {
             applyEdit(quantizeSelectedStarts(signature, clip, held, snap));
           }}
         >
-          Quantize
+          <WandSparkles size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Quantize</span>
         </button>
-        <button type="button" className={styles['key']} data-action="duplicate-notes" onClick={duplicate}>
-          Duplicate
+        <button type="button" className={styles['key']} data-action="duplicate-notes" aria-label="Duplicate notes" onClick={duplicate}>
+          <Copy size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Duplicate</span>
         </button>
         <button
           type="button"
           className={styles['key']}
-          data-action="delete-notes"
+          data-action="delete-notes" aria-label="Delete notes"
           onClick={() => {
             applyEdit(deleteSelectedNotes(clip, held));
           }}
         >
-          Delete
+          <Trash2 size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Delete</span>
         </button>
         <span className={styles['divider']} aria-hidden="true" />
         <ToggleButton
-          action="step-input"
+          action="step-input" label="Step input"
           pressed={mode === 'step' ? 'pressed' : 'unpressed'}
           onPress={() => {
             setMode(mode === 'step' ? 'play' : 'step');
             canvas.current?.focus();
           }}
         >
-          Step input
+          <Footprints size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Step input</span>
         </ToggleButton>
         <span className={styles['field']}>Length</span>
-        <SegmentedControl
+        <ToolbarSelection
           label="Length"
+          icon={<Timer size={15} aria-hidden="true" />}
           field="length"
           value={duration}
           options={DURATIONS.map((entry) => ({ value: entry, label: SNAP_LABELS[entry] }))}
@@ -1417,8 +1428,9 @@ export const PianoRoll = (props: PianoRollProps) => {
           <span className={styles['field']}>
             MIDI {props.settings.layout === 'compressed' ? '25 keys' : props.settings.layout}
           </span>
-          <SegmentedControl
+          <ToolbarSelection
             label="MIDI step duration"
+            icon={<Timer size={15} aria-hidden="true" />}
             field="midi-duration"
             value={midiStep.value}
             options={NOTE_VALUES.map((value) => ({ value, label: labelOfNoteValue(value) }))}

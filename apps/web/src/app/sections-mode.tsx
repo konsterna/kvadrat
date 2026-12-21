@@ -7,7 +7,7 @@ import type { Clip, Placement, Project, SectionDefinition, Track } from '@kvadra
 import { parseTrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { ArrowLeft, Copy, LocateFixed, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Copy, ListPlus, LocateFixed, Magnet, Pencil, Play, Plus, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -74,7 +74,9 @@ import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import type { CommandOutcome } from './arrange-dialogs';
 import { Stepper } from './arrange-dialogs';
 import styles from './sections-mode.module.css';
-import { SegmentedControl, ToggleButton } from './shell';
+import { ToggleButton } from './shell';
+import { inspectorPresentation } from '../state/compact-controls';
+import { BottomSheet, ToolbarSelection, useZoomControl } from './compact-controls';
 import { usePlayheadFollow } from './use-playhead-follow';
 import { scrollAfterZoom, useSmallWindow, useZoomGestures } from './use-window-axes';
 
@@ -351,7 +353,7 @@ const SectionList = (props: SectionsModeProps) => {
                     props.onCommand(insertInstance(project, row.definition.id, O.none).command);
                   }}
                 >
-                  Add to song
+                  <ListPlus size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Add to song</span>
                 </button>
                 <button
                   type="button"
@@ -406,6 +408,8 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const follow = usePlayheadFollow(props.playheadFollow, props.audition);
   const [clipDragged, setClipDragged] = useState<'dragged' | 'pressed'>('pressed');
   const headerPixels = useHeaderPixels();
+  const size = useSmallWindow();
+  const zoomButtons = useZoomControl();
   // Two fingers or a modified wheel step the same levels the presses
   // do; a pinch beginning drops the block or clip the first finger
   // held, discarded rather than placed (ADR 0039).
@@ -803,18 +807,44 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   /** The 1-based bar of the part a tick stands in. */
   const barOf = (tick: number): number => Math.floor(tick / barTicks(project.timeSignature)) + 1;
 
+  /** The placed clip in hand: its place, and the verbs it answers. */
+  const blockSettings = selected === undefined ? null : (
+          <div className={styles['inspector']} role="group" aria-label="Block">
+            <span className={styles['count']}>
+              {selected.clip} / track {String(selected.track + 1)} / bar {String(barOf(selected.start))}
+            </span>
+            <button type="button" className={styles['key']} data-action="section-block-edit" onClick={() => { props.onEditPlacement(selected); }}>
+              <Pencil size={14} aria-hidden="true" /> Edit clip
+            </button>
+            <button type="button" className={styles['key']} data-action="section-block-duplicate" onClick={() => { props.onCommand(duplicateSectionPlacementCommand(project, definition.id, selected)); }}>
+              <Copy size={14} aria-hidden="true" /> Duplicate
+            </button>
+            <button
+              type="button"
+              className={styles['key']}
+              data-action="section-block-delete"
+              onClick={() => {
+                setSelectedId(undefined);
+                props.onCommand({ kind: 'remove-section-placement', section: definition.id, placement: selected.id });
+              }}
+            >
+              <Trash2 size={14} aria-hidden="true" /> Delete
+            </button>
+          </div>
+  );
+
   return (
     <section className={styles['sections']} aria-label={`Section ${definition.name}`} data-sections="true" data-section-editor={definition.id}>
       <div className={styles['bar']}>
         <button
           type="button"
           className={styles['primary']}
-          data-action="close-section-editor"
+          data-action="close-section-editor" aria-label="All sections"
           onClick={() => {
             props.onOpen(undefined);
           }}
         >
-          <ArrowLeft size={14} aria-hidden="true" /> All sections
+          <ArrowLeft size={14} aria-hidden="true" /> <span className={styles['wideWord']}>All sections</span>
         </button>
         <label className={styles['field']}>
           Name
@@ -849,17 +879,19 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         />
         <ToggleButton
           action="audition-section"
+          label={props.audition === 'playing' ? 'Stop part' : 'Loop part'}
           pressed={props.audition === 'playing' ? 'pressed' : 'unpressed'}
           onPress={() => {
             props.onToggleAudition(definition.id, cue);
           }}
         >
           {props.audition === 'playing' ? <Square size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-          {props.audition === 'playing' ? 'Stop part' : 'Loop part'}
+          <span className={styles['wideWord']}>{props.audition === 'playing' ? 'Stop part' : 'Loop part'}</span>
         </ToggleButton>
         <span className={styles['field']}>Snap</span>
-        <SegmentedControl
+        <ToolbarSelection
           label="Snap"
+          icon={<Magnet size={15} aria-hidden="true" />}
           field="snap"
           value={snap}
           options={[
@@ -869,12 +901,16 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
           ]}
           onValue={setSnap}
         />
+        {zoomButtons === 'pinch' ? null : (
+          <>
         <button type="button" className={styles['key']} aria-label="Zoom out" onClick={() => { setZoom(zoomLevelOut(zoom)); }}>
           <ZoomOut size={14} aria-hidden="true" />
         </button>
         <button type="button" className={styles['key']} aria-label="Zoom in" onClick={() => { setZoom(zoomLevelIn(zoom)); }}>
           <ZoomIn size={14} aria-hidden="true" />
         </button>
+          </>
+        )}
         <ToggleButton
           label="Follow playhead"
           action="follow-playhead"
@@ -883,17 +919,17 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
             props.onPlayheadFollow(props.playheadFollow === 'on' ? 'off' : 'on');
           }}
         >
-          <LocateFixed size={14} aria-hidden="true" /> Follow
+          <LocateFixed size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Follow</span>
         </ToggleButton>
         <span className={styles['barEnd']}>
-          <button type="button" className={styles['key']} data-action="section-add-to-song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
+          <button type="button" className={styles['key']} data-action="section-add-to-song" aria-label="Add to song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
             Add to song
           </button>
-          <button type="button" className={styles['key']} data-action="section-duplicate" onClick={duplicate}>
-            <Copy size={14} aria-hidden="true" /> Duplicate
+          <button type="button" className={styles['key']} data-action="section-duplicate" aria-label="Duplicate section" onClick={duplicate}>
+            <Copy size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Duplicate</span>
           </button>
-          <button type="button" className={styles['key']} data-action="section-delete" onClick={remove}>
-            <Trash2 size={14} aria-hidden="true" /> Delete
+          <button type="button" className={styles['key']} data-action="section-delete" aria-label="Delete section" onClick={remove}>
+            <Trash2 size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Delete</span>
           </button>
           <button
             type="button"
@@ -1163,31 +1199,20 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
               </button>
             ))}
         </div>
-        {selected === undefined ? null : (
-          <div className={styles['inspector']} role="group" aria-label="Block">
-            <span className={styles['count']}>
-              {selected.clip} / track {String(selected.track + 1)} / bar {String(barOf(selected.start))}
-            </span>
-            <button type="button" className={styles['key']} data-action="section-block-edit" onClick={() => { props.onEditPlacement(selected); }}>
-              Edit clip
-            </button>
-            <button type="button" className={styles['key']} data-action="section-block-duplicate" onClick={() => { props.onCommand(duplicateSectionPlacementCommand(project, definition.id, selected)); }}>
-              Duplicate
-            </button>
-            <button
-              type="button"
-              className={styles['key']}
-              data-action="section-block-delete"
-              onClick={() => {
-                setSelectedId(undefined);
-                props.onCommand({ kind: 'remove-section-placement', section: definition.id, placement: selected.id });
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        )}
+        {selected === undefined || inspectorPresentation(size) === 'bottom-sheet' ? null : blockSettings}
       </div>
+      {selected === undefined || inspectorPresentation(size) !== 'bottom-sheet' ? null : (
+        <BottomSheet
+          title={selected.clip}
+          description="The placed clip: its track and bar, edit, duplicate, and delete. Move and trim stay on the block itself."
+          mark="block"
+          onClose={() => {
+            setSelectedId(undefined);
+          }}
+        >
+          {blockSettings}
+        </BottomSheet>
+      )}
       {carried === undefined ? null : (
         <span
           className={styles['carried']}

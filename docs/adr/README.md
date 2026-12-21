@@ -48,6 +48,7 @@ to say so.
 | [0038](0038-the-playhead-turns-the-page.md) | The playhead turns the page - follow by page, never under a hand | Accepted | 2026-12-21 |
 
 | [0039](0039-size-and-hand-are-separate-axes.md) | Size and hand are separate axes - layout by width, operations by pointer | Accepted | 2026-12-21 |
+| [0040](0040-compact-chrome-the-music-keeps-the-window.md) | Compact chrome - the music keeps the window | Accepted | 2026-12-21 |
 
 ## Writing a new ADR
 

@@ -101,6 +101,15 @@
   padding: 0.55rem 0.7rem;
 }
 
+/* The bar's families, stated for the small window's rows and
+   nothing at all wide: display contents leaves the desktop bar
+   exactly the row it always was (ADR 0040). */
+.transportGroup,
+.historyGroup,
+.viewGroup {
+  display: contents;
+}
+
 .modeGroup {
   display: inline-flex;
   gap: 0.25rem;
@@ -812,7 +821,7 @@ button.sectionSelected {
   .shell {
     gap: 0.35rem;
     --shell-top: 0.4rem;
-    --shell-side: 0.5rem;
+    --shell-side: 0.25rem;
     --shell-bottom: 0.35rem;
   }
 
@@ -822,8 +831,19 @@ button.sectionSelected {
   }
 
   .menuRow {
-    gap: 0.1rem 0.6rem;
+    gap: 0.45rem;
     min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  /* The square is the brand a phone can afford; the wordmark and
+     the song's title are text rows, and the title stands whole in
+     Song settings (ADR 0040). The menus take the row they share. */
+  .wordmark,
+  .songTitle,
+  .wideWord,
+  .loopText {
+    display: none;
   }
 
   .square {
@@ -854,9 +874,41 @@ button.sectionSelected {
      tempo, the loop, history, snap, and zoom wrap under them in the
      order they stand; their size is the hand's, below. */
   .bar {
-    gap: 0.4rem;
-    padding: 0.45rem 0.5rem;
+    gap: 0.2rem;
+    padding: 0.35rem 0.25rem;
     min-width: 0;
+  }
+
+  /* Two rows, stated (ADR 0040): the modes as icons with history
+     and snap beside them, then the transport whole on its own row.
+     Nothing wraps by accident into a third row of chrome, and the
+     targets stay the hand's - fewer controls, not smaller ones. */
+  .historyGroup,
+  .viewGroup,
+  .transportGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .historyGroup {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .viewGroup {
+    order: 2;
+  }
+
+  .transportGroup {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .bar [data-action="play"] {
+    min-width: 3rem;
   }
 
   /* The tempo stepper is another module's dress; whatever it states,
@@ -873,8 +925,8 @@ button.sectionSelected {
     display: inline-flex;
     align-items: center;
 
-    font-size: 1.15rem;
-    padding: 0.3rem 0.55rem;
+    font-size: 1.05rem;
+    padding: 0.3rem 0.45rem;
   }
 
   .loopText {
@@ -917,11 +969,12 @@ button.sectionSelected {
   /* The sequence keeps its own sideways scroll; Settings wraps under
      it rather than squeezing the chips to nothing. */
   .songTop {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .songTop > [data-sequence] {
-    flex: 1 1 14rem;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .songSettings {
@@ -1021,7 +1074,7 @@ button.sectionSelected {
   }
 
   .bar {
-    gap: 0.35rem;
+    gap: 0.2rem;
   }
 }
 
