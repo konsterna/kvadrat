@@ -360,11 +360,15 @@ export const BottomSheet = (props: BottomSheetProps) => {
             data-sheet-handle="true"
             aria-hidden="true"
             onPointerDown={(event) => {
+              if (!event.isPrimary) {
+                setGrab(undefined);
+                return;
+              }
               setGrab(event.clientY);
               event.currentTarget.setPointerCapture(event.pointerId);
             }}
             onPointerMove={(event) => {
-              if (grab !== undefined && event.clientY - grab > 56) {
+              if (grab !== undefined && event.isPrimary && event.clientY - grab > 56) {
                 setGrab(undefined);
                 props.onClose();
               }

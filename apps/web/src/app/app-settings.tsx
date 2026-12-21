@@ -125,7 +125,8 @@ export const AppSettingsScreen = (props: AppSettingsProps) => {
       style={{ left: `${String(boundary(which === 'low' ? splits.low : splits.high))}%` }}
       onPointerDown={(event) => {
         event.preventDefault();
-        setDragging(which);
+        // A second finger drags no split point (ADR 0042).
+        setDragging(event.isPrimary ? which : 'none');
       }}
       onKeyDown={(event) => {
         const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;

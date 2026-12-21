@@ -251,12 +251,22 @@ scrolls its lanes sooner and reads far more of each bar.
 | Operation | Touch (coarse) | Pointer (fine) | Keyboard |
 | --- | --- | --- | --- |
 | Scroll a dense frame | One-finger swipe, native | Wheel, trackpad | Focus and arrows where stated |
+| Tap to select or open | The release of a still, lone, uncancelled finger, never the landing: a swipe, a scroll, a pinch, or a long press selects, opens, places, and sounds nothing | Click, as it always stood; a block in a part selects on a mouse landing | Enter and Space on the real button; focus the keyboard walks to selects a chip |
 | Zoom Song, a part, the roll | Two-finger pinch through the stated levels, the music under the hand kept under it; the first finger's preview discarded | Buttons; control or command wheel, a trackpad pinch included; Song's View menu | The buttons and menu are reachable and named |
 | The surface's own menu | Long press, held still; travel, a scroll, or a second finger cancels; the preview under the finger discarded, no click on release | Right press | The same verbs by shortcut and menus |
 | A compact selection's dialog | Long press | Right press | Down arrow; arrows beside walk the values |
 | Drag a block, note, chip | The surface's own drag where it owns its touch; click-only surfaces give the swipe back to scrolling, and Move earlier/later reorder a sequence | Drag; Alt copies notes; a clip dragged from the dock under a ghost the domain judges | Cut, copy, paste, duplicate, delete |
 | Scrub | The playhead handle in Song; a part and a clip cued by their rulers | The same | Arrows on the focused handle move a bar |
 | Hover | Nothing essential behind it | Dress and tooltips where hover stands | Focus dress everywhere |
+
+An editing drag that owns its touch still begins where it lands -
+its preview is the work - and commits nothing there: only the primary
+pointer begins or travels it, a second finger discards the preview
+whole and begins nothing, and a finger's selection, audition, and
+ruler cue stand on the release that proved the press. A drum finger
+writes the one step it tapped, still; a run is the mouse's. The
+Sounds keyboard and the roll's pitch gutter answer the landing on
+purpose, because they are instruments, not selections.
 
 No swipe switches modes or deletes anything, on purpose: the modes
 are tabs, delete is a menu verb with an undo, and a hidden swipe over
@@ -333,3 +343,6 @@ This document is the current state; these are why, in order:
 - [0041](adr/0041-track-headers-above-a-small-timeline.md) - track
   headers above a small timeline: two rows of chips, a 28-pixel
   gutter, a track's sheet, one time axis.
+- [0042](adr/0042-a-tap-is-answered-on-its-release.md) - a tap is
+  answered on its release, never its landing; a second finger ends
+  an editing gesture whole.

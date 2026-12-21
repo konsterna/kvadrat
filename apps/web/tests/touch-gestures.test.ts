@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import type { TapPress } from '../src/state/touch-gestures';
 import {
   anchoredScrollPixels,
   longPressStanding,
   pinchSteps,
   pointDistance,
   pointMidpoint,
+  tapClick,
+  tapPressStep,
   wheelZoomSteps,
 } from '../src/state/touch-gestures';
 
@@ -90,5 +93,94 @@ describe('a modified wheel', () => {
     expect(wheelZoomSteps(-30, -30)).toEqual({ steps: 1, rest: -10 });
     expect(wheelZoomSteps(0, 120)).toEqual({ steps: -2, rest: 20 });
     expect(wheelZoomSteps(0, 0)).toEqual({ steps: 0, rest: 0 });
+  });
+});
+
+describe('a tap, answered on the release and never on the landing', () => {
+  /** One client point on the row the presses stand on. */
+  const at = (xPixels: number, yPixels = 200) => ({ xPixels, yPixels });
+  /** A finger landing on a subject. */
+  const down = (pointerId: number, xPixels: number, subject = 'block:a') =>
+    ({ kind: 'down', pointerId, point: at(xPixels), subject }) as const;
+  const idle: TapPress = { kind: 'idle' };
+  /** One whole press read through the machine, event by event. */
+  const press = (
+    events: readonly Parameters<typeof tapPressStep>[1][],
+  ): TapPress => events.reduce<TapPress>((standing, event) => tapPressStep(standing, event, 1000), idle);
+
+  it('acts only where the finger let go still, on the subject it landed on', () => {
+    const standing = press([
+      down(1, 100),
+      { kind: 'move', pointerId: 1, point: at(105, 204) },
+      { kind: 'up', pointerId: 1, point: at(106, 204) },
+    ]);
+    expect(tapClick(standing, 'block:a', 1010, 'pointer').outcome).toBe('act');
+    expect(tapClick(standing, 'block:b', 1010, 'pointer').outcome).toBe('refuse');
+  });
+
+  it('refuses a press that travelled, however the click arrives', () => {
+    const swiped = press([
+      down(1, 100),
+      { kind: 'move', pointerId: 1, point: at(160) },
+      { kind: 'up', pointerId: 1, point: at(160) },
+    ]);
+    expect(tapClick(swiped, 'block:a', 1010, 'pointer').outcome).toBe('refuse');
+    // A release far from the landing is the same swipe, moves or none.
+    const jumped = press([down(1, 100), { kind: 'up', pointerId: 1, point: at(111) }]);
+    expect(tapClick(jumped, 'block:a', 1010, 'pointer').outcome).toBe('refuse');
+    // Travelling back does not buy the tap back.
+    const returned = press([
+      down(1, 100),
+      { kind: 'move', pointerId: 1, point: at(160) },
+      { kind: 'move', pointerId: 1, point: at(100) },
+      { kind: 'up', pointerId: 1, point: at(100) },
+    ]);
+    expect(tapClick(returned, 'block:a', 1010, 'pointer').outcome).toBe('refuse');
+  });
+
+  it('refuses a pinch: the second finger spends the press whole', () => {
+    const pinched = press([
+      down(1, 100),
+      down(2, 220, 'row:3'),
+      { kind: 'move', pointerId: 2, point: at(280) },
+      { kind: 'up', pointerId: 1, point: at(100) },
+      { kind: 'up', pointerId: 2, point: at(280) },
+    ]);
+    expect(tapClick(pinched, 'block:a', 1010, 'pointer').outcome).toBe('refuse');
+    expect(tapClick(pinched, 'row:3', 1010, 'pointer').outcome).toBe('refuse');
+    // A finger still standing states no click either.
+    const holding = press([down(1, 100), down(2, 220), { kind: 'up', pointerId: 1, point: at(100) }]);
+    expect(tapClick(holding, 'block:a', 1010, 'pointer').outcome).toBe('refuse');
+  });
+
+  it('refuses a cancelled press: a scroll taken, or a long press menu standing', () => {
+    const cancelled = press([down(1, 100), { kind: 'cancel', pointerId: 1, point: at(100) }]);
+    expect(tapClick(cancelled, 'block:a', 1010, 'pointer').outcome).toBe('refuse');
+  });
+
+  it('leaves the mouse and the keyboard whole', () => {
+    // No touch stood: the click is the pointer's own, as it always was.
+    expect(tapClick(idle, 'block:a', 1010, 'pointer').outcome).toBe('act');
+    // A keyboard click acts whatever a finger left standing.
+    const refused = press([down(1, 100), { kind: 'cancel', pointerId: 1, point: at(100) }]);
+    expect(tapClick(refused, 'block:a', 1010, 'keyboard').outcome).toBe('act');
+    // A verdict no click ever collected goes stale rather than
+    // eating a later press.
+    expect(tapClick(refused, 'block:a', 5000, 'pointer').outcome).toBe('act');
+    // And a collected verdict is spent, never answered twice.
+    const tapped = press([down(1, 100), { kind: 'up', pointerId: 1, point: at(100) }]);
+    const first = tapClick(tapped, 'block:a', 1010, 'pointer');
+    expect(first.outcome).toBe('act');
+    expect(first.standing).toEqual({ kind: 'idle' });
+  });
+
+  it('starts clean on the next landing, whatever the last press left', () => {
+    const refused = press([down(1, 100), { kind: 'cancel', pointerId: 1, point: at(100) }]);
+    const again = tapPressStep(
+      tapPressStep(refused, down(2, 300, 'row:1'), 1200),
+      { kind: 'up', pointerId: 2, point: at(300) },
+      1250,
+    );
+    expect(tapClick(again, 'row:1', 1260, 'pointer').outcome).toBe('act');
   });
 });

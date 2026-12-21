@@ -50,6 +50,7 @@ to say so.
 | [0039](0039-size-and-hand-are-separate-axes.md) | Size and hand are separate axes - layout by width, operations by pointer | Accepted | 2026-12-21 |
 | [0040](0040-compact-chrome-the-music-keeps-the-window.md) | Compact chrome - the music keeps the window | Accepted | 2026-12-21 |
 | [0041](0041-track-headers-above-a-small-timeline.md) | Track headers above a small timeline - two rows of chips, a gutter, one time axis | Accepted | 2026-12-21 |
+| [0042](0042-a-tap-is-answered-on-its-release.md) | A tap is answered on its release, never its landing | Accepted | 2026-12-22 |
 
 ## Writing a new ADR
 

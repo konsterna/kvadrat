@@ -84,7 +84,12 @@ rule is in the wrong place.
   command at any zoom.
 - Pointer events: capture the pointer during drags, support cancel
   (Escape) without committing, and commit one command per gesture so
-  undo matches what the user did.
+  undo matches what the user did. A tap is answered on its release,
+  never its landing (ADR 0042): selection and activation commit by
+  click through the tap gate in `app/use-window-axes` where a swipe,
+  pinch, or long press could state one, only the primary pointer
+  begins or travels an editing gesture, and a second finger discards
+  its preview whole. Instrument keys alone answer the landing.
 
 ## Styling
 

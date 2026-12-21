@@ -8,6 +8,7 @@ import { mixerBadge } from '../state/track-strip';
 import { BottomSheet } from './compact-controls';
 import { ToggleButton } from './shell';
 import styles from './track-strip.module.css';
+import { useTapGate } from './use-window-axes';
 
 /**
  * The track headers of a small window (ADR 0041): two rows of four
@@ -46,8 +47,28 @@ export type TrackChip = {
  * @param props - The eight chips, in track order.
  * @returns The strip above the timeline.
  */
-export const TrackStrip = (props: { readonly chips: readonly TrackChip[] }) => (
-  <div className={styles['strip']} role="group" aria-label="Tracks" data-track-strip="true">
+export const TrackStrip = (props: { readonly chips: readonly TrackChip[] }) => {
+  // A chip answers its release, never its landing (ADR 0042): the
+  // strip scrolls nothing, so a swipe across a chip states its
+  // click whole unless the gate refuses it, and a long press menu
+  // or a second finger refuses it the same way.
+  const tapGate = useTapGate();
+  return (
+  <div
+    className={styles['strip']}
+    role="group"
+    aria-label="Tracks"
+    data-track-strip="true"
+    onPointerMove={(event) => {
+      tapGate.move(event);
+    }}
+    onPointerUp={(event) => {
+      tapGate.up(event);
+    }}
+    onPointerCancel={(event) => {
+      tapGate.cancel(event);
+    }}
+  >
     {props.chips.map((chip) => {
       const badge = mixerBadge(chip.state);
       return (
@@ -61,7 +82,14 @@ export const TrackStrip = (props: { readonly chips: readonly TrackChip[] }) => (
           aria-label={chip.label}
           data-long-press-menu="true"
           onContextMenu={chip.onMenu}
-          onClick={chip.onPress}
+          onPointerDown={(event) => {
+            tapGate.down(`track-chip:${String(chip.index)}`, event);
+          }}
+          onClick={(event) => {
+            if (tapGate.click(`track-chip:${String(chip.index)}`, event) === 'act') {
+              chip.onPress(event);
+            }
+          }}
         >
           <span className={styles['number']} aria-hidden="true">
             {String(chip.index + 1)}
@@ -78,7 +106,8 @@ export const TrackStrip = (props: { readonly chips: readonly TrackChip[] }) => (
       );
     })}
   </div>
-);
+  );
+};
 
 /** What the gutter states: the track's number, beside its color. */
 type TrackGutterProps = { readonly number: number };

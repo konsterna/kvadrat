@@ -1767,3 +1767,47 @@ strip, and the wide column whole, executed as stated above
 
 **Where:** `apps/web/tests/track-strip.test.ts`,
 `scripts/browser-smoke.mts`
+
+### W42
+
+A tap answered on its release (ADR 0042). The judgment is pure and
+tested whole, seen failing first: a finger letting go still acts on
+the subject it landed on and no other; travel past the long press's
+ten pixels refuses the click however it arrives, a release far from
+the landing and a press that travelled back included; a second finger
+spends the press whole, a finger still standing states no click, and
+a cancellation - a scroll claimed or a long press menu - refuses it;
+no finger standing, a keyboard click, and a verdict gone stale all
+act as they always did, a collected verdict is spent, and the next
+landing starts clean.
+
+The wiring is in the committed smoke run, scripted as the touches
+they are, each press one scripted word stating the click a platform
+may state for its release, so no hold timer or scroll frame stands
+between its events. On a tablet, one unselected Song block: a swipe
+beginning on it selects nothing, a pinch beginning on it - no travel,
+so no zoom or anchor scroll owed - selects nothing, and a clean tap
+selects it on its release, read by `aria-pressed` after two frames.
+On a phone, a swipe across a track chip, its click stated whole,
+opens no sheet, and the chip pressed after it opens its sheet as W41
+checked. The pinch that zooms, the long press menu, and the desktop
+whole stand in the same run unchanged. The grown run was executed
+over the built export in headless Chromium: 110 checks, all passing.
+
+Limits, plainly. Scripted pointer events establish the wiring, not a
+finger: no real phone, tablet, pen, or Safari, no platform's own
+click, scroll, momentum, or callout behavior, and ten pixels of
+stillness judged, not measured in a hand. Only a Song block and a
+track chip stand in a browser; a part's block, row, chord, and dock
+clip, a sequence chip, the roll's selection and audition on release,
+a drum step's stillness, a ruler's cue, and a second finger ending an
+envelope paint share the one gate and the one primary-pointer rule by
+construction and have no browser check of their own. Audition on a
+release is not heard in a smoke run, as no audible claim is.
+
+**Method:** Pure tap-machine tests, seen failing first; the committed
+smoke run grown with a swipe, a pinch, and a clean tap on one block
+and a swipe across a chip, executed as stated above
+
+**Where:** `apps/web/tests/touch-gestures.test.ts`,
+`scripts/browser-smoke.mts`

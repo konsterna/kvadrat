@@ -478,13 +478,18 @@ const EnvelopeModule = (
         data-envelope={kind}
         data-values={values.join(',')}
         onPointerDown={(event) => {
+          if (!event.isPrimary) {
+            // A second finger discards the paint whole (ADR 0042).
+            setDrag({ kind: 'none' });
+            return;
+          }
           event.currentTarget.setPointerCapture(event.pointerId);
           const edit = editAt(event);
           setFrame(edit.frame);
           setDrag({ kind: 'paint', edits: [edit] });
         }}
         onPointerMove={(event) => {
-          if (drag.kind === 'paint') {
+          if (drag.kind === 'paint' && event.isPrimary) {
             const edit = editAt(event);
             setFrame(edit.frame);
             setDrag({ kind: 'paint', edits: [...drag.edits, edit] });
@@ -834,13 +839,17 @@ const ArpeggioModule = (props: SectionProps) => {
         aria-label={`Arpeggio, ${String(steps.length)} steps of semitones: ${steps.map(signedLabel).join(', ')}. The sliders below edit the same steps.`}
         data-arpeggio={steps.join(',')}
         onPointerDown={(event) => {
+          if (!event.isPrimary) {
+            setDrag({ kind: 'none' });
+            return;
+          }
           event.currentTarget.setPointerCapture(event.pointerId);
           const edit = editAt(event);
           setStep(edit.frame);
           setDrag({ kind: 'paint', edits: [edit] });
         }}
         onPointerMove={(event) => {
-          if (drag.kind === 'paint') {
+          if (drag.kind === 'paint' && event.isPrimary) {
             const edit = editAt(event);
             setStep(edit.frame);
             setDrag({ kind: 'paint', edits: [...drag.edits, edit] });
