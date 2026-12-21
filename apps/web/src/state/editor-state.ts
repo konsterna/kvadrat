@@ -105,6 +105,16 @@ export const renderDomainError = (error: DomainError): string => {
       return `An envelope loop at ${String(error.loopStart)} is outside its ${String(error.length)} values.`;
     case 'invalid-envelope':
       return `Invalid envelope: ${error.reason}.`;
+    case 'draft-no-chords':
+      return `Section "${error.section}" states no chords to draft from. State its chord lane first.`;
+    case 'draft-no-parts':
+      return 'Choose at least one draft part.';
+    case 'draft-no-track':
+      return `No track has the role the draft ${error.part} plays on.`;
+    case 'draft-track-occupied':
+      return `Track ${String(error.track + 1)} already holds material in this section, so the draft ${error.part} was not written. Choose Replace to replace it.`;
+    case 'draft-section-too-long':
+      return `Section "${error.section}" is ${String(error.bars)} bars; a draft clip holds at most 32.`;
     case 'invalid-project':
       return `Invalid project: ${error.reason}.`;
   }

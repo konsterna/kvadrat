@@ -143,7 +143,7 @@ const hexCrc = (crc: number): string => `0x${crc.toString(16).padStart(8, '0')}`
  * One domain refusal as a clause, in musical terms. The binary layer
  * adds where in the file it was found; the domain owns what rule broke.
  */
-const renderDomainError = (error: DomainError): string => {
+export const renderDomainError = (error: DomainError): string => {
   switch (error.kind) {
     case 'out-of-range':
       return `${error.field} is ${String(error.value)}, outside ${String(error.min)} to ${String(error.max)}`;
@@ -197,6 +197,16 @@ const renderDomainError = (error: DomainError): string => {
       return `the project holds ${String(error.count)} scenes, past the limit of 32`;
     case 'envelope-loop-out-of-range':
       return `an envelope loop starts at frame ${String(error.loopStart)} of ${String(error.length)} frames`;
+    case 'draft-no-chords':
+      return `section "${error.section}" states no chords to draft from`;
+    case 'draft-no-parts':
+      return 'a draft states no parts';
+    case 'draft-no-track':
+      return `no track has the role the draft ${error.part} plays on`;
+    case 'draft-track-occupied':
+      return `track ${String(error.track)} already holds material where the draft ${error.part} would stand`;
+    case 'draft-section-too-long':
+      return `section "${error.section}" is ${String(error.bars)} bars, past a draft clip`;
     case 'invalid-envelope':
     case 'invalid-project':
       return error.reason;

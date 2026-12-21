@@ -12,10 +12,15 @@ import type { RenderError } from '@kvadrat/audio-core/plan';
 import type { RenderedAudio } from '@kvadrat/audio-core/render';
 import { defaultRenderOptions, renderProject } from '@kvadrat/audio-core/render';
 import { encodeWavPcm16 } from '@kvadrat/audio-core/wav';
+import { applyCommand } from '@kvadrat/domain/commands';
+import type { DraftPart, DraftRequest, DraftStyle } from '@kvadrat/domain/draft';
+import { DRAFT_PARTS, DRAFT_STYLES } from '@kvadrat/domain/draft';
+import type { DomainError } from '@kvadrat/domain/errors';
+import { parseIdentifier } from '@kvadrat/domain/primitives';
 import type { Project } from '@kvadrat/domain/project';
 import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
 import { encodeBinaryProject } from '@kvadrat/project-format/binary-encode';
-import { renderBinaryEncodeError, renderBinaryError } from '@kvadrat/project-format/binary-errors';
+import { renderBinaryEncodeError, renderBinaryError, renderDomainError } from '@kvadrat/project-format/binary-errors';
 import { BINARY_MAGIC } from '@kvadrat/project-format/binary-format';
 import type { FactoryPresetCatalog } from '@kvadrat/project-format/factory-catalog';
 import { createFactoryPresetCatalog } from '@kvadrat/project-format/factory-catalog';
@@ -65,7 +70,16 @@ import * as O from 'fp-ts/lib/Option.js';
  *   song actually sounds them - the renderer itself states that need,
  *   so the shell never restates audibility - and missing or broken
  *   assets are named whole, never a different kit quietly.
- * - Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O,
+ * - draft judges its input by content and writes a draft band from one
+section's chord lane as ordinary editable clips, always as a binary
+project, so no JSON representability question can lose the draft.
+Styles: technopop (default), chiptune, lullaby. Parts default to
+bass,arpeggio,pad,drums. Without --replace an occupied track refuses
+the whole draft; --replace replaces only the stated tracks' placements
+in that section and keeps the old clips. The same input always drafts
+the same output.
+
+Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O,
  *   the bundled kit assets included: a song is not at fault for a
  *   checkout whose samples have not landed.
  */
@@ -109,6 +123,7 @@ Usage:
   kvadrat json-to-binary <input.json> <output.kvadrat>
   kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>
   kvadrat render <input> <output.wav>
+  kvadrat draft --section=<id> [--style=<style>] [--parts=<list>] [--replace] <input> <output.kvadrat>
 
 validate judges a JSON song, or a .kvadrat project by its magic bytes.
 The conversions judge the format their name states, never the extension,
@@ -128,6 +143,15 @@ cymbal. There are no render options yet, on purpose. A song that sounds
 the acoustic kit reads its twelve bundled samples; missing or broken
 samples are named whole and no file is written.
 
+draft judges its input by content and writes a draft band from one
+section's chord lane as ordinary editable clips, always as a binary
+project, so no JSON representability question can lose the draft.
+Styles: technopop (default), chiptune, lullaby. Parts default to
+bass,arpeggio,pad,drums. Without --replace an occupied track refuses
+the whole draft; --replace replaces only the stated tracks' placements
+in that section and keeps the old clips. The same input always drafts
+the same output.
+
 Exit codes:
   0  success
   1  a file was judged and refused (invalid, corrupt, or unrepresentable)
@@ -136,7 +160,7 @@ Exit codes:
 `;
 
 /** The file commands, named once so usage, dispatch, and tests cannot drift. */
-export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json', 'render'] as const;
+export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json', 'render', 'draft'] as const;
 
 /** A file command name. */
 export type CommandName = (typeof COMMANDS)[number];
@@ -159,7 +183,13 @@ export type CliRequest =
       readonly output: string;
       readonly mode: ExportMode;
     }
-  | { readonly kind: 'render'; readonly input: string; readonly output: string };
+  | { readonly kind: 'render'; readonly input: string; readonly output: string }
+  | {
+      readonly kind: 'draft';
+      readonly input: string;
+      readonly output: string;
+      readonly draft: DraftRequest;
+    };
 
 /** A request that reads a file: every command but help and version. */
 export type FileRequest = Exclude<CliRequest, { readonly kind: 'help' | 'version' }>;
@@ -292,6 +322,8 @@ const EXPECTED: Readonly<Record<CommandName, string>> = {
   'binary-to-json':
     'exactly an input and an output file: kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>',
   render: 'exactly an input and an output file: kvadrat render <input> <output.wav>',
+  draft:
+    'a --section=<id>, an optional --style=<technopop|chiptune|lullaby>, --parts=<bass,arpeggio,pad,drums> and --replace, and exactly an input and an output file',
 };
 
 /** Arguments after a command, split at `--`: options before it, paths after. */
@@ -306,6 +338,67 @@ const splitAtSeparator = (args: readonly string[]): Split => {
 /** Whether a token states an option: a dash and something after it. */
 const isOption = (token: string): boolean => token.startsWith('-') && token.length > 1;
 
+
+/** The value of one `--name=value` option, or none where unstated. */
+const optionValue = (options: readonly string[], name: string): string | undefined =>
+  options.find((option) => option.startsWith(`${name}=`))?.slice(name.length + 1);
+
+/**
+ * `draft` arguments: stated options in `--name=value` form, `--replace`
+ * as the one flag, and exactly two paths. An unknown style, part, or
+ * option is a usage error naming it, never a guess; the section is
+ * required, because drafting a section nobody named would be one.
+ */
+const parseDraft = (rest: readonly string[]): Either<UsageError, CliRequest> => {
+  const { before, after } = splitAtSeparator(rest);
+  const options = before.filter(isOption);
+  /** Whether one option is a draft option at all. */
+  const known = (option: string): boolean =>
+    option === '--replace' ||
+    ['--section=', '--style=', '--parts='].some((prefix) => option.startsWith(prefix));
+  const unknown = options.find((option) => !known(option));
+  if (unknown !== undefined) {
+    return E.left({ kind: 'unknown-option', command: 'draft', option: unknown });
+  }
+  const duplicated = ['--section', '--style', '--parts'].find(
+    (name) => options.filter((option) => option.startsWith(`${name}=`)).length > 1,
+  );
+  if (duplicated !== undefined || options.filter((option) => option === '--replace').length > 1) {
+    return E.left({ kind: 'duplicate-option', command: 'draft', option: duplicated ?? '--replace' });
+  }
+  const paths = [...before.filter((token) => !isOption(token)), ...after];
+  const section = optionValue(options, '--section');
+  const style = optionValue(options, '--style') ?? 'technopop';
+  const partNames = (optionValue(options, '--parts') ?? DRAFT_PARTS.join(',')).split(',');
+  const input = paths[0];
+  const output = paths[1];
+  /** The usage error this invocation is, paths as stated. */
+  const wrong = (): Either<UsageError, CliRequest> =>
+    E.left({ kind: 'wrong-arguments', command: 'draft', expected: EXPECTED.draft, found: paths });
+  if (paths.length !== 2 || input === undefined || output === undefined || section === undefined) {
+    return wrong();
+  }
+  const parsedSection = parseIdentifier(section);
+  const parsedStyle: DraftStyle | undefined = DRAFT_STYLES.find((candidate) => candidate === style);
+  const parts: readonly (DraftPart | undefined)[] = partNames.map((name) =>
+    DRAFT_PARTS.find((candidate) => candidate === name),
+  );
+  if (E.isLeft(parsedSection) || parsedStyle === undefined || parts.some((part) => part === undefined)) {
+    return wrong();
+  }
+  return E.right({
+    kind: 'draft',
+    input,
+    output,
+    draft: {
+      section: parsedSection.right,
+      style: parsedStyle,
+      parts: parts.flatMap((part) => (part === undefined ? [] : [part])),
+      mode: options.includes('--replace') ? 'replace' : 'fill-empty',
+    },
+  });
+};
+
 /**
  * One file command's arguments as a request: `--lossy` where the command
  * states it, anywhere among the options and at most once, and exactly
@@ -314,6 +407,9 @@ const isOption = (token: string): boolean => token.startsWith('-') && token.leng
 const parseCommand = (command: CommandName, rest: readonly string[]): Either<UsageError, CliRequest> => {
   if (rest.length === 1 && (rest[0] === '--help' || rest[0] === '-h')) {
     return E.right({ kind: 'help' });
+  }
+  if (command === 'draft') {
+    return parseDraft(rest);
   }
   const { before, after } = splitAtSeparator(rest);
   const options = before.filter(isOption);
@@ -504,7 +600,7 @@ const planBinaryToJson = (
  */
 const judgedProject = (
   catalog: FactoryPresetCatalog,
-  request: RenderRequest,
+  request: { readonly input: string },
   bytes: Uint8Array,
 ): Either<CliPlan, Project> => {
   if (isBinary(bytes)) {
@@ -664,6 +760,48 @@ const loadAcousticKit = (
     : E.right(kit.right);
 };
 
+
+/** A draft refusal in the CLI's words; the domain named the reason. */
+const draftRefusal = (error: DomainError): string =>
+  error.kind === 'draft-track-occupied'
+    ? `track ${String(error.track + 1)} already holds material in that section, so the draft ${error.part} was not written; re-run with --replace to replace it`
+    : error.kind === 'draft-no-chords'
+      ? `section "${error.section}" states no chords to draft from; state its chord lane first`
+      : renderDomainError(error);
+
+/**
+ * `draft`: the input judged by content, the one domain command applied
+ * whole, and the result written as the canonical binary project. A
+ * refusal writes no file. Binary always, stated in the usage: the
+ * draft is ordinary clips, and a JSON representability question must
+ * never be the reason a draft is lost; `binary-to-json` asks it after,
+ * where it belongs.
+ */
+const planDraft = (
+  catalog: FactoryPresetCatalog,
+  request: Extract<FileRequest, { readonly kind: 'draft' }>,
+  bytes: Uint8Array,
+): CliPlan => {
+  const project = judgedProject(catalog, request, bytes);
+  if (E.isLeft(project)) {
+    return project.left;
+  }
+  const drafted = applyCommand(project.right, { kind: 'generate-draft', draft: request.draft });
+  if (E.isLeft(drafted)) {
+    return refused(`${request.input}: ${draftRefusal(drafted.left)}. No file was written.\n`);
+  }
+  const encoded = encodeBinaryProject(drafted.right);
+  return E.isLeft(encoded)
+    ? refused(`${request.input}: ${renderBinaryEncodeError(encoded.left)} No file was written.\n`)
+    : {
+        kind: 'write',
+        path: request.output,
+        bytes: encoded.right,
+        stdout: `${request.output}: written\n`,
+        stderr: '',
+      };
+};
+
 /**
  * A file command and the bytes it read, as a step. Pure: the same
  * catalog, request, and bytes always plan the same invocation, which is
@@ -684,6 +822,8 @@ export const planFileRequest = (
       return planBinaryToJson(catalog, request, bytes);
     case 'render':
       return planRender(catalog, request, bytes);
+    case 'draft':
+      return planDraft(catalog, request, bytes);
   }
 };
 

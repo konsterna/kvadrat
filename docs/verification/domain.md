@@ -267,7 +267,7 @@ the same project, never a repaired one
 
 
 The generator is judged in the same test: at the stated seed every one
-of the 28 command kinds is attempted, refusals are more than a tenth
+of the 45 command kinds is attempted, refusals are more than a tenth
 of commands, acceptance is the common case, and at least 24 kinds are
 accepted somewhere. The floors sit well under what the seed produces;
 they exist to catch a generator gone degenerate, not to pin a count.
@@ -304,3 +304,43 @@ uses, with the parser's own error
 Both were the same gap, a bound in a parser but not in a type, which
 is why the limit is stated under Types above. Values that came through
 the parsers are unaffected by either fix.
+
+## The draft band (ADR 0043)
+
+### D1
+
+**Proposition:** A draft is chord-true and ordinary. Every chord
+quality states its intervals exhaustively (a new quality is a compile
+error in `draft.ts`); over a stated progression the bass plays roots
+or the slash bass, arpeggio and pad play only chord tones, N.C. beats
+are pitched silence, continuations carry their state, and what lands
+is clips and placements on the role tracks that revalidate whole
+through `createProject`, in 4/4, 3/4, and 6/8 alike. The same project
+and request draft byte-identical projects; the three styles differ.
+`generate-draft` also stands in the stateful command generator, so
+random sequences judge it against every invariant.
+
+**Method:** Examples, types, stateful
+
+**Where:** `packages/domain/tests/draft.test.ts`,
+`verification-stateful.test.ts`
+
+### D2
+
+**Proposition:** A draft never overwrites quietly and refuses by
+name: no chords, no parts, a missing section, a voice with no track
+of its role, a part past 32 bars, and, under fill-empty, an occupied
+track - the whole draft refused, nothing changed. Replace removes
+only the stated tracks' placements in that part and keeps the clips.
+
+**Method:** Examples
+
+**Where:** `packages/domain/tests/draft.test.ts`
+
+Limits, plainly: no test hears music. Registers, velocities, pattern
+choices, and whether technopop, chiptune, and lullaby are good
+starting points are unheard; the audition - each style over a real
+progression, through the factory presets, in a browser - is owed
+before any claim of musical quality. Odd meters past 3/4 and 6/8,
+32-bar parts, and chord lanes changing every beat are covered by
+construction and the stateful sequences, not by named examples.

@@ -23,6 +23,7 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
 pnpm kvadrat binary-to-json song.kvadrat song.json
 pnpm kvadrat binary-to-json --lossy song.kvadrat song.json
 pnpm kvadrat render song.json song.wav
+pnpm kvadrat draft --section=chorus --style=chiptune song.json song.kvadrat
 ```
 
 The workspace packages publish TypeScript source and Node 24 strips
@@ -45,6 +46,7 @@ kvadrat validate <input>
 kvadrat json-to-binary <input.json> <output.kvadrat>
 kvadrat binary-to-json [--lossy] <input.kvadrat> <output.json>
 kvadrat render <input> <output.wav>
+kvadrat draft --section=<id> [--style=<style>] [--parts=<list>] [--replace] <input> <output.kvadrat>
 ```
 
 - `validate` judges one file by content: a `.kvadrat` project by its
@@ -79,6 +81,24 @@ kvadrat render <input> <output.wav>
   read no assets at all, because the renderer itself states the need
   by refusing the unsupplied kit by name, and the shell never restates
   audibility to guess at it.
+
+- `draft` judges one file by content and writes a draft band from one
+  section's chord lane ([ADR 0043](adr/0043-a-draft-band-from-the-chord-lane.md)):
+  the domain's one `generate-draft` command, so the CLI and the
+  Sections dialog cannot drift. `--section=<id>` is required, because
+  drafting a section nobody named would be a guess. `--style` is
+  `technopop` (the default), `chiptune`, or `lullaby`; `--parts` is a
+  comma list of `bass`, `arpeggio`, `pad`, and `drums`, all four by
+  default. Without `--replace`, a track already holding material in
+  that section refuses the whole draft by name; `--replace` replaces
+  only the stated tracks' placements there and keeps the old clips.
+  The output is always the canonical binary project, whatever the
+  input was: the draft is ordinary clips, and a JSON representability
+  question must never lose it - `binary-to-json` asks that after. The
+  same input and options always write the same file; there is no seed,
+  and an unknown style, part, or option is a usage error. A section
+  with no chords, a voice with no track of its role, and a part past
+  32 bars are exit 1, no file written.
 
 `--help` and `--version` stand alone, `-h` and `-v` are their short
 spellings, a command asked for `--help` alone prints the usage, and a
@@ -207,4 +227,4 @@ identity, and where the package's assets stand. Format, domain, and
 kit rules are never restated in the CLI; its messages around a refusal
 are its own, and the reasons are the pure packages' renderers verbatim.
 Propositions and their limits:
-[verification/cli.md](verification/cli.md), C1 to C5.
+[verification/cli.md](verification/cli.md), C1 to C6.

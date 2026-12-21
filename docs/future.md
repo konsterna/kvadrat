@@ -1,7 +1,8 @@
 # Kvadrat — Future direction
 
-Status: direction, not a commitment, recorded 2026-12-21. Nothing in
-this file exists, none of it is in v1.0.0, and no date or version is
+Status: direction, not a commitment, recorded 2026-12-21. Section 1's
+first slice has since been built (stated there); the rest of this file
+does not exist, none of it is in v1.0.0, and no date or version is
 promised for any of it. [MILESTONES.md](MILESTONES.md) is the plan;
 this file is where the product should grow once the DAW itself is
 finished properly, so the reasoning is not lost between releases.
@@ -23,7 +24,19 @@ and the whole project is also a validated JSON document an AI agent
 can write in one pass. The ideas below are ordered by how much of that
 distance each one removes, not by how interesting each is to build.
 
-## 1. A draft band from the chord lane
+## 1. A draft band from the chord lane - first slice built
+
+Built 2026-12-22 as the 0.2.0 first slice
+([ADR 0043](adr/0043-a-draft-band-from-the-chord-lane.md)): pure
+domain generation behind one command, technopop, chiptune, and
+lullaby, bass, arpeggio, pad, and drums as ordinary clips, fill-empty
+by default and replace only when asked, in the Sections dialog and
+`kvadrat draft` alike. What remains of this section is the reasoning
+as recorded, and what the slice does not do: no melody, no seed or
+variation, one clip per voice so parts past 32 bars refuse, and
+musical quality unheard until auditioned. Structure templates below
+are the second slice, not built.
+
 
 The largest gap today is the empty part: chords chosen, nothing
 sounding. From a part's chord lane, key, meter, and tempo, generate

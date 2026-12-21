@@ -51,7 +51,7 @@ formats with no interface.
 | --- | --- | --- |
 | Sounds | The 256 preset slots and the synth panel: oscillator, envelopes, arpeggio, vibrato, duplicate, save-as, a two-octave keyboard and the computer keyboard beside it, held-note audition. Used-by is information. | Assignment to a track, any timeline. |
 | Clips | The clip library whole, and one clip's editor - the piano roll or the drum step sequencer - in a frame stating its temporary sound. The clip looped alone, placed or not. Step input, plain, split, or compressed, and a MIDI keyboard. | Placement, the project kit, a saved sound. |
-| Sections | The parts with their usage, and one part open on its relative timeline: chords picked, blocks placed, moved, trimmed, copied, deleted inside the part, the clip dock, the part looped alone. | The sequence, instance exceptions, track sound. |
+| Sections | The parts with their usage, and one part open on its relative timeline: chords picked, blocks placed, moved, trimmed, copied, deleted inside the part, the clip dock, the part looped alone, and the draft dialog (ADR 0043): style and mode as segmented selections, parts as LED toggles, a refusal in the dialog, one command and one undo step, the same question whole on a small window. | The sequence, instance exceptions, track sound. |
 | Song | The sequence of instances and their exceptions, the display-only expanded timeline (ruler seek and bar loop, mute and solo, provenance badges), each track's sound on its header, Song settings and Mixer docked behind this screen's own Settings button, and the song transport. | Block editing - a click selects the instance, a double-click opens the part. |
 
 ### Transport ownership

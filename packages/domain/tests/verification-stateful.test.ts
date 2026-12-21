@@ -116,6 +116,7 @@ const ACTIONS = [
   'set-track-role',
   'set-track-name',
   'set-preset-slot',
+  'generate-draft',
 ] as const satisfies readonly Command['kind'][];
 
 /** Command kinds this generator does not make. There are none. */
@@ -685,6 +686,23 @@ const commandOf = (project: Project, step: number, spec: CommandSpec): Command =
         kind: 'set-preset-slot',
         slot: unwrap(parsePresetSlot(spec.first % 256)),
         state: statedPreset(step, spec),
+      };
+    case 'generate-draft':
+      return {
+        kind: 'generate-draft',
+        draft: {
+          section:
+            project.sectionDefinitions[spec.first % project.sectionDefinitions.length]?.id ??
+            id('missing'),
+          style: (['technopop', 'chiptune', 'lullaby'] as const)[spec.second % 3] ?? 'technopop',
+          parts:
+            spec.third % 5 === 0
+              ? []
+              : spec.third % 2 === 0
+                ? ['bass', 'arpeggio', 'pad', 'drums']
+                : ['bass', 'drums'],
+          mode: spec.second % 2 === 0 ? 'fill-empty' : 'replace',
+        },
       };
   }
 };
