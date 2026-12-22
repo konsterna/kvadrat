@@ -266,6 +266,7 @@ The full scope is in [docs/specification.md](docs/specification.md) and
 | [docs/future.md](docs/future.md) | Future direction after v1: making songs faster, uncommitted |
 | [docs/deployment.md](docs/deployment.md) | Static deployment, HTTPS, headers, and the subpath problem |
 | [docs/release-notes-v0.1.0.md](docs/release-notes-v0.1.0.md) | v0.1.0 release notes: what 0.x means, evidence, known limits |
+| [docs/release-notes-v0.2.0.md](docs/release-notes-v0.2.0.md) | v0.2.0 release notes: song-making generation, format versions, evidence, known limits |
 | [docs/releasing.md](docs/releasing.md) | Versioning, immutable releases, and the release checklist |
 | [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md) | Draft v1.0.0 notes, unreleased, blockers first |
 | [docs/verification/](docs/verification/README.md) | What is claimed, how it is checked, and what none of it establishes |
