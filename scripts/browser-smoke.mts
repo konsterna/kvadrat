@@ -1191,9 +1191,9 @@ const run = async (): Promise<void> => {
     await press('Add section, the tool', '[data-action="add-instance"]');
     await waitFor(
       'the add dialog',
-      `document.querySelector('[data-add-instance-dialog]') !== null && document.querySelectorAll('[data-add-instance-pick]').length >= 2`,
+      `document.querySelector('[data-add-instance-dialog]') !== null && document.querySelectorAll('[data-add-instance-dialog] [data-action="add-instance-pick"]').length >= 2`,
     );
-    await press('the first part on offer', '[data-add-instance-dialog] [data-add-instance-pick]');
+    await press('the first part on offer', '[data-add-instance-dialog] [data-action="add-instance-pick"]');
     await waitUntil(
       'the added instance in the sequence',
       async () =>
