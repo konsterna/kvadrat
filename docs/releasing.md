@@ -85,12 +85,14 @@ release yet; immutability alone already locks a published one.
 The version in `package.json`, the version the application shows (the
 About surface), the CLI's `--version`, the release notes file name and
 heading, the git tag, and the GitHub release title **must all be the
-same version**. No shell restates a literal: the page reads
-`apps/web/package.json` and the CLI reads `packages/cli/package.json`
-by JSON import (the static build keeps the version string alone, not
-the manifest), and `scripts/tests/version.test.mts` holds every
-workspace manifest to the root version, so a partial bump fails the
-suite. The checklist below still greps for the old version in prose.
+same version**. No shell restates a literal: the page and the CLI
+both read the root `package.json` by JSON import, the one place the
+version is stated, and every other workspace manifest carries a
+meaningless `0.0.0` because its package is private and never
+released separately. `scripts/tests/version.test.mts` holds the
+shells to the root version and the other manifests to `0.0.0`, so a
+partial bump fails the suite. The checklist below still greps for
+the old version in prose.
 A page that says a different version than its tag is a defect, and
 under immutable releases it costs a whole version number to fix.
 
@@ -168,8 +170,9 @@ the previous release passed it.
    [deployment.md](deployment.md) that this release can honestly make,
    on the real URL, and the ones it cannot make stated in the notes as
    unverified. Audio changes state how they were listened to.
-5. **Version bump.** Set the version in `package.json` and every
-   workspace package that carries one, confirm the About surface and
+5. **Version bump.** Set the version in the root `package.json` —
+   the only manifest that carries one; the page and the CLI read it
+   there — confirm the About surface and
    `pnpm kvadrat --version` state it, and grep the repository for the
    previous version string: every remaining hit is history (past notes,
    an ADR) or a defect to fix now.

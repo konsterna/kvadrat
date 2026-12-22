@@ -58,6 +58,7 @@ to say so.
 | [0047](0047-paste-json-is-the-ai-composition-entrance.md) | Paste JSON is the AI composition entrance - a document entrance, judged where it lands | Accepted | 2026-12-22 |
 | [0048](0048-fraction-durations-and-velocity-suffixes.md) | Fraction durations and velocity suffixes - JSON states every length and velocity exactly | Accepted | 2026-12-22 |
 | [0049](0049-format-versions-are-semver-pairs.md) | Format versions are semver pairs - independent per format, no guarantee before 1.0 | Accepted | 2026-12-22 |
+| [0050](0050-the-release-version-is-stated-once.md) | The release version is stated once, in the root manifest | Accepted | 2026-12-23 |
 
 ## Writing a new ADR
 

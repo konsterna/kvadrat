@@ -1,4 +1,4 @@
-import manifest from '../package.json' with { type: 'json' };
+import manifest from '../../../package.json' with { type: 'json' };
 import {
   ACOUSTIC_KIT_ASSETS,
   acousticKitFromBytes,
@@ -101,9 +101,10 @@ Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O,
  */
 
 /**
- * The CLI version, read from this package's own `package.json`,
- * never restated. `scripts/tests/version.test.mts` holds every
- * workspace manifest to the one version.
+ * The CLI version, read from the root `package.json`, the one place
+ * the release version is stated, never restated.
+ * `scripts/tests/version.test.mts` holds the page and the CLI to the
+ * root version and every other manifest to a meaningless `0.0.0`.
  */
 export const CLI_VERSION: string = manifest.version;
 
