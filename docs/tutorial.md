@@ -1,11 +1,12 @@
 # Tutorial: Twinkle Twinkle Little Star, from zero
 
 One complete song, made in the order Kvadrat is built for: make a
-sound, write clips, place them in reusable sections, sequence the
-song, save it, and export a WAV. The melody is traditional and in the
-public domain. It is a good first song because it is secretly three
-two-bar parts played six times - **a b c c a b** - so you write twelve
-bars of music by writing six, with no copies anywhere.
+sound, write the melody, state the chords, let the draft band write
+the accompaniment from those chords, sequence the song, save it, and
+export a WAV. The melody is traditional and in the public domain. It
+is a good first song because it is secretly three two-bar parts
+played six times - **a b c c a b** - so you write twelve bars of
+music by writing six, with no copies anywhere.
 
 The finished song stands beside this tutorial as
 [tutorial/twinkle-twinkle-little-star.json](tutorial/twinkle-twinkle-little-star.json),
@@ -13,7 +14,10 @@ validated and rendered through the CLI. Build yours first; open that
 file with **File, Open...** afterward to compare, or whenever you get
 stuck. Your version will differ in small ways - preset slots, exact
 envelope frames, the tracks you left empty - and that is fine. The
-music is the point.
+music is the point. One difference is stated now and explained in
+section 6: the draft band and the pattern library write finer than
+JSON can spell, so the companion JSON states their shapes squared to
+the grid, and your `.kvadrat` keeps the finer original.
 
 Button and field names are the words on the screen, in **bold**. The
 four modes stand at the far left: **Sounds, Clips, Sections, Song**.
@@ -27,6 +31,16 @@ lift the tempo to 128 and set the title at the end, in Song, where song
 settings live. The arrangement is deliberately brighter than the tune:
 a soft melody over a busy chip-pop backing, and every busy part is one
 small shape reused, so it stays easy to write.
+
+One shortcut this song does not take, stated now so it is not a
+surprise later: Song's **Template** button lays down a whole
+structure in one press - **Pop form**, **AABA**, or **Technopop
+form**, with **Suggested** chords in the song's key if you ask for
+them. None of the three is **a b c c a b** in two-bar parts, and a
+first song is worth building by hand once, so the parts below are
+made the long way. They are the same objects a template would have
+made: named parts, chord lanes, a sequence. Section 7 points the
+template at your second song.
 
 ## 1. Sounds: make the soft star flute first
 
@@ -59,9 +73,15 @@ That is the whole sound. Edits save immediately - there is no save
 button in the editor, because every edit already landed as one
 undoable command.
 
-## 2. Clips: melodies, a bouncing bass, sixteenth arpeggios, stars, drums
+## 2. Clips: the melodies, the stars, and one library fill
 
-Go to **Clips**. Every clip below is 2 bars, except the drums.
+Go to **Clips**. Only the tune and its twinkle are written by hand in
+this tutorial. The bass, the arpeggio, and the main drums are not
+written here at all: they are drafted from the chord lanes in
+Sections, in section 3, because the chords are their source. Writing
+them by hand is always available - a clip is a clip - but stating the
+same harmony twice, once as chords and once as notes, is how songs
+drift apart.
 
 ### The melodies
 
@@ -106,50 +126,9 @@ library, **Duplicate**, and edit the copy. These three phrases share
 one rhythm, so the copy needs only its pitches moved - drag a note's
 body, or marquee a bar with **Select** and move it whole.
 
-### The bass: one bouncing shape
-
-Half notes would be correct and dull. Chip pop bounces: root, octave,
-root, fifth, in eighth notes. One shape covers two beats, and only
-three chords stand in this song:
-
-- C: C2 C3 C2 G2
-- F: F2 F3 F2 C3
-- G: G2 G3 G2 D3
-
-Three 2-bar clips, the temporary preset `triangle-bass`, **Snap**
-**1/8**, shapes in the order the chords change, two shapes a bar:
-
-- `bass-a`: C C, then F C
-- `bass-b`: F C, then G C
-- `bass-c`: C F, then C G
-
-Write one clip, duplicate it, and move only the shapes that differ.
-That sentence is the whole backing: learn three shapes, place twelve.
-
-### The arpeggios: sixteenths, wide
-
-The bass states the root; the arpeggio states the rest of the chord,
-one note at a time, which is how a chip with few voices pretends to
-have harmony. Make it the flashy part: sixteenth notes, over an octave
-wide, up and back with a last climb. One shape is two beats, eight
-sixteenths:
-
-- C: C4 E4 G4 C5 G4 E4 G4 C5
-- F: F3 A3 C4 F4 C4 A3 C4 F4
-- G: G3 B3 D4 G4 D4 B3 D4 G4
-
-Three 2-bar clips, the temporary preset `harp-pluck`, **Snap** **1/16**
-and **Length** a sixteenth, the same shape orders as the bass:
-`arp-a` C C F C, `arp-b` F C G C, `arp-c` C F C G. Marquee a shape with
-**Select** and copy and paste it between clips; no shape needs typing
-twice unless you want the practice.
-
-A distinction worth knowing now: this arpeggio is written out, so it
-follows the tempo and the chords exactly. The factory presets also
-hold automatic arpeggios - `pulse-arp` blurs a major chord out of one
-held root note, at a fixed rate in envelope frames, not in tempo.
-Written patterns and automatic arpeggios are different tools. This
-song wants the written one; a technopop chorus often wants the blur.
+The roll shows no chords over these notes yet, because no part places
+the clips yet. That changes in section 3, and it is worth going back
+for.
 
 ### The stars
 
@@ -157,31 +136,26 @@ One high music-box note on the last eighth of every two beats - the
 twinkle itself, and the cheapest arrangement trick there is. The
 temporary preset `music-box`; per chord, silence for a beat and a half,
 then E6 for C, A5 for F, B5 for G. Three clips, `stars-a`, `stars-b`,
-`stars-c`, the same shape orders again. Four notes a clip.
+`stars-c`, in the order the chords change in each part: `stars-a`
+C C, F C; `stars-b` F C, G C; `stars-c` C F, C G. Four notes a clip.
+The stars are written by hand because they are this song's signature,
+not a pattern; the draft band below has no stars in it.
 
-### The drums: a pop bar, a crash, a fill
+### One drum clip, from the library
 
-**New drum pattern...**: `drums-main`, 1 bar, **1/16**. Paint a small
-pop kit, not a lullaby:
+The main groove comes from the draft. The fill is fetched, not
+written: **Pattern library...**, pick **Fill - one bar**, and name
+the clip `drums-fill`. It lands in the library unplaced, as an
+ordinary drum clip. The library's patterns are stated as sounds, not
+samples, so the same clip sounds in either kit; this fill is stated
+from its ending, the way fills work - a snare build doubling in
+weight, a descent down the toms, and the kick on the last step. The
+crash a fill leads into is the next bar's first hit, never smuggled
+past the clip's end; section 4 states that crash as its own clip.
+Nothing places `drums-fill` yet. It will be spent by exception, in
+Song.
 
-- **Kick** on beats 1 and 3, and the eighth after 3
-- **Snare** on beats 2 and 4, with a ghost **Clap** on the same steps
-- **Hat** on every eighth, offbeats normal and beats ghost, the last
-  offbeat given to **Open hat** instead
-- **Shaker** ghosts on the sixteenths between
-
-Drag paints, right-drag erases, one command a gesture. The kit here
-is a **Temporary kit, not saved**: try **Electronic** against
-**Acoustic** freely; the project's kit changes only on the drum
-track, in Song.
-
-Duplicate the pattern twice. `drums-crash` is the same bar with a
-**Crash** on beat 1. `drums-fill` keeps the first half, then drops the
-hats and runs the toms down the last beat - high, mid, high, low, in
-sixteenths. Three bars total; the song will spend them by exception,
-not by copying sections.
-
-## 3. Sections: three parts, no copies
+## 3. Sections: chords, placements, and the draft band
 
 Go to **Sections**. A section is a reusable part: chords and clip
 placements, relative to itself. Editing a part changes every
@@ -195,23 +169,75 @@ to `a` with **Rename**, and step **Bars** down to 2. Then:
    the beat: F for beats 1-2, C for beats 3-4. Nothing musical is
    typed; the arrows beside the picker walk the bars.
 2. The clips stand under the timeline. Drag `melody-a` onto the lead
-   track, `bass-a` onto the bass track, `arp-a` and `stars-a` onto tracks of
-   their own, and `drums-main` onto the
-   drums track - the ghost states where a block would land, red where
-   the domain would refuse it. The drum bar covers half the part;
-   duplicate its block where it ends (right-click, or Alt-drag) so
-   both bars sound.
-3. **Loop part**. The part alone, through the tracks' real sounds -
-   which are still the default slot 0 everywhere, so it sounds plain.
-   That is next step's work, and it is deliberate: sounds are given to
-   tracks in Song, not guessed here.
+   track and `stars-a` onto a track of its own - the ghost states
+   where a block would land, red where the domain would refuse it.
+   The bass, arpeggio, and drum tracks stay empty for one more step.
 
-**New section** twice more, 2 bars each:
+### Draft the accompaniment
 
-- `b`: chords F then C in bar 1, G then C in bar 2; `melody-b`,
-  `bass-b`, `arp-b`, `stars-b`, drums both bars
-- `c`: chords C then F in bar 1, C then G in bar 2; `melody-c`,
-  `bass-c`, `arp-c`, `stars-c`, drums both bars
+With part `a` open, press **Draft**. The dialog asks three things.
+**Draft style**: **Technopop**. **Draft parts**: **Bass**,
+**Arpeggio**, and **Drums** on; **Pad** off - this song has no pad
+track, and a draft asked for a voice with no track to play it is
+refused whole, by name, rather than half-applied. The stars already
+carry the harmony a pad would state. **Draft mode**: **Fill empty
+only**, so a draft can never quietly replace something placed.
+Press **Draft**.
+
+Three clips land, already placed: `draft-1-bass`, `draft-1-arpeggio`,
+`draft-1-drums`. Read what the band wrote, because it is yours now:
+
+- The bass bounces in eighths, root and octave alternating, the root
+  accented - the shape section 2 would once have taught by hand.
+- The arpeggio runs sixteenths upward through the chord tones and the
+  octave above them, cycling per beat, in a high register around C5.
+  It states the chord exactly, once per beat, and follows the lane
+  when the chord changes mid-bar.
+- The drums are four on the floor: kick on every beat, clap on beats
+  2 and 4, open hat on the offbeats, ghost hats on the sixteenths
+  between.
+
+Two things to know about a draft. It is deterministic: the same part,
+style, and voices always draft the same clips, so a second press is a
+refusal, not a variation - variation is your editing, from here. And
+it writes like a player, not a notation program: notes stop a breath
+short of the grid and carry accents the grid does not state. That
+fineness is real, it lives in the `.kvadrat` file, and section 6 is
+honest about what it costs an exact JSON export.
+
+**Loop part**. The part alone, through the tracks' real sounds -
+which are still the default slot 0 everywhere, so it sounds plain.
+That is next step's work, and it is deliberate: sounds are given to
+tracks in Song, not guessed here.
+
+### Parts b and c
+
+**New section** twice more, 2 bars each, the same work in miniature:
+
+- `b`: chords F then C in bar 1, G then C in bar 2; place `melody-b`
+  and `stars-b`; **Draft** with **Drums** off this time, so only
+  `draft-2-bass` and `draft-2-arpeggio` land.
+- `c`: chords C then F in bar 1, C then G in bar 2; place `melody-c`
+  and `stars-c`; **Draft** the same way, for `draft-3-bass` and
+  `draft-3-arpeggio`.
+
+Then drag `draft-1-drums` from the clip list into `b` and into `c`.
+A generated clip is an ordinary clip: the one groove serves all three
+parts, exactly as a hand-written one would, and there is no generated
+layer underneath it to disagree later.
+
+### Read the melody against the chords
+
+Select the placed `melody-a` block in part `a` and press **Edit clip**.
+The piano roll has
+gained the part's harmony: the ruler states the chord over each span
+- C, then F, then C - the rows a chord names stand lit, and a note
+outside its chord would stand dimmed. Dimmed, not forbidden: the
+marks are assistance, not correction. Every note of this melody is a
+chord tone, which is part of why it sounds inevitable; check the held
+G5 against the C it rings over. A clip opened from the library, with
+no placement behind it, shows no marks - the chords belong to the
+part, not to the clip.
 
 Each part's bar states its usage in words once it is sequenced - edits
 here change every instance. Remember that sentence; it is why the
@@ -223,9 +249,10 @@ Go to **Song**. The transport lives here, and only here.
 
 ### The sequence
 
-Part `a` already stands from the new project. With **Add**, pick a
-part and press **At end** (or **After this**, where an instance stands
-selected), in order: `b`, `c`, `c`, `a`, `b`. Six instances, twelve bars,
+Part `a` already stands from the new project. Press **Add** and pick
+a part in the **Add section** dialog - it lands at the end, or after
+the instance standing selected, and stands selected itself - in
+order: `b`, `c`, `c`, `a`, `b`. Six instances, twelve bars,
 three parts. The strip at the top states each appearance; drag a chip
 if one lands in the wrong place. Click an instance to select it;
 double-click it to open the part itself in Sections.
@@ -250,11 +277,18 @@ over CLIP, and SONG over TRACK over SOUND.
 This is where the flashy arrangement stays cheap. The parts never
 change; appearances do.
 
-Select the second `c`. In the inspector under the timeline, a
-**Bar exception** replaces one bar of one track in one appearance:
-bar 2 of the drums, `drums-fill`. The first `c` keeps the main bar.
-Select the returning `a` and give bar 1 of its drums `drums-crash`, so
-the tune comes back with a crash the opening did not have.
+The fill was fetched in section 2. Select the second `c`. In the
+inspector under the timeline, a **Bar exception** replaces one bar of
+one track in one appearance: bar 2 of the drums, `drums-fill`. The
+first `c` keeps the draft groove.
+
+The crash the fill leads into is made, not fetched, and making it is
+one small edit of generated material - the other half of working with
+a draft. In **Clips**, duplicate `draft-1-drums` as `drums-crash`,
+open it, set its **Bars** to 1, and paint a **Crash** on beat 1.
+Back in **Song**, select the returning `a` and give bar 1 of its
+drums `drums-crash`, so the tune comes back with a crash the opening
+did not have.
 
 Select the last instance, the final `b`. Give it the **Label**
 `ending` with **Set label**, and under **Drop tracks** press the
@@ -294,12 +328,23 @@ technopop song alike.
   engine playback runs, effect tails included. A short song renders
   at once.
 - **File, Export JSON** - the composition format a person or an AI
-  agent writes. Compare yours with
-  [tutorial/twinkle-twinkle-little-star.json](tutorial/twinkle-twinkle-little-star.json):
-  three parts defined once, a sequence of six, a fill and a crash by
-  exception, one silenced track on the ending. If an edit of yours cannot be said in JSON - a note
-  nudged off the grid, say - the export refuses in words and offers
-  the explicit lossy choice. The `.kvadrat` file stays the real song.
+  agent writes. Here the draft's fineness presents its bill: its
+  notes stop short of the grid and the library fill carries drum
+  velocities finer than JSON's three step levels, so the export of
+  your song refuses in words and offers the explicit lossy choice.
+  Nothing is silently rounded. The companion
+  [tutorial/twinkle-twinkle-little-star.json](tutorial/twinkle-twinkle-little-star.json)
+  states the same shapes squared to the grid - full-length notes,
+  three-level drums - which is why it can stand as exact JSON: three
+  parts defined once, a sequence of six, a fill and a crash by
+  exception, one silenced track on the ending. Compare yours with it.
+  The `.kvadrat` file stays the real song.
+- **File, Copy JSON** puts that exact export's text on the clipboard,
+  which is how a song is handed to an AI agent; **File, Paste
+  JSON...** opens a song from text the same way **Open...** opens a
+  file, refusals stated in the dialog where the text stands. The
+  agent's side of that exchange is the
+  [AI composition guide](ai-composition-guide.md).
 
 From a checkout, the same files run headlessly:
 
@@ -308,10 +353,25 @@ pnpm kvadrat validate docs/tutorial/twinkle-twinkle-little-star.json
 pnpm kvadrat render docs/tutorial/twinkle-twinkle-little-star.json twinkle.wav
 ```
 
-## Where to go next
+The draft and the library run headlessly too, and state the same
+shapes the screens do:
 
+```sh
+pnpm kvadrat draft --section=<id> --style=technopop song.kvadrat out.kvadrat
+pnpm kvadrat pattern --pattern=fill-one-bar --name=drums-fill song.kvadrat out.kvadrat
+```
+
+## 7. Where to go next
+
+- Start the second song the fast way: Song, **Template**, a form and
+  its **Suggested** chords; write a melody over them; then Sections,
+  **Draft**, and a backing in one press per part. Everything after
+  that is editing, which is the work this tutorial taught.
 - Open a demo from **File, Demo songs** and read a real arrangement:
   parts, exceptions, a dropped chorus, eight tracks.
+- Fetch the library's other grooves - **Eight beat**, **Sixteen
+  beat**, **Half time** - into a part and hear how little of a song
+  is its drum pattern and how much is everything around it.
 - The [user guide](user-guide.md) states every screen, the clipboard,
   step input from a MIDI keyboard split for writing, and the known
   limits plainly.
