@@ -2014,3 +2014,51 @@ browser judgment, in Actions or by hand. Whether a radio list of
 seven reads as a library, and whether the offered name is the one
 a person would have typed, are a person's eye on the deployed
 page.
+
+## The AI composition entrance (ADR 0047)
+
+### W49
+
+**Proposition:** The File menu states **Paste JSON...** and
+**Copy JSON** beside Open and Export JSON. The paste dialog is
+one document question - one text field, one committing press -
+and its judging is the file import's own: pasted text is parsed
+by the same JSON entry point a file takes, so a paste and a file
+with the same text open or refuse identically, every refusal
+standing in the dialog in the author's own names, one error per
+line, with the standing song and the autosave untouched. An
+empty paste refuses before the parser, in words that say what
+to do. A valid paste opens as Open opens: parsed before
+anything is asked, the demo rule deciding, a declined
+confirmation changing nothing, an accepted paste standing with
+fresh history and the autosave replaced at once, so a reload
+restores the pasted song. Copy JSON puts the exact export's
+text on the clipboard; where the project is not exactly
+representable it copies nothing and states the refusal, and a
+clipboard the browser refuses is a stated warning, never a
+silent nothing.
+
+**Method:** Examples over the shell's pure judging
+(`openPastedJson`: a valid document opens, an empty paste
+refuses by name, a preset typo refuses with the path in the
+author's names and the closest spelling); the dialog's wiring
+by typecheck and the web suites; the browser path by the
+committed smoke, which pastes a refused document (the refusal
+standing in the dialog, the song untouched), corrects it, opens
+it over the run's one stated and accepted native confirmation,
+and reloads to find the pasted song restored.
+
+**Where:** `apps/web/src/app/paste-json-dialog.tsx`,
+`apps/web/src/files/project-files.ts`,
+`apps/web/src/files/browser-files.ts`,
+`apps/web/src/app/studio.tsx`, `scripts/browser-smoke.mts`
+
+Limits, plainly: the smoke's first run of the paste path is in
+Actions - the working environment has no Chromium the smoke can
+drive - and Copy JSON has no browser check at all in this
+change: a headless clipboard permission is not the person's
+browser answering, so the copy is judged by its pure halves
+(the exact export's text, the port's stated refusal) and owed a
+hand on the deployed page. Whether the dialog's size and the
+refusal's lines read well at phone widths is likewise a real
+device's judgment, not this change's.

@@ -10,6 +10,7 @@ import {
   parseCdpMessage,
   staticFileFor,
   stringFieldOf,
+  virtualKeyCodeOf,
 } from '../browser-smoke-helpers.mts';
 
 /**
@@ -206,5 +207,40 @@ describe('page errors', () => {
       pageErrorOf('Log.entryAdded', { entry: { level: 'warning', text: 'slow' } }),
     ).toBeUndefined();
     expect(pageErrorOf('Page.loadEventFired', {})).toBeUndefined();
+  });
+});
+
+describe('the virtual key code a key code names', () => {
+  it('states the letter keys by their letter', () => {
+    expect(virtualKeyCodeOf('KeyA')).toBe(65);
+    expect(virtualKeyCodeOf('KeyW')).toBe(87);
+    expect(virtualKeyCodeOf('KeyZ')).toBe(90);
+  });
+
+  it('states the digit keys by their digit', () => {
+    expect(virtualKeyCodeOf('Digit0')).toBe(48);
+    expect(virtualKeyCodeOf('Digit9')).toBe(57);
+  });
+
+  it('states the named keys the run presses', () => {
+    expect(virtualKeyCodeOf('ArrowLeft')).toBe(37);
+    expect(virtualKeyCodeOf('ArrowUp')).toBe(38);
+    expect(virtualKeyCodeOf('ArrowRight')).toBe(39);
+    expect(virtualKeyCodeOf('ArrowDown')).toBe(40);
+    expect(virtualKeyCodeOf('Backspace')).toBe(8);
+    expect(virtualKeyCodeOf('Tab')).toBe(9);
+    expect(virtualKeyCodeOf('Enter')).toBe(13);
+    expect(virtualKeyCodeOf('Escape')).toBe(27);
+    expect(virtualKeyCodeOf('Space')).toBe(32);
+    expect(virtualKeyCodeOf('Home')).toBe(36);
+    expect(virtualKeyCodeOf('Delete')).toBe(46);
+  });
+
+  it('states nothing for a code it does not know, rather than inventing one', () => {
+    expect(virtualKeyCodeOf('MediaStop')).toBeUndefined();
+    expect(virtualKeyCodeOf('Key')).toBeUndefined();
+    expect(virtualKeyCodeOf('Keya')).toBeUndefined();
+    expect(virtualKeyCodeOf('Digit')).toBeUndefined();
+    expect(virtualKeyCodeOf('')).toBeUndefined();
   });
 });

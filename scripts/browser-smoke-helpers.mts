@@ -245,6 +245,53 @@ export const parseCdpMessage = (text: string): CdpMessage => {
     : { kind: 'event', method, params: fieldOf(value, 'params') };
 };
 
+/** The virtual key codes of the named keys a run presses, stated once. */
+const namedVirtualKeyCodes: Readonly<Record<string, number>> = {
+  ArrowDown: 40,
+  ArrowLeft: 37,
+  ArrowRight: 39,
+  ArrowUp: 38,
+  Backspace: 8,
+  Delete: 46,
+  End: 35,
+  Enter: 13,
+  Escape: 27,
+  Home: 36,
+  Space: 32,
+  Tab: 9,
+};
+
+/**
+ * The virtual key code a physical key code names, or nothing where
+ * the code names none this table knows.
+ *
+ * A dispatched key event that omits the virtual key code is not the
+ * event a keyboard sends: the page's own shortcut handlers read the
+ * key and its modifiers and answer it either way, but the browser's
+ * native editing commands - a field's select-all above all - key on
+ * the virtual code alone, and without it the press lands as a caret
+ * move that never happened. Letter and digit codes carry their code
+ * in the code itself (`KeyA` is 65, `Digit9` is 57); the named keys
+ * stand in the table above. An unknown code states nothing rather
+ * than inventing a number, and the event goes out without one, as
+ * it did before this reading existed.
+ */
+export const virtualKeyCodeOf = (code: string): number | undefined => {
+  const named: number | undefined = namedVirtualKeyCodes[code];
+  if (named !== undefined) {
+    return named;
+  }
+  if (code.startsWith('Key') && code.length === 4) {
+    const letter = code.charCodeAt(3);
+    return letter >= 65 && letter <= 90 ? letter : undefined;
+  }
+  if (code.startsWith('Digit') && code.length === 6) {
+    const digit = code.charCodeAt(5);
+    return digit >= 48 && digit <= 57 ? digit : undefined;
+  }
+  return undefined;
+};
+
 /** One console argument in words: its value where it has one, else its description. */
 const argumentWords = (argument: unknown): string => {
   const value = fieldOf(argument, 'value');

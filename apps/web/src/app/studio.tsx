@@ -56,10 +56,11 @@ import type { TemporarySound } from '../audio/clip-audition';
 import { clipAuditionProject, defaultTemporarySound } from '../audio/clip-audition';
 import type { PlayerStatus } from '../audio/player';
 import { createPlayer, loadDemoSong, renderPlayerTransportError } from '../audio/player';
-import { downloadFile, exportWavFile, pickProjectFile } from '../files/browser-files';
+import { copyTextToClipboard, downloadFile, exportWavFile, pickProjectFile } from '../files/browser-files';
 import {
   binaryProjectFile,
   jsonProjectFile,
+  openPastedJson,
   openProjectBytes,
   webFactoryCatalog,
 } from '../files/project-files';
@@ -146,6 +147,8 @@ import {
 } from '../state/modes';
 import { ClipEditorFrame, ClipLibrary } from './clips-mode';
 import { PatternLibraryDialog } from './pattern-library-dialog';
+import type { PasteJsonOutcome } from './paste-json-dialog';
+import { PasteJsonDialog } from './paste-json-dialog';
 import { SectionsMode } from './sections-mode';
 import { TrackSoundDialog } from './track-sound-dialog';
 import { usePlayheadFollow } from './use-playhead-follow';
@@ -320,6 +323,7 @@ export const Studio = () => {
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
   const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
   const [patternDialog, setPatternDialog] = useState<'open' | 'closed'>('closed');
+  const [pasteDialog, setPasteDialog] = useState<'open' | 'closed'>('closed');
   const [soundTrack, setSoundTrack] = useState<TrackIndex | undefined>(undefined);
   const [trackSheet, setTrackSheet] = useState<TrackIndex | undefined>(undefined);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
@@ -1285,6 +1289,59 @@ export const Studio = () => {
     });
   };
 
+  /**
+   * A pasted JSON document, judged exactly as a JSON file is
+   * (ADR 0047): parsed before anything is asked, a refusal standing
+   * in the dialog in the author's own names, then the demo rule
+   * deciding as it decides for Open - and a declined confirmation
+   * leaving the project and the autosave exactly as they stood,
+   * the dialog closing as a cancelled Open leaves the screen.
+   */
+  const openPasted = (text: string): PasteJsonOutcome => {
+    const catalog = webFactoryCatalog();
+    if (E.isLeft(catalog)) {
+      return { kind: 'refused', message: catalog.left };
+    }
+    const opened = openPastedJson(catalog.right, text);
+    if (E.isLeft(opened)) {
+      return { kind: 'refused', message: opened.left.message };
+    }
+    const decision = fileLoadDecision(standing, editor, 'the pasted JSON');
+    if (decision.kind === 'confirm-first' && !window.confirm(decision.message)) {
+      return { kind: 'cancelled' };
+    }
+    openSong(opened.right.project, `Opened the pasted JSON ("${opened.right.project.title}").`, {
+      kind: 'guarded',
+    });
+    return { kind: 'opened' };
+  };
+
+  /**
+   * Copy JSON: the exact export's text on the clipboard, the agent
+   * loop run the other way - a song handed over as text (ADR 0047).
+   * Exact only: a refusal states what JSON cannot say, as Export
+   * JSON's does, and nothing is copied; the lossy way stays a file
+   * a person chose in this menu, never a quiet clipboard.
+   */
+  const copyJson = async (): Promise<void> => {
+    const catalog = webFactoryCatalog();
+    if (E.isLeft(catalog)) {
+      setNotice({ kind: 'error', message: catalog.left });
+      return;
+    }
+    const done = jsonProjectFile(catalog.right, project, 'exact');
+    if (E.isLeft(done)) {
+      setNotice({ kind: 'warning', message: done.left.message });
+      return;
+    }
+    const copied = await copyTextToClipboard(new TextDecoder().decode(done.right.file.bytes));
+    setNotice(
+      E.isLeft(copied)
+        ? { kind: 'warning', message: copied.left }
+        : { kind: 'info', message: `Copied ${done.right.file.fileName} as JSON.` },
+    );
+  };
+
   /** JSON export: exact first; a refusal offers the explicit lossy one. */
   const exportJson = (mode: 'exact' | 'lossy'): void => {
     const catalog = webFactoryCatalog();
@@ -1786,6 +1843,12 @@ export const Studio = () => {
                   void openFile();
                 }}
               />
+              <MenuAction
+                label="Paste JSON..."
+                onSelect={() => {
+                  setPasteDialog('open');
+                }}
+              />
               <ShellSubmenu label="Demo songs">
                 {DEMO_SONGS.map((demo) => (
                   <MenuAction
@@ -1803,6 +1866,12 @@ export const Studio = () => {
                 label="Export JSON"
                 onSelect={() => {
                   exportJson('exact');
+                }}
+              />
+              <MenuAction
+                label="Copy JSON"
+                onSelect={() => {
+                  void copyJson();
                 }}
               />
               <MenuAction
@@ -2753,6 +2822,7 @@ export const Studio = () => {
         onCommand={applyOutcome}
         onAdded={patternAdded}
       />
+      <PasteJsonDialog standing={pasteDialog} onStanding={setPasteDialog} onOpen={openPasted} />
       {arrangeDialog.kind === 'clip'
         ? project.clips
             .filter((clip) => clip.id === arrangeDialog.clip)

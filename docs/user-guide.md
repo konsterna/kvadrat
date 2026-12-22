@@ -217,8 +217,9 @@ the part alone, then open a clip in **Clips** and hear it by itself.
 
 ## The four modes at a glance
 
-The menubar is always there. **File** holds **New**, **Open...**, the
-**Demo songs**, **Save .kvadrat**, **Export JSON**, and **Export
+The menubar is always there. **File** holds **New**, **Open...**,
+**Paste JSON...**, the
+**Demo songs**, **Save .kvadrat**, **Export JSON**, **Copy JSON**, and **Export
 WAV**; **Edit** holds undo, redo, the selected instance's verbs, and
 new clips; **Song** the song settings, mixer, and loop range; **View**
 the mode, snap, and zoom; **Help** the keyboard shortcuts,
@@ -864,6 +865,26 @@ replaced freely, and edited or stored work asks first, naming the
 file, the song standing, and the autosave. A cancel leaves both
 exactly as they stood; a confirmed open replaces the autosave at
 once, so save `.kvadrat` first to keep the current song.
+
+### Paste JSON - the AI composition entrance
+
+**Paste JSON...** in the **File** menu opens a song from text
+instead of a file: paste one whole JSON document - the song an AI
+agent wrote, from the [AI composition guide](ai-composition-guide.md) -
+and press **Open song**. The judging is the file import's own, so a
+paste and a file with the same text open or refuse identically. A
+refusal stands in the dialog, every error in the document's own
+names, where the text can be corrected and opened again; the
+standing song is untouched. A valid paste then opens exactly as
+**Open** does: the same confirmation over edited or stored work,
+and the autosave replaced at once. The pasted text itself is kept
+nowhere - closing the dialog loses it.
+
+**Copy JSON**, beside **Export JSON**, puts the exact export's
+text on the clipboard, for handing the standing song to an agent
+as text. It is exact only: where the project is not exactly
+representable it copies nothing and states why, and the lossy way
+stays a file chosen in the menu.
 
 ### Export JSON - the composition format
 

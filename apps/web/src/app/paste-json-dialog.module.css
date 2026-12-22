@@ -1,0 +1,13 @@
+/* The paste entrance in the dialog's own dress: one document
+   field over the refusal it may earn, in the pattern dialog's
+   measures. The refusal keeps its lines - one error per line, in
+   the author's names - and scrolls inside the dialog rather than
+   growing it past the window. */
+
+.paste { display: flex; flex-direction: column; gap: 0.55rem; min-width: min(34rem, 86vw); }
+.label { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim); }
+.text { font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.45; padding: 0.55rem 0.65rem; border: 1px solid var(--line); background: var(--panel); color: var(--cream); resize: vertical; }
+.refusal { margin: 0; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5; color: var(--red); white-space: pre-wrap; max-height: 10rem; overflow-y: auto; }
+.actions { display: flex; justify-content: flex-end; margin-top: 0.3rem; }
+.primary { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; padding: 0.45rem 0.9rem; min-height: 2.4rem; cursor: pointer; border: 1px solid var(--red); background: var(--red); color: var(--cream); }
+.paste button:focus-visible, .paste textarea:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }

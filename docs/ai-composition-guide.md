@@ -44,6 +44,52 @@ too long, a step string of 15 characters, two chord slots in 4/4.
 The counting rules below exist so you can check a bar before you
 write the next one.
 
+## A prompt to hand an agent
+
+If you are the author rather than the agent: copy this, say what
+song in the one line it leaves open, and hand it to your own
+agent. It points at this guide and the schema, states the
+essentials that fit in a prompt, and sets the loop - the agent
+returns one document, you paste it into **File > Paste JSON...**
+in the page, and any refusal the page states goes back to the
+agent verbatim, to be fixed rather than worked around. The
+template is the whole of it; nothing in the page carries prompt
+text, so this guide stays the one place it lives.
+
+```text
+Write a song for Kvadrat, an 8-track chiptune DAW, as one JSON
+document. The song: <one line - style, mood, length, anything
+that must be in it>.
+
+Read first: the composition guide at
+https://github.com/konsterna/kvadrat/blob/main/docs/ai-composition-guide.md
+and the schema at
+https://github.com/konsterna/kvadrat/blob/main/packages/project-format/schema/kvadrat-song.schema.json
+The guide is the format in full; where anything here and the
+guide disagree, the guide wins.
+
+The essentials: one JSON object, no comments, no markdown fence.
+Required fields: "format": "kvadrat", "version": 1, "title",
+"tempo" (integer BPM 40-240), "tracks" (1-8, at most one
+"drums", a factory "preset" name on every chip track, none on
+drums), "clips", "sections". Identifiers are [a-z][a-z0-9-]{0,31}.
+Notes are compact strings that must add up to exactly the
+clip's "bars" in the song's meter - count every bar, write bar
+lines, restate durations at bar starts. Drums are step strings
+of exactly one bar each (16 characters in 4/4), from kick,
+snare, clap, rim, hat, open-hat, tom-high, tom-mid, tom-low,
+crash, ride, shaker, using x, >, o, and . only. A section's
+"chords" has one string per bar, one slot or one per beat.
+Unknown fields are errors everywhere; invent nothing.
+
+Return the JSON document and nothing else. I will paste it
+into Kvadrat, which validates it; if it refuses, I will send
+the refusal back word for word - fix every error it names, in
+the names it uses, and return the whole corrected document.
+Do not describe the song as sounding good: validated is not
+listened to.
+```
+
 ## A minimal complete song
 
 Three tracks, three clips, one 4-bar section. The 2-bar note clips

@@ -66,6 +66,21 @@ export const pickProjectFile = (): Promise<Option<PickedFile>> =>
   });
 
 /**
+ * Copies one stated text to the system clipboard: the text a JSON
+ * download would carry, without the file (Copy JSON, ADR 0047).
+ * A refusal - no clipboard in this browser, a permission declined -
+ * comes back as words, never swallowed. Call from a user gesture.
+ */
+export const copyTextToClipboard = async (text: string): Promise<Either<string, void>> => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return E.right(undefined);
+  } catch {
+    return E.left('The browser refused the clipboard; Export JSON writes the same text as a file.');
+  }
+};
+
+/**
  * The WAV download for a project: rendered without the acoustic
  * kit first, and only the renderer's own refusal by name - the
  * drums actually sound, judged by the core that owns audibility -
