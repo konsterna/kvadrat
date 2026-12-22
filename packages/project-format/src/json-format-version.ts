@@ -113,6 +113,32 @@ export const jsonFormatVersionOf = (value: unknown): JsonFormatVersion | undefin
 };
 
 /**
+ * A stated `formatVersion` value that is not an `x.y` string, as the
+ * text the invalid-version error carries: a string states itself, a
+ * scalar states itself as its digits or its literal, an absent value
+ * states nothing, and a composite — an array, an object, or a value
+ * that is not JSON at all — is named by its JSON kind, the terms
+ * `song-errors.ts` reports wrong types in. Never Object's default
+ * stringification: "[object Object]" tells the author nothing about
+ * what they wrote.
+ */
+const statedValueOf = (value: unknown): string => {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  if (value === null) {
+    return 'null';
+  }
+  if (value === undefined) {
+    return '';
+  }
+  return Array.isArray(value) ? 'an array' : 'an object';
+};
+
+/**
  * Judges a stated `formatVersion` value against this build: parsed,
  * then the compatibility rule, with incompatible and not-guaranteed
  * kept distinct because they tell the author different things.
@@ -127,7 +153,7 @@ export const parseJsonFormatVersion = (
   if (found === undefined) {
     return E.left({
       kind: 'json-format-version-invalid',
-      value: typeof value === 'string' ? value : value === undefined ? '' : String(value),
+      value: statedValueOf(value),
     });
   }
   if (isJsonFormatCompatible(JSON_FORMAT_VERSION, found)) {

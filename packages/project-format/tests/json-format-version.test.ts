@@ -43,4 +43,22 @@ describe('parseJsonFormatVersion', () => {
       E.left({ kind: 'json-format-version-invalid', value: '' }),
     );
   });
+
+  it('states a non-string scalar as itself and names a composite by its JSON kind', () => {
+    expect(parseJsonFormatVersion(2.5)).toEqual(
+      E.left({ kind: 'json-format-version-invalid', value: '2.5' }),
+    );
+    expect(parseJsonFormatVersion(true)).toEqual(
+      E.left({ kind: 'json-format-version-invalid', value: 'true' }),
+    );
+    expect(parseJsonFormatVersion(null)).toEqual(
+      E.left({ kind: 'json-format-version-invalid', value: 'null' }),
+    );
+    expect(parseJsonFormatVersion({ major: 0, minor: 2 })).toEqual(
+      E.left({ kind: 'json-format-version-invalid', value: 'an object' }),
+    );
+    expect(parseJsonFormatVersion(['0.2'])).toEqual(
+      E.left({ kind: 'json-format-version-invalid', value: 'an array' }),
+    );
+  });
 });
