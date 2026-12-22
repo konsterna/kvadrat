@@ -284,7 +284,7 @@
       "type": "object"
     },
     "noteString": {
-      "description": "Note notation. Pitches like F#4, chords with +, rest \".\", tie \"-\", optional bar lines \"|\", optional velocity !1 to !127, durations 1n 2n 4n 8n 16n 32n, dotted forms like 8n., and triplets 2t 4t 8t 16t. An omitted duration inherits the previous one; the first event defaults to 4n. This pattern enforces token syntax only. Bar lengths, tie legality, and total clip length are semantic rules in docs/json-format.md, because they need arithmetic a regular expression cannot honestly do.",
+      "description": "Note notation. Pitches like F#4, chords with +, rest \".\", tie \"-\", optional bar lines \"|\", optional velocity !1 to !127, durations 1n 2n 4n 8n 16n 32n, dotted forms like 8n., triplets 2t 4t 8t 16t, and fraction durations like 7/64n (that fraction of a whole note). An omitted duration inherits the previous one; the first event defaults to 4n. This pattern enforces token syntax only. Bar lengths, tie legality, and total clip length are semantic rules in docs/json-format.md, because they need arithmetic a regular expression cannot honestly do.",
       "examples": [
         "A1 8n . A1 8n . C2 8n . E2 8n . | F1 8n . F1 8n . G1 4n -",
         "C5!100 8n B4 A4 . E5 4n -",
@@ -292,7 +292,7 @@
       ],
       "maxLength": 10000,
       "minLength": 1,
-      "pattern": "^\\s*(\\||([A-G](#|b)?[0-8](\\+[A-G](#|b)?[0-8]){0,7}(!([1-9][0-9]?|1[01][0-9]|12[0-7]))?|\\.|-)(\\s+((1|2|4|8|16|32)n\\.?|(2|4|8|16)t))?)(\\s+(\\||([A-G](#|b)?[0-8](\\+[A-G](#|b)?[0-8]){0,7}(!([1-9][0-9]?|1[01][0-9]|12[0-7]))?|\\.|-)(\\s+((1|2|4|8|16|32)n\\.?|(2|4|8|16)t))?))*\\s*$",
+      "pattern": "^\\s*(\\||([A-G](#|b)?[0-8](\\+[A-G](#|b)?[0-8]){0,7}(!([1-9][0-9]?|1[01][0-9]|12[0-7]))?|\\.|-)(\\s+((1|2|4|8|16|32)n\\.?|(2|4|8|16)t|[1-9][0-9]{0,3}/[1-9][0-9]{0,3}n))?)(\\s+(\\||([A-G](#|b)?[0-8](\\+[A-G](#|b)?[0-8]){0,7}(!([1-9][0-9]?|1[01][0-9]|12[0-7]))?|\\.|-)(\\s+((1|2|4|8|16|32)n\\.?|(2|4|8|16)t|[1-9][0-9]{0,3}/[1-9][0-9]{0,3}n))?))*\\s*$",
       "type": "string"
     },
     "override": {
@@ -547,13 +547,13 @@
       "type": "object"
     },
     "stepString": {
-      "description": "One bar of drum steps: x normal, > accent, o ghost, . rest. Length must equal the sixteenth notes in one bar (numerator * 16 / denominator) or twice that for thirty-second notes: 16 or 32 in 4/4, 12 or 24 in 6/8, 14 or 28 in 7/8, 16 or 32 in 2/2, 2 or 4 in 1/8. Exact length is a semantic rule because it depends on the time signature.",
+      "description": "One bar of drum steps: x normal, > accent, o ghost, . rest. A hit may carry a velocity suffix like x!118 stating any velocity 1 to 127 exactly; the count is of steps, suffixes included in their step. Length must equal the sixteenth notes in one bar (numerator * 16 / denominator) or twice that for thirty-second notes: 16 or 32 in 4/4, 12 or 24 in 6/8, 14 or 28 in 7/8, 16 or 32 in 2/2, 2 or 4 in 1/8. Exact length is a semantic rule because it depends on the time signature.",
       "examples": [
         "x.....x...x.....",
         "....x.......x...",
         "x.x.x.x.x.x.x.x>"
       ],
-      "pattern": "^[x>o.]{2,512}$",
+      "pattern": "^(\\.|[x>o](!([1-9][0-9]?|1[01][0-9]|12[0-7]))?){2,512}$",
       "type": "string"
     },
     "timeSignature": {
@@ -759,20 +759,21 @@
       "minItems": 1,
       "type": "array"
     },
-    "version": {
-      "const": 1,
-      "description": "JSON composition format version. This schema defines version 1 only."
+    "formatVersion": {
+      "description": "JSON composition format version, Semantic Versioning in x.y form. Compatibility: same major at least 1 is compatible at any minor; under major 0, compatibility between minors is not guaranteed until 1.0, and a reader accepts only its own minor; a different major is incompatible. This schema defines 0.2.",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "type": "string"
     }
   },
   "required": [
     "format",
-    "version",
+    "formatVersion",
     "title",
     "tempo",
     "tracks",
     "clips",
     "sections"
   ],
-  "title": "Kvadrat song, JSON composition format version 1",
+  "title": "Kvadrat song, JSON composition format 0.2",
   "type": "object"
 }

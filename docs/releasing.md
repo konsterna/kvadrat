@@ -32,6 +32,19 @@ not a record of one release; each release's own notes stand beside it
     change is announced.
   - a release with neither says so in one line, so silence is never
     ambiguous.
+- **In 0.x, the version number alone does not tell format
+  compatibility, and that is allowed.** The two format versions are
+  semver pairs independent of the release version and of each other
+  ([ADR 0049](adr/0049-format-versions-are-semver-pairs.md)), and
+  before 1.0 a format's minors carry no compatibility guarantee, so
+  no reader can promise what `0.2` means against `0.3` from the
+  numbers alone. What makes a change knowable is the release notes:
+  every release's notes carry the **Format compatibility** section
+  the release-notes skill requires, stating **Breaking**,
+  **Compatible**, or **No format change** for each format separately.
+  From 1.0.0 the guarantee exists and the number speaks; until then
+  the notes speak, and a release whose notes omit the section is not
+  ready.
 - The CLI runs from a checkout only until a release decides otherwise
   and says so. No published package or binary is implied by a tag.
 

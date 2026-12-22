@@ -1,5 +1,7 @@
 import type { DomainError } from '@kvadrat/domain/errors';
 
+import { BINARY_FORMAT_VERSION_TEXT } from './format-version.ts';
+
 /**
  * Every way a `.kvadrat` file can be wrong, as data, in the order a
  * reader meets them: the file and its header, chunk structure and
@@ -49,11 +51,12 @@ export type BinaryError =
       readonly formatVersion: number;
       readonly requiredVersion: number;
     }
+  | { readonly kind: 'version-legacy'; readonly found: number }
+  | { readonly kind: 'version-incompatible'; readonly found: string; readonly supported: string }
   | {
-      readonly kind: 'version-too-new';
-      readonly formatVersion: number;
-      readonly requiredVersion: number;
-      readonly supported: number;
+      readonly kind: 'version-not-guaranteed';
+      readonly found: string;
+      readonly supported: string;
     }
   | { readonly kind: 'invalid-header-flags'; readonly flags: number }
   | { readonly kind: 'invalid-chunk-type'; readonly offset: number; readonly bytes: readonly number[] }
@@ -238,10 +241,14 @@ export const renderBinaryError = (error: BinaryError): string => {
       return `chunk ${error.chunk} at offset ${String(error.offset)} is corrupt: its CRC is ${hexCrc(error.stored)}, and its bytes give ${hexCrc(error.computed)}.`;
     case 'invalid-version':
       return `format version ${String(error.formatVersion)} requiring reader version ${String(error.requiredVersion)} is not a Kvadrat version; both are at least 1, and the required version is never newer than the format version.`;
-    case 'version-too-new':
-      return `this project was made by a newer version of Kvadrat (format version ${String(error.formatVersion)}, requiring reader version ${String(error.requiredVersion)}); this build reads up to version ${String(error.supported)}. Update Kvadrat to open it.`;
+    case 'version-legacy':
+      return `this project states the integer format version ${String(error.found)} from before the binary format versioned itself; that shape is not read by this build, which reads ${BINARY_FORMAT_VERSION_TEXT}. Re-export the project from a build that writes ${BINARY_FORMAT_VERSION_TEXT}.`;
+    case 'version-incompatible':
+      return `this project states format version ${error.found}, which is not compatible with this build, which reads ${error.supported}: a different major version is a different format. Update Kvadrat, or re-export the project from a build that writes ${error.supported}.`;
+    case 'version-not-guaranteed':
+      return `this project states format version ${error.found}, which carries no compatibility guarantee with this build, which reads ${error.supported}: before 1.0, compatibility between minors is not guaranteed. Re-export the project from a build that writes ${error.supported}.`;
     case 'invalid-header-flags':
-      return `the file header states flags ${String(error.flags)}; no header flag is defined, and a file that needs one must require a newer reader.`;
+      return `the file header states flags ${String(error.flags)}; the only header flag is the semver flag (1), and a file that needs another must state a version this reader refuses first.`;
     case 'invalid-chunk-type':
       return `the chunk at offset ${String(error.offset)} has type bytes ${hexBytes(error.bytes)}; a chunk type is four uppercase letters or digits.`;
     case 'invalid-chunk-flags':

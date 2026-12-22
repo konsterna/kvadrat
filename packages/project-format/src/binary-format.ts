@@ -8,7 +8,9 @@ import type {
 import type { DelayDivision, DutyCycle, MixerState } from '@kvadrat/domain/preset';
 
 /**
- * The constants of the `.kvadrat` binary format, version 1, specified
+ * The constants of the `.kvadrat` binary format, version 0.1 in the
+ * format's own Semantic Versioning (ADR 0049; its version is
+ * independent of the JSON format's), specified
  * in `docs/binary-format.md`: the magic, the chunk registry, the
  * limits a reader judges before allocating, and the numeric code of
  * every domain variant the file states as a byte.
@@ -29,8 +31,17 @@ import type { DelayDivision, DutyCycle, MixerState } from '@kvadrat/domain/prese
  */
 export const BINARY_MAGIC: readonly number[] = [0x89, 0x4b, 0x56, 0x44, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** The fixed file header: magic, two versions, flags, and a CRC. */
+/** The fixed file header: magic, the format version (major u16, minor u16), flags, and a CRC. */
 export const HEADER_BYTES = 20;
+
+/**
+ * The header flag stating the version fields are Semantic
+ * Versioning major and minor (ADR 0049). A pre-semver file — the
+ * integer version 1 layout — leaves every flag unset, which is how
+ * a reader tells the legacy shape apart from a semver file before
+ * believing either version field. No other header flag is defined.
+ */
+export const HEADER_FLAG_SEMVER = 1;
 
 /** A chunk header: type, flags, three reserved bytes, payload length. */
 export const CHUNK_HEADER_BYTES = 12;
@@ -41,11 +52,15 @@ export const CRC_BYTES = 4;
 /** The only chunk flag: the project cannot be read correctly without it. */
 export const CRITICAL_FLAG = 1;
 
-/** The payload version every known chunk but TAIL states in version 1. */
+/**
+ * The payload version every known chunk but TAIL states. Payload
+ * versioning is per chunk and integer, unchanged by the header's
+ * move to Semantic Versioning.
+ */
 export const CHUNK_PAYLOAD_VERSION = 1;
 
 /**
- * The chunks version 1 knows, in the order a writer states them. A
+ * The chunks this version knows, in the order a writer states them. A
  * reader accepts them in any order before TAIL, exactly once each,
  * all critical, so that a future writer may interleave new chunks
  * without a version increase where the new data is safely ignorable.
@@ -53,12 +68,12 @@ export const CHUNK_PAYLOAD_VERSION = 1;
 export const KNOWN_CHUNKS = ['SONG', 'TRKS', 'CLPS', 'SECT', 'SEQU', 'SCEN', 'PRST', 'TAIL'] as const;
 
 /**
- * One of the chunks version 1 knows.
+ * One of the chunks this version knows.
  */
 export type KnownChunk = (typeof KNOWN_CHUNKS)[number];
 
 /**
- * The most bytes a version 1 project file holds, 32 MiB, judged on the
+ * The most bytes a project file holds, 32 MiB, judged on the
  * file's length alone before anything is read. The bound is coherent
  * with the count limits rather than a round number near them: 256 clips
  * of 8192 notes at ten bytes a note is a little over 20 MiB, and every
@@ -99,7 +114,7 @@ export const MAX_NOTES_PER_CLIP = 8192;
 export const MAX_HITS_PER_CLIP = 8192;
 
 /**
- * Whether a chunk type is one version 1 knows.
+ * Whether a chunk type is one this version knows.
  */
 export const isKnownChunk = (type: string): type is KnownChunk =>
   KNOWN_CHUNKS.some((known) => known === type);
@@ -138,7 +153,7 @@ export const KEY_MODES_BY_CODE: readonly KeyMode[] = ['major', 'minor'];
 /** The code of each key mode. */
 export const KEY_MODE_CODES: Readonly<Record<KeyMode, number>> = { major: 0, minor: 1 };
 
-/** Chord quality codes, in code order: the version 1 qualities, frozen. */
+/** Chord quality codes, in code order: the qualities of the first format, frozen. */
 export const CHORD_QUALITIES_BY_CODE: readonly ChordQuality[] = [
   'major',
   'm',

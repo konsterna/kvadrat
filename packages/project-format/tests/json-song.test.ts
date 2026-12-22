@@ -333,12 +333,23 @@ describe('whole-song semantic rules', () => {
     );
   });
 
-  it('version: too new and invalid are different errors', () => {
-    expect(songErrorsOf(parse({ version: 0 }))).toContain('version 0 is not a format version');
-    expect(songErrorsOf(parse({ version: 1.5 }))).toContain('is not a format version');
-    // A newer file is refused before its unknown fields are judged.
-    expect(songErrorsOf(parse({ version: 2, future: true }))).toContain('newer version');
-    expect(songErrorsOf(parse({ version: 2, future: true }))).not.toContain('unknown field');
+  it('formatVersion: invalid, incompatible, not guaranteed, and legacy differ', () => {
+    expect(songErrorsOf(parse({ formatVersion: '2' }))).toContain('is not a format version');
+    expect(songErrorsOf(parse({ formatVersion: '1.0' }))).toContain('not compatible');
+    expect(songErrorsOf(parse({ formatVersion: '0.1' }))).toContain('no compatibility guarantee');
+    expect(songErrorsOf(parse({ formatVersion: '0.3' }))).toContain('no compatibility guarantee');
+    // The pre-semver integer field names the migration, not a missing field.
+    const legacy = Object.fromEntries(
+      Object.entries(songWith({})).filter(([key]) => key !== 'formatVersion'),
+    );
+    expect(songErrorsOf(parseJsonSongValue(TEST_CATALOG, { ...legacy, version: 1 }))).toContain(
+      'that was format 0.1',
+    );
+    // An incompatible file is refused before its unknown fields are judged.
+    expect(songErrorsOf(parse({ formatVersion: '1.0', future: true }))).toContain('not compatible');
+    expect(songErrorsOf(parse({ formatVersion: '1.0', future: true }))).not.toContain(
+      'unknown field',
+    );
   });
 });
 

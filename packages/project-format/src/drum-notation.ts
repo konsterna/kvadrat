@@ -81,10 +81,86 @@ const stepVelocity = (character: string): Option<Option<Velocity>> => {
 };
 
 /**
- * One bar of steps at its bar's start. Characters are structural and checked
- * before the count, because a string of the wrong alphabet has no meaningful
- * length; the count is semantic, the sixteenth or thirty-second count of
- * the meter, and the resolution is read from the length alone.
+ * The characters of a lane grouped into step tokens (ADR 0048): a
+ * step is one opener character, and a hit opener may carry one
+ * velocity suffix, `!` and its digits, which belongs to that step
+ * alone (`x!118`). Grouping is structural: a `!` with no hit before
+ * it, or a digit outside a suffix, opens its own group, which the
+ * token judge then names as the bad step it is.
+ */
+const stepGroups = (characters: readonly string[]): readonly string[] =>
+  characters.reduce<readonly string[]>((groups, character) => {
+    const last = groups[groups.length - 1];
+    const absorbs =
+      last !== undefined &&
+      ((character === '!' && last.length === 1 && 'x>o'.includes(last)) ||
+        ('0123456789'.includes(character) && last.includes('!')));
+    return absorbs
+      ? [...groups.slice(0, -1), last + character]
+      : [...groups, character];
+  }, []);
+
+/**
+ * One step token judged: its velocity, a rest's absence, or the
+ * errors it carries. A suffix states any velocity 1 to 127 under the
+ * same spelling rules as note velocity (no leading zeros, at most
+ * three digits, judged before any number parse of the whole); the
+ * token's character still states which step it is, and the suffix
+ * overrides its level, so `>!118` is an accented step at 118.
+ */
+const stepToken = (
+  path: ErrorPath,
+  token: string,
+  stepIndex: number,
+): { readonly velocity: Option<Option<Velocity>>; readonly errors: readonly NotationError[] } => {
+  const [character, suffix, ...extra] = token.split('!');
+  if (character === undefined || extra.length > 0) {
+    return {
+      velocity: O.none,
+      errors: [
+        notationError(path, {
+          kind: 'invalid-step-character',
+          character: character ?? '',
+          stepIndex,
+        }),
+      ],
+    };
+  }
+  const base = stepVelocity(character);
+  if (O.isNone(base)) {
+    return {
+      velocity: O.none,
+      errors: [notationError(path, { kind: 'invalid-step-character', character, stepIndex })],
+    };
+  }
+  if (suffix === undefined) {
+    return { velocity: base, errors: [] };
+  }
+  const stated =
+    suffix.length >= 1 && suffix.length <= 3 ? Number(suffix) : 0;
+  const valid =
+    suffix.length >= 1 &&
+    suffix.length <= 3 &&
+    Array.from(suffix).every((digit) => '0123456789'.includes(digit)) &&
+    !(suffix.length > 1 && suffix.startsWith('0')) &&
+    isVelocity(stated);
+  return valid
+    ? { velocity: O.some(O.some(velocityOfProven(stated))), errors: [] }
+    : {
+        velocity: O.none,
+        errors: [
+          notationError(path, { kind: 'invalid-velocity', token, written: suffix }),
+        ],
+      };
+};
+
+/**
+ * One bar of steps at its bar's start. Tokens are structural and
+ * checked before the count, because a string of the wrong alphabet
+ * has no meaningful length; the count is of step tokens, suffixes
+ * included in their step, semantic, the sixteenth or thirty-second
+ * count of the meter, and the resolution is read from the count
+ * alone.
  */
 const parseStepString = (
   context: DrumLaneContext,
@@ -92,43 +168,39 @@ const parseStepString = (
   barIndex: number,
   text: string,
 ): ParseResult<NotationError, readonly DrumHit[]> => {
-  const characters = Array.from(text);
-  const characterErrors = characters.flatMap((character, stepIndex) =>
-    O.isNone(stepVelocity(character))
-      ? [notationError(path, { kind: 'invalid-step-character', character, stepIndex })]
-      : [],
-  );
+  const groups = stepGroups(Array.from(text));
+  const judged = groups.map((token, stepIndex) => stepToken(path, token, stepIndex));
+  const tokenErrors = judged.flatMap((entry) => entry.errors);
   const steps = drumStepsPerBar(context.timeSignature);
   const countErrors =
-    characters.length === steps.sixteenths || characters.length === steps.thirtySeconds
+    groups.length === steps.sixteenths || groups.length === steps.thirtySeconds
       ? []
       : [
           notationError(path, {
             kind: 'step-count-mismatch',
-            steps: characters.length,
+            steps: groups.length,
             sixteenths: steps.sixteenths,
             thirtySeconds: steps.thirtySeconds,
             timeSignature: context.timeSignature,
           }),
         ];
-  const errors = characterErrors.length > 0 ? characterErrors : countErrors;
+  const errors = tokenErrors.length > 0 ? tokenErrors : countErrors;
   if (errors.length > 0) {
     return resultOrErrors(errors, []);
   }
   const bar = barTicks(context.timeSignature);
-  const stepTicks = bar / characters.length;
-  const hits = characters.flatMap((character, stepIndex) => {
-    const velocity = stepVelocity(character);
-    return O.isSome(velocity) && O.isSome(velocity.value)
+  const stepTicks = bar / groups.length;
+  const hits = judged.flatMap((entry, stepIndex) =>
+    O.isSome(entry.velocity) && O.isSome(entry.velocity.value)
       ? [
           {
             sound: context.sound,
             start: tickOfProven(barIndex * bar + stepIndex * stepTicks),
-            velocity: velocity.value.value,
+            velocity: entry.velocity.value.value,
           },
         ]
-      : [];
-  });
+      : [],
+  );
   return E.right(hits);
 };
 

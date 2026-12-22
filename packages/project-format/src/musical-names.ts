@@ -238,3 +238,60 @@ export const NOTATION_DURATIONS: readonly NotationDuration[] = [
  */
 export const durationSpellingOf = (token: string): Option<NotationDuration> =>
   O.fromNullable(NOTATION_DURATIONS.find((duration) => duration.spelling === token));
+
+/**
+ * One fraction component as written: ASCII digits, no leading zero,
+ * at most four digits so the arithmetic stays bounded and small.
+ * Structural decomposition, as everywhere in this notation.
+ */
+const fractionComponent = (text: string): Option<number> =>
+  text.length >= 1 &&
+  text.length <= 4 &&
+  !text.startsWith('0') &&
+  Array.from(text).every((character) => '0123456789'.includes(character))
+    ? O.some(Number(text))
+    : O.none;
+
+/**
+ * The ticks a fraction duration token spells, absent when the token
+ * is not one: `<numerator>/<denominator>n`, that fraction of a whole
+ * note (1920 ticks), stated so any exact length is representable
+ * (ADR 0048) — a draft's 210-tick eighth is `7/64n`, its 100-tick
+ * sixteenth `5/96n`. The fraction need not be reduced (`14/128n`
+ * reads too), but it must land on a whole number of ticks, at least
+ * one, inside the domain's duration bounds; anything else is not a
+ * duration token, and the notation layer names it an invalid token.
+ */
+export const fractionDurationOf = (token: string): Option<DurationTicks> => {
+  const [numeratorText, denominatorText, ...extra] = token.split('/');
+  if (numeratorText === undefined || denominatorText === undefined || extra.length > 0) {
+    return O.none;
+  }
+  if (!denominatorText.endsWith('n')) {
+    return O.none;
+  }
+  const numerator = fractionComponent(numeratorText);
+  const denominator = fractionComponent(denominatorText.slice(0, -1));
+  if (O.isNone(numerator) || O.isNone(denominator)) {
+    return O.none;
+  }
+  const ticks = (1920 * numerator.value) / denominator.value;
+  return Number.isInteger(ticks) && isDurationTicks(ticks)
+    ? O.some(ticks)
+    : O.none;
+};
+
+/**
+ * A tick count as its fraction spelling, reduced: the exporter's
+ * fallback where no named duration (or sum the decomposition
+ * prefers) states the span. The denominator is never 1 in the
+ * reduced form of a span the named table missed, except a whole
+ * number of whole notes past one, which spells `2/1n` and stays
+ * distinct from `2n`.
+ */
+export const fractionSpellingOf = (ticks: number): string => {
+  /** The greatest common divisor of two positive counts. */
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const divisor = gcd(ticks, 1920);
+  return `${String(ticks / divisor)}/${String(1920 / divisor)}n`;
+};

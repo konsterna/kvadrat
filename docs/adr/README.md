@@ -56,6 +56,8 @@ to say so.
 | [0045](0045-the-song-bar-states-its-two-levels-and-notices-stand-by-weight.md) | The song bar states its two levels, and notices stand by weight - a title row, Structure over Timeline, snackbars and one blocking dialog | Accepted | 2026-12-22 |
 | [0046](0046-a-drum-pattern-library-of-ordinary-clips.md) | A drum pattern library of ordinary clips - grooves per beat, fills from their ending | Accepted | 2026-12-22 |
 | [0047](0047-paste-json-is-the-ai-composition-entrance.md) | Paste JSON is the AI composition entrance - a document entrance, judged where it lands | Accepted | 2026-12-22 |
+| [0048](0048-fraction-durations-and-velocity-suffixes.md) | Fraction durations and velocity suffixes - JSON states every length and velocity exactly | Accepted | 2026-12-22 |
+| [0049](0049-format-versions-are-semver-pairs.md) | Format versions are semver pairs - independent per format, no guarantee before 1.0 | Accepted | 2026-12-22 |
 
 ## Writing a new ADR
 

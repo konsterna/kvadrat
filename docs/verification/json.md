@@ -285,7 +285,7 @@ refused by the schema and by the parser at some layer, and invalid-semantic
 fixtures are accepted by the schema and refused semantically. Layer
 placement is stated, not smoothed over: `unsupported-version` is the one
 invalid-schema fixture the parser refuses semantically, because the schema
-can only state a constant where the parser names both versions
+can only state a pattern where the parser names both versions
 
 **Method:** Examples, executed schema
 
@@ -298,7 +298,7 @@ accepted, ignored (the same project, not merely an accepted one), and judged
 at 512 code points; title, section name, and comment at and past their
 limits in astral-plane characters; tempo and swing ends; meter patterns;
 unknown fields at the root, on a track, and on a clip; and the two named
-layer differences, a newer version and a 33-slot chord bar (past the schema
+layer differences, a malformed version and a 33-slot chord bar (past the schema
 pattern, a semantic count to the parser), refused by both. The domain counts
 a title in code points at the same boundary. These probes are the regression
 tests for the drift J8 to J10 found on their first run: the parser refused
@@ -388,8 +388,8 @@ offset, a `null` gap, a baseless override, and a trimmed placement a base
 and nulls expand to all fold; and a same-sounding arrangement whose blocks
 differ is refused, which is ADR 0014 in one test. Every refusal kind is
 stated exactly: no clips, overlap, differing chord notes, duplicate pitch,
-nine pitches, an unspellable span, notation past the limit, drum grid,
-velocity, and duplicate, a section crossing, a non-bar placement, an
+nine pitches, notation past the limit, drum grid,
+and duplicate, a section crossing, a non-bar placement, an
 unfoldable combination, override overflow, an empty slot, a shadowed factory
 name, custom presets past 192, and a document past 4 MiB, plus several kinds
 listed together in one refusal. Limits: one stated case per kind, messages
@@ -404,8 +404,8 @@ in combination is not searched for
 ### J13
 
 Lossy export changes nothing in a representable project and reports an empty
-report; an off-grid note, an overlapping note, an off-grid drum hit between
-step velocities, and a nudged placement quantize or drop with the exact
+report; an off-grid note, an overlapping note, an off-grid drum hit (its
+velocity kept exactly, since 0.2 states any velocity), and a nudged placement quantize or drop with the exact
 change kinds, and the re-imported song is asserted against the report, value
 by value, so the report is what actually changed in that case; an unfoldable
 pair drops and an empty preset is replaced by name; no clips is still
@@ -417,3 +417,29 @@ refusals state their exact twins, not asserted as reports
 **Method:** Examples
 
 **Where:** `json-export.test.ts`
+
+### J14
+
+Format 0.2 states every length and velocity exactly, and the version
+gate judges by the shared rule (ADR 0048, ADR 0049). Fraction
+durations parse reduced and unreduced to the stated ticks and refuse
+non-integral, zero, and leading-zero spellings; drum velocity
+suffixes parse to their exact velocities, count as one step, and
+refuse out-of-range suffixes; the exporter spells a 100-tick note as
+`5/96n` and a velocity-90 hit as `x!90`, and the two refusal kinds
+that existed for them (`unspellable-span`, `drum-hit-velocity`) are
+gone. The version matrix is executed for both formats: same major at
+1 or more compatible at any minor, different majors incompatible,
+major 0 at a different minor not guaranteed, malformed versions
+invalid, and the integer shapes refused as legacy naming the
+migration - each a distinct error, asserted by kind and message.
+Generated music is the round-trip evidence: drafts in all three
+styles and all seven library patterns go binary to exact JSON (no
+`--lossy`) and back with clips identical.
+
+**Method:** Examples
+
+**Where:** `note-notation.test.ts`, `drum-notation.test.ts`,
+`json-format-version.test.ts`, `format-version.test.ts`,
+`json-song.test.ts`, `json-export.test.ts` (project-format);
+`draft.test.ts`, `pattern.test.ts` (CLI)

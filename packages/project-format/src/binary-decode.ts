@@ -78,6 +78,7 @@ import {
   DRUM_SOUNDS_BY_CODE,
   DUTY_CYCLES_BY_CODE,
   HEADER_BYTES,
+  HEADER_FLAG_SEMVER,
   isKnownChunk,
   KEY_MODES_BY_CODE,
   KNOWN_CHUNKS,
@@ -87,7 +88,12 @@ import {
   MAX_NOTES_PER_CLIP,
   MIXER_STATES_BY_CODE,
 } from './binary-format.ts';
-import { CURRENT_FORMAT_VERSION } from './format-version.ts';
+import {
+  BINARY_FORMAT_VERSION,
+  BINARY_FORMAT_VERSION_TEXT,
+  formatVersionText,
+  isFormatCompatible,
+} from './format-version.ts';
 
 /**
  * Reading a `.kvadrat` file, specified in `docs/binary-format.md`.
@@ -151,21 +157,39 @@ const readHeader = (bytes: Uint8Array): Either<BinaryError, Uint8Array> => {
   if (stored !== computed) {
     return E.left({ kind: 'header-crc-mismatch', stored, computed });
   }
-  const formatVersion = u16At(bytes, 8);
-  const requiredVersion = u16At(bytes, 10);
-  if (formatVersion < 1 || requiredVersion < 1 || requiredVersion > formatVersion) {
-    return E.left({ kind: 'invalid-version', formatVersion, requiredVersion });
-  }
-  if (requiredVersion > CURRENT_FORMAT_VERSION) {
-    return E.left({
-      kind: 'version-too-new',
-      formatVersion,
-      requiredVersion,
-      supported: CURRENT_FORMAT_VERSION,
-    });
-  }
+  const first = u16At(bytes, 8);
+  const second = u16At(bytes, 10);
   const flags = u32At(bytes, 12);
-  return flags === 0 ? E.right(bytes) : E.left({ kind: 'invalid-header-flags', flags });
+  if ((flags & HEADER_FLAG_SEMVER) === 0) {
+    // The pre-semver layout: two integer versions, format and
+    // required reader, judged as that layout judged them, then
+    // refused as legacy (ADR 0049): before 1.0 nothing is
+    // guaranteed, and this build does not read integer versions.
+    if (first < 1 || second < 1 || second > first) {
+      return E.left({ kind: 'invalid-version', formatVersion: first, requiredVersion: second });
+    }
+    return E.left({ kind: 'version-legacy', found: first });
+  }
+  if (flags !== HEADER_FLAG_SEMVER) {
+    return E.left({ kind: 'invalid-header-flags', flags });
+  }
+  const found = { major: first, minor: second };
+  if (isFormatCompatible(BINARY_FORMAT_VERSION, found)) {
+    return E.right(bytes);
+  }
+  return E.left(
+    found.major === BINARY_FORMAT_VERSION.major
+      ? {
+          kind: 'version-not-guaranteed' as const,
+          found: formatVersionText(found),
+          supported: BINARY_FORMAT_VERSION_TEXT,
+        }
+      : {
+          kind: 'version-incompatible' as const,
+          found: formatVersionText(found),
+          supported: BINARY_FORMAT_VERSION_TEXT,
+        },
+  );
 };
 
 /**

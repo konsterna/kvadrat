@@ -199,6 +199,27 @@ describe('draft band from the chord lane', () => {
     );
   });
 
+  it('keeps its fine lengths and velocities; JSON states them exactly', () => {
+    // Generation is not quantized to the JSON grid. The draft's short
+    // lengths (an eighth less 30 ticks, a sixteenth less 20) and its
+    // drum velocities between the three step levels are the musical
+    // statement; the JSON format states them exactly (fraction
+    // durations and velocity suffixes, ADR 0048), so a drafted song
+    // round-trips through exact JSON with nothing rounded.
+    const project = drafted(song(), request('technopop'));
+    const bass = clipEnding(project, '-bass');
+    const arp = clipEnding(project, '-arpeggio');
+    const drums = clipEnding(project, '-drums');
+    if (bass.kind !== 'note' || arp.kind !== 'note' || drums.kind !== 'drum') {
+      throw new Error('not the drafted clips');
+    }
+    expect(new Set(bass.notes.map((note) => note.duration))).toEqual(new Set([210]));
+    expect(new Set(arp.notes.map((note) => note.duration))).toEqual(new Set([100]));
+    expect(new Set(drums.hits.map((hit) => hit.velocity))).toEqual(
+      new Set([118, 104, 78, 52]),
+    );
+  });
+
   it('a second draft in another section gets fresh identifiers', () => {
     const once = drafted(song(), { ...request(), parts: ['bass'] });
     const twice = drafted(once, { ...request(), parts: ['bass'], mode: 'replace' });

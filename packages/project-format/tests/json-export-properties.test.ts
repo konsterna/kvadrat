@@ -231,7 +231,7 @@ const songOf = (
   return {
     document: {
       format: 'kvadrat',
-      version: 1,
+      formatVersion: '0.2',
       title: 'Generated',
       tempo: spec.tempo,
       timeSignature: meter.text,

@@ -16,6 +16,7 @@
     "./format-version": "./src/format-version.ts",
     "./json-errors": "./src/json-errors.ts",
     "./json-export": "./src/json-export.ts",
+    "./json-format-version": "./src/json-format-version.ts",
     "./json-export-errors": "./src/json-export-errors.ts",
     "./json-song": "./src/json-song.ts",
     "./json-syntax": "./src/json-syntax.ts",

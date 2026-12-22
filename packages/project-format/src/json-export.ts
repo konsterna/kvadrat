@@ -11,7 +11,7 @@ import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { FactoryPresetCatalog } from './factory-catalog.ts';
-import { CURRENT_FORMAT_VERSION } from './format-version.ts';
+import { JSON_FORMAT_VERSION_TEXT } from './json-format-version.ts';
 import type { ParseErrors } from './json-errors.ts';
 import { fieldPath, namedIndexPath, resultOrErrors } from './json-errors.ts';
 import type {
@@ -453,7 +453,7 @@ const document = (
   );
   return {
     format: 'kvadrat',
-    version: CURRENT_FORMAT_VERSION,
+    formatVersion: JSON_FORMAT_VERSION_TEXT,
     title: project.title,
     ...(O.isSome(project.author) ? { author: project.author.value } : {}),
     ...(O.isSome(project.comment) ? { comment: project.comment.value } : {}),
@@ -910,9 +910,10 @@ const lossyNoteClip = (
 };
 
 /**
- * One drum clip made spellable: hits to the nearest thirty-second and
- * the nearest step velocity, duplicates after quantization dropped. A
- * spellable clip is untouched.
+ * One drum clip made spellable: hits to the nearest thirty-second,
+ * duplicates after quantization dropped. Velocities are never lossy
+ * since format 0.2 states any of them with a suffix. A spellable clip
+ * is untouched.
  */
 const lossyDrumClip = (
   project: Project,
@@ -927,9 +928,7 @@ const lossyDrumClip = (
     index,
     original,
     start: clamp(Math.round(original.start / 60) * 60, 0, clipTicks - 60),
-    velocity: [55, 100, 127].reduce((nearest, value) =>
-      Math.abs(value - original.velocity) < Math.abs(nearest - original.velocity) ? value : nearest,
-    ),
+    velocity: original.velocity,
   }));
   const kept = quantized.filter(
     (hit, index) =>

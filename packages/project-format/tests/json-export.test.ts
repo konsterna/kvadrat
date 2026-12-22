@@ -396,9 +396,9 @@ describe('refusals', () => {
         ),
       ),
     ).toContain('chord-too-many-pitches');
-    expect(kinds(withNotes([{ pitch: 72, start: 0, duration: 100 }]))).toEqual([
-      'unspellable-span',
-    ]);
+    // A 100-tick note is exact since format 0.2: it exports, spelled
+    // as the fraction 5/96n, where 0.1 refused it as unspellable.
+    expect(exported(withNotes([{ pitch: 72, start: 0, duration: 100 }]))).toContain('5/96n');
     const dense = withNotes(
       Array.from({ length: 512 }, (_, group) =>
         Array.from({ length: 8 }, (_, index) => ({
@@ -435,7 +435,9 @@ describe('refusals', () => {
         ),
       });
     expect(kinds(withHits([{ start: 30, velocity: 100 }]))).toEqual(['drum-hit-off-grid']);
-    expect(kinds(withHits([{ start: 0, velocity: 90 }]))).toEqual(['drum-hit-velocity']);
+    // A velocity between the step levels is exact since format 0.2:
+    // it exports with a suffix (x!90), where 0.1 refused it.
+    expect(exported(withHits([{ start: 0, velocity: 90 }]))).toContain('x!90');
     expect(
       kinds(withHits([
         { start: 0, velocity: 100 },
@@ -595,16 +597,15 @@ describe('refusals', () => {
       placements: [placement('nudged', trackIndex(project, 0), 'melody', 30, 0, 1920)],
     });
     const errors = refusal(broken);
+    // The 100/110-tick notes and the 90 velocity state exactly since
+    // format 0.2; what remains unrepresentable is the off-grid hit
+    // and the placement that is not a whole number of bars.
     expect(errors.map((error) => error.detail.kind)).toEqual([
       'drum-hit-off-grid',
-      'drum-hit-velocity',
-      'unspellable-span',
-      'unspellable-span',
       'placement-not-bar-aligned',
     ]);
     const text = renderJsonExportErrors(errors);
-    expect(text).toContain('clips.melody');
-    expect(text).toContain('100 ticks');
+    expect(text).toContain('clips.beat');
     expect(text).toContain('lossy');
   });
 });
@@ -660,8 +661,10 @@ describe('lossy export', () => {
       { pitch: 72, start: 60, duration: 480, velocity: 100 },
     ]);
     const beat = again.clips.find((clip) => clip.id === 'beat');
+    // The hit's start quantizes; its velocity does not, because
+    // format 0.2 states any velocity exactly with a suffix.
     expect(beat?.kind === 'drum' ? beat.hits : []).toEqual([
-      { sound: 'kick', start: 120, velocity: 100 },
+      { sound: 'kick', start: 120, velocity: 90 },
     ]);
     expect(
       again.placements.map(({ start, offset, length }) => ({ start, offset, length })),
@@ -719,9 +722,7 @@ describe('messages', () => {
       { kind: 'chord-notes-differ', start: 480 },
       { kind: 'duplicate-pitch', start: 0, pitch: 72 },
       { kind: 'chord-too-many-pitches', start: 0, count: 9, max: 8 },
-      { kind: 'unspellable-span', span: 'gap', start: 100, ticks: 110 },
       { kind: 'drum-hit-off-grid', sound: 'kick', start: 30 },
-      { kind: 'drum-hit-velocity', sound: 'hat', start: 0, velocity: 90 },
       { kind: 'duplicate-drum-hit', sound: 'snare', start: 0 },
       { kind: 'placement-not-bar-aligned', placement: 'a', start: 30, offset: 0, length: 1920, barTicks: 1920 },
       { kind: 'arrangement-unfoldable', placements: ['a', 'b'] },
@@ -735,7 +736,6 @@ describe('messages', () => {
       'the project has no clips, and a JSON song states 1 to 256. Write a clip first; an empty project lives in the binary format.',
     );
     expect(rendered.join('\n')).toContain('5000000 bytes');
-    expect(rendered.join('\n')).toContain('ghost 55, normal 100, and accent 127');
     expect(rendered.join('\n')).toContain('"a", "b"');
     expect(rendered.every((text) => text.endsWith('.') && !text.includes('undefined'))).toBe(true);
     const changes: readonly JsonExportChangeDetail[] = [

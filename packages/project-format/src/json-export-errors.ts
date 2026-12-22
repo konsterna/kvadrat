@@ -33,19 +33,7 @@ export type JsonExportErrorDetail =
       readonly count: number;
       readonly max: number;
     }
-  | {
-      readonly kind: 'unspellable-span';
-      readonly span: 'note' | 'gap';
-      readonly start: number;
-      readonly ticks: number;
-    }
   | { readonly kind: 'drum-hit-off-grid'; readonly sound: DrumSound; readonly start: number }
-  | {
-      readonly kind: 'drum-hit-velocity';
-      readonly sound: DrumSound;
-      readonly start: number;
-      readonly velocity: number;
-    }
   | { readonly kind: 'duplicate-drum-hit'; readonly sound: DrumSound; readonly start: number }
   | {
       readonly kind: 'placement-not-bar-aligned';
@@ -169,12 +157,8 @@ export const renderJsonExportErrorDetail = (detail: JsonExportErrorDetail): stri
       return `pitch ${String(detail.pitch)} is stated twice ${at(detail.start)}. A JSON chord holds each pitch once. ${LOSSY}`;
     case 'chord-too-many-pitches':
       return `${String(detail.count)} pitches start together ${at(detail.start)}; a JSON chord holds at most ${String(detail.max)}. ${LOSSY}`;
-    case 'unspellable-span':
-      return `a ${detail.span === 'note' ? 'note' : 'gap'} ${at(detail.start)} is ${String(detail.ticks)} ticks, which no sum of legal durations (whole to thirty-second, dotted, and triplets, ties included) spells. ${LOSSY}`;
     case 'drum-hit-off-grid':
       return `a ${detail.sound} hit ${at(detail.start)} is off the thirty-second grid (60 ticks) step strings state. ${LOSSY}`;
-    case 'drum-hit-velocity':
-      return `a ${detail.sound} hit ${at(detail.start)} has velocity ${String(detail.velocity)}; step strings state ghost 55, normal 100, and accent 127 only. ${LOSSY}`;
     case 'duplicate-drum-hit':
       return `${detail.sound} is hit twice ${at(detail.start)}; a step string states one hit per step. ${LOSSY}`;
     case 'placement-not-bar-aligned':

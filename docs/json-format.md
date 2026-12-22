@@ -1,4 +1,4 @@
-# Kvadrat JSON composition format, version 1
+# Kvadrat JSON composition format, version 0.2
 
 Status: specified 2026-12-19 for M1. The whole-song JSON import parser
 exists in `packages/project-format`: the syntax, structural, and semantic
@@ -37,22 +37,25 @@ part's placements, and they exist nowhere else. The binary `.kvadrat` project is
 and MIDI and data export (v1.1 candidate) are where tick-exact
 performance data belongs. JSON therefore has no raw ticks, no
 placements, no tick-level fallback objects for micro-edited notes,
-and no bar-by-bar timeline dump. Section 11 defines exactly how
+and no bar-by-bar timeline dump. A length JSON cannot name, it states
+as a fraction of a whole note (section 4): still a musical unit, never
+a tick count. Section 11 defines exactly how
 import expands the shorthand into placements and what export does
 when a project contains something JSON cannot say. Nothing is ever
 lost silently.
 
 Musical lint, such as warning that a melody leaves the chord, is
-deliberately not part of version 1 validation.
+deliberately not part of 0.2 validation.
 
 ## 2. Document shape
 
-Required: `format` (`"kvadrat"`), `version` (`1`), `title`, `tempo`,
-`tracks`, `clips`, `sections`. Everything else has a documented
-default. Unknown fields are errors everywhere.
+Required: `format` (`"kvadrat"`), `formatVersion` (`"0.2"`), `title`,
+`tempo`, `tracks`, `clips`, `sections`. Everything else has a
+documented default. Unknown fields are errors everywhere.
 
 | Field | Type and range | Default |
 | --- | --- | --- |
+| `formatVersion` | string, `"x.y"` (section 12) | required |
 | `title` | string, 1-120 characters | required |
 | `author`, `comment` | string, 120 / 2000 characters | absent |
 | `tempo` | integer BPM, 40-240, one per song | required |
@@ -91,7 +94,7 @@ is free from 1 to 32: `4/4`, `7/8`, `13/8`, `5/4`, `2/2`, `1/4`, and
 `32/8` are all legal. The denominator stops at 8 because a beat finer
 than an eighth is a subdivision, not a meter, and notation already
 says it; 32 is a sanity bound, not a musical one, and a longer bar is
-written as several bars. One time signature per song in version 1.
+written as several bars. One time signature per song in 0.2.
 
 Everything bar-shaped derives from the meter by formula, never from a
 table of known meters. At PPQ 480 (480 ticks per quarter note):
@@ -158,7 +161,8 @@ velocity   = "!" , integer ;                  (* 1 to 127 *)
 rest       = "." ;
 tie        = "-" ;
 duration   = ("1"|"2"|"4"|"8"|"16"|"32") , "n" , [ "." ]
-           | ("2"|"4"|"8"|"16") , "t" ;
+           | ("2"|"4"|"8"|"16") , "t"
+           | integer , "/" , integer , "n" ;  (* fraction of a whole note *)
 ```
 
 Semantics:
@@ -182,6 +186,16 @@ Semantics:
   `32n`; a trailing dot is a dotted note (`8n.`); `2t`, `4t`, `8t`,
   `16t` are triplets of that value, so three `8t` events fill one
   quarter. At PPQ 480 every legal duration is a whole number of ticks.
+- A length no name covers is a fraction: `7/64n` is seven sixty-fourths
+  of a whole note (210 ticks at PPQ 480). The fraction need not be
+  reduced (`10/192n` is legal and means the same as `5/96n`), each part
+  is at most four digits with no leading zero, and the result must be
+  a whole number of ticks within the duration bounds, or the token is
+  invalid. Export writes the named spelling when one covers the whole
+  length, and otherwise the reduced fraction, so every positive length
+  is statable exactly. Fractions exist because generated and
+  micro-edited lengths stop short of the grid on purpose (ADR 0048);
+  they are musical units, not raw ticks.
 - An event without a duration inherits the previous event's duration.
   The first event of a clip defaults to `4n`. Bar lines do not reset
   inheritance.
@@ -212,9 +226,13 @@ The twelve sounds, identical in both kits, are `kick`, `snare`, `clap`,
 `ride`, and `shaker`. An absent sound is silent. Any other sound name
 is an error.
 
-Step characters: `x` normal hit, `>` accent, `o` ghost, `.` rest.
+Step characters: `x` normal hit, `>` accent, `o` ghost, `.` rest. A
+hit character may carry an exact velocity as a suffix, `x!118`: the
+suffix is `!` and an integer from 1 to 127, the same spelling a note
+event uses. Steps are counted in tokens, not characters, so a suffixed
+hit is still one step.
 
-One step string is exactly one bar. Its length must equal the sixteenth
+One step string is exactly one bar. Its step count must equal the sixteenth
 notes in one bar, `numerator * 16 / denominator`, or twice that for
 thirty-second notes. Examples, not a list of allowed meters:
 
@@ -230,14 +248,17 @@ thirty-second notes. Examples, not a list of allowed meters:
 
 The extremes are legal and defined, not promised to be pleasant to
 read: `1/8` is a two-step bar, and a very large numerator makes a very
-long string. The schema caps a step string at 512 characters, the
+long string. The schema caps a step string at 512 steps, the
 thirty-second count of the largest legal bar, `32/2`.
 
 Lanes in one clip may mix the two resolutions. A lane given as one
 string repeats every bar of the clip. A lane given as an array has one
 string per bar, and the array length must equal the clip's `bars`.
 Accent and ghost are velocities, not separate sounds: accent 127,
-normal 100, ghost 55.
+normal 100, ghost 55. A suffix states any other velocity exactly, and
+export writes the plain character at exactly 55, 100, or 127 and the
+nearest level's character with a suffix at any other velocity, so no
+drum velocity is ever rounded (ADR 0048).
 
 ## 6. Sections, repetition, and overrides
 
@@ -377,16 +398,16 @@ project preset slots beyond the factory set; slot numbers are a project
 detail and never appear in JSON. How the DSP interpolates between
 envelope frames, the voice limit, and noise pitch behavior are
 sound-engine decisions, not file format, and must not change what a
-valid version 1 document is. The M2 first slice decided them in the
+valid 0.2 document is. The M2 first slice decided them in the
 core (no invented envelope interpolation, no offline voice limit,
 noise clocked from the note; [specification.md](specification.md)
-section 4 and ADR 0015); a per-preset noise mode is not in version 1
+section 4 and ADR 0015); a per-preset noise mode is not in 0.2
 and would be a format version decision.
 
 Effects: `delay` takes `division` (`4n`, `8n`, `8n.`, `16n`, `8t`;
 default `8n.`), `feedback` (default 35), `level` (default 50).
 `reverb` takes `size` and `level` (default 50). The master limiter is
-always on and has no field in version 1.
+always on and has no field in 0.2.
 
 ## 8. Validation layers
 
@@ -412,7 +433,7 @@ against every shared fixture, single-rule boundary probes, and mutated
 songs: everything the schema accepts, the parser accepts or refuses
 for a whole-song reason, and everything the parser accepts, the schema
 accepts. Two layer placements differ by design and acceptance still
-agrees: the version constant against the parser's semantic gate, and a
+agrees: the formatVersion pattern against the parser's semantic gate, and a
 chord bar past the pattern's 32 slots against its semantic slot count.
 See [verification/json.md](verification/json.md), J8 to J10.
 
@@ -420,8 +441,12 @@ See [verification/json.md](verification/json.md), J8 to J10.
 
 The parser rejects, with a specific error for each:
 
-1. `version` other than a readable version, distinguishing too-new
-   from invalid.
+1. A `formatVersion` that is not an `x.y` string (invalid), that
+   states a different major version (incompatible), or that states a
+   different minor under major 0 (not guaranteed — section 12), as
+   three distinct errors; and a document carrying the retired integer
+   `version` field instead, refused as the legacy 0.1 shape with the
+   migration named.
 2. Duplicate track ids; more than one drum track.
 3. A preset reference that is neither factory nor custom; a custom
    preset shadowing a factory name; an envelope `loopStart` at or past
@@ -545,16 +570,17 @@ resurrect a note that began under the fill.
 
 The binary project can hold things JSON cannot say: a note nudged off
 the grid in the piano roll, notes overlapping where notation states one
-event at a time, a drum hit off the thirty-second grid or between step
-velocities, a placement starting off a bar line (crossing a section boundary is
+event at a time, a drum hit off the thirty-second grid, a placement starting off a bar line (crossing a section boundary is
 unstatable in the domain now), duplicate section names JSON cannot
 reference, a trim that no base clip and override spelling expands to,
 more overrides, custom presets, or notation than the schema states, an
 empty or factory-shadowed preset, no clips at all, and a document past
-the file limit. Two things an earlier draft feared cannot arise in
-version 1: the domain chord lane is already one slot per beat, and its
+the file limit. Three things an earlier draft feared cannot arise in
+0.2: the domain chord lane is already one slot per beat, its
 mixer and preset values are already JSON's steps (integer percents, the
-four duty cycles), so neither is a refusal.
+four duty cycles), and since ADR 0048 every note length and drum
+velocity is statable exactly (fraction durations, velocity suffixes),
+so none of those is a refusal either.
 
 **Representability is exact placement equivalence, not same sound**
 ([ADR 0014](adr/0014-json-export-exact-placement-equivalence.md)). An
@@ -593,7 +619,9 @@ Note notation is representable exactly where the notation can say it:
 events one at a time, a chord of at most eight distinct pitches sharing
 one duration and velocity, and every note and gap a sum of legal
 durations, ties and repeated rests included, within the schema's
-notation limit. Bar lines are written where an event falls on a bar
+notation limit. A single span is always spellable: a named
+decomposition where one exists whole, and otherwise one fraction
+duration (section 4), never a named head tied to a fraction tail. Bar lines are written where an event falls on a bar
 boundary, and a segment splits at bar lines only where every piece is
 still spellable. Drum lanes are sixteenths unless a hit needs
 thirty-seconds, one string where every bar repeats, and an empty drum
@@ -611,8 +639,9 @@ The rule is **refuse by default, lose only on request**:
   change it made, as part of the result, not a log line that can be
   missed. A spellable clip is untouched, triplets included. Otherwise
   notes and hits quantize to the thirty-second grid (nearest, ties up;
-  a chord takes its longest length and its lowest pitch's velocity,
-  hits the nearest step velocity), duplicates, pitches past eight, and
+  a chord takes its longest length and its lowest pitch's velocity;
+  velocities themselves are never lossy, because 0.2 states any of
+  them exactly), duplicates, pitches past eight, and
   overlapping groups drop, and notation past the limit drops groups
   from the end. Placements quantize to whole bars inside the section
   their start is in, a placement overlapping a kept one drops, a section
@@ -639,21 +668,46 @@ using `.` for beats where the chord does not change.
 
 ## 12. Versioning
 
-`version` is an integer and the binary and JSON formats share one
-version number. Additive optional fields with defaults that preserve
-meaning may land without a version increase only if older readers
-rejecting the unknown field is acceptable and recorded; because unknown
-fields are errors, the honest default is a version increase. A new
-reader reads old versions through a tested migration. An old reader
-meeting a newer version fails with a "made by a newer version" error
-naming both versions. Existing fields and notation are never
-reinterpreted. Golden fixtures for every released version are kept and
-never deleted. The binary header states a required reader version
-besides the shared format version, because chunks can be skipped and
-JSON fields cannot ([binary-format.md](binary-format.md) section 8);
-JSON has no such field and no skipping to offer.
+The format version is a Semantic Versioning pair stated as the string
+`formatVersion`: `"x.y"`, major and minor, no leading zeros. This
+build writes and reads **0.2**. The binary format carries its own
+version under the same rules; the two are independent and their
+numbers need not match (the binary format is 0.1 while this format is
+0.2), because each evolves on its own timeline ([ADR 0049](adr/0049-format-versions-are-semver-pairs.md)).
 
-## 13. Deliberately not in version 1
+Compatibility, judged by the reader before anything else in the
+document:
+
+- Same major, and the major is 1 or more: **compatible**, whatever the
+  minor. A 1.x reader reads any 1.y document.
+- Different major: **incompatible**. The reader refuses with the
+  `json-format-version-incompatible` error, naming both versions.
+- Major 0, different minor: **not guaranteed**. Until 1.0,
+  compatibility between minors is not guaranteed — a 0.x reader
+  refuses a different 0.y with the distinct
+  `json-format-version-not-guaranteed` error, naming both versions.
+  That is a statement about the guarantee, not a claim that the other
+  minor is known to break: in 0.x the release notes are where a change
+  is made knowable, and the version number alone does not tell
+  compatibility. That situation is accepted and intentional
+  ([releasing.md](releasing.md)).
+- A `formatVersion` that is not an `x.y` string is **invalid**, its
+  own error.
+
+Existing fields and notation are never reinterpreted. Golden fixtures
+for every released version are kept and never deleted.
+
+### Migration from the integer version (format 0.1)
+
+Documents written before this section existed carry an integer
+`version` field; retrospectively that shape is format **0.1**. This
+build refuses such a document with the `json-format-version-legacy`
+error, which names the migration: open the song in a build that writes
+0.2 (any current build) and save or export it again. There is no
+automatic migration, because 0.1 predates the guarantee above and a
+silent rewrite would pretend otherwise.
+
+## 13. Deliberately not in 0.2
 
 Tempo and time-signature changes, automation, per-note pan or preset,
 strum and humanization, lyrics, vocal or audio tracks, user samples
