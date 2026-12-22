@@ -52,7 +52,20 @@ formats with no interface.
 | Sounds | The 256 preset slots and the synth panel: oscillator, envelopes, arpeggio, vibrato, duplicate, save-as, a two-octave keyboard and the computer keyboard beside it, held-note audition. Used-by is information. | Assignment to a track, any timeline. |
 | Clips | The clip library whole, and one clip's editor - the piano roll or the drum step sequencer - in a frame stating its temporary sound. The clip looped alone, placed or not. Step input, plain, split, or compressed, and a MIDI keyboard. | Placement, the project kit, a saved sound. |
 | Sections | The parts with their usage, and one part open on its relative timeline: chords picked, blocks placed, moved, trimmed, copied, deleted inside the part, the clip dock, the part looped alone, and the draft dialog (ADR 0043): style and mode as segmented selections, parts as LED toggles, a refusal in the dialog, one command and one undo step, the same question whole on a small window. | The sequence, instance exceptions, track sound. |
-| Song | The sequence of instances and their exceptions, the display-only expanded timeline (ruler seek and bar loop, mute and solo, provenance badges), each track's sound on its header, Song settings and Mixer docked behind this screen's own Settings button, and the song transport. | Block editing - a click selects the instance, a double-click opens the part. |
+| Song | The sequence of instances and their exceptions, the display-only expanded timeline (ruler seek and bar loop, mute and solo, provenance badges), each track's sound on its header, Song settings and Mixer docked behind this screen's own Settings button, and the song transport. The song's title stands as the sequence strip's own label, `Song - <title>`, beside the panel it names - never in the header, whose right hand states the build instead. | Block editing - a click selects the instance, a double-click opens the part. |
+
+### The build stamp
+
+The menu row's right hand is a readout, not a title: the release
+version and the short hash of the commit the page was built from,
+as `0.1.0 (9de93fb)`. The build states the revision - CI from the
+commit it built, a local build from the checkout's own `.git` - and
+a build that can name no commit states `dev` rather than guessing.
+Credits states the version too, for a report; the stamp is the same
+fact where a screenshot already shows it. In a small window the
+stamp stands down with the wordmark, and Credits keeps the version;
+the strip's label, title included, stands down small as it always
+has, and the title is whole in Song settings at every size.
 
 ### Transport ownership
 
@@ -162,7 +175,8 @@ smaller target; a coarse hand keeps its 44 pixels throughout.
 - **Icons and readouts alone.** The small header is two stated rows
   under the menus: the square and the menus; the four modes as icons
   with history and snap beside them; the transport whole. The wordmark
-  and the song's title stand down (the title whole in Song settings),
+  and the build stamp stand down (the version whole in Credits, the
+  title whole in Song settings and beside the Song panel),
   control words give ground to icons, and the essential readouts stand
   - position, tempo, a compact selection's value. Menus keep their
   words. Every icon control keeps its accessible name and title.

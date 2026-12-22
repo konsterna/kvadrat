@@ -29,3 +29,13 @@ A green run is not a deployment, and a deployment is not a release.
 Releases wait for the Deploy run green at the exact SHA, then
 `pnpm check:deployed` and a real browser on the live page, before any
 tag exists ([releasing.md](releasing.md)).
+
+Every build states its revision to the page: the build step sets
+`NEXT_PUBLIC_KVADRAT_REVISION` from the commit being built
+(`github.sha`; the page shortens it to seven characters), so the
+header's build stamp names the exact commit a deployed page came
+from. A build without the variable falls back to the checkout's own
+`.git`, and a build with neither states `dev`. The variable belongs
+in both workflows' build steps - the CI `build` job and the Deploy
+workflow's build - and adding it there is a maintainer step, because
+workflow files are placed by hand, not by the snapshot push.

@@ -103,9 +103,10 @@ Then the live page is checked, both ways:
   exact version in `package.json`. An older bundle still live fails
   here, by name.
 - A real browser on the real URL: Credits states the version being
-  released, the demo plays, a reload still opens the page (the
-  service worker's second visit, not only its first), no console
-  errors. The script proves what the host serves; it does not hear
+  released, the header's build stamp states that version with the
+  deployed commit's short hash beside it, the demo plays, a reload
+  still opens the page (the service worker's second visit, not only
+  its first), no console errors. The script proves what the host serves; it does not hear
   anything, and never stands in for this.
 
 Only then is the tag created, at that same SHA. If anything merges to
@@ -179,7 +180,8 @@ the previous release passed it.
    intentionally off during the preview and is enabled before the page
    is called production), and read the Deploy run green **at that
    SHA**. `pnpm check:deployed` passes, and a real browser confirms
-   Credits states the version being released, the demo plays, a reload
+   Credits states the version being released, the header's build
+   stamp states it with that SHA's short hash, the demo plays, a reload
    still opens the page, and the console is clean. A failed, cancelled,
    waiting, or merely older deployment stops the release here; tagging
    a commit whose deployment is not live and checked is not a release,

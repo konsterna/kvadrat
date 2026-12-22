@@ -155,6 +155,7 @@ import {
 import { tempoControl, zoomControl } from '../state/compact-controls';
 import { TempoButton, ToolbarSelection } from './compact-controls';
 import { headerPixelsFor, trackChipLabel, trackHeaderPresentation } from '../state/track-strip';
+import { APP_BUILD_STAMP } from '../state/version';
 import { TrackGutter, TrackSheet, TrackStrip } from './track-strip';
 import styles from './studio.module.css';
 
@@ -1897,7 +1898,9 @@ export const Studio = () => {
               />
             </ShellMenu>
           </ShellMenubar>
-          <span className={styles['songTitle']}>{project.title}</span>
+          <span className={styles['buildStamp']} data-build-stamp={APP_BUILD_STAMP}>
+            {APP_BUILD_STAMP}
+          </span>
         </div>
 
         <div className={styles['bar']} role="toolbar" aria-label="Mode, transport, and editing">
