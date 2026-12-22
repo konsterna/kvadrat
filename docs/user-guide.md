@@ -184,8 +184,9 @@ them. See Known limits.) If your browser already holds an autosave, that song
 opens instead; a demo never replaces stored work on its own.
 
 Press **Play**, or the space bar. The counter in the header shows
-bar and beat (`001.1`), and the header states the title, tempo,
-meter, key, drum kit, and bar count. **Pause** holds the position;
+bar and beat (`001.1`); the song bar states the title on its own
+row, and the timeline's head states the meter, key, drum kit, and
+bar count. **Pause** holds the position;
 **Stop** returns to the cue, the place you last sought to, which is
 the start until you seek. Click the **Bars** ruler to seek.
 
@@ -227,9 +228,14 @@ transport - play or pause, stop, the position, the tempo - is in
 **Song** only; the other modes audition their own level alone, and
 leaving **Song** stops song playback, so nothing sounds invisibly.
 Every icon states its name and shortcut in a tooltip. A status line
-states where you stand (`Sections / chorus`), what happened, or a
-refusal in words. Read it: Kvadrat refuses illegal edits by name
-instead of silently doing something else.
+states where you stand (`Sections / chorus`). What happened, and
+what was refused, stands at the foot of the window instead: an
+outcome as a short note that leaves on its own, a refusal as a
+warning that stands a little longer, each with its own close
+button. A failure you must act on - a stored song that cannot be
+read, a save the browser refused - stops you with a dialog, never
+a note. Read them: Kvadrat refuses illegal edits by name instead
+of silently doing something else.
 
 Controls say what kind of choice they are. A selection - one of many,
 the modes first - is a connected segmented control with the standing
@@ -287,23 +293,33 @@ gone on reload, and material between songs travels as a file.
 ## Song
 
 The song is a sequence of instances of parts, never copies
-(ADR 0028, ADR 0029, ADR 0030). The strip at the top states the appearances in
-order - number, label, start bar, bars, and a red badge where an
+(ADR 0028, ADR 0029, ADR 0030). The song bar states its two levels.
+Its title row names the song - **Song -** and its title - with the
+section and bar count beside it, and carries the bar's two tools:
+the add button, and **Settings** by its icon alone. Under it, the
+**Structure** strip states the appearances in order as blocks -
+number, label, start bar, bars, and a red badge where an
 appearance differs (`1 override`, dropped tracks) - scrolling
-sideways inside itself where the song is long. **Add** sequences a
-part **After this** instance, or **At end** where none stands
-selected. A click selects an instance; a double-click, on the chip,
-the section lane, a chord, or a block, opens the part itself in
-**Sections**. **Template** in the sequence bar replaces the parts and the
-sequence whole with one named shape - **Pop form**, **AABA**, or
-**Technopop** - with **Suggested** chords in the song's key (C major
-where it states none) or **None**. Parts are reused, never copied:
+sideways inside itself where the song is long. Under the strip,
+the **Timeline** states every bar of the song, expanded; its head
+row names it and states the meter, key, drum kit, and bar count.
+The add button asks what to add: every part, named with its bars,
+sequenced **After** the instance in hand, or **At end** where none
+stands selected. At the dialog's foot, **Structure template...**
+replaces the parts and the sequence whole with one named shape -
+**Pop form**, **AABA**, or **Technopop** - with **Suggested**
+chords in the song's key (C major where it states none) or
+**None**. Parts are reused, never copied:
 the pop form's chorus is one part sequenced four times, its dropped
 chorus that same part with the drum, bass, and arpeggio tracks
 silenced on that one appearance. A template writes no clips; where
 any part already holds a placed clip the whole template is refused
 by name, and the one press is one undo step. The CLI states the
 same template headlessly (`kvadrat template`, below).
+
+A click selects an instance; a double-click, on the block, the
+section lane, a chord, or a block in the timeline, opens the part
+itself in **Sections**.
 
 Left and Right walk the sequence; they never move an
 instance by accident. Drag a chip along the strip to reorder the
@@ -852,8 +868,8 @@ starting off a bar line or crossing a section boundary, and more.
   lists every unrepresentable item, and offers **Export lossy JSON**.
 - **Export lossy JSON** is the explicit second choice, never the
   default. It quantizes and drops what JSON cannot say and reports
-  every change in the status line. Read that report; keep the
-  `.kvadrat` file as the real song.
+  every change in a warning note at the foot of the window. Read
+  that report; keep the `.kvadrat` file as the real song.
 
 A song that came in as JSON and was edited only in ways JSON can say
 exports back exactly, and JSON to binary to JSON is stable.
@@ -865,8 +881,8 @@ the master limiter and a two-second tail for delays, reverb, and the
 last cymbal. There are no options: the same song renders the same
 file everywhere, in the page and in the CLI. The render is
 synchronous, so a long song blocks the page while **Rendering WAV.**
-stands in the status line; that is stated rather than hidden, and a
-worker is a later decision. A song sounding the acoustic kit fetches
+stands in a note at the foot of the window; that is stated rather
+than hidden, and a worker is a later decision. A song sounding the acoustic kit fetches
 the bundled samples; a sample that does not arrive is refused by
 name.
 

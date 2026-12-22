@@ -2,10 +2,10 @@
 
 import type { Command } from '@kvadrat/domain/commands';
 import type { Identifier } from '@kvadrat/domain/primitives';
-import type { Project, Track } from '@kvadrat/domain/project';
+import type { Project, SectionDefinition, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { InstanceRow } from '../sections/sequence';
@@ -29,7 +29,7 @@ import { dragStanding, insertionIndexAt, moveIndexForInsertion } from '../editin
 import type { CommandOutcome } from './arrange-dialogs';
 import { useEditing } from './editing-shell';
 import styles from './song-sequence.module.css';
-import { ToggleButton } from './shell';
+import { ShellDialog, ToggleButton } from './shell';
 import { TemplateDialog } from './template-dialog';
 import { inspectorPresentation } from '../state/compact-controls';
 import { BottomSheet } from './compact-controls';
@@ -62,7 +62,15 @@ export type SequenceProps = {
   readonly onNotice: (message: string) => void;
   readonly onOpenSection: (id: Identifier) => void;
   readonly onInfo: (message: string) => void;
+  readonly settingsPressed: 'pressed' | 'unpressed';
+  readonly onToggleSettings: () => void;
 };
+
+/** What the instance inspector is handed: the sequence routes, minus the bar's own tools. */
+export type SequenceInspectorProps = Omit<
+  SequenceProps,
+  'settingsPressed' | 'onToggleSettings'
+>;
 
 /** How far a pointer travels before a chip press is a reorder, in pixels. */
 const DRAG_THRESHOLD_PIXELS = 4;
@@ -88,13 +96,112 @@ const trackName = (track: Track): string => (O.isSome(track.name) ? track.name.v
 const orderedTracks = (project: Project): readonly Track[] =>
   [...project.tracks].sort((first, second) => first.index - second.index);
 
+/** What the add dialog is handed: the parts on offer, the place, the routes. */
+type AddInstanceDialogProps = {
+  readonly standing: 'open' | 'closed';
+  readonly onStanding: (standing: 'open' | 'closed') => void;
+  readonly project: Project;
+  readonly after: InstanceRow | undefined;
+  readonly onCommand: (command: Command) => CommandOutcome;
+  readonly onSelect: (id: string | undefined) => void;
+  readonly onTemplate: () => void;
+};
+
 /**
- * The appearances in order, and one more part sequenced at the end or
- * after the appearance in hand. A click selects; a double-click opens
+ * What to add, asked as one short question (ADR 0045): every part
+ * the song holds, named with its bars, one press each - the press
+ * sequences it after the appearance in hand, or at the end where
+ * none stands, and puts it in hand. The structure template stands
+ * at the foot as the other way to grow a song whole. A refusal
+ * stands in the dialog, where the choice that earned it stands;
+ * closing without a press adds nothing.
+ *
+ * @param props - The parts, the place, and the routes.
+ * @returns The add dialog.
+ */
+const AddInstanceDialog = (props: AddInstanceDialogProps) => {
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  /** One part sequenced at the stated place, and in hand. */
+  const pick = (definition: SectionDefinition): void => {
+    const made = insertInstance(
+      props.project,
+      definition.id,
+      props.after === undefined ? O.none : O.some(props.after.index + 1),
+    );
+    const outcome = props.onCommand(made.command);
+    if (outcome.kind === 'accepted') {
+      setRefusal(undefined);
+      props.onSelect(made.instance.id);
+      props.onStanding('closed');
+    } else {
+      setRefusal(outcome.message);
+    }
+  };
+  return (
+    <ShellDialog
+      title="Add section"
+      description={
+        props.after === undefined
+          ? 'Sequence one part at the end of the song.'
+          : `Sequence one part after ${props.after.label}.`
+      }
+      standing={props.standing}
+      onStanding={props.onStanding}
+    >
+      <div className={styles['addDialog']} data-add-instance-dialog="true">
+        <span className={styles['addPlace']}>
+          {props.after === undefined ? 'At the end' : `After ${props.after.label}`}
+        </span>
+        {props.project.sectionDefinitions.map((definition) => (
+          <button
+            key={definition.id}
+            type="button"
+            className={styles['addChoice']}
+            data-action="add-instance-pick"
+            data-section={definition.id}
+            onClick={() => {
+              pick(definition);
+            }}
+          >
+            <span className={styles['addChoiceName']}>{definition.name}</span>
+            <span className={styles['addChoiceMeta']}>{String(definition.bars)} bars</span>
+          </button>
+        ))}
+        {refusal === undefined ? null : (
+          <p className={styles['refusal']} role="alert" data-add-refusal="true">
+            {refusal}
+          </p>
+        )}
+        <span className={styles['addRule']} aria-hidden="true" />
+        <button
+          type="button"
+          className={styles['addChoice']}
+          data-action="add-template"
+          onClick={() => {
+            setRefusal(undefined);
+            props.onStanding('closed');
+            props.onTemplate();
+          }}
+        >
+          <LayoutTemplate size={15} aria-hidden="true" />
+          <span className={styles['addChoiceName']}>Structure template...</span>
+          <span className={styles['addChoiceMeta']}>a whole shape at once</span>
+        </button>
+      </div>
+    </ShellDialog>
+  );
+};
+
+/**
+ * The song bar (ADR 0045): the title on its own row, with the tools
+ * - add, and Song settings by its icon alone - and under it the
+ * structure strip, the appearances in order as tall blocks, so the
+ * song reads as the blocks it is built from before the timeline
+ * below states every bar. A click selects; a double-click opens
  * the part itself in Sections.
  *
  * @param props - The sequence standing and routes.
- * @returns The sequence strip.
+ * @returns The song bar: the title row and the structure strip.
  */
 export const SequenceBar = (props: SequenceProps) => {
   const { project } = props;
@@ -107,25 +214,8 @@ export const SequenceBar = (props: SequenceProps) => {
   const tapGate = useTapGate();
   const rows = instanceRows(project);
   const [templateDialog, setTemplateDialog] = useState<'open' | 'closed'>('closed');
-  const [adding, setAdding] = useState<string>(project.sectionDefinitions[0]?.id ?? '');
+  const [addDialog, setAddDialog] = useState<'open' | 'closed'>('closed');
   const selected = rows.find((row) => row.instance.id === props.selectedId);
-  const definition =
-    project.sectionDefinitions.find((candidate) => candidate.id === adding) ??
-    project.sectionDefinitions[0];
-  /** The picked part sequenced, after the selection or at the end, and selected. */
-  const add = (): void => {
-    if (definition === undefined) {
-      return;
-    }
-    const made = insertInstance(
-      project,
-      definition.id,
-      selected === undefined ? O.none : O.some(selected.index + 1),
-    );
-    if (props.onCommand(made.command).kind === 'accepted') {
-      props.onSelect(made.instance.id);
-    }
-  };
   /** One appearance copied, exceptions and all. */
   const copy = (row: InstanceRow): void => {
     editing.onClipboard(copyInstance(row.instance));
@@ -240,10 +330,55 @@ export const SequenceBar = (props: SequenceProps) => {
       ? drag
       : undefined;
   return (
-    <div className={styles['strip']} data-sequence="true">
-      <span className={styles['stripLabel']} title={props.project.title}>
-        Song - {props.project.title}
-      </span>
+    <>
+      <div className={styles['titleRow']} data-song-title-row="true">
+        <h2 className={styles['songTitle']} data-song-title="true" title={props.project.title}>
+          Song - {props.project.title}
+        </h2>
+        <span className={styles['songMeta']}>
+          {String(rows.length)} sections / {String(rows.reduce((total, row) => total + row.definition.bars, 0))} bars
+        </span>
+        <span className={styles['titleTools']}>
+          <button
+            type="button"
+            className={styles['tool']}
+            data-action="add-instance"
+            aria-label={selected === undefined ? 'Add section at end' : `Add section after ${selected.label}`}
+            title={selected === undefined ? 'Add section at end' : `Add section after ${selected.label}`}
+            onClick={() => {
+              setAddDialog('open');
+            }}
+          >
+            <Plus size={16} aria-hidden="true" />
+          </button>
+          <ToggleButton
+            label="Settings"
+            action="song-settings"
+            pressed={props.settingsPressed}
+            onPress={props.onToggleSettings}
+          >
+            <Settings2 size={16} aria-hidden="true" />
+          </ToggleButton>
+        </span>
+      </div>
+      <AddInstanceDialog
+        standing={addDialog}
+        onStanding={setAddDialog}
+        project={project}
+        after={selected}
+        onCommand={props.onCommand}
+        onSelect={props.onSelect}
+        onTemplate={() => {
+          setTemplateDialog('open');
+        }}
+      />
+      <TemplateDialog
+        standing={templateDialog}
+        onStanding={setTemplateDialog}
+        onCommand={props.onCommand}
+      />
+      <div className={styles['strip']} data-sequence="true">
+      <span className={styles['structureLabel']}>Structure</span>
       <div
         className={styles['chips']}
         ref={chips}
@@ -365,35 +500,8 @@ export const SequenceBar = (props: SequenceProps) => {
           </button>
         ))}
       </div>
-      <label className={styles['field']}>
-        <span className={styles['wideWord']}>Add</span>
-        <select
-          className={styles['select']}
-          data-field="add-instance-section"
-          value={definition?.id ?? ''}
-          onChange={(event) => {
-            setAdding(event.currentTarget.value);
-          }}
-        >
-          {project.sectionDefinitions.map((candidate) => (
-            <option key={candidate.id} value={candidate.id}>
-              {candidate.name} ({String(candidate.bars)}b)
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="button" className={styles['key']} data-action="song-template" aria-label="Apply a structure template" onClick={() => { setTemplateDialog('open'); }}>
-        <LayoutTemplate size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Template</span>
-      </button>
-      <TemplateDialog
-        standing={templateDialog}
-        onStanding={setTemplateDialog}
-        onCommand={props.onCommand}
-      />
-      <button type="button" className={styles['primary']} data-action="add-instance" aria-label={selected === undefined ? 'Add instance at end' : 'Add instance after this'} onClick={add}>
-        <Plus size={14} aria-hidden="true" /> <span className={styles['wideWord']}>{selected === undefined ? 'At end' : 'After this'}</span>
-      </button>
-    </div>
+      </div>
+    </>
   );
 };
 
@@ -403,7 +511,7 @@ export const SequenceBar = (props: SequenceProps) => {
  * @param props - The sequence routes, and the row standing selected.
  * @returns The instance inspector.
  */
-const Inspector = (props: SequenceProps & { readonly row: InstanceRow }) => {
+const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }) => {
   const { project, row } = props;
   const { instance, definition } = row;
   const [label, setLabel] = useState(O.isSome(instance.name) ? instance.name.value : '');
@@ -609,7 +717,7 @@ const Inspector = (props: SequenceProps & { readonly row: InstanceRow }) => {
  * @param props - The sequence standing and routes.
  * @returns The inspector, keyed to its instance.
  */
-export const InstanceInspector = (props: SequenceProps) => {
+export const InstanceInspector = (props: SequenceInspectorProps) => {
   const size = useSmallWindow();
   const row = instanceRows(props.project).find((candidate) => candidate.instance.id === props.selectedId);
   if (row === undefined) {

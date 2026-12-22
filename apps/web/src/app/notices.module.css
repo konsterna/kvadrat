@@ -1,0 +1,128 @@
+/* Notices (ADR 0045): snackbars over the foot of the window and the
+   one blocking dialog. The stack is fixed and centered, above the
+   work and below a dialog; a snackbar is a panel with its words and
+   one close press, a warning edged in red so weight is never color
+   alone - its role says alert where information says status. */
+
+.stack {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(0.9rem, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  width: min(34rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.snackbar,
+.snackbarWarning {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+  border-left: 0.35rem solid var(--cream-dim);
+  color: var(--cream);
+  padding: 0.55rem 0.5rem 0.55rem 0.8rem;
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.45);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.snackbarWarning {
+  border-left-color: var(--red);
+}
+
+.snackbarText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.snackbarClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 2rem;
+  min-height: 2rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.blocking {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: min(26rem, 80vw);
+}
+
+.blockingText {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.blockingActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.blockingDismiss {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.5rem 1.1rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  border: 1px solid var(--red);
+  background: var(--red);
+  color: var(--cream);
+  font-weight: 700;
+}
+
+.snackbarClose:focus-visible,
+.blockingDismiss:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* A finger's close press is a finger's size, at every width. */
+@media (pointer: coarse) {
+  .snackbarClose {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .snackbar,
+  .snackbarWarning {
+    animation: snackbar-in 160ms ease-out;
+  }
+}
+
+@keyframes snackbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

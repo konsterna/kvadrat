@@ -160,7 +160,7 @@ export type PianoRollSession = {
   readonly placement: Option<Identifier>;
 };
 
-/** What the status line states. */
+/** What a mode states to the studio: an outcome, or a refusal in words. */
 export type EditorNotice =
   | { readonly kind: 'info'; readonly message: string }
   | { readonly kind: 'error'; readonly message: string };

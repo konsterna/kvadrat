@@ -406,8 +406,8 @@ browser, on the real URL:
 3. **Load demo** switches to Square Heart and back, which proves the
    demo JSON is served and parsed.
 4. The acoustic kit sounds, which proves twelve samples are served
-   with usable content types; a missing one is refused by name in the
-   status line.
+   with usable content types; a missing one is refused by name in a
+   notice.
 5. Edit a clip, reload, and find the edit - autosave on that origin.
 6. **Save .kvadrat**, **Open** it again, **Export WAV**, and open an
    AI-written JSON song.

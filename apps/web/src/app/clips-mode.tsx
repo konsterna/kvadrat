@@ -74,7 +74,7 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
   const { project } = props;
   const editing = useEditing();
   const rows = clipPaletteRows(project, props.filter);
-  /** One clip copied whole, stated in the status line. */
+  /** One clip copied whole, stated in a snackbar. */
   const copy = (clip: Clip): void => {
     editing.onClipboard(copyClip(clip));
     props.onNotice({ kind: 'info', message: `Copied ${clipboardWords(copyClip(clip))}.` });

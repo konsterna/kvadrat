@@ -1845,9 +1845,11 @@ draft band's.
 beside the Song panel. The menu row's right hand is the build
 stamp - the release version with the short hash the build stated,
 or `dev` where it stated none - and no song title stands in the
-header at any size. The sequence strip's label states the song as
+header at any size. The song bar states the song as
 `Song - <title>`, the title the project states, whole in its title
-attribute where a long one is cut.
+attribute where a long one is cut - as the strip's own label when
+this was written, and on the bar's own title row since ADR 0045,
+which W45 holds.
 
 **Method:** Examples over the revision reading (a full hash
 shortened, case and space normalized, a short hash kept, absence
@@ -1864,3 +1866,74 @@ Limits, plainly: the smoke is Actions' judgment in this change, not
 a local run; whether the stamp reads at a glance, and whether the
 title beside the panel is found where a person looks for it, are a
 person's eye on the deployed page.
+
+## The song bar's two levels (ADR 0045)
+
+### W45
+
+**Proposition:** The Song screen states its two levels as two
+named rows over one timeline. The title stands on its own row -
+`Song - <title>` and the song's count, outside the structure
+strip - with the bar's tools: the add press, and Song settings as
+an LED toggle whose only content is its icon. The strip is named
+Structure and its blocks stand at least half again the old chips'
+height. The timeline stands under its own head row, named
+Timeline, its accessible name Song timeline, the song's meter,
+key, kit, and bar count at the row's right. What to add is the
+add dialog's question: every part named with its bars, one press
+sequencing it after the instance in hand or at the end as one
+undo step, the structure template at the dialog's foot.
+
+**Method:** The committed browser smoke, which holds the page to
+each clause - the title outside the strip, both level names, a
+block's measured height, the Settings toggle's empty text, and
+the add dialog adding one instance and one undo taking it back.
+
+**Where:** `scripts/browser-smoke.mts`
+
+Limits, plainly: the smoke is Actions' judgment in this change,
+not a local run - no Chromium stands in the working environment.
+Whether half-again reads as blocks rather than merely taller
+chips, and whether the two names teach the levels faster than the
+layout alone did, are a person's eye on the deployed page. The
+title row stands in a small window by decision (ADR 0045); the
+phone timeline's floor in the smoke moved from 440 to 340 pixels
+with the same decision, the rows being the work's frame, and
+whether what remains is enough timeline is the same eye's to
+judge on a real phone.
+
+## Notices stand by weight (ADR 0045)
+
+### W46
+
+**Proposition:** A notice's kind alone states its surface and its
+lifetime. Information and warnings are snackbars: four and eight
+seconds, a stack of at most three with a repeat stated once and
+the oldest put down by a fourth, ids the queue's own count. An
+error is never queued and never timed: it stands as the one
+blocking dialog. In the running page, an outcome (a copy) stands
+as an information snackbar at the foot of the window and leaves
+by its close press; a refusal (a copy with nothing selected)
+stands as a warning snackbar with no dialog beside it; and a
+stored autosave that cannot be read opens the fallback under a
+blocking dialog whose words state that the stored autosave
+stays - dismissed by its press, after which the restored
+autosave's return is information again.
+
+**Method:** Examples over the pure routing and queue; the
+committed browser smoke for the three standings in the page,
+the corrupt autosave written and restored whole inside the run.
+
+**Where:** `apps/web/tests/notices.test.ts`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: the smoke is Actions' judgment in this change,
+not a local run. The timers themselves are not waited out in the
+smoke - dismissal there is by the close press, and the lifetimes
+stand on the pure examples. The callers' classification - which
+failures are errors and which refusals are warnings - is stated
+site by site in the studio and judged by reading, not by a test:
+the routing is mechanical once the weight is stated, and the
+weight is a judgment this file records rather than proves. A
+snackbar that leaves unread is gone; no history stands behind
+it, by the same decision.

@@ -93,9 +93,12 @@ import {
   undo,
 } from '../state/editor-state';
 import { newProjectWithFactoryPresets } from '../state/new-project';
+import type { AppNotice, QueuedNotice } from '../state/notices';
+import { noticeSurfaceOf, queueNotice, unqueueNotice } from '../state/notices';
+import { BlockingNoticeDialog, SnackbarStack } from './notices';
 import type { DrumSession } from './drum-sequencer';
 import { DrumSequencer } from './drum-sequencer';
-import type { PianoRollSession } from './piano-roll';
+import type { EditorNotice, PianoRollSession } from './piano-roll';
 import { PianoRoll } from './piano-roll';
 import { PresetEditor } from './preset-editor';
 import {
@@ -180,10 +183,10 @@ import styles from './studio.module.css';
  * unreached from here; its screen code is removed (ADR 0030). Song settings and Mixer are docked
  * panels in Song alone, like the transport: they describe and
  * balance the song whole, so no other level carries them. Their
- * one entry is the Settings button in the Song screen itself,
- * beside the sequence, opening Song settings and Mixer as a
- * selection under it - not the global menu, not the control row -
- * and leaving Song closes whichever stood open. A track's sound is
+ * one entry is the Settings toggle on the song bar's own title
+ * row, its icon alone (ADR 0045), opening Song settings and Mixer
+ * as a selection under it - not the global menu, not the control
+ * row - and leaving Song closes whichever stood open. A track's sound is
  * chosen on its header here, in Song (ADR 0031): SONG over TRACK
  * over SOUND, beside SONG over SECTION over CLIP, and Sounds makes
  * sounds alone. Enabling a loop range brings a playhead outside it
@@ -209,10 +212,12 @@ const PITCH_NAMES: readonly string[] = [
   'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B',
 ];
 
-/** What the status line states: an outcome, or a refusal in words. */
-type Notice =
-  | { readonly kind: 'info'; readonly message: string }
-  | { readonly kind: 'error'; readonly message: string };
+/**
+ * What a notice is and where it stands - its kind states its
+ * weight, the pure routing in `state/notices` states its surface -
+ * is ADR 0045's: information and refusals are snackbars at the foot
+ * of the window, an error the person must act on is a dialog.
+ */
 
 /**
  * The arrange dialog standing, or none: one short question at a
@@ -288,7 +293,8 @@ export const Studio = () => {
   const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
   const [player] = useState(() => createPlayer(setStatus));
   const [editor, setEditor] = useState<EditorState | undefined>(undefined);
-  const [notice, setNotice] = useState<Notice | undefined>(undefined);
+  const [snackbars, setSnackbars] = useState<readonly QueuedNotice[]>([]);
+  const [blockingNotice, setBlockingNotice] = useState<AppNotice | undefined>(undefined);
   const [lossyOffer, setLossyOffer] = useState<'none' | 'offered'>('none');
   const [snap, setSnap] = useState<SnapMode>('bar');
   const [zoom, setZoom] = useState<ArrangeZoomLevel>(DEFAULT_ARRANGE_ZOOM);
@@ -330,6 +336,42 @@ export const Studio = () => {
       midi.request();
     }
   }, [midi]);
+
+  /**
+   * One notice stated, routed by its weight (ADR 0045): information
+   * and warnings queue as snackbars at the foot of the window, an
+   * error stands as the blocking dialog - a newer failure replacing
+   * the one standing, never stacking over it - and stating nothing
+   * puts the snackbars down, because an accepted edit or a change
+   * of mode answers the facts that stood before it. Callers state
+   * the weight: an outcome is `info`, a refusal at a surface is
+   * `warning`, a failure the person must act on is `error`.
+   */
+  const showNotice = (notice: AppNotice | undefined): void => {
+    if (notice === undefined) {
+      setSnackbars([]);
+      return;
+    }
+    if (noticeSurfaceOf(notice) === 'dialog') {
+      setBlockingNotice(notice);
+      return;
+    }
+    setSnackbars((standing) => queueNotice(standing, notice));
+  };
+
+  /** The notice setter the studio's own routes state through. */
+  const setNotice = showNotice;
+
+  /**
+   * A mode's notice restated at the studio's weights: what the
+   * editors call an error is a refusal at their surface - the edit
+   * did not happen, and the person's next press is the answer - so
+   * it stands as a warning snackbar, and their information stands
+   * as it was stated.
+   */
+  const surfaceEditorNotice = (notice: EditorNotice): void => {
+    showNotice(notice.kind === 'error' ? { kind: 'warning', message: notice.message } : notice);
+  };
 
   /** Settings restated whole: shown, kept in the browser, told to the input. */
   const restateSettings = (next: AppSettings): void => {
@@ -434,7 +476,8 @@ export const Studio = () => {
   /**
    * Applies one command and returns what came of it, refusal in
    * words included: a dialog shows that refusal where the hand is,
-   * the status line keeps it for the screens behind no overlay.
+   * and a warning snackbar keeps it for the screens behind no
+   * overlay (ADR 0045).
    */
   const applyOutcome = (command: Command): CommandOutcome => {
     if (editor === undefined) {
@@ -442,7 +485,7 @@ export const Studio = () => {
     }
     const done = dispatchCommand(editor, command);
     if (E.isLeft(done)) {
-      setNotice({ kind: 'error', message: done.left.message });
+      setNotice({ kind: 'warning', message: done.left.message });
       return { kind: 'refused', message: done.left.message };
     }
     setNotice(undefined);
@@ -482,7 +525,7 @@ export const Studio = () => {
     const done = step(editor, commands);
     commit(done.state);
     setNotice(
-      done.outcome.kind === 'refused' ? { kind: 'error', message: done.outcome.message } : undefined,
+      done.outcome.kind === 'refused' ? { kind: 'warning', message: done.outcome.message } : undefined,
     );
     return done.outcome;
   };
@@ -556,12 +599,21 @@ export const Studio = () => {
       } else if (restore.kind === 'restored') {
         setNotice({ kind: 'info', message: 'Autosave restored.' });
       } else if (E.isLeft(demo)) {
-        setNotice({ kind: 'error', message: `Demo song: ${demo.left}` });
+        setNotice({ kind: 'warning', message: `Demo song: ${demo.left}` });
       }
     };
     void open();
     // The player is made once; opening runs once with it.
   }, [player]);
+
+  useEffect(() => {
+    // The player stating failure is a failure the person must act
+    // on - the engine cannot sound what stands - so it stands as
+    // the blocking dialog, not a line under the work (ADR 0045).
+    if (status.kind === 'failed') {
+      showNotice({ kind: 'error', message: status.message });
+    }
+  }, [status]);
 
   useEffect(
     () => (counter.current === null ? undefined : player.bindPosition(counter.current)),
@@ -675,7 +727,7 @@ export const Studio = () => {
       if (made === undefined || E.isLeft(made)) {
         setPartLoop(undefined);
         if (made !== undefined && E.isLeft(made)) {
-          setNotice({ kind: 'error', message: made.left });
+          setNotice({ kind: 'warning', message: made.left });
         }
         player.stopClipAudition();
         return;
@@ -684,7 +736,7 @@ export const Studio = () => {
       void player.playClipAudition(made.right, partCue).then((done) => {
         if (E.isLeft(done)) {
           setPartLoop(undefined);
-          setNotice({ kind: 'error', message: done.left });
+          setNotice({ kind: 'warning', message: done.left });
         }
       });
       return;
@@ -699,7 +751,7 @@ export const Studio = () => {
     if (E.isLeft(made)) {
       setAudition('stopped');
       setNotice({
-        kind: 'error',
+        kind: 'warning',
         message:
           made.left.kind === 'track-mismatch'
             ? `${clip.id} does not play on that track.`
@@ -711,7 +763,7 @@ export const Studio = () => {
     void player.playClipAudition(made.right, tickOfProven(0)).then((done) => {
       if (E.isLeft(done)) {
         setAudition('stopped');
-        setNotice({ kind: 'error', message: done.left });
+        setNotice({ kind: 'warning', message: done.left });
       }
     });
   }, [audition, editor, sound, session, drumSession, player, project, partLoop, partCue]);
@@ -735,14 +787,14 @@ export const Studio = () => {
       if (entry.kind === 'seek-to-start') {
         const sought = player.seek(entry.tick);
         if (E.isLeft(sought)) {
-          setNotice({ kind: 'error', message: renderPlayerTransportError(sought.left) });
+          setNotice({ kind: 'warning', message: renderPlayerTransportError(sought.left) });
           return;
         }
       }
     }
     const done = player.setLoop(setting);
     if (E.isLeft(done)) {
-      setNotice({ kind: 'error', message: renderPlayerTransportError(done.left) });
+      setNotice({ kind: 'warning', message: renderPlayerTransportError(done.left) });
       return;
     }
     setLoop(setting);
@@ -765,7 +817,7 @@ export const Studio = () => {
     if (project !== undefined && selected !== undefined) {
       const made = duplicateInstance(project, selected.instance.id);
       if (E.isLeft(made)) {
-        setNotice({ kind: 'error', message: made.left });
+        setNotice({ kind: 'warning', message: made.left });
       } else if (apply(made.right.command) === 'accepted') {
         setSelectedId(made.right.instance.id);
       }
@@ -777,7 +829,7 @@ export const Studio = () => {
     if (project !== undefined && selected !== undefined) {
       const command = removeInstanceCommand(project, selected.instance.id);
       if (E.isLeft(command)) {
-        setNotice({ kind: 'error', message: command.left });
+        setNotice({ kind: 'warning', message: command.left });
       } else if (apply(command.right) === 'accepted') {
         setSelectedId(undefined);
       }
@@ -802,7 +854,7 @@ export const Studio = () => {
     }
     const command = removeInstanceCommand(project, selected.instance.id);
     if (E.isLeft(command)) {
-      setNotice({ kind: 'error', message: command.left });
+      setNotice({ kind: 'warning', message: command.left });
     } else if (apply(command.right) === 'accepted') {
       editing.onClipboard(copyInstance(selected.instance));
       setSelectedId(undefined);
@@ -820,7 +872,7 @@ export const Studio = () => {
       selected === undefined ? O.none : O.some(selected.index + 1),
     );
     if (E.isLeft(made)) {
-      setNotice({ kind: 'error', message: renderClipboardError(made.left) });
+      setNotice({ kind: 'warning', message: renderClipboardError(made.left) });
     } else if (apply(made.right.command) === 'accepted') {
       setSelectedId(made.right.instance.id);
     }
@@ -956,7 +1008,7 @@ export const Studio = () => {
       if (Math.abs(current - drag.anchorPixels) < DRAG_THRESHOLD_PIXELS) {
         const done = player.seek(seekTickAtPixels(grid, current, songTicks(project)));
         if (E.isLeft(done)) {
-          setNotice({ kind: 'error', message: renderPlayerTransportError(done.left) });
+          setNotice({ kind: 'warning', message: renderPlayerTransportError(done.left) });
         }
         return;
       }
@@ -994,25 +1046,25 @@ export const Studio = () => {
     return (
       <main
         className={styles['opening']}
-        data-opening={notice?.kind === 'error' ? 'failed' : 'loading'}
-        aria-busy={notice?.kind !== 'error'}
+        data-opening={blockingNotice === undefined ? 'loading' : 'failed'}
+        aria-busy={blockingNotice === undefined}
       >
         <div className={styles['openingPanel']}>
           <span className={styles['square']} aria-hidden="true" />
           <h1 className={styles['openingWordmark']}>Kvadrat</h1>
-          {notice?.kind === 'error' ? null : (
+          {blockingNotice === undefined ? (
             <span className={styles['openingSquares']} aria-hidden="true">
               <span />
               <span />
               <span />
               <span />
             </span>
-          )}
+          ) : null}
           <p
-            className={notice?.kind === 'error' ? styles['noticeError'] : styles['openingNotice']}
-            role={notice?.kind === 'error' ? 'alert' : 'status'}
+            className={blockingNotice === undefined ? styles['openingNotice'] : styles['noticeError']}
+            role={blockingNotice === undefined ? 'status' : 'alert'}
           >
-            {notice?.message ?? 'Loading.'}
+            {blockingNotice?.message ?? 'Loading.'}
           </p>
         </div>
       </main>
@@ -1140,7 +1192,7 @@ export const Studio = () => {
       onSelect: () => {
         const command = removeInstanceCommand(project, row.instance.id);
         if (E.isLeft(command)) {
-          setNotice({ kind: 'error', message: command.left });
+          setNotice({ kind: 'warning', message: command.left });
         } else if (apply(command.right) === 'accepted') {
           editing.onClipboard(copyInstance(row.instance));
           setSelectedId(undefined);
@@ -1164,7 +1216,7 @@ export const Studio = () => {
       onSelect: () => {
         const made = pasteInstance(project, editing.clipboard, O.some(row.index + 1));
         if (E.isLeft(made)) {
-          setNotice({ kind: 'error', message: renderClipboardError(made.left) });
+          setNotice({ kind: 'warning', message: renderClipboardError(made.left) });
         } else if (apply(made.right.command) === 'accepted') {
           setSelectedId(made.right.instance.id);
         }
@@ -1177,7 +1229,7 @@ export const Studio = () => {
       onSelect: () => {
         const made = duplicateInstance(project, row.instance.id);
         if (E.isLeft(made)) {
-          setNotice({ kind: 'error', message: made.left });
+          setNotice({ kind: 'warning', message: made.left });
         } else if (apply(made.right.command) === 'accepted') {
           setSelectedId(made.right.instance.id);
         }
@@ -1191,7 +1243,7 @@ export const Studio = () => {
       onSelect: () => {
         const command = removeInstanceCommand(project, row.instance.id);
         if (E.isLeft(command)) {
-          setNotice({ kind: 'error', message: command.left });
+          setNotice({ kind: 'warning', message: command.left });
         } else if (apply(command.right) === 'accepted') {
           setSelectedId(undefined);
         }
@@ -1219,7 +1271,7 @@ export const Studio = () => {
     }
     const opened = openProjectBytes(catalog.right, picked.value.bytes);
     if (E.isLeft(opened)) {
-      setNotice({ kind: 'error', message: `${picked.value.name}: ${opened.left.message}` });
+      setNotice({ kind: 'warning', message: `${picked.value.name}: ${opened.left.message}` });
       return;
     }
     const decision = fileLoadDecision(standing, editor, picked.value.name);
@@ -1240,19 +1292,32 @@ export const Studio = () => {
     }
     const done = jsonProjectFile(catalog.right, project, mode);
     if (E.isLeft(done)) {
-      setNotice({ kind: 'error', message: done.left.message });
-      setLossyOffer(mode === 'exact' ? 'offered' : 'none');
+      setNotice({ kind: 'warning', message: done.left.message });
+      if (mode === 'exact') {
+        // The lossy way stands in the File menu, enabled by this
+        // refusal; the warning beside it states that it stands.
+        setLossyOffer('offered');
+        setNotice({
+          kind: 'warning',
+          message: 'Export lossy JSON stands in the File menu, with what it drops stated.',
+        });
+      } else {
+        setLossyOffer('none');
+      }
       return;
     }
     downloadFile(done.right.file);
     setLossyOffer('none');
-    setNotice({
-      kind: 'info',
-      message:
-        done.right.changes.length === 0
-          ? `Exported ${done.right.file.fileName}.`
-          : `Exported ${done.right.file.fileName} lossy: ${done.right.changes.join('; ')}`,
-    });
+    // A clean export is an outcome; a lossy one carries what was
+    // dropped, which is a caveat to read, so it stands as a warning.
+    setNotice(
+      done.right.changes.length === 0
+        ? { kind: 'info', message: `Exported ${done.right.file.fileName}.` }
+        : {
+            kind: 'warning',
+            message: `Exported ${done.right.file.fileName} lossy: ${done.right.changes.join('; ')}`,
+          },
+    );
   };
 
   /** WAV export, stated before the synchronous render blocks the page. */
@@ -1263,7 +1328,7 @@ export const Studio = () => {
     });
     const done = await exportWavFile(project);
     if (E.isLeft(done)) {
-      setNotice({ kind: 'error', message: done.left });
+      setNotice({ kind: 'warning', message: done.left });
       return;
     }
     downloadFile(done.right);
@@ -1313,7 +1378,7 @@ export const Studio = () => {
     }
     const song = await loadDemoSong(wanted.value);
     if (E.isLeft(song)) {
-      setNotice({ kind: 'error', message: `Demo song: ${song.left}` });
+      setNotice({ kind: 'warning', message: `Demo song: ${song.left}` });
       return;
     }
     openSong(song.right, `Demo "${wanted.value.title}" (${wanted.value.detail}).`, {
@@ -1326,7 +1391,7 @@ export const Studio = () => {
   const saveSong = (): void => {
     const done = binaryProjectFile(project);
     if (E.isLeft(done)) {
-      setNotice({ kind: 'error', message: done.left.message });
+      setNotice({ kind: 'warning', message: done.left.message });
     } else {
       downloadFile(done.right);
       setNotice({ kind: 'info', message: `Saved ${done.right.fileName}.` });
@@ -1482,14 +1547,15 @@ export const Studio = () => {
   };
 
   /**
-   * A clip deleted from its row menu, or refused by its uses in the
-   * status line, in the same words its dialog states. Nothing beside
-   * the clip is deleted, and a clip being placed is put down with it.
+   * A clip deleted from its row menu, or refused by its uses in a
+   * warning snackbar, in the same words its dialog states. Nothing
+   * beside the clip is deleted, and a clip being placed is put down
+   * with it.
    */
   const deletePaletteClip = (clip: Clip): void => {
     const command = removeClipCommand(project, clip);
     if (E.isLeft(command)) {
-      setNotice({ kind: 'error', message: command.left });
+      setNotice({ kind: 'warning', message: command.left });
       return;
     }
     if (apply(command.right) === 'accepted' && paletteId === clip.id) {
@@ -1667,7 +1733,7 @@ export const Studio = () => {
       onNewClip={newClip}
       onNewPattern={newPattern}
       onCommand={apply}
-      onNotice={setNotice}
+      onNotice={surfaceEditorNotice}
     >
       {children}
     </ClipLibrary>
@@ -1681,7 +1747,7 @@ export const Studio = () => {
     onCommand: applyOutcome,
     onCommands: applyCommands,
     onNotice: (message: string) => {
-      setNotice({ kind: 'error', message });
+      setNotice({ kind: 'warning', message });
     },
     onOpenSection: openSection,
     onInfo: (message: string) => {
@@ -1941,7 +2007,7 @@ export const Studio = () => {
                   onValue={(value) => {
                     const reading = tempoCommand(String(value));
                     if (E.isLeft(reading)) {
-                      setNotice({ kind: 'error', message: reading.left });
+                      setNotice({ kind: 'warning', message: reading.left });
                     } else {
                       apply(reading.right);
                     }
@@ -1959,7 +2025,7 @@ export const Studio = () => {
                 onValue={(value) => {
                   const reading = tempoCommand(String(value));
                   if (E.isLeft(reading)) {
-                    setNotice({ kind: 'error', message: reading.left });
+                    setNotice({ kind: 'warning', message: reading.left });
                   } else {
                     apply(reading.right);
                   }
@@ -2052,39 +2118,12 @@ export const Studio = () => {
         </div>
       </header>
 
-      {lossyOffer === 'offered' ? (
-        <div className={styles['lossyPrompt']}>
-          <button
-            type="button"
-            className={styles['keyWarn']}
-            data-action="export-lossy"
-            onClick={() => {
-              exportJson('lossy');
-            }}
-          >
-            Export lossy JSON
-          </button>
-        </div>
-      ) : null}
-
       <div className={styles['statusBar']}>
-      <p
-        className={notice?.kind === 'error' || status.kind === 'failed' ? styles['noticeError'] : styles['notice']}
-        role={notice?.kind === 'error' || status.kind === 'failed' ? 'alert' : 'status'}
-        data-notice="true"
-      >
-        {status.kind === 'failed'
-          ? status.message
-          : (notice?.message ??
-            (paletteClip === undefined || mode !== 'sections'
-              ? crumbs
-              : `Placing ${paletteClip.id} in a section: click a track.`))}
+      <p className={styles['notice']} role="status" data-notice="true">
+        {paletteClip === undefined || mode !== 'sections'
+          ? crumbs
+          : `Placing ${paletteClip.id} in a section: click a track.`}
       </p>
-      <span className={styles['meta']}>
-        {String(project.timeSignature.numerator)}/
-        {String(project.timeSignature.denominator)} / {keyLabel(project)} /{' '}
-        {project.drumKit} / {String(bars)} bars
-      </span>
       </div>
 
       {settingsOpen === 'open' ? (
@@ -2106,7 +2145,7 @@ export const Studio = () => {
           settings={settings}
           midi={midi}
           onCommand={apply}
-          onNotice={setNotice}
+          onNotice={surfaceEditorNotice}
           onUndo={() => {
             commit(undo(editor));
           }}
@@ -2129,7 +2168,7 @@ export const Studio = () => {
           onPalette={setPaletteId}
           onCommand={applyOutcome}
           onNotice={(message) => {
-            setNotice({ kind: 'error', message });
+            setNotice({ kind: 'warning', message });
           }}
           onEditPlacement={openPlacement}
           onChord={(sectionId, barIndex, target) => {
@@ -2174,7 +2213,7 @@ export const Studio = () => {
               restateSound({ kind: 'drums', track: sound.track, kit });
             }}
             onCommand={apply}
-            onNotice={setNotice}
+            onNotice={surfaceEditorNotice}
             onSession={switchDrumSession}
             onClose={closeEditor}
             onNewClip={newPattern}
@@ -2213,7 +2252,7 @@ export const Studio = () => {
             midi={midi}
             auditionPreset={sound.preset}
             onCommand={apply}
-            onNotice={setNotice}
+            onNotice={surfaceEditorNotice}
             onSession={setSession}
             onClose={closeEditor}
             onNewClip={newClip}
@@ -2230,19 +2269,13 @@ export const Studio = () => {
         clipLibrary('mode')
       ) : (
       <div className={styles['work']}>
-        <div className={styles['songTop']}>
-          <SequenceBar {...sequenceProps} />
-          <ToggleButton
-            label="Settings"
-            action="song-settings"
-            pressed={panel === 'none' ? 'unpressed' : 'pressed'}
-            onPress={() => {
-              setPanel(panel === 'none' ? 'song' : 'none');
-            }}
-          >
-            <Settings2 size={16} aria-hidden="true" /> <span className={styles['wideWord']}>Settings</span>
-          </ToggleButton>
-        </div>
+        <SequenceBar
+          {...sequenceProps}
+          settingsPressed={panel === 'none' ? 'unpressed' : 'pressed'}
+          onToggleSettings={() => {
+            setPanel(panel === 'none' ? 'song' : 'none');
+          }}
+        />
         {panel === 'none' ? null : (
           <div className={styles['songSettings']} data-song-settings="true">
             <div className={styles['songSettingsBar']}>
@@ -2262,7 +2295,7 @@ export const Studio = () => {
         <SongPanel
           project={project}
           onCommand={apply}
-          onNotice={setNotice}
+          onNotice={surfaceEditorNotice}
           onSection={(sectionId) => {
             setPanel('none');
             openSection(sectionId);
@@ -2278,7 +2311,7 @@ export const Studio = () => {
           onNewSection={createSection}
         />
       ) : (
-        <MixerPanel project={project} onCommand={apply} onNotice={setNotice} />
+        <MixerPanel project={project} onCommand={apply} onNotice={surfaceEditorNotice} />
       )}
           </div>
         )}
@@ -2306,10 +2339,18 @@ export const Studio = () => {
             }))}
           />
         )}
+        <div className={styles['timelineHead']} data-song-timeline-label="true">
+          <span className={styles['timelineLabel']}>Timeline</span>
+          <span className={styles['meta']}>
+            {String(project.timeSignature.numerator)}/
+            {String(project.timeSignature.denominator)} / {keyLabel(project)} /{' '}
+            {project.drumKit} / {String(bars)} bars
+          </span>
+        </div>
         <section
           className={styles['scroller']}
           data-track-layout={trackHeaderPresentation(windowWidth)}
-          aria-label="Arrangement"
+          aria-label="Song timeline"
           ref={arrangement}
           onScroll={(event) => {
             songFollow.noteElementScroll(event.currentTarget);
@@ -2785,6 +2826,18 @@ export const Studio = () => {
       >
         <ShortcutsTable />
       </ShellDialog>
+      <SnackbarStack
+        notices={snackbars}
+        onDismiss={(id) => {
+          setSnackbars((standing) => unqueueNotice(standing, id));
+        }}
+      />
+      <BlockingNoticeDialog
+        notice={blockingNotice}
+        onDismiss={() => {
+          setBlockingNotice(undefined);
+        }}
+      />
     </main>
     </ShellTooltips>
   );

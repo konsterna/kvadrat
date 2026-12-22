@@ -42,10 +42,6 @@
   white-space: nowrap;
 }
 
-.lossyPrompt {
-  display: flex;
-}
-
 .square {
   width: 1.25rem;
   height: 1.25rem;
@@ -183,10 +179,13 @@
   padding: 0.4rem;
 }
 
-/* The status strip: what stands, and the song in one line. The way
-   to the source is the Help menu's alone - one route, stated once -
-   and the licenses stand whole in Credits; an application window
-   spends its height on the song. */
+/* The status strip: where the hand stands, in one line - the
+   breadcrumb, or the clip being placed. What happened, and what
+   went wrong, no longer stands here: a notice is a snackbar at the
+   foot of the window, or a dialog, by its weight (ADR 0045). The
+   way to the source is the Help menu's alone - one route, stated
+   once - and the licenses stand whole in Credits; an application
+   window spends its height on the song. */
 .statusBar {
   display: flex;
   align-items: center;
@@ -194,11 +193,6 @@
   flex: none;
   min-height: 1.4rem;
   font-size: 0.78rem;
-}
-
-.statusBar .meta {
-  margin-left: auto;
-  white-space: nowrap;
 }
 
 .notice,
@@ -211,9 +205,6 @@
   font-size: 0.82rem;
   color: var(--cream-dim);
   overflow-wrap: anywhere;
-  flex: none;
-  max-height: 3.4rem;
-  overflow-y: auto;
 }
 
 .noticeError {
@@ -239,17 +230,32 @@
   min-width: 0;
 }
 
-.songTop {
+/* The timeline's own head (ADR 0045): the second of the song
+   bar's two levels, named as plainly as the structure strip above
+   it, with the song's meter, key, kit, and length at its right -
+   the facts that stood in the status strip until the strip gave
+   its line back to where the hand stands. */
+.timelineHead {
   display: flex;
-  gap: 0.45rem;
-  align-items: stretch;
+  align-items: center;
+  gap: 1rem;
   flex: none;
   min-width: 0;
 }
 
-.songTop > [data-sequence] {
-  flex: 1;
-  min-width: 0;
+.timelineLabel {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+.timelineHead .meta {
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .songSettings {
@@ -836,7 +842,6 @@ button.sectionSelected {
      the row they share. */
   .wordmark,
   .buildStamp,
-  .wideWord,
   .loopText {
     display: none;
   }
@@ -948,17 +953,6 @@ button.sectionSelected {
 
   .work {
     gap: 0.35rem;
-  }
-
-  /* The sequence keeps its own sideways scroll; Settings wraps under
-     it rather than squeezing the chips to nothing. */
-  .songTop {
-    flex-wrap: nowrap;
-  }
-
-  .songTop > [data-sequence] {
-    flex: 1 1 auto;
-    min-width: 0;
   }
 
   .songSettings {
