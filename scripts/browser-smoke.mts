@@ -102,6 +102,7 @@ import {
   pageErrorOf,
   parseCdpMessage,
   stringFieldOf,
+  virtualKeyCodeOf,
 } from './browser-smoke-helpers.mts';
 import { APP_VERSION, buildStampOf, shortRevisionOf } from '../apps/web/src/state/version.ts';
 
@@ -723,20 +724,47 @@ const run = async (): Promise<void> => {
       });
     };
 
+    /**
+     * The stated fields of one key event: the key, its code, its
+     * modifiers, and - where the code names one - the virtual key
+     * code a real keyboard states with it. The virtual code is not
+     * decoration: the browser runs its native editing commands (a
+     * field's select-all) off it alone, so an event without it
+     * leaves a field's text standing where a hand's Control-A would
+     * have selected it whole.
+     */
+    const keyEventOf = (
+      key: string,
+      code: string,
+      modifiers: number,
+    ): Readonly<Record<string, unknown>> => {
+      const virtual = virtualKeyCodeOf(code);
+      return virtual === undefined
+        ? { key, code, modifiers }
+        : {
+            key,
+            code,
+            modifiers,
+            windowsVirtualKeyCode: virtual,
+            nativeVirtualKeyCode: virtual,
+          };
+    };
+
     /** One key as real events, modifiers stated where a shortcut asks. */
     const keyPress = async (key: string, code: string, modifiers = 0): Promise<void> => {
-      await page('Input.dispatchKeyEvent', { type: 'keyDown', key, code, modifiers });
-      await page('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers });
+      const event = keyEventOf(key, code, modifiers);
+      await page('Input.dispatchKeyEvent', { type: 'keyDown', ...event });
+      await page('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     };
 
     /** One key down, held: a held note sounds while it stands. */
     const keyDown = async (key: string, code: string): Promise<void> => {
-      await page('Input.dispatchKeyEvent', { type: 'keyDown', key, code, modifiers: 0 });
+      await page('Input.dispatchKeyEvent', { type: 'keyDown', ...keyEventOf(key, code, 0) });
     };
 
     /** The held key let go. */
     const keyUp = async (key: string, code: string): Promise<void> => {
-      await page('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers: 0 });
+      await page('Input.dispatchKeyEvent', { type: 'keyUp', ...keyEventOf(key, code, 0) });
     };
 
     /** The measured audio since the tap was last reset. */
