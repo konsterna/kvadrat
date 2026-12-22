@@ -266,3 +266,19 @@
     touch-action: none;
   }
 }
+
+/* In a small window the sheet's cap is 42 percent of the window,
+   not 52 (ADR 0045 addendum): the song bar's named rows moved the
+   timeline's head down the window, and a sheet at the old cap -
+   439 pixels of 844 - rose above that head and covered the
+   timeline whole, where the half-modal's terms are that the
+   timeline stands above it, reachable. At 42 percent the sheet's
+   top lands below the timeline's head at 390 by 844 with room to
+   spare; the sheet scrolls inside itself, as it always did, and
+   what it holds is unchanged. Layout alone, as every width
+   statement is (ADR 0039). */
+@media (max-width: 48rem) {
+  .sheet {
+    max-height: 42dvh;
+  }
+}

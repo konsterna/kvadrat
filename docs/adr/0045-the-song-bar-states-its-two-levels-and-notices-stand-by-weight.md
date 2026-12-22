@@ -113,3 +113,52 @@ dismissing it returns focus to the dialog under it, which Radix
 states. What no part of this decides: a notice history or a log -
 a dismissed fact is gone, deliberately, because the project and
 its undo are the record.
+
+## Addendum: the rows are paid for by the lanes, and the sheet's cap drops
+
+The first smoke run under this decision failed two of its 123
+checks at 390 by 844, both from the price stated above, measured
+rather than estimated. The timeline the rows left standing was
+too short for its own canvas: the music kept the column's width
+(353 pixels, 3.68 bars of 96) but only part of its eight lanes
+stood whole - the three heading lanes at a coarse hand's 34
+pixels and eight track lanes at 44 come to 457 pixels of canvas
+against a timeline of roughly 370. And the instance sheet, at
+its 52dvh cap, stood 439 pixels tall: its top landed above the
+timeline's head, so the sheet covered the timeline whole where
+ADR 0040's terms are that the timeline stands above a sheet,
+reachable while it stands.
+
+Neither check was weakened. The title row and the tall blocks
+are this decision's substance and the user's stated ask; the
+overview - all eight lanes whole under one time axis - is ADR
+0041's substance. What pays is the lanes' height and the sheet's
+cap, at the small size alone:
+
+- A small Song track lane stands **38 pixels**, its block 34
+  (ADR 0041 stated 44 and 40; amended here at this size). A Song
+  lane is a reading pressed anywhere along its bars to select an
+  instance; it carries no discrete control. A part's lanes, where
+  blocks are dragged, keep their 44 and their own budget.
+- The three heading lanes under the strip stand at their wide
+  **26 pixels** (stack 0, 27, 54), not a coarse hand's 34: they
+  are labels and readouts, and the coarse height was bought for
+  the column layout's taller window, not this one.
+- The song bar's own padding and the work's row gaps at the
+  small size are trimmed to the reading (the strip's vertical
+  padding, the chips' bottom padding, the title row's top
+  padding, the work gap at 0.2rem).
+- A bottom sheet's cap in a small window is **42dvh**, not 52:
+  at 390 by 844 its top lands below the timeline's head with
+  room to spare. The sheet scrolls inside itself, as it always
+  did; "no more than about half the window" still holds, and
+  what the sheet holds is unchanged.
+
+The arithmetic, stated so a later change can re-derive it: the
+canvas is now 3 x 27 + 8 x 38 = 385 pixels, and the timeline the
+trimmed bar leaves is measured by the smoke's own checks - the
+floor of 340 it already states, the lanes whole, and the sheet
+standing over a timeline that keeps its height, its top below
+the timeline's head. A taller font on another runner narrows the
+margin exactly as ADR 0041 warned for its own five pixels; that
+would be a fact about that window, not a flake to tune away.

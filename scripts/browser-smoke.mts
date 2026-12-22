@@ -2436,8 +2436,12 @@ const run = async (): Promise<void> => {
     // column stood, and the music the column's width wider - at
     // this window and zoom, 353 pixels and about 3.7 bars where
     // 221 and about 2.3 stood, all eight lanes still standing
-    // whole. The bar is measured off the ruler's own numbers, never
-    // stated here from the zoom the page might not hold.
+    // whole. The lanes stand 38 pixels here since ADR 0045's
+    // addendum - its song bar's rows spend the height the
+    // 44-pixel lanes once had, and the overview is what the
+    // strip was bought for. The bar is measured off the ruler's
+    // own numbers, never stated here from the zoom the page
+    // might not hold.
     const strip = await read(
       `(() => { const chips = [...document.querySelectorAll('[data-track-chip]')]; ` +
         `const boxes = chips.map((e) => e.getBoundingClientRect()); ` +
@@ -2534,7 +2538,12 @@ const run = async (): Promise<void> => {
     await waitFor('the sound dialog closed', `document.querySelector('[data-track-sound-dialog]') === null`);
 
     // The instance exceptions as a half-modal sheet: the timeline
-    // still standing above it, no docked height taken.
+    // still standing above it, no docked height taken. The
+    // sheet's cap in a small window is 42dvh (ADR 0045's
+    // addendum): at the old 52 its top rose above the timeline's
+    // head - the song bar's rows had moved that head down - and
+    // covered the timeline whole, which is the failure this
+    // check's top clause caught.
     await press('an instance, on a phone', '[data-instance]');
     await waitFor('the instance sheet', `document.querySelector('[data-bottom-sheet="instance"]') !== null`);
     const instanceSheet = await read(

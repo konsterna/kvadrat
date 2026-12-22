@@ -1937,3 +1937,48 @@ the routing is mechanical once the weight is stated, and the
 weight is a judgment this file records rather than proves. A
 snackbar that leaves unread is gone; no history stands behind
 it, by the same decision.
+
+### W47
+
+The song bar's rows do not spend the overview (ADR 0045,
+addendum). At a phone window, 390 by 844, coarse, the music
+keeps the strip's width - 353 pixels, about 3.7 bars read off
+the ruler - and all eight track lanes stand whole in the
+timeline the bar leaves, and the instance sheet stands over
+that timeline at no more than its small cap with its top below
+the timeline's head, the timeline's own height unstolen by the
+sheet standing.
+
+**Proposition:** The first smoke run under ADR 0045 failed
+exactly these two clauses of the 123 checks (the music's width
+stood; the lanes and the sheet's top did not). The fix is in
+the stylesheets alone: under the strip a track lane stands 38
+pixels and its block 34, the three heading lanes at their wide
+26, the bar's padding and the work's gaps trimmed at the small
+size, and a sheet's cap at 42dvh there. No check was weakened:
+the lanes-whole clause and the sheet clause stand as written,
+and the canvas arithmetic - 3 x 27 + 8 x 38 = 385 pixels of
+canvas against the timeline the trimmed bar leaves - is stated
+in the addendum for a later change to re-derive.
+
+**Method:** The committed browser smoke, the same two checks
+that failed, re-run in Actions over the rebuilt export; the
+stylesheets read whole beside it. Locally, the targeted unit
+suites and the typecheck and lint of the touched files, and a
+fresh static build - no Chromium stands in the working
+environment that the smoke can drive (its sandbox refuses a
+debugging port), so the browser judgment is Actions' alone,
+stated plainly rather than implied.
+
+**Where:** `apps/web/src/app/studio.module.css`,
+`apps/web/src/app/song-sequence.module.css`,
+`apps/web/src/app/compact-controls.module.css`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: one phone size stands in the committed run,
+as W41 left it, and the lanes' margin is of the same few-pixels
+kind ADR 0041 recorded - a taller font on another runner could
+state it false, which would be a fact about that window. The
+38-pixel lane is a reading's height, not a target's: whether it
+reads as comfortably as 44 under a real finger is the
+maintainer's phone to judge, as the strip's own feel was.

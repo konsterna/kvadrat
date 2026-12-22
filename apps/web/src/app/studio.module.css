@@ -825,6 +825,14 @@ button.sectionSelected {
     --shell-bottom: 0.35rem;
   }
 
+  /* The work's own rows stand closer in a small window: the song
+     bar's two named rows (ADR 0045) are bought with timeline
+     height, and the gaps between the work's rows are part of
+     that price, stated here rather than taken from the lanes. */
+  .work {
+    gap: 0.2rem;
+  }
+
   .header {
     gap: 0.25rem;
     min-width: 0;
@@ -1097,22 +1105,40 @@ button.sectionSelected {
 /* The strip layout's lanes (ADR 0041), stated by the script's own
    size reading rather than a query here, because the height is the
    small window's budget whole: two rows of chips above, three
-   heading lanes, and all eight tracks at 44 pixels - the row a
-   part's drag math always stated - with the block filling 40 of
-   them. This amends ADR 0039's taller coarse lanes at this one
-   size, plainly: 56-pixel lanes under the strip scroll the eighth
-   track off an ordinary phone, and the overview is what the strip
-   was bought for. Every control keeps its target; a block, a long
-   reading pressed anywhere along its bars, stands 40 tall, as it
-   does in a part. A fine hand small reads the same lanes, because
-   the budget is the window's, not the finger's. */
+   heading lanes, and all eight tracks standing whole. ADR 0041
+   stated the track lane at 44 pixels and the block at 40; the song
+   bar's two named rows (ADR 0045) spend about ninety pixels of
+   that same budget at 390 by 844 - the title row, the taller
+   structure blocks, the timeline's own head - and the first smoke
+   run under them measured six lanes whole of eight and a timeline
+   too short for its canvas. The overview is what the strip was
+   bought for, so the lanes pay, not the bar: a track lane stands
+   38 pixels here and its block 34, and the three heading lanes
+   stand at their wide 26 pixels rather than a coarse hand's 34,
+   their stack at 0, 27, and 54 as wide. A Song lane is a reading,
+   pressed anywhere along its bars to select; the part's lanes,
+   where blocks are dragged, keep their 44 and state their own
+   budget. This amends ADR 0039's taller coarse lanes at this one
+   size, plainly, as ADR 0041 first did: 56-pixel lanes under the
+   strip scroll the eighth track off an ordinary phone. A fine
+   hand small reads the same lanes, because the budget is the
+   window's, not the finger's. */
+.scroller[data-track-layout="strip"] .laneArea,
+.scroller[data-track-layout="strip"] .ruler {
+  height: 26px;
+}
+
+.scroller[data-track-layout="strip"] .laneSections { top: 0; }
+.scroller[data-track-layout="strip"] .laneChords { top: 27px; }
+.scroller[data-track-layout="strip"] .laneBars { top: 54px; }
+
 .scroller[data-track-layout="strip"] .trackRow {
-  height: 44px;
+  height: 38px;
 }
 
 .scroller[data-track-layout="strip"] .placement,
 .scroller[data-track-layout="strip"] .placementSelected,
 .scroller[data-track-layout="strip"] .ghost {
   top: 2px;
-  height: 40px;
+  height: 34px;
 }

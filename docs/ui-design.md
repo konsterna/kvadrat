@@ -214,14 +214,24 @@ stacking over it; one sheet stands at the foot at a time. A chip in a
 part opens the track's menu there, because the blocks are the part's
 and the sound is Song's. A long press or right press on a chip is the
 track's own menu either way, the quick mute included, never the only
-route. A small Song lane stands 44 pixels under either hand, its
-block 40 - the row a part always stated - because the strip is
-height and the overview is what it was bought for; this is the one
-size where a coarse lane is not the taller one.
+route. A small Song lane stands 38 pixels under either hand, its
+block 34, because the strip is height and the overview is what it
+was bought for; this is the one size where a coarse lane is not
+the taller one. The lane first stood 44, as a part's does; the
+song bar's two named rows (ADR 0045) spend about ninety pixels
+over the same window, and its addendum pays for them here -
+a Song lane is a reading, where a part's lane, its blocks
+dragged, keeps its 44 - and from the heading lanes, which stand
+at their wide 26 pixels under the strip rather than a coarse
+hand's 34.
 
 Measured, coarse, at 390 by 844: strip 102 pixels, gutter 28, music
-353 where 221 stood - about 3.7 bars of 96 where about 2.3 stood -
-the timeline 464 where 571 stood, and all eight lanes whole. At 360
+353 where 221 stood - about 3.7 bars of 96 where about 2.3 stood.
+The timeline stood 464 where 571 had stood when the strip came;
+the song bar's rows then spent about ninety of those pixels, and
+the lanes and headings above are the trim that leaves all eight
+lanes whole under the bar again - the smoke states the floor and
+the lanes, and is the measurement. At 360
 by 740 the music is 323 and five lanes stand whole; a short window
 scrolls its lanes sooner and reads far more of each bar.
 
@@ -235,7 +245,7 @@ scrolls its lanes sooner and reads far more of each bar.
 | Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Stepper with tens |
 | Zoom, Song/part/roll | Pinch | Buttons, modified wheel, View menu | Pinch | Buttons, modified wheel, View menu |
 | Inspector | Bottom sheet | Bottom sheet | Docked | Docked |
-| Track headers | Two rows of chips, 44px, a track sheet; 28px gutter, 44px lanes | Two rows of chips, compact; 28px gutter, 44px lanes | The sticky column, taller lanes | The sticky column |
+| Track headers | Two rows of chips, 44px, a track sheet; 28px gutter, 38px lanes | Two rows of chips, compact; 28px gutter, 38px lanes | The sticky column, taller lanes | The sticky column |
 | Targets and fields | 44px, 16px fields | Compact panel | 44px, 16px fields | Compact panel |
 | Hover, tooltips | None where no hover | Where hover stands | None where no hover | Where hover stands |
 
@@ -269,7 +279,12 @@ scrolls its lanes sooner and reads far more of each bar.
   one thing in hand - a placed clip in a part, an instance or a track
   in Song -
   over the foot of the window at no more than about half its height,
-  the timeline standing above and keeping its height. Non-modal on
+  the timeline standing above and keeping its height. The cap in a
+  small window is 42 percent of it (ADR 0045's addendum): at the
+  old 52 the sheet's top rose above the timeline's head - the song
+  bar's rows had moved that head down - and covered the timeline
+  whole, where the sheet's terms are that the music above stands
+  clear of it. Non-modal on
   purpose: the music above stays reachable and another press restates
   the sheet. Escape, the close, and a drag down on the handle put it
   away, which puts the selection down; it scrolls inside itself and
