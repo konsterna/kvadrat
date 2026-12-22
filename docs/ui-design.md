@@ -52,7 +52,7 @@ formats with no interface.
 | Sounds | The 256 preset slots and the synth panel: oscillator, envelopes, arpeggio, vibrato, duplicate, save-as, a two-octave keyboard and the computer keyboard beside it, held-note audition. Used-by is information. | Assignment to a track, any timeline. |
 | Clips | The clip library whole, and one clip's editor - the piano roll or the drum step sequencer - in a frame stating its temporary sound. The clip looped alone, placed or not. Step input, plain, split, or compressed, and a MIDI keyboard. | Placement, the project kit, a saved sound. |
 | Sections | The parts with their usage, and one part open on its relative timeline: chords picked, blocks placed, moved, trimmed, copied, deleted inside the part, the clip dock, the part looped alone, and the draft dialog (ADR 0043): style and mode as segmented selections, parts as LED toggles, a refusal in the dialog, one command and one undo step, the same question whole on a small window. | The sequence, instance exceptions, track sound. |
-| Song | The sequence of instances and their exceptions, the display-only expanded timeline (ruler seek and bar loop, mute and solo, provenance badges), each track's sound on its header, Song settings and Mixer docked behind this screen's own Settings button, and the song transport. The song's title stands as the sequence strip's own label, `Song - <title>`, beside the panel it names - never in the header, whose right hand states the build instead. | Block editing - a click selects the instance, a double-click opens the part. |
+| Song | The song bar in two named levels (ADR 0045): the title row - `Song - <title>` on its own row, the song's count beside it, and the bar's tools, the add press and Song settings by its icon alone - over the structure strip, named **Structure**, its instances as tall blocks in order; and under them the expanded timeline, named **Timeline** in its own head row, display-only (ruler seek and bar loop, mute and solo, provenance badges), each track's sound on its header, Song settings and Mixer docked behind the title row's Settings toggle, and the song transport. The title never stands in the header, whose right hand states the build instead. What to add is a dialog's question: every part named with its bars, one press each, the structure template at its foot. | Block editing - a click selects the instance, a double-click opens the part. |
 
 ### The build stamp
 
@@ -64,8 +64,9 @@ a build that can name no commit states `dev` rather than guessing.
 Credits states the version too, for a report; the stamp is the same
 fact where a screenshot already shows it. In a small window the
 stamp stands down with the wordmark, and Credits keeps the version;
-the strip's label, title included, stands down small as it always
-has, and the title is whole in Song settings at every size.
+the title keeps its own row small too (ADR 0045), its count beside
+it giving ground, and the title is whole in Song settings at every
+size.
 
 ### Transport ownership
 
@@ -182,6 +183,9 @@ smaller target; a coarse hand keeps its 44 pixels throughout.
   words. Every icon control keeps its accessible name and title.
   Explanatory text is minimal everywhere: no interface text narrates
   what the UI already shows, and the instance hint stands down small.
+  The song bar's title row is the one stated exception to the
+  stand-down: it is the panel's name and carries its tools, in Song
+  alone, at every size (ADR 0045).
 
 Measured, coarse, on the built export: at 390 by 844 the header is
 159 pixels (19 percent); before compact chrome it stood 352, and
@@ -210,14 +214,24 @@ stacking over it; one sheet stands at the foot at a time. A chip in a
 part opens the track's menu there, because the blocks are the part's
 and the sound is Song's. A long press or right press on a chip is the
 track's own menu either way, the quick mute included, never the only
-route. A small Song lane stands 44 pixels under either hand, its
-block 40 - the row a part always stated - because the strip is
-height and the overview is what it was bought for; this is the one
-size where a coarse lane is not the taller one.
+route. A small Song lane stands 38 pixels under either hand, its
+block 34, because the strip is height and the overview is what it
+was bought for; this is the one size where a coarse lane is not
+the taller one. The lane first stood 44, as a part's does; the
+song bar's two named rows (ADR 0045) spend about ninety pixels
+over the same window, and its addendum pays for them here -
+a Song lane is a reading, where a part's lane, its blocks
+dragged, keeps its 44 - and from the heading lanes, which stand
+at their wide 26 pixels under the strip rather than a coarse
+hand's 34.
 
 Measured, coarse, at 390 by 844: strip 102 pixels, gutter 28, music
-353 where 221 stood - about 3.7 bars of 96 where about 2.3 stood -
-the timeline 464 where 571 stood, and all eight lanes whole. At 360
+353 where 221 stood - about 3.7 bars of 96 where about 2.3 stood.
+The timeline stood 464 where 571 had stood when the strip came;
+the song bar's rows then spent about ninety of those pixels, and
+the lanes and headings above are the trim that leaves all eight
+lanes whole under the bar again - the smoke states the floor and
+the lanes, and is the measurement. At 360
 by 740 the music is 323 and five lanes stand whole; a short window
 scrolls its lanes sooner and reads far more of each bar.
 
@@ -231,7 +245,7 @@ scrolls its lanes sooner and reads far more of each bar.
 | Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Stepper with tens |
 | Zoom, Song/part/roll | Pinch | Buttons, modified wheel, View menu | Pinch | Buttons, modified wheel, View menu |
 | Inspector | Bottom sheet | Bottom sheet | Docked | Docked |
-| Track headers | Two rows of chips, 44px, a track sheet; 28px gutter, 44px lanes | Two rows of chips, compact; 28px gutter, 44px lanes | The sticky column, taller lanes | The sticky column |
+| Track headers | Two rows of chips, 44px, a track sheet; 28px gutter, 38px lanes | Two rows of chips, compact; 28px gutter, 38px lanes | The sticky column, taller lanes | The sticky column |
 | Targets and fields | 44px, 16px fields | Compact panel | 44px, 16px fields | Compact panel |
 | Hover, tooltips | None where no hover | Where hover stands | None where no hover | Where hover stands |
 
@@ -246,11 +260,31 @@ scrolls its lanes sooner and reads far more of each bar.
   audition still reachable - Song settings and Mixer in Song, the clip
   editors' frame, the part's clip dock, and, wide, the instance and
   block inspectors.
+- **Snackbar**: at the foot of the window, over the work and under
+  any dialog - where a notice stands when it is not the work
+  (ADR 0045). Information (an outcome: a restore, a copy, an
+  export) dismisses itself in four seconds; a warning (a refusal or
+  a caveat at a surface, in the domain's words) in eight, because
+  the person's next press is its answer. At most three stand, a
+  repeat of one standing is stated once, and each carries its own
+  close press - a timer is never the only way a fact leaves. A
+  warning is an alert to a reader, information a status. The one
+  failure class that blocks - an error the person must act on, a
+  store refused, a stored autosave unread, an engine that cannot
+  sound - is a modal dialog instead, never timed, answered by its
+  one press, a newer failure replacing the one standing. The status
+  strip at the head of the window states only where the hand
+  stands: the breadcrumb, or the clip being placed.
 - **Half-modal bottom sheet**: in a small window, the settings of the
   one thing in hand - a placed clip in a part, an instance or a track
   in Song -
   over the foot of the window at no more than about half its height,
-  the timeline standing above and keeping its height. Non-modal on
+  the timeline standing above and keeping its height. The cap in a
+  small window is 42 percent of it (ADR 0045's addendum): at the
+  old 52 the sheet's top rose above the timeline's head - the song
+  bar's rows had moved that head down - and covered the timeline
+  whole, where the sheet's terms are that the music above stands
+  clear of it. Non-modal on
   purpose: the music above stays reachable and another press restates
   the sheet. Escape, the close, and a drag down on the handle put it
   away, which puts the selection down; it scrolls inside itself and
@@ -301,8 +335,11 @@ Track colors are chosen for color-vision diversity, and standing is
 never color alone - an LED has `aria-pressed`, a segment is checked, a
 badge is a word.
 
-The gaps, plainly. The piano roll is Canvas: notes are drawn, not
-listed, and its label says so; the keyboard auditions and writes
+The gaps, plainly. A snackbar leaves on its timer whether or not
+it was read; its close press is a second route, not a remedy for a
+reader mid-sentence, and no notice history stands behind it - the
+project and its undo are the record. The piano roll is Canvas:
+notes are drawn, not listed, and its label says so; the keyboard auditions and writes
 there and the toolbars carry the same edits, but a note-by-note reader
 route does not exist. A semitone in the roll and a thirty-second step
 are under 44 pixels even coarse; precise work is zoom and the sliders,
@@ -362,3 +399,12 @@ This document is the current state; these are why, in order:
 - [0042](adr/0042-a-tap-is-answered-on-its-release.md) - a tap is
   answered on its release, never its landing; a second finger ends
   an editing gesture whole.
+- [0043](adr/0043-a-draft-band-from-the-chord-lane.md) - a draft
+  band from the chord lane.
+- [0044](adr/0044-structure-templates-and-visible-harmony.md) -
+  structure templates and visible harmony.
+- [0045](adr/0045-the-song-bar-states-its-two-levels-and-notices-stand-by-weight.md)
+  - the song bar states its two levels: a title row, Structure over
+  Timeline, tools and a dialog for adding; and notices stand by
+  weight - snackbars for outcomes and refusals, one dialog for a
+  failure that must be acted on.

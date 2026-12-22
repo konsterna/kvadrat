@@ -93,7 +93,7 @@ import { scrollAfterZoom, useSmallWindow, useTapGate, useZoomGestures } from './
  * the part stands rather than letting a person discover it in the
  * song. Placements are closed inside the part; overlap, the part
  * end, and a clip of the wrong kind are the domain's refusals, shown
- * in the status line. A part loops alone through a throwaway project
+ * in a warning snackbar. A part loops alone through a throwaway project
  * (the studio sounds it), so an unused part is heard without
  * inventing an instance. Double-clicking a block opens its clip, and
  * closing that editor returns here, to the part still open. A part
@@ -226,7 +226,7 @@ const SectionList = (props: SectionsModeProps) => {
       props.onOpen(made.right.definition.id);
     }
   };
-  /** One part deleted, or refused by its uses in the status line. */
+  /** One part deleted, or refused by its uses in a warning snackbar. */
   const remove = (id: Identifier): void => {
     const command = removeSectionDefinitionCommand(project, id);
     if (E.isLeft(command)) {
@@ -447,7 +447,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
   const paletteClip = project.clips.find((clip) => clip.id === props.paletteId);
   const beats = project.timeSignature.numerator;
 
-  /** One reading judged: its refusal in the status line, or its command. */
+  /** One reading judged: its refusal in a warning snackbar, or its command. */
   const run = (command: E.Either<string, Command>): 'accepted' | 'refused' => {
     if (E.isLeft(command)) {
       props.onNotice(command.left);
@@ -667,7 +667,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
     /**
      * Released: one placement command where a row stood under a real
      * drag - the domain refusing overlap, kind, or the part end in
-     * the status line - and nothing where the clip was merely picked
+     * a warning snackbar - and nothing where the clip was merely picked
      * up or dropped outside the timeline.
      */
     const up = (event: PointerEvent): void => {

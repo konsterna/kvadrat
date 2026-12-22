@@ -1,14 +1,30 @@
-/* The sequence strip and the instance inspector, in the panel's dress.
-   The strip scrolls sideways inside itself; the inspector is lines of
-   presses, never a page. */
+/* The song bar and the instance inspector, in the panel's dress
+   (ADR 0045): the title on its own row with the tools, the structure
+   strip under it scrolling sideways inside itself, and the
+   inspector as lines of presses, never a page. */
 
-.strip { display: flex; align-items: stretch; gap: 0.5rem; flex: none; padding: 0.4rem 0.6rem; background: var(--panel-raised); border: 1px solid var(--line); border-top: 0.3rem solid var(--red); min-width: 0; }
-.stripLabel { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); align-self: center; flex: none; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chips { display: flex; gap: 0.35rem; overflow-x: auto; flex: 1; min-width: 0; padding-bottom: 0.3rem; scrollbar-width: thin; scrollbar-color: var(--cream-dim) var(--ink); }
-.chip, .chipSelected { display: grid; gap: 0.1rem; text-align: left; flex: none; min-width: 7.75rem; padding: 0.35rem 0.6rem; cursor: pointer; border: 1px solid var(--line); border-left: 0.3rem solid var(--cream-dim); background: var(--ink); color: var(--cream); font-family: var(--font-mono); }
+.titleRow { display: flex; align-items: center; gap: 0.7rem; flex: none; min-width: 0; padding: 0.1rem 0.1rem 0; }
+.songTitle { margin: 0; font-family: var(--font-mono); font-size: 1.02rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cream); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.songMeta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
+.titleTools { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; flex: none; }
+.tool { display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); }
+.strip { display: flex; align-items: stretch; gap: 0.5rem; flex: none; padding: 0.5rem 0.6rem; background: var(--panel-raised); border: 1px solid var(--line); border-top: 0.3rem solid var(--red); min-width: 0; }
+.structureLabel { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); align-self: center; flex: none; }
+.chips { display: flex; gap: 0.4rem; overflow-x: auto; flex: 1; min-width: 0; padding-bottom: 0.3rem; scrollbar-width: thin; scrollbar-color: var(--cream-dim) var(--ink); }
+/* The blocks stand half again as tall as the strip's old chips, so
+   the song reads as blocks - a name, its bars, its badges - before
+   the timeline below states every bar of it (ADR 0045). */
+.chip, .chipSelected { display: grid; align-content: center; gap: 0.2rem; text-align: left; flex: none; min-width: 8.5rem; min-height: 3.9rem; padding: 0.55rem 0.7rem; cursor: pointer; border: 1px solid var(--line); border-left: 0.3rem solid var(--cream-dim); background: var(--ink); color: var(--cream); font-family: var(--font-mono); }
 .chipSelected { border-left-color: var(--red); outline: 2px solid var(--cream); outline-offset: -2px; background: var(--panel); }
-.chipName { font-size: 0.82rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
-.chipMeta { display: flex; align-items: center; gap: 0.35rem; font-size: 0.68rem; color: var(--cream-dim); white-space: nowrap; }
+.chipName { font-size: 0.95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
+.chipMeta { display: flex; align-items: center; gap: 0.35rem; font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
+.addDialog { display: flex; flex-direction: column; gap: 0.4rem; min-width: min(24rem, 80vw); }
+.addPlace { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim); }
+.addChoice { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.84rem; padding: 0.55rem 0.7rem; min-height: 2.6rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); text-align: left; }
+.addChoiceName { font-weight: 700; }
+.addChoiceMeta { margin-left: auto; font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
+.addRule { border-top: 1px solid var(--line); margin: 0.2rem 0; }
+.refusal { margin: 0; font-family: var(--font-mono); font-size: 0.8rem; color: var(--cream); border-left: 0.35rem solid var(--red); background: var(--ink); padding: 0.45rem 0.7rem; }
 .badge { background: var(--red); color: var(--cream); padding: 0.02rem 0.35rem; font-size: 0.64rem; font-weight: 700; }
 .inspector { flex: none; display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.7rem; background: var(--panel); border: 1px solid var(--line); overflow-y: auto; max-height: 42%; min-height: 0; }
 .hint { flex: none; margin: 0; padding: 0.45rem 0.7rem; font-family: var(--font-mono); font-size: 0.76rem; color: var(--cream-dim); background: var(--panel); border: 1px solid var(--line); }
@@ -25,7 +41,7 @@
 .toggle[aria-pressed="true"] { background: var(--red); border-color: var(--red); text-decoration: line-through; }
 .exception { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--font-mono); font-size: 0.74rem; border: 1px solid var(--red); padding: 0.2rem 0.25rem 0.2rem 0.55rem; background: var(--ink); }
 .clear { display: inline-flex; cursor: pointer; border: 0; background: transparent; color: var(--cream); padding: 0.2rem; }
-.strip button:focus-visible, .inspector button:focus-visible, .strip select:focus-visible, .inspector select:focus-visible, .inspector input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.titleRow button:focus-visible, .strip button:focus-visible, .inspector button:focus-visible, .inspector select:focus-visible, .inspector input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .chip, .chipSelected { touch-action: none; user-select: none; }
 .chip[data-drop="before"], .chipSelected[data-drop="before"] { box-shadow: -4px 0 0 var(--cream); }
 .chip[data-drop="after"], .chipSelected[data-drop="after"] { box-shadow: 4px 0 0 var(--cream); }
@@ -36,17 +52,25 @@
    later presses, which are already there. The inspector stacks its
    lines full width and scrolls inside its own share. */
 @media (max-width: 48rem) {
-  .strip { gap: 0.4rem; padding: 0.35rem 0.5rem; }
-  .stripLabel { display: none; }
-  .chip, .chipSelected { min-width: 6.5rem; padding: 0.4rem 0.55rem; }
+  /* The title keeps its own row small too (ADR 0045): it is the
+     panel's name, not chrome; its count beside it gives ground. */
+  .songTitle { font-size: 0.92rem; }
+  .songMeta { display: none; }
+  /* The row and the strip stand as close as they read: the title
+     row's own padding and the strip's vertical padding and the
+     chips' bottom padding are height the timeline states as
+     lanes (ADR 0045 addendum), so small they are trimmed to the
+     reading, never the blocks themselves. */
+  .titleRow { padding-top: 0; }
+  .strip { gap: 0.4rem; padding: 0.2rem 0.5rem; }
+  .chips { padding-bottom: 0; }
+  .structureLabel { display: none; }
+  .chip, .chipSelected { min-width: 7rem; min-height: 3.6rem; padding: 0.45rem 0.55rem; }
   .chipName { max-width: 9rem; }
   /* In the sheet (ADR 0040) the sheet states the height; the
      hint is text a phone does not spend a row on. */
   .inspector { max-height: none; padding: 0; border: 0; }
   .hint { display: none; }
-  .wideWord { display: none; }
-  .strip .field { flex: none; }
-  .strip .select { width: 6.5rem; }
   .line { gap: 0.4rem; }
   .lineEnd { margin-left: 0; }
   .groupLabel { min-width: 0; flex: 1 1 100%; }

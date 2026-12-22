@@ -747,11 +747,13 @@ const run = async (): Promise<void> => {
       return audio();
     };
 
-    // Text content, not inner text: the strip label is uppercased by
-    // CSS, and the song's title is what the project states, not its
-    // dress. The title stands beside the Song panel, as the panel's
-    // own label - the header states the build instead.
-    const titleStands = `document.querySelector('[data-sequence]') !== null && document.querySelector('[data-sequence]').textContent.includes('Song - Soda Pop Heart')`;
+    // Text content, not inner text: the title is uppercased by CSS,
+    // and the song's title is what the project states, not its
+    // dress. The title stands on the song bar's own row (ADR 0045),
+    // as the panel's own label - the header states the build
+    // instead, and the structure strip under the row names the
+    // blocks alone.
+    const titleStands = `document.querySelector('[data-song-title]') !== null && document.querySelector('[data-song-title]').textContent.includes('Song - Soda Pop Heart')`;
     const mute = '[data-track="1"] button[aria-label^="Mute"]';
     const muted = `document.querySelector(${JSON.stringify(mute)})?.getAttribute('aria-pressed')`;
 
@@ -1150,6 +1152,60 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-instance-inspector]') !== null && document.querySelectorAll('[data-silence-track]').length === 8`,
     );
     check('an instance selects into its exceptions', true);
+
+    // The song bar's two levels (ADR 0045): the title on its own
+    // row, outside the strip, with Settings by its icon alone; the
+    // strip named Structure, its blocks standing tall; and the
+    // timeline below named Timeline, a level of its own.
+    const songBar = await read(
+      `(() => { const title = document.querySelector('[data-song-title]'); ` +
+        `const strip = document.querySelector('[data-sequence]'); ` +
+        `const chip = document.querySelector('[data-sequence] [data-instance]'); ` +
+        `const settings = document.querySelector('[data-action="song-settings"]'); ` +
+        `return { titleOutsideStrip: title !== null && strip !== null && !strip.contains(title), ` +
+        `titleRow: document.querySelector('[data-song-title-row]') !== null, ` +
+        `structure: strip?.textContent.includes('Structure') ?? false, ` +
+        `timeline: document.querySelector('[data-song-timeline-label]')?.textContent.includes('Timeline') ?? false, ` +
+        `chipHeight: chip?.getBoundingClientRect().height ?? 0, ` +
+        `settingsText: settings?.textContent.trim() ?? 'missing' }; })()`,
+    );
+    check(
+      'the title stands on its own row, the strip named Structure, the timeline named Timeline',
+      fieldOf(songBar, 'titleOutsideStrip') === true &&
+        fieldOf(songBar, 'titleRow') === true &&
+        fieldOf(songBar, 'structure') === true &&
+        fieldOf(songBar, 'timeline') === true,
+    );
+    check(
+      'the structure blocks stand half again as tall, and Settings is its icon alone',
+      (numberFieldOf(songBar, 'chipHeight') ?? 0) >= 54 &&
+        stringFieldOf(songBar, 'settingsText') === '',
+      `${String(numberFieldOf(songBar, 'chipHeight') ?? 0)} pixels`,
+    );
+
+    // What to add is a dialog's question: the add tool opens it,
+    // one part press sequences that part after the one in hand, and
+    // one undo takes the whole addition back.
+    const sequenceChipCount = `document.querySelectorAll('[data-sequence] [data-instance]').length`;
+    const chipsBeforeAdd = await read(sequenceChipCount);
+    await press('Add section, the tool', '[data-action="add-instance"]');
+    await waitFor(
+      'the add dialog',
+      `document.querySelector('[data-add-instance-dialog]') !== null && document.querySelectorAll('[data-add-instance-dialog] [data-action="add-instance-pick"]').length >= 2`,
+    );
+    await press('the first part on offer', '[data-add-instance-dialog] [data-action="add-instance-pick"]');
+    await waitUntil(
+      'the added instance in the sequence',
+      async () =>
+        typeof chipsBeforeAdd === 'number' && (await read(sequenceChipCount)) === chipsBeforeAdd + 1,
+    );
+    check('the add dialog sequences the part it was asked for', true);
+    await press('Undo, after the addition', '[data-action="undo"]');
+    await waitUntil(
+      'one undo taking the addition back whole',
+      async () => (await read(sequenceChipCount)) === chipsBeforeAdd,
+    );
+    check('the addition was one undo step', true);
     await press('the sections mode', '[data-action="mode-sections"]');
     await waitFor('the parts', `document.querySelectorAll('[data-section-open]').length >= 2`);
     await press('the first part', '[data-section-open]');
@@ -1429,6 +1485,33 @@ const run = async (): Promise<void> => {
     });
     check('a reload restores the edits from the autosave', true, chosenName);
 
+    // A stored autosave that cannot be read is the one failure
+    // that must act (ADR 0045): the fallback demo opens, the stored
+    // bytes stay untouched, and the refusal stands as a blocking
+    // dialog - never a snackbar, never a line under the work. The
+    // good autosave is held and put back whole, and a reload then
+    // restores the edits again, the dialog gone.
+    const keptAutosave = await read(`localStorage.getItem('kvadrat.autosave')`);
+    await read(`localStorage.setItem('kvadrat.autosave', 'not a song at all'); true`);
+    await page('Page.reload');
+    await waitFor('the fallback to open', titleStands);
+    await waitFor(
+      'the blocking dialog over the refused autosave',
+      `document.querySelector('[data-blocking-notice]') !== null && document.querySelector('[data-blocking-notice]').textContent.includes('stored autosave stays')`,
+    );
+    check('a refused autosave stands as a blocking dialog, the fallback open under it', true);
+    await press('Got it, on the dialog', '[data-action="notice-dismiss"]');
+    await waitFor('the dialog dismissed', `document.querySelector('[data-blocking-notice]') === null`);
+    await read(`localStorage.setItem('kvadrat.autosave', ${JSON.stringify(keptAutosave)}); true`);
+    await page('Page.reload');
+    await waitFor('the song to open once more', titleStands);
+    await waitFor(
+      'the restored autosave stated as a snackbar',
+      `document.querySelector('[data-snackbar][data-notice-kind="info"]')?.textContent.includes('Autosave restored.') ?? false`,
+    );
+    check('the restored autosave is information, a snackbar and no dialog', true);
+    await press('the restored snackbar close', '[data-snackbar] [data-action="snackbar-dismiss"]');
+    await waitFor('the restored snackbar dismissed', `document.querySelector('[data-snackbar]') === null`);
 
     // The basic editing operations (ADR 0032), after the reload so no
     // check above depends on them: the application's own context menu,
@@ -1454,6 +1537,22 @@ const run = async (): Promise<void> => {
     await waitFor('the menu again', `document.querySelector('[data-menu-item="Copy"]') !== null`);
     await press('Copy, in the menu', '[data-menu-item="Copy"]');
     await waitFor('the menu closed after Copy', `document.querySelector('[data-context-menu]') === null`);
+    // The copy's outcome is a snackbar at the foot of the window
+    // (ADR 0045): information, stated once, gone by its own press.
+    await waitFor(
+      'the copy snackbar',
+      `document.querySelector('[data-snackbar][data-notice-kind="info"]')?.textContent.includes('Copied') ?? false`,
+    );
+    check(
+      'an outcome stands as a snackbar at the foot of the window',
+      (await read(
+        `(() => { const bar = document.querySelector('[data-snackbar]'); ` +
+          `const rect = bar?.getBoundingClientRect(); ` +
+          `return rect !== undefined && rect.bottom <= window.innerHeight && rect.top > window.innerHeight / 2; })()`,
+      )) === true,
+    );
+    await press('the snackbar close', '[data-snackbar] [data-action="snackbar-dismiss"]');
+    await waitFor('the snackbar dismissed', `document.querySelector('[data-snackbar]') === null`);
     await rightPress('the first instance, for the paste', '[data-sequence] [data-instance]');
     await waitFor('the paste standing', `document.querySelector('[data-menu-item="Paste after this"]') !== null`);
     await press('Paste after this', '[data-menu-item="Paste after this"]');
@@ -1572,6 +1671,20 @@ const run = async (): Promise<void> => {
     await waitFor('the piano roll', `document.querySelector('[data-piano-roll]') !== null`);
     const notesBefore = await read(`Number(document.querySelector('[data-piano-roll]').dataset.noteCount)`);
     await read(`document.querySelector('[data-canvas="piano-roll"]').focus(); true`);
+    // A copy with nothing selected is refused, and the refusal is
+    // a warning snackbar (ADR 0045) - the person's next press is
+    // its answer, so no dialog stands in the way.
+    await keyPress('c', 'KeyC', 2);
+    await waitFor(
+      'the warning snackbar',
+      `document.querySelector('[data-snackbar][data-notice-kind="warning"]')?.textContent.includes('No notes are selected') ?? false`,
+    );
+    check(
+      'a refusal stands as a warning snackbar, not a dialog',
+      (await read(`document.querySelector('[data-blocking-notice]') === null`)) === true,
+    );
+    await press('the warning snackbar close', '[data-snackbar] [data-action="snackbar-dismiss"]');
+    await waitFor('the warning dismissed', `document.querySelector('[data-snackbar]') === null`);
     await keyPress('a', 'KeyA', 2);
     await keyPress('c', 'KeyC', 2);
     await keyPress('v', 'KeyV', 2);
@@ -1841,7 +1954,7 @@ const run = async (): Promise<void> => {
     // (docs/verification/web.md, W38). Every expression is fixed
     // in this file; the ticks and pixels the page states are judged
     // in this process, never interpolated into evaluated code.
-    const arrangementLeft = `document.querySelector('section[aria-label="Arrangement"]').scrollLeft`;
+    const arrangementLeft = `document.querySelector('section[aria-label="Song timeline"]').scrollLeft`;
     /** The tick the playhead handle states, or a place no song stands at. */
     const handleTick = async (): Promise<number> => {
       const tick = await read(
@@ -1868,7 +1981,7 @@ const run = async (): Promise<void> => {
     await cueBars(8);
     const cuedTick = await handleTick();
     await read(
-      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+      `document.querySelector('section[aria-label="Song timeline"]').scrollLeft = 0; true`,
     );
     await waitFor('the timeline back at its start, stopped', `${arrangementLeft} === 0`);
     check(
@@ -1898,7 +2011,7 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'false'`,
     );
     await read(
-      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+      `document.querySelector('section[aria-label="Song timeline"]').scrollLeft = 0; true`,
     );
     await waitFor('the timeline at its start again', `${arrangementLeft} === 0`);
     await press('Play, unfollowed', '[data-action="play"]');
@@ -1910,7 +2023,7 @@ const run = async (): Promise<void> => {
     // itself earned - focus, anchoring, a smooth scroll landing
     // late - is not read as following. What is judged is the run.
     await read(
-      `document.querySelector('section[aria-label="Arrangement"]').scrollLeft = 0; true`,
+      `document.querySelector('section[aria-label="Song timeline"]').scrollLeft = 0; true`,
     );
     await waitFor('the timeline at its start, sounding', `${arrangementLeft} === 0`);
     await waitUntil(
@@ -2114,10 +2227,10 @@ const run = async (): Promise<void> => {
     // as it should - the view moved under the finger - and the menu
     // never stands, however long the run waits for it.
     const widthBefore = await read(
-      `document.querySelector('section[aria-label="Arrangement"]').scrollWidth`,
+      `document.querySelector('section[aria-label="Song timeline"]').scrollWidth`,
     );
     await read(
-      `(() => { const e = document.querySelector('section[aria-label="Arrangement"]'); ` +
+      `(() => { const e = document.querySelector('section[aria-label="Song timeline"]'); ` +
         `window.__kvadratSmokePinchScrolled = false; ` +
         `e.addEventListener('scroll', () => { window.__kvadratSmokePinchScrolled = true; }, ` +
         `{ once: true }); ` +
@@ -2131,7 +2244,7 @@ const run = async (): Promise<void> => {
     await waitUntil(
       'the timeline wider after a pinch',
       async () =>
-        Number(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)) >
+        Number(await read(`document.querySelector('section[aria-label="Song timeline"]').scrollWidth`)) >
         Number(widthBefore),
     );
     await waitFor(
@@ -2145,8 +2258,8 @@ const run = async (): Promise<void> => {
       'two fingers pinch the Song timeline a level wider',
       true,
       `scroll width ${String(widthBefore)} to ` +
-        String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollWidth`)) +
-        `, scroller at ${String(await read(`document.querySelector('section[aria-label="Arrangement"]').scrollLeft`))} pixels`,
+        String(await read(`document.querySelector('section[aria-label="Song timeline"]').scrollWidth`)) +
+        `, scroller at ${String(await read(`document.querySelector('section[aria-label="Song timeline"]').scrollLeft`))} pixels`,
     );
 
     // A long press, scripted as the still touch it is: the block's
@@ -2227,7 +2340,7 @@ const run = async (): Promise<void> => {
     await axesWindow('a phone, compact', 390, 844, 'touch');
     const compact = await read(
       `(() => { const header = document.querySelector('header').getBoundingClientRect(); ` +
-        `const timeline = document.querySelector('section[aria-label="Arrangement"]')` +
+        `const timeline = document.querySelector('section[aria-label="Song timeline"]')` +
         `.getBoundingClientRect(); ` +
         `const bar = document.querySelector('[role="toolbar"]'); ` +
         `return { headerHeight: header.height, timelineHeight: timeline.height, ` +
@@ -2236,10 +2349,14 @@ const run = async (): Promise<void> => {
         `snap: document.querySelector('[data-compact-selection="Snap"]')?.dataset.value ?? '', ` +
         `words: bar.innerText }; })()`,
     );
+    // The timeline's floor moved with ADR 0045: the song bar's
+    // title row, its taller blocks, and the timeline's own head
+    // are the work's frame in Song, bought with timeline height -
+    // 440 stood before them, 340 is the floor they leave.
     check(
       'a phone header is at most a quarter of the window, the timeline the rest',
       (numberFieldOf(compact, 'headerHeight') ?? 999) <= 211 &&
-        (numberFieldOf(compact, 'timelineHeight') ?? 0) >= 440,
+        (numberFieldOf(compact, 'timelineHeight') ?? 0) >= 340,
       `header ${String(Math.round(numberFieldOf(compact, 'headerHeight') ?? 0))} of 844, ` +
         `timeline ${String(Math.round(numberFieldOf(compact, 'timelineHeight') ?? 0))} pixels`,
     );
@@ -2319,13 +2436,17 @@ const run = async (): Promise<void> => {
     // column stood, and the music the column's width wider - at
     // this window and zoom, 353 pixels and about 3.7 bars where
     // 221 and about 2.3 stood, all eight lanes still standing
-    // whole. The bar is measured off the ruler's own numbers, never
-    // stated here from the zoom the page might not hold.
+    // whole. The lanes stand 38 pixels here since ADR 0045's
+    // addendum - its song bar's rows spend the height the
+    // 44-pixel lanes once had, and the overview is what the
+    // strip was bought for. The bar is measured off the ruler's
+    // own numbers, never stated here from the zoom the page
+    // might not hold.
     const strip = await read(
       `(() => { const chips = [...document.querySelectorAll('[data-track-chip]')]; ` +
         `const boxes = chips.map((e) => e.getBoundingClientRect()); ` +
         `const tops = [...new Set(boxes.map((b) => Math.round(b.top)))]; ` +
-        `const timeline = document.querySelector('section[aria-label="Arrangement"]'); ` +
+        `const timeline = document.querySelector('section[aria-label="Song timeline"]'); ` +
         `const frame = timeline.getBoundingClientRect(); ` +
         `const gutter = document.querySelector('[data-track]').firstElementChild` +
         `.getBoundingClientRect(); ` +
@@ -2417,13 +2538,18 @@ const run = async (): Promise<void> => {
     await waitFor('the sound dialog closed', `document.querySelector('[data-track-sound-dialog]') === null`);
 
     // The instance exceptions as a half-modal sheet: the timeline
-    // still standing above it, no docked height taken.
+    // still standing above it, no docked height taken. The
+    // sheet's cap in a small window is 42dvh (ADR 0045's
+    // addendum): at the old 52 its top rose above the timeline's
+    // head - the song bar's rows had moved that head down - and
+    // covered the timeline whole, which is the failure this
+    // check's top clause caught.
     await press('an instance, on a phone', '[data-instance]');
     await waitFor('the instance sheet', `document.querySelector('[data-bottom-sheet="instance"]') !== null`);
     const instanceSheet = await read(
       `(() => { const sheet = document.querySelector('[data-bottom-sheet="instance"]')` +
         `.getBoundingClientRect(); ` +
-        `const timeline = document.querySelector('section[aria-label="Arrangement"]')` +
+        `const timeline = document.querySelector('section[aria-label="Song timeline"]')` +
         `.getBoundingClientRect(); ` +
         `return { sheetHeight: sheet.height, sheetTop: sheet.top, timelineTop: timeline.top, ` +
         `timelineHeight: timeline.height }; })()`,
@@ -2433,7 +2559,7 @@ const run = async (): Promise<void> => {
       (numberFieldOf(instanceSheet, 'sheetHeight') ?? 999) <= 844 * 0.54 &&
         (numberFieldOf(instanceSheet, 'sheetTop') ?? 0) >
           (numberFieldOf(instanceSheet, 'timelineTop') ?? 999) &&
-        (numberFieldOf(instanceSheet, 'timelineHeight') ?? 0) >= 440,
+        (numberFieldOf(instanceSheet, 'timelineHeight') ?? 0) >= 340,
       `sheet ${String(Math.round(numberFieldOf(instanceSheet, 'sheetHeight') ?? 0))} of 844 pixels`,
     );
     await press('the sheet close', '[data-action="sheet-close"]');

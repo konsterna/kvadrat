@@ -161,3 +161,16 @@ emulated Chromium windows and scripted presses establish the
 measurements and the wiring, not a finger reaching a chip, Safari,
 a notch, or whether two rows read as tracks at a glance, which is
 the maintainer's phone to judge.
+
+## Addendum: the small Song lane is 38 pixels after ADR 0045
+
+The 44-pixel lane and 40-pixel block stated above held while the
+strip was the only tall thing over the timeline. ADR 0045's song
+bar added two named rows and taller blocks over the same window,
+and its first smoke run measured the eighth lane scrolled off at
+390 by 844. ADR 0045's addendum pays for its rows from the lanes
+at the small size alone: a Song track lane stands 38 pixels and
+its block 34, the heading lanes at their wide 26, so all eight
+lanes stand whole again under the bar. The overview this ADR
+bought is unchanged; a part's lanes keep their 44, because their
+blocks are dragged, where a Song lane is a reading.

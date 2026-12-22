@@ -51,6 +51,9 @@ to say so.
 | [0040](0040-compact-chrome-the-music-keeps-the-window.md) | Compact chrome - the music keeps the window | Accepted | 2026-12-21 |
 | [0041](0041-track-headers-above-a-small-timeline.md) | Track headers above a small timeline - two rows of chips, a gutter, one time axis | Accepted | 2026-12-21 |
 | [0042](0042-a-tap-is-answered-on-its-release.md) | A tap is answered on its release, never its landing | Accepted | 2026-12-22 |
+| [0043](0043-a-draft-band-from-the-chord-lane.md) | A draft band from the chord lane - pure, deterministic, ordinary clips | Accepted | 2026-12-22 |
+| [0044](0044-structure-templates-and-visible-harmony.md) | Structure templates and visible harmony - a skeleton of parts, chords as information | Accepted | 2026-12-22 |
+| [0045](0045-the-song-bar-states-its-two-levels-and-notices-stand-by-weight.md) | The song bar states its two levels, and notices stand by weight - a title row, Structure over Timeline, snackbars and one blocking dialog | Accepted | 2026-12-22 |
 
 ## Writing a new ADR
 
