@@ -101,6 +101,22 @@ kvadrat draft --section=<id> [--style=<style>] [--parts=<list>] [--replace] <inp
   with no chords, a voice with no track of its role, and a part past
   32 bars are exit 1, no file written.
 
+- `pattern` judges one file by content and adds one named drum
+  pattern from the library ([ADR 0046](adr/0046-a-drum-pattern-library-of-ordinary-clips.md)):
+  the domain's one `add-drum-pattern` command, so the CLI and the
+  Clips dialog cannot drift. `--pattern` is required - `four-on-the-floor`,
+  `eight-beat`, `sixteen-beat`, `half-time`, `double-time`,
+  `fill-one-bar`, or `fill-two-bars` - because adding a pattern
+  nobody named would be a guess. `--name` states the clip's
+  identifier, the pattern's own name by default. What lands is one
+  ordinary drum clip, unplaced, in either kit: the kits share one
+  layout, and the pattern names sounds, never samples. A name
+  already taken, and a fill the song's meter cannot hold, are exit
+  1 by name, no file written. The output is always the canonical
+  binary project, for the draft's reason. The same input and
+  options always write the same file; there is no seed, and an
+  unknown pattern, name, or option is a usage error.
+
 - `template` judges one file by content and writes one named
   structure template ([ADR 0044](adr/0044-structure-templates-and-visible-harmony.md)):
   the domain's one `apply-structure-template` command, so the CLI

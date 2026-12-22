@@ -91,4 +91,5 @@ export type DomainError =
   | { readonly kind: 'draft-track-occupied'; readonly part: string; readonly track: number }
   | { readonly kind: 'draft-section-too-long'; readonly section: string; readonly bars: number }
   | { readonly kind: 'template-would-discard'; readonly section: string }
+  | { readonly kind: 'pattern-does-not-fit'; readonly pattern: string }
   | { readonly kind: 'invalid-project'; readonly reason: string };

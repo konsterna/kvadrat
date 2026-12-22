@@ -54,6 +54,7 @@ to say so.
 | [0043](0043-a-draft-band-from-the-chord-lane.md) | A draft band from the chord lane - pure, deterministic, ordinary clips | Accepted | 2026-12-22 |
 | [0044](0044-structure-templates-and-visible-harmony.md) | Structure templates and visible harmony - a skeleton of parts, chords as information | Accepted | 2026-12-22 |
 | [0045](0045-the-song-bar-states-its-two-levels-and-notices-stand-by-weight.md) | The song bar states its two levels, and notices stand by weight - a title row, Structure over Timeline, snackbars and one blocking dialog | Accepted | 2026-12-22 |
+| [0046](0046-a-drum-pattern-library-of-ordinary-clips.md) | A drum pattern library of ordinary clips - grooves per beat, fills from their ending | Accepted | 2026-12-22 |
 
 ## Writing a new ADR
 

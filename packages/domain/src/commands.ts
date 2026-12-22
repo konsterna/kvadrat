@@ -6,6 +6,8 @@ import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { DraftRequest } from './draft.ts';
 import { draftProjectData } from './draft.ts';
+import type { DrumPatternRequest } from './drum-patterns.ts';
+import { drumPatternProjectData } from './drum-patterns.ts';
 import type { StructureTemplateRequest } from './template.ts';
 import { templateProjectData } from './template.ts';
 import type { DomainError } from './errors.ts';
@@ -180,7 +182,8 @@ export type Command =
   | { readonly kind: 'set-track-name'; readonly track: TrackIndex; readonly name: Option<string> }
   | { readonly kind: 'set-preset-slot'; readonly slot: PresetSlot; readonly state: PresetSlotState }
   | { readonly kind: 'generate-draft'; readonly draft: DraftRequest }
-  | { readonly kind: 'apply-structure-template'; readonly template: StructureTemplateRequest };
+  | { readonly kind: 'apply-structure-template'; readonly template: StructureTemplateRequest }
+  | { readonly kind: 'add-drum-pattern'; readonly pattern: DrumPatternRequest };
 
 /**
  * A position in a list, checked as written: a fractional index is not
@@ -793,6 +796,10 @@ const applied = (project: Project, command: Command): Either<DomainError, Projec
       // One gesture, one undo step: the whole skeleton, or the named
       // refusal and nothing (ADR 0044).
       return templateProjectData(project, command.template);
+    case 'add-drum-pattern':
+      // One gesture, one undo step: the pattern's clip in the
+      // library, or the named refusal and nothing (ADR 0046).
+      return drumPatternProjectData(project, command.pattern);
   }
 };
 

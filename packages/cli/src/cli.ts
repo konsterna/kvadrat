@@ -14,6 +14,8 @@ import { defaultRenderOptions, renderProject } from '@kvadrat/audio-core/render'
 import { encodeWavPcm16 } from '@kvadrat/audio-core/wav';
 import { applyCommand } from '@kvadrat/domain/commands';
 import type { DraftPart, DraftRequest, DraftStyle } from '@kvadrat/domain/draft';
+import type { DrumPatternId, DrumPatternRequest } from '@kvadrat/domain/drum-patterns';
+import { DRUM_PATTERNS } from '@kvadrat/domain/drum-patterns';
 import type { StructureTemplate, StructureTemplateRequest, TemplateHarmony } from '@kvadrat/domain/template';
 import { STRUCTURE_TEMPLATES } from '@kvadrat/domain/template';
 import { DRAFT_PARTS, DRAFT_STYLES } from '@kvadrat/domain/draft';
@@ -85,6 +87,13 @@ template - parts and a sequence, no clips - as a binary project, for
 the draft's reason. Harmony is empty by default; --harmony=suggested
 states the template's progression in the song's key. A part already
 holding placed clips refuses the whole template by name.
+ * - pattern judges its input by content and adds one named library
+pattern as an ordinary drum clip, unplaced, always as a binary
+project, for the draft's reason. --pattern is required, because
+adding a pattern nobody named would be a guess; --name states the
+clip's identifier, the pattern's own name by default. A name already
+taken and a fill the meter cannot hold refuse by name. The same
+input always adds the same clip, over either kit.
 
 Exit codes: 0 success, 1 a file judged and refused, 2 usage or I/O,
  *   the bundled kit assets included: a song is not at fault for a
@@ -132,6 +141,7 @@ Usage:
   kvadrat render <input> <output.wav>
   kvadrat draft --section=<id> [--style=<style>] [--parts=<list>] [--replace] <input> <output.kvadrat>
   kvadrat template [--template=<name>] [--harmony=<empty|suggested>] <input> <output.kvadrat>
+  kvadrat pattern --pattern=<name> [--name=<clip-id>] <input> <output.kvadrat>
 
 validate judges a JSON song, or a .kvadrat project by its magic bytes.
 The conversions judge the format their name states, never the extension,
@@ -165,6 +175,15 @@ the draft's reason. Harmony is empty by default; --harmony=suggested
 states the template's progression in the song's key. A part already
 holding placed clips refuses the whole template by name.
 
+pattern judges its input by content and adds one named library
+pattern - four-on-the-floor, eight-beat, sixteen-beat, half-time,
+double-time, fill-one-bar, fill-two-bars - as an ordinary drum clip,
+unplaced, always as a binary project, for the draft's reason.
+--pattern is required; --name states the clip's identifier, the
+pattern's own name by default. A name already taken and a fill the
+meter cannot hold refuse by name, and the same input always adds
+the same clip, over either kit.
+
 Exit codes:
   0  success
   1  a file was judged and refused (invalid, corrupt, or unrepresentable)
@@ -173,7 +192,7 @@ Exit codes:
 `;
 
 /** The file commands, named once so usage, dispatch, and tests cannot drift. */
-export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json', 'render', 'draft', 'template'] as const;
+export const COMMANDS = ['validate', 'json-to-binary', 'binary-to-json', 'render', 'draft', 'template', 'pattern'] as const;
 
 /** A file command name. */
 export type CommandName = (typeof COMMANDS)[number];
@@ -208,6 +227,12 @@ export type CliRequest =
       readonly input: string;
       readonly output: string;
       readonly template: StructureTemplateRequest;
+    }
+  | {
+      readonly kind: 'pattern';
+      readonly input: string;
+      readonly output: string;
+      readonly pattern: DrumPatternRequest;
     };
 
 /** A request that reads a file: every command but help and version. */
@@ -345,6 +370,8 @@ const EXPECTED: Readonly<Record<CommandName, string>> = {
     'a --section=<id>, an optional --style=<technopop|chiptune|lullaby>, --parts=<bass,arpeggio,pad,drums> and --replace, and exactly an input and an output file',
   template:
     'an optional --template=<pop-form|aaba|technopop-form> and --harmony=<empty|suggested>, and exactly an input and an output file',
+  pattern:
+    'a --pattern=<four-on-the-floor|eight-beat|sixteen-beat|half-time|double-time|fill-one-bar|fill-two-bars>, an optional --name=<clip-id>, and exactly an input and an output file',
 };
 
 /** Arguments after a command, split at `--`: options before it, paths after. */
@@ -461,6 +488,54 @@ const parseTemplate = (rest: readonly string[]): Either<UsageError, CliRequest> 
 };
 
 /**
+ * `pattern` arguments: the pattern and the clip's name as
+ * `--name=value` options, and exactly two paths. The pattern is
+ * required, because adding a pattern nobody named would be a guess;
+ * the name defaults to the pattern's own. An unknown pattern, name,
+ * or option is a usage error naming it, never a guess.
+ */
+const parsePattern = (rest: readonly string[]): Either<UsageError, CliRequest> => {
+  const { before, after } = splitAtSeparator(rest);
+  const options = before.filter(isOption);
+  /** Whether one option is a pattern option at all. */
+  const known = (option: string): boolean =>
+    ['--pattern=', '--name='].some((prefix) => option.startsWith(prefix));
+  const unknown = options.find((option) => !known(option));
+  if (unknown !== undefined) {
+    return E.left({ kind: 'unknown-option', command: 'pattern', option: unknown });
+  }
+  const duplicated = ['--pattern', '--name'].find(
+    (name) => options.filter((option) => option.startsWith(`${name}=`)).length > 1,
+  );
+  if (duplicated !== undefined) {
+    return E.left({ kind: 'duplicate-option', command: 'pattern', option: duplicated });
+  }
+  const paths = [...before.filter((token) => !isOption(token)), ...after];
+  const input = paths[0];
+  const output = paths[1];
+  /** The usage error this invocation is, paths as stated. */
+  const wrong = (): Either<UsageError, CliRequest> =>
+    E.left({ kind: 'wrong-arguments', command: 'pattern', expected: EXPECTED.pattern, found: paths });
+  const named = optionValue(options, '--pattern');
+  if (paths.length !== 2 || input === undefined || output === undefined || named === undefined) {
+    return wrong();
+  }
+  const pattern: DrumPatternId | undefined = DRUM_PATTERNS.find(
+    (candidate) => candidate.id === named,
+  )?.id;
+  const parsedName = parseIdentifier(optionValue(options, '--name') ?? named);
+  if (pattern === undefined || E.isLeft(parsedName)) {
+    return wrong();
+  }
+  return E.right({
+    kind: 'pattern',
+    input,
+    output,
+    pattern: { pattern, clip: parsedName.right },
+  });
+};
+
+/**
  * One file command's arguments as a request: `--lossy` where the command
  * states it, anywhere among the options and at most once, and exactly
  * the paths the command takes.
@@ -474,6 +549,9 @@ const parseCommand = (command: CommandName, rest: readonly string[]): Either<Usa
   }
   if (command === 'template') {
     return parseTemplate(rest);
+  }
+  if (command === 'pattern') {
+    return parsePattern(rest);
   }
   const { before, after } = splitAtSeparator(rest);
   const options = before.filter(isOption);
@@ -890,6 +968,8 @@ export const planFileRequest = (
       return planDraft(catalog, request, bytes);
     case 'template':
       return planTemplate(catalog, request, bytes);
+    case 'pattern':
+      return planPattern(catalog, request, bytes);
   }
 };
 
@@ -922,6 +1002,46 @@ const planTemplate = (
     return refused(`${request.input}: ${templateRefusal(applied.left)}. No file was written.\n`);
   }
   const encoded = encodeBinaryProject(applied.right);
+  return E.isLeft(encoded)
+    ? refused(`${request.input}: ${renderBinaryEncodeError(encoded.left)} No file was written.\n`)
+    : {
+        kind: 'write',
+        path: request.output,
+        bytes: encoded.right,
+        stdout: `${request.output}: written\n`,
+        stderr: '',
+      };
+};
+
+/** A pattern refusal in the CLI's words; the domain named the reason. */
+const patternRefusal = (error: DomainError): string =>
+  error.kind === 'pattern-does-not-fit'
+    ? `the pattern "${error.pattern}" states more steps than the meter of this song gives it, so no clip was added`
+    : renderDomainError(error);
+
+/**
+ * `pattern`: the input judged by content, the one domain command
+ * applied whole, and the result written as the canonical binary
+ * project, for the draft's reason: the pattern is an ordinary clip,
+ * and no JSON representability question should lose it.
+ */
+const planPattern = (
+  catalog: FactoryPresetCatalog,
+  request: Extract<FileRequest, { readonly kind: 'pattern' }>,
+  bytes: Uint8Array,
+): CliPlan => {
+  const project = judgedProject(catalog, request, bytes);
+  if (E.isLeft(project)) {
+    return project.left;
+  }
+  const added = applyCommand(project.right, {
+    kind: 'add-drum-pattern',
+    pattern: request.pattern,
+  });
+  if (E.isLeft(added)) {
+    return refused(`${request.input}: ${patternRefusal(added.left)}. No file was written.\n`);
+  }
+  const encoded = encodeBinaryProject(added.right);
   return E.isLeft(encoded)
     ? refused(`${request.input}: ${renderBinaryEncodeError(encoded.left)} No file was written.\n`)
     : {
