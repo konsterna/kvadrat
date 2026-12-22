@@ -69,6 +69,11 @@ factory preset plays the numbers of the release that reads it
   wordings as they actually appear, never paraphrased into vagueness.
 - Nothing planned is written as shipped; nothing shipped is left out
   because it is small. A defect fixed in passing is still listed.
+- Write paragraphs and list items as single unwrapped lines, unlike
+  the rest of the repository's prose: the notes file is published
+  onto the GitHub release page as written, and the release page
+  renders the file's line breaks as-is, so hard-wrapped lines show
+  as broken lines there.
 - American English, like everything in the repository.
 - The notes are published with the release and are immutable with
   it: a correction is a new release's notes, never an edit after the
