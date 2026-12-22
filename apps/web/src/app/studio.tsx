@@ -145,6 +145,7 @@ import {
   spaceActionOf,
 } from '../state/modes';
 import { ClipEditorFrame, ClipLibrary } from './clips-mode';
+import { PatternLibraryDialog } from './pattern-library-dialog';
 import { SectionsMode } from './sections-mode';
 import { TrackSoundDialog } from './track-sound-dialog';
 import { usePlayheadFollow } from './use-playhead-follow';
@@ -318,6 +319,7 @@ export const Studio = () => {
   const [panel, setPanel] = useState<DockedSongPanel>('none');
   const [dialog, setDialog] = useState<'none' | 'credits' | 'shortcuts'>('none');
   const [arrangeDialog, setArrangeDialog] = useState<ArrangeDialog>({ kind: 'none' });
+  const [patternDialog, setPatternDialog] = useState<'open' | 'closed'>('closed');
   const [soundTrack, setSoundTrack] = useState<TrackIndex | undefined>(undefined);
   const [trackSheet, setTrackSheet] = useState<TrackIndex | undefined>(undefined);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
@@ -1637,6 +1639,16 @@ export const Studio = () => {
     return { kind: 'accepted' };
   };
 
+  /** A library pattern added: it stands selected in the library, unplaced. */
+  const patternAdded = (clip: Identifier): void => {
+    setLibraryId(clip);
+    setPaletteId(clip);
+    setNotice({
+      kind: 'info',
+      message: `${clip} added unplaced. Place it in a section.`,
+    });
+  };
+
   /**
    * The chord dialog on the bar beside the one standing, inside the
    * same part: a progression is the part's, self-contained, so the
@@ -1732,6 +1744,9 @@ export const Studio = () => {
       onDelete={deletePaletteClip}
       onNewClip={newClip}
       onNewPattern={newPattern}
+      onPatternLibrary={() => {
+        setPatternDialog('open');
+      }}
       onCommand={apply}
       onNotice={surfaceEditorNotice}
     >
@@ -2731,6 +2746,13 @@ export const Studio = () => {
           onCreate={createClip}
         />
       ) : null}
+      <PatternLibraryDialog
+        project={project}
+        standing={patternDialog}
+        onStanding={setPatternDialog}
+        onCommand={applyOutcome}
+        onAdded={patternAdded}
+      />
       {arrangeDialog.kind === 'clip'
         ? project.clips
             .filter((clip) => clip.id === arrangeDialog.clip)

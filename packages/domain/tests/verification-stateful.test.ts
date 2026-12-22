@@ -118,6 +118,7 @@ const ACTIONS = [
   'set-preset-slot',
   'generate-draft',
   'apply-structure-template',
+  'add-drum-pattern',
 ] as const satisfies readonly Command['kind'][];
 
 /** Command kinds this generator does not make. There are none. */
@@ -694,6 +695,22 @@ const commandOf = (project: Project, step: number, spec: CommandSpec): Command =
         template: {
           template: (['pop-form', 'aaba', 'technopop-form'] as const)[spec.first % 3] ?? 'pop-form',
           harmony: spec.second % 2 === 0 ? 'empty' : 'suggested',
+        },
+      };
+    case 'add-drum-pattern':
+      return {
+        kind: 'add-drum-pattern',
+        pattern: {
+          pattern: ([
+            'four-on-the-floor',
+            'eight-beat',
+            'sixteen-beat',
+            'half-time',
+            'double-time',
+            'fill-one-bar',
+            'fill-two-bars',
+          ] as const)[spec.first % 7] ?? 'eight-beat',
+          clip: id(`lib-${String(step % 4)}`),
         },
       };
     case 'generate-draft':

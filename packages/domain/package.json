@@ -9,6 +9,7 @@
     "./assert-never": "./src/assert-never.ts",
     "./commands": "./src/commands.ts",
     "./draft": "./src/draft.ts",
+    "./drum-patterns": "./src/drum-patterns.ts",
     "./errors": "./src/errors.ts",
     "./harmony": "./src/harmony.ts",
     "./music": "./src/music.ts",

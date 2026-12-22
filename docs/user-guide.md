@@ -556,6 +556,19 @@ and `note`.
   track to **Hear through**, and whether the editor opens. A new clip
   stands unplaced: a clip holds no sound and no place until a section
   places one.
+- **Pattern library...** adds a ready-made drum pattern instead of
+  an empty one: **Four on the floor**, **Eight beat**, **Sixteen
+  beat**, **Half time**, **Double time**, and fills of one and two
+  bars, under a clip name the dialog offers and you can change. What
+  lands is an ordinary drum clip, unplaced, exactly as if you had
+  written it step by step - open it, edit it, place it, or undo the
+  addition in one step. A pattern names sounds, never samples, so it
+  sounds through whichever kit the song states, and the same pattern
+  always adds the same clip. Grooves read the song's meter per beat;
+  a fill is stated from its ending, and a song whose bars are too
+  short to hold that ending is refused in the dialog by name. The
+  CLI states the same addition headlessly (`kvadrat pattern`,
+  below).
 
 ### The clip editor frame
 

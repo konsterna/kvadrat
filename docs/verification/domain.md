@@ -395,3 +395,54 @@ counts, progressions, and the dropped chorus's choice of tracks are
 conventions stated for replacement; whether the pop form as stated
 is the fastest road to a song is a person's audition, owed before
 any claim of musical quality.
+
+## The drum pattern library (ADR 0046)
+
+### D6
+
+**Proposition:** A library pattern is one ordinary drum clip, and
+the same in either kit. Each of the seven named patterns adds, in
+one command, exactly one drum clip of its stated bars and nothing
+else - no placement, no track, no kit change - whose hits are
+sorted, inside its bars, within velocity range, and never doubled
+at one sound and start; the same project and request add
+byte-identical projects over the acoustic and electronic kits
+alike, because a pattern names sounds over the shared layout and
+never samples. Grooves read the meter per beat: four on the floor
+states its kick on every beat in 4/4 and in 6/8 alike, at that
+meter's own ticks. `add-drum-pattern` also stands in the stateful
+command generator, so random sequences judge it against every
+invariant.
+
+**Method:** Examples, stateful
+
+**Where:** `packages/domain/tests/drum-patterns.test.ts`,
+`verification-stateful.test.ts`
+
+### D7
+
+**Proposition:** A fill is stated from its ending, and a library
+insertion refuses by name rather than truncating or overwriting.
+The one-bar fill's last sixteen steps are its build - snare,
+tom-high, tom-mid, tom-low, the kick on the final step - in 4/4,
+and in 6/8 the same ending stands, its first hit the step the
+longer bar leaves for it; in 3/4, which gives the pattern fewer
+steps than the fill states, the whole insertion is refused as
+`pattern-does-not-fit` naming the pattern, and nothing is added.
+A clip name already taken refuses as the project's own
+`duplicate`, and the added clip is ordinary thereafter: it places
+on the drum track through the ordinary placement command.
+
+**Method:** Examples
+
+**Where:** `packages/domain/tests/drum-patterns.test.ts`
+
+Limits, plainly: no test hears music. The patterns are original to
+this library, composed from the common vocabulary of pop drumming,
+and no test can prove a negative about resemblance; provenance is
+stated in ADR 0046 and the module, not proven here. Velocities,
+the fill's build, and whether seven patterns are the right seven
+are unheard; the audition - each pattern over both kits, in a
+browser - is owed before any claim of musical quality. Meters past
+4/4, 3/4, and 6/8 are covered by construction and the stateful
+sequences, not by named examples.

@@ -115,6 +115,8 @@ export const renderDomainError = (error: DomainError): string => {
       return `Track ${String(error.track + 1)} already holds material in this section, so the draft ${error.part} was not written. Choose Replace to replace it.`;
     case 'template-would-discard':
       return `Section "${error.section}" already holds placed clips, so a structure template would discard them.`;
+    case 'pattern-does-not-fit':
+      return `The pattern "${error.pattern}" states more steps than this meter gives it, so it was not added.`;
     case 'draft-section-too-long':
       return `Section "${error.section}" is ${String(error.bars)} bars; a draft clip holds at most 32.`;
     case 'invalid-project':

@@ -81,7 +81,19 @@ lane gives the harmony, the draft gives something to hear. That path,
 empty project to a whole song playing, is the product claim worth
 making eventually.
 
-## 3. A drum pattern library
+## 3. A drum pattern library - built
+
+Built 2026-12-22 as the 0.2.0 third slice
+([ADR 0046](adr/0046-a-drum-pattern-library-of-ordinary-clips.md)):
+seven named patterns as data in the domain - five one-bar grooves
+and fills of one and two bars - behind one command, in the Clips
+dialog and `kvadrat pattern` alike, each landing as one ordinary
+unplaced drum clip in either kit, since the kits share one layout.
+Grooves are stated per beat so any meter reads whole; fills are
+stated from their ending, and a meter too short for the ending
+refuses by name. What remains of this section is the reasoning as
+recorded, and what the slice does not do: no variations, no
+parameter panel, and musical quality unheard until auditioned.
 
 Named patterns and fills — four-on-the-floor, eight-beat, half-time,
 fills of one and two bars — dropped onto the drum track as ordinary

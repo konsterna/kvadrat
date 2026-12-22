@@ -209,6 +209,8 @@ export const renderDomainError = (error: DomainError): string => {
       return `section "${error.section}" is ${String(error.bars)} bars, past a draft clip`;
     case 'template-would-discard':
       return `section "${error.section}" already holds placed clips, so a structure template would discard them`;
+    case 'pattern-does-not-fit':
+      return `the drum pattern "${error.pattern}" states more steps than this meter gives it`;
     case 'invalid-envelope':
     case 'invalid-project':
       return error.reason;

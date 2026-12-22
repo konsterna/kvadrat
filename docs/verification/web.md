@@ -1982,3 +1982,35 @@ state it false, which would be a fact about that window. The
 38-pixel lane is a reading's height, not a target's: whether it
 reads as comfortably as 44 under a real finger is the
 maintainer's phone to judge, as the strip's own feel was.
+
+## The pattern library dialog (ADR 0046)
+
+### W48
+
+**Proposition:** The Clips library states the pattern library as
+one short question, and its answer is the domain's one command.
+The dialog lists the seven patterns as a radio group with their
+bar counts, offers the first free clip name of the chosen
+pattern's own shape as its one text field, and its one committing
+press states `add-drum-pattern` whole - one undo step, the clip
+standing selected and unplaced on acceptance, a domain refusal
+standing in the dialog where the name or pattern that caused it
+can be changed. The library's own bar and its right-click menu
+both offer the dialog beside the empty-pattern press, which it
+does not replace.
+
+**Method:** Examples over the domain and CLI statements of the
+same command (domain D6, D7; cli C7); the dialog's own wiring by
+typecheck and the web suites.
+
+**Where:** `apps/web/src/app/pattern-library-dialog.tsx`,
+`apps/web/src/app/clips-mode.tsx`, `apps/web/src/app/studio.tsx`
+
+Limits, plainly: no browser run of the dialog was made in this
+change - the working environment has no Chromium the smoke can
+drive - and the committed smoke does not cover the draft or
+template dialogs either, so this dialog joins them in owing a
+browser judgment, in Actions or by hand. Whether a radio list of
+seven reads as a library, and whether the offered name is the one
+a person would have typed, are a person's eye on the deployed
+page.

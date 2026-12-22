@@ -149,3 +149,23 @@ usage errors.
 Limits: the input judged here is binary; JSON input takes the same
 `judgedProject` path `render` and `validate` already prove, and is not
 re-proven for draft. Nothing here hears the draft (domain D1, D2).
+
+### C7
+
+**Proposition:** `kvadrat pattern` states the domain command and
+no rule of its own: the named pattern into a binary project that
+decodes and revalidates as one drum clip of the pattern's stated
+bars, the same invocation writing the same bytes, `--name`
+stating the clip's identifier with the pattern's own as its
+default, a name already taken exit 1 by name with no file, a fill
+the meter cannot hold exit 1 by name, and unknown patterns, names,
+options, duplicates, and a missing pattern as usage errors.
+
+**Method:** Examples, in process over the pure plan
+
+**Where:** `packages/cli/tests/pattern.test.ts`
+
+Limits: the input judged here is binary; JSON input takes the
+same `judgedProject` path `render` and `validate` already prove,
+and is not re-proven for pattern. Nothing here hears the pattern
+(domain D6, D7).

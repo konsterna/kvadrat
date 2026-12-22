@@ -53,6 +53,7 @@ export type ClipLibraryProps = {
   readonly onDelete: (clip: Clip) => void;
   readonly onNewClip: () => void;
   readonly onNewPattern: () => void;
+  readonly onPatternLibrary: () => void;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: {
     readonly kind: 'info' | 'error';
@@ -151,6 +152,14 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
         >
           New drum pattern...
         </button>
+        <button
+          type="button"
+          className={styles['paletteKey']}
+          data-action="pattern-library"
+          onClick={props.onPatternLibrary}
+        >
+          Pattern library...
+        </button>
         <label className={styles['paletteFilter']}>
           Filter
           <input
@@ -172,6 +181,7 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
           editing.openMenu(event, 'Clips', [
             { kind: 'action', label: 'New note clip...', onSelect: props.onNewClip },
             { kind: 'action', label: 'New drum pattern...', onSelect: props.onNewPattern },
+            { kind: 'action', label: 'Pattern library...', onSelect: props.onPatternLibrary },
             { kind: 'rule' },
             pasteItem,
           ]);
