@@ -1,9 +1,9 @@
 # Kvadrat — Future direction
 
-Status: direction, not a commitment, recorded 2026-12-21. Section 1's
-first slice has since been built (stated there); the rest of this file
-does not exist, none of it is in v1.0.0, and no date or version is
-promised for any of it. [MILESTONES.md](MILESTONES.md) is the plan;
+Status: direction, not a commitment, recorded 2026-12-21. Sections
+1 to 5 have since been built in slices (stated in each); what
+remains in them is the reasoning as recorded. None of it was in
+v1.0.0, and no date or version is promised for what is left. [MILESTONES.md](MILESTONES.md) is the plan;
 this file is where the product should grow once the DAW itself is
 finished properly, so the reasoning is not lost between releases.
 
@@ -121,7 +121,22 @@ job is to make the harmony visible while a person decides. A musical
 lint (out-of-chord warnings and the like) was deferred early and
 belongs here if it ever lands, as information a person can ignore.
 
-## 5. The AI composition entrance
+## 5. The AI composition entrance - built
+
+Built 2026-12-22 as the 0.2.0 fourth slice
+([ADR 0047](adr/0047-paste-json-is-the-ai-composition-entrance.md)):
+File > Paste JSON... judges a pasted document with the file
+import's own parser, states every refusal in the dialog in the
+author's own names, and opens a valid paste exactly as Open opens
+a file - the demo rule, the confirmation, the autosave replaced
+at once - while File > Copy JSON hands a song back as the exact
+export's text. The AI composition guide carries a copy-ready
+prompt template an author hands their own agent. What remains of
+this section is the reasoning as recorded, and what the slice
+does not do: composition skills beyond the format itself, and
+any agent inside the page - the page stays static and
+accountless, the agent is the person's own, Kvadrat the
+instrument and the judge of the document.
 
 The format is the strength no comparable editor has: a strict schema,
 compact notation, and errors that name the path and the fix. What is

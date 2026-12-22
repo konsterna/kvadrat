@@ -16,7 +16,7 @@ import {
   renderJsonExportChange,
   renderJsonExportErrors,
 } from '@kvadrat/project-format/json-export-errors';
-import { parseJsonSongBytes } from '@kvadrat/project-format/json-song';
+import { parseJsonSongBytes, parseJsonSongText } from '@kvadrat/project-format/json-song';
 import { renderSongErrors } from '@kvadrat/project-format/song-errors';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -107,6 +107,31 @@ export const openProjectBytes = (
       : E.right({ format: 'binary', project: project.right });
   }
   const project = parseJsonSongBytes(catalog, bytes);
+  return E.isLeft(project)
+    ? E.left({ kind: 'json-open', message: renderSongErrors(project.left) })
+    : E.right({ format: 'json', project: project.right });
+};
+
+/**
+ * Pasted text as a project: the AI composition entrance (ADR 0047).
+ * The text is judged by the JSON import alone - a paste is a
+ * document, never binary - through the same parser a JSON file
+ * takes, so the page and a file can never disagree about it, and a
+ * refusal states every error in the author's own names, exactly as
+ * a file's refusal does. An empty paste is refused before the
+ * parser, in words that say what to do instead.
+ */
+export const openPastedJson = (
+  catalog: FactoryPresetCatalog,
+  text: string,
+): Either<FileRefusal, OpenedProject> => {
+  if (text.trim() === '') {
+    return E.left({
+      kind: 'json-open',
+      message: 'Nothing was pasted. Paste one JSON song document, then open it.',
+    });
+  }
+  const project = parseJsonSongText(catalog, text);
   return E.isLeft(project)
     ? E.left({ kind: 'json-open', message: renderSongErrors(project.left) })
     : E.right({ format: 'json', project: project.right });

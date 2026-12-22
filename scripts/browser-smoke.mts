@@ -162,6 +162,15 @@ const failures: string[] = [];
 const pageErrors: string[] = [];
 let checks = 0;
 
+/**
+ * The one native dialog this run asks for on purpose, where a check
+ * states it first: answered as stated, and no page error recorded.
+ * Every other native dialog is unexpected - recorded and dismissed -
+ * because the page's own confirmations are the person's to answer,
+ * and a run that accepts one it did not plan for proves nothing.
+ */
+let expectedDialog: 'accept' | undefined;
+
 /** One stated check: counted, printed either way, and kept where it failed. */
 const check = (name: string, stood: boolean, detail = ''): void => {
   checks += 1;
@@ -462,12 +471,19 @@ const run = async (): Promise<void> => {
           pageErrors.push(error);
         }
         if (message.method === 'Page.javascriptDialogOpening') {
-          pageErrors.push(
-            `unexpected dialog: ${stringFieldOf(message.params, 'message') ?? '(no words)'}`,
-          );
-          void call('Page.handleJavaScriptDialog', { accept: false }, session).catch(
-            () => undefined,
-          );
+          if (expectedDialog === 'accept') {
+            expectedDialog = undefined;
+            void call('Page.handleJavaScriptDialog', { accept: true }, session).catch(
+              () => undefined,
+            );
+          } else {
+            pageErrors.push(
+              `unexpected dialog: ${stringFieldOf(message.params, 'message') ?? '(no words)'}`,
+            );
+            void call('Page.handleJavaScriptDialog', { accept: false }, session).catch(
+              () => undefined,
+            );
+          }
         }
       }
     });
@@ -2657,6 +2673,75 @@ const run = async (): Promise<void> => {
         `presses ${String(numberFieldOf(desktop, 'headerPresses') ?? 0)}, ` +
         `track one ${stringFieldOf(desktop, 'trackColor') ?? ''}`,
     );
+
+    // The AI composition entrance (ADR 0047), last in the run
+    // because it replaces the song everything before it stood on:
+    // a refused paste states its errors in the dialog, in the
+    // author's own names, and leaves the standing song alone; a
+    // valid paste opens after the confirmation Open asks - stated
+    // above as this run's one expected native dialog, and answered
+    // - and replaces the autosave with the song, as Open does.
+    const pastedSong = JSON.stringify({
+      clips: { melody: { bars: 1, notes: 'C5 4n E5 G5 E5' } },
+      format: 'kvadrat',
+      sections: [{ bars: 4, clips: { lead: 'melody' }, name: 'main' }],
+      tempo: 120,
+      title: 'Pasted Square',
+      tracks: [{ id: 'lead', preset: 'square-lead', role: 'lead' }],
+      version: 1,
+    });
+    const pastedRefused = pastedSong.replace('square-lead', 'squar-lead');
+    await pressPoint(
+      'the File menu',
+      `(() => { const e = [...document.querySelectorAll('[role="menubar"] button')] ` +
+        `.find((b) => b.textContent.trim() === 'File'); ` +
+        `const b = e.getBoundingClientRect(); ` +
+        `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor(
+      'the File menu to open',
+      `[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Paste JSON...')`,
+    );
+    await pressPoint(
+      'Paste JSON, in the File menu',
+      `(() => { const e = [...document.querySelectorAll('[role="menuitem"]')] ` +
+        `.find((b) => b.textContent.trim() === 'Paste JSON...'); ` +
+        `const b = e.getBoundingClientRect(); ` +
+        `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor('the paste dialog', `document.querySelector('[data-paste-dialog]') !== null`);
+    await read(`document.querySelector('[data-field="paste-json-text"]').focus(); true`);
+    await page('Input.insertText', { text: pastedRefused });
+    await press('Open song, over a refused paste', '[data-action="paste-open"]');
+    await waitFor(
+      'the refusal in the paste dialog',
+      `document.querySelector('[data-paste-refusal]') !== null`,
+    );
+    check(
+      'a refused paste states its errors where the text stands, and the song is untouched',
+      (await read(
+        `document.querySelector('[data-paste-refusal]').textContent.includes('tracks[0] ("lead").preset')`,
+      )) === true &&
+        (await read(
+          `document.querySelector('[data-song-title]').textContent.includes('Pasted Square')`,
+        )) === false,
+    );
+    await read(`document.querySelector('[data-field="paste-json-text"]').focus(); true`);
+    await keyPress('a', 'KeyA', 2);
+    await page('Input.insertText', { text: pastedSong });
+    expectedDialog = 'accept';
+    await press('Open song, over a valid paste', '[data-action="paste-open"]');
+    const pastedStands =
+      `document.querySelector('[data-song-title]') !== null && ` +
+      `document.querySelector('[data-song-title]').textContent.includes('Song - Pasted Square')`;
+    await waitFor(
+      'the pasted song to stand',
+      `${pastedStands} && document.querySelector('[data-paste-dialog]') === null`,
+    );
+    check('a valid paste opens its song and closes the dialog', true);
+    await page('Page.navigate', { url: `${origin}/` });
+    await waitFor('the pasted song to be restored', pastedStands);
+    check('the paste replaced the autosave: a reload restores the pasted song', true);
 
     check(
       'no console, exception, log, or dialog error in the whole run',
