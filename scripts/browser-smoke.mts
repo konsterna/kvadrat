@@ -1783,12 +1783,21 @@ const run = async (): Promise<void> => {
         `document.querySelector('[data-split-handle="high"]') !== null`,
     );
     check('the keyboard itself wears the split', true);
+    // The walk is a keyboard act, and its precondition is the
+    // handle holding the keyboard: stated and waited for before
+    // each press, never assumed across the first press's own
+    // state change, so a focus lost on a slow machine names
+    // itself here instead of standing at the end as a split
+    // that never walked back.
+    const pitchHandleHoldsKeyboard = `document.activeElement === document.querySelector('[data-split-handle="high"]')`;
     await read(`document.querySelector('[data-split-handle="high"]').focus(); true`);
+    await waitFor('the pitch handle holding the keyboard', pitchHandleHoldsKeyboard);
     await keyPress('ArrowRight', 'ArrowRight');
     await waitFor(
       'the pitch split walked one key',
       `document.querySelector('[data-split-handle="high"]').dataset.splitNote === '61'`,
     );
+    await waitFor('the pitch handle still holding the keyboard', pitchHandleHoldsKeyboard);
     await keyPress('ArrowLeft', 'ArrowLeft');
     await waitFor(
       'the pitch split walked back',
