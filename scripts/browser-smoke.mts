@@ -86,7 +86,7 @@
  * can be pure is pure beside it, and tested.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -103,7 +103,33 @@ import {
   parseCdpMessage,
   stringFieldOf,
 } from './browser-smoke-helpers.mts';
-import { APP_VERSION } from '../apps/web/src/state/version.ts';
+import { APP_VERSION, buildStampOf, shortRevisionOf } from '../apps/web/src/state/version.ts';
+
+/**
+ * The build stamp the page must state in its header, derived the
+ * way the build derived it: the environment's stated revision where
+ * one stands, else the checkout's own `.git`, else `dev`. The smoke
+ * reads the same two sources rather than trusting the page's word,
+ * so a build that forgot its revision fails here by name.
+ *
+ * @returns The stamp the header must carry.
+ */
+const expectedBuildStamp = (): string => {
+  const fromEnvironment = process.env['NEXT_PUBLIC_KVADRAT_REVISION'];
+  if (fromEnvironment !== undefined) {
+    return buildStampOf(APP_VERSION, shortRevisionOf(fromEnvironment));
+  }
+  try {
+    const gitDirectory = join(import.meta.dirname, '..', '.git');
+    const head = readFileSync(join(gitDirectory, 'HEAD'), 'utf8').trim();
+    const hash = head.startsWith('ref: ')
+      ? readFileSync(join(gitDirectory, head.slice('ref: '.length)), 'utf8').trim()
+      : head;
+    return buildStampOf(APP_VERSION, shortRevisionOf(hash));
+  } catch {
+    return buildStampOf(APP_VERSION, 'dev');
+  }
+};
 
 /** One line of the run's own account of itself. */
 const say = (line: string): void => {
@@ -721,9 +747,11 @@ const run = async (): Promise<void> => {
       return audio();
     };
 
-    // Text content, not inner text: the header is uppercased by CSS,
-    // and the song's title is what the project states, not its dress.
-    const titleStands = `document.querySelector('header') !== null && document.querySelector('header').textContent.includes('Soda Pop Heart')`;
+    // Text content, not inner text: the strip label is uppercased by
+    // CSS, and the song's title is what the project states, not its
+    // dress. The title stands beside the Song panel, as the panel's
+    // own label - the header states the build instead.
+    const titleStands = `document.querySelector('[data-sequence]') !== null && document.querySelector('[data-sequence]').textContent.includes('Song - Soda Pop Heart')`;
     const mute = '[data-track="1"] button[aria-label^="Mute"]';
     const muted = `document.querySelector(${JSON.stringify(mute)})?.getAttribute('aria-pressed')`;
 
@@ -737,6 +765,14 @@ const run = async (): Promise<void> => {
         `header: [...document.querySelector('header').children].map((e) => e.textContent.trim()).filter((t) => t !== '').join(' | ') })`,
     );
     check('a first run opens on Soda Pop Heart', true, stringFieldOf(opening, 'header') ?? '');
+    check(
+      'the header states the build, version and revision, and no title',
+      (await read(`document.querySelector('[data-build-stamp]')?.dataset.buildStamp ?? ''`)) ===
+        expectedBuildStamp() &&
+        (await read(`document.querySelector('header').textContent.includes('Soda Pop Heart')`)) ===
+          false,
+      expectedBuildStamp(),
+    );
     check(
       'eight tracks with the demo placed',
       (numberFieldOf(opening, 'placements') ?? 0) > 40,

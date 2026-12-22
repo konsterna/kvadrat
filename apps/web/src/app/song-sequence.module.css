@@ -3,7 +3,7 @@
    presses, never a page. */
 
 .strip { display: flex; align-items: stretch; gap: 0.5rem; flex: none; padding: 0.4rem 0.6rem; background: var(--panel-raised); border: 1px solid var(--line); border-top: 0.3rem solid var(--red); min-width: 0; }
-.stripLabel { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); align-self: center; flex: none; }
+.stripLabel { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); align-self: center; flex: none; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips { display: flex; gap: 0.35rem; overflow-x: auto; flex: 1; min-width: 0; padding-bottom: 0.3rem; scrollbar-width: thin; scrollbar-color: var(--cream-dim) var(--ink); }
 .chip, .chipSelected { display: grid; gap: 0.1rem; text-align: left; flex: none; min-width: 7.75rem; padding: 0.35rem 0.6rem; cursor: pointer; border: 1px solid var(--line); border-left: 0.3rem solid var(--cream-dim); background: var(--ink); color: var(--cream); font-family: var(--font-mono); }
 .chipSelected { border-left-color: var(--red); outline: 2px solid var(--cream); outline-offset: -2px; background: var(--panel); }

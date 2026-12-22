@@ -1836,3 +1836,31 @@ was made in this change, and Actions' smoke stands as the first
 browser judgment. Whether the dimming reads as guidance rather
 than error is a person's eye, owed at the same audition as the
 draft band's.
+
+## The build stamp and the title's place
+
+### W44
+
+**Proposition:** The header states the build, and the title stands
+beside the Song panel. The menu row's right hand is the build
+stamp - the release version with the short hash the build stated,
+or `dev` where it stated none - and no song title stands in the
+header at any size. The sequence strip's label states the song as
+`Song - <title>`, the title the project states, whole in its title
+attribute where a long one is cut.
+
+**Method:** Examples over the revision reading (a full hash
+shortened, case and space normalized, a short hash kept, absence
+and non-hashes stated `dev`); the committed browser smoke, which
+derives the expected stamp from the same two sources the build
+reads - the environment's stated revision, else the checkout's
+`.git` - and holds the page's stamp to it, and holds the header
+free of the demo's title while the strip states it.
+
+**Where:** `apps/web/tests/version.test.ts`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: the smoke is Actions' judgment in this change, not
+a local run; whether the stamp reads at a glance, and whether the
+title beside the panel is found where a person looks for it, are a
+person's eye on the deployed page.

@@ -63,13 +63,16 @@
   margin: 0;
 }
 
-.songTitle {
+/* The build stamp at the menu row's right hand: the release version
+   and the short hash it was built from, a readout, not a control.
+   The song's title stands beside the Song panel instead. */
+.buildStamp {
   margin-left: auto;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  border-left: 0.35rem solid var(--red);
-  padding-left: 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: var(--cream-dim);
+  white-space: nowrap;
 }
 
 .meta {
@@ -800,8 +803,8 @@ button.sectionSelected {
 }
 
 /* The small window, at the shared 48rem (layout alone, ADR 0039): playback, browsing, and the
-   basic edits, not the desktop whole in miniature. The wordmark and
-   the song share one row, the menus and the mode tabs each take a row
+   basic edits, not the desktop whole in miniature. The square and
+   the menus share one row, the mode tabs take a row
    of their own (the shell dresses those), the transport wraps under
    the tabs rather than scrolling away - play is never off the window
    in Song - and the timeline keeps scrolling inside its own frame
@@ -828,10 +831,11 @@ button.sectionSelected {
   }
 
   /* The square is the brand a phone can afford; the wordmark and
-     the song's title are text rows, and the title stands whole in
-     Song settings (ADR 0040). The menus take the row they share. */
+     the build stamp are text a phone does not spend a row on, and
+     the version stands whole in Credits (ADR 0040). The menus take
+     the row they share. */
   .wordmark,
-  .songTitle,
+  .buildStamp,
   .wideWord,
   .loopText {
     display: none;
@@ -846,17 +850,6 @@ button.sectionSelected {
   .wordmark {
     flex: none;
     font-size: 1.1rem;
-  }
-
-  /* The song's name gives ground before anything a hand presses: one
-     line, cut with an ellipsis, whole in Song settings. */
-  .songTitle {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 0.9rem;
-    padding-left: 0.55rem;
   }
 
   /* Wrapping, never a sideways strip: a transport control scrolled
@@ -1017,10 +1010,6 @@ button.sectionSelected {
     font-size: 1.05rem;
     letter-spacing: 0.04em;
     padding: 0.3rem 0.45rem;
-  }
-
-  .songTitle {
-    letter-spacing: 0.03em;
   }
 
   .bar {

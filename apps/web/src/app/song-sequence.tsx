@@ -241,7 +241,9 @@ export const SequenceBar = (props: SequenceProps) => {
       : undefined;
   return (
     <div className={styles['strip']} data-sequence="true">
-      <span className={styles['stripLabel']}>Song</span>
+      <span className={styles['stripLabel']} title={props.project.title}>
+        Song - {props.project.title}
+      </span>
       <div
         className={styles['chips']}
         ref={chips}
