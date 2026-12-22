@@ -1,13 +1,14 @@
-import manifest from '../../package.json' with { type: 'json' };
+import manifest from '../../../../package.json' with { type: 'json' };
 
 /**
  * The release this page is, shown in Credits so a report can name it.
  *
- * Read from this application's own `package.json`, never restated:
- * a constant here is one more place a release can forget.
- * `scripts/tests/version.test.mts` holds every workspace manifest
- * to the one version, so the page, the CLI, and the tag cannot
- * disagree.
+ * Read from the root `package.json`, the one place the release
+ * version is stated, never restated: a constant here, or a version in
+ * this application's own manifest, is one more place a release can
+ * forget. `scripts/tests/version.test.mts` holds the page and the
+ * CLI to the root version and every other manifest to a meaningless
+ * `0.0.0`, so the page, the CLI, and the tag cannot disagree.
  */
 export const APP_VERSION: string = manifest.version;
 

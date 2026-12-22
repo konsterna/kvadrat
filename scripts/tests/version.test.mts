@@ -7,22 +7,25 @@ import { APP_VERSION } from '../../apps/web/src/state/version.ts';
 import { CLI_VERSION } from '../../packages/cli/src/cli.ts';
 
 /**
- * One release version, stated everywhere a person can read it.
+ * One release version, stated in one place: the root manifest.
  *
- * No shell restates it: the page reads `apps/web/package.json` and
- * the CLI reads `packages/cli/package.json`, each by a JSON import
- * with its type stated, which Node, the test runner, and the static
- * build all accept - and the build keeps the version string alone,
- * not the manifest (checked in the export when this landed). What
- * remains to hold together is the manifests themselves, so this
- * test holds every workspace manifest, the page, and the CLI to
- * the root version: a release that moves one and forgets another
- * fails here, by file name. The version itself is never written
- * here, so a bump does not edit this test.
+ * The root `package.json` is the only manifest whose version means
+ * the release. The page and the CLI both read that manifest by JSON
+ * import, never their own, so a bump edits one file. Every other
+ * workspace manifest states `0.0.0`, a version that means nothing:
+ * the packages are private and are never released separately, and a
+ * second meaningful version is a second place a release can forget.
+ * This test holds that shape: the shells agree with the root, and no
+ * other manifest states a version but the meaningless one. The
+ * version itself is never written here, so a bump does not edit this
+ * test.
  */
 
 /** The repository root, two levels over this file. */
 const ROOT = join(import.meta.dirname, '..', '..');
+
+/** The version a manifest states when its version means nothing. */
+const MEANINGLESS_VERSION = '0.0.0';
 
 /** A manifest's version, or absent where the text states none. */
 const versionOf = (text: string): string | undefined => {
@@ -52,7 +55,7 @@ const manifests = (): readonly string[] =>
   ].sort();
 
 describe('the release version', () => {
-  it('stands at the root version in every manifest, the page, and the CLI alike', () => {
+  it('is stated only in the root manifest, and the page and the CLI read it there', () => {
     const found = manifests();
     // The root and the five workspaces standing now; a scan that
     // quietly found nothing would pass everything below.
@@ -61,9 +64,10 @@ describe('the release version', () => {
     const parts = root?.split('.') ?? [];
     expect(parts).toHaveLength(3);
     expect(parts.every((part) => Number.isInteger(Number(part)) && part !== '')).toBe(true);
+    const others = found.filter((manifest) => manifest !== 'package.json');
     expect(
-      found.map((manifest) => [manifest, versionOf(readFileSync(join(ROOT, manifest), 'utf8'))]),
-    ).toEqual(found.map((manifest) => [manifest, root]));
+      others.map((manifest) => [manifest, versionOf(readFileSync(join(ROOT, manifest), 'utf8'))]),
+    ).toEqual(others.map((manifest) => [manifest, MEANINGLESS_VERSION]));
     expect(APP_VERSION).toBe(root);
     expect(CLI_VERSION).toBe(root);
   });
