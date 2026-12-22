@@ -69,7 +69,7 @@ The guide is the format in full; where anything here and the
 guide disagree, the guide wins.
 
 The essentials: one JSON object, no comments, no markdown fence.
-Required fields: "format": "kvadrat", "version": 1, "title",
+Required fields: "format": "kvadrat", "formatVersion": "0.2", "title",
 "tempo" (integer BPM 40-240), "tracks" (1-8, at most one
 "drums", a factory "preset" name on every chip track, none on
 drums), "clips", "sections". Identifiers are [a-z][a-z0-9-]{0,31}.
@@ -99,7 +99,7 @@ of music cost two bars of writing. This exact document validates.
 ```json
 {
   "format": "kvadrat",
-  "version": 1,
+  "formatVersion": "0.2",
   "title": "First Square",
   "tempo": 132,
   "key": "C major",
@@ -138,7 +138,7 @@ of music cost two bars of writing. This exact document validates.
 }
 ```
 
-Required fields are `format` (`"kvadrat"`), `version` (`1`), `title`,
+Required fields are `format` (`"kvadrat"`), `formatVersion` (`"0.2"`), `title`,
 `tempo`, `tracks`, `clips`, and `sections`. Everything else has a
 default. **Unknown fields are errors everywhere**, duplicate object
 keys are errors, and there are no comments in JSON - use `comment`
@@ -240,6 +240,7 @@ A1 8n . A1 8n . C2 8n . E2 8n . | F1 8n . F1 8n . G1 4n -
 | `1n 2n 4n 8n 16n 32n` | whole, half, quarter, eighth, sixteenth, thirty-second |
 | `8n.` | dotted: half again as long |
 | `2t 4t 8t 16t` | triplets; three `8t` fill one quarter |
+| `7/64n` | a fraction of a whole note, for a length no name covers (210 ticks); need not be reduced, must come to whole ticks |
 | `A5!112` | velocity 112 for that event only, 1-127, default 100 |
 | (no duration) | inherits the previous event's duration |
 
@@ -313,9 +314,11 @@ Twelve sounds, identical in both kits: `kick`, `snare`, `clap`,
 error (`hihat`, `bd`, and `open_hat` are not sounds).
 
 Characters: `x` normal (100), `>` accent (127), `o` ghost (55), `.`
-rest. Accent and ghost are velocities, not other sounds.
+rest. Accent and ghost are velocities, not other sounds. A hit may
+carry an exact velocity as a suffix, `x!118` (1-127); steps are
+counted in tokens, so a suffixed hit is still one step.
 
-**One step string is exactly one bar.** Its length is the sixteenths
+**One step string is exactly one bar.** Its step count is the sixteenths
 in a bar, `numerator * 16 / denominator`, or twice that for
 thirty-seconds:
 
@@ -593,7 +596,7 @@ exact document passed `validate`, `render`, and `json-to-binary`.
 ```json
 {
   "format": "kvadrat",
-  "version": 1,
+  "formatVersion": "0.2",
   "title": "Pop Sketch",
   "tempo": 140,
   "key": "C major",

@@ -1,3 +1,4 @@
+import type { Project } from '@kvadrat/domain/project';
 import { createEmptyProject, createProject } from '@kvadrat/domain/project';
 import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
 import { encodeBinaryProject } from '@kvadrat/project-format/binary-encode';
@@ -38,6 +39,44 @@ const chorded = (): Uint8Array => {
   );
 };
 
+/**
+ * A chorded song whose tracks name factory presets, built through
+ * JSON: the shape binary-to-json can state exactly, which the empty
+ * project (tracks on empty preset slots) is not.
+ */
+const presetSong = (): Uint8Array => {
+  const text = JSON.stringify({
+    format: 'kvadrat',
+    formatVersion: '0.2',
+    title: 'Round Trip',
+    tempo: 120,
+    timeSignature: '4/4',
+    tracks: [
+      { id: 'lead', role: 'lead', preset: 'square-lead' },
+      { id: 'arp', role: 'arp', preset: 'pulse-arp' },
+      { id: 'pad', role: 'pad', preset: 'soft-pad' },
+      { id: 'bass', role: 'bass', preset: 'triangle-bass' },
+      { id: 'drums', role: 'drums' },
+    ],
+    clips: { seed: { bars: 1, notes: 'C4 4n . . .' } },
+    sections: [{ name: 'section-1', bars: 2, chords: ['C G Am F', 'C G Am F'] }],
+    sequence: [{ section: 'section-1' }],
+  });
+  const request = rightOf(parseCliRequest(['json-to-binary', 'song.json', 'song.kvadrat']));
+  if (request.kind !== 'json-to-binary') {
+    throw new Error('not a json-to-binary request');
+  }
+  const planned = planFileRequest(
+    SHIPPED_FACTORY_CATALOG,
+    request,
+    new TextEncoder().encode(text),
+  );
+  if (planned.kind !== 'write') {
+    throw new Error(`expected a write, got ${JSON.stringify(planned)}`);
+  }
+  return planned.bytes;
+};
+
 /** One draft invocation planned whole, from raw arguments. */
 const plan = (args: readonly string[], bytes: Uint8Array) => {
   const request = rightOf(parseCliRequest(args));
@@ -76,6 +115,60 @@ describe('kvadrat draft', () => {
     expect(again.kind === 'finish' ? again.stderr : '').toContain('--replace');
     const replaced = plan(['draft', '--section=section-1', '--replace', 'a', 'b'], drafted.bytes);
     expect(replaced.kind).toBe('write');
+  });
+
+  it('drafts in every style round-trip through exact JSON, clips identical', () => {
+    // The draft's fine lengths (210, 100 ticks) and drum velocities
+    // between the step levels state exactly in format 0.2 (fraction
+    // durations, velocity suffixes): binary-to-json without --lossy
+    // succeeds, and the JSON rebuilds the same clips.
+    const styles = ['technopop', 'chiptune', 'lullaby'] as const;
+    styles.forEach((style) => {
+      const drafted = plan(
+        ['draft', '--section=section-1', `--style=${style}`, 'a', 'b'],
+        presetSong(),
+      );
+      if (drafted.kind !== 'write') {
+        throw new Error('expected a write');
+      }
+      const toJson = rightOf(parseCliRequest(['binary-to-json', 'b', 'c.json']));
+      if (toJson.kind !== 'binary-to-json') {
+        throw new Error('not a binary-to-json request');
+      }
+      const json = planFileRequest(SHIPPED_FACTORY_CATALOG, toJson, drafted.bytes);
+      if (json.kind !== 'write') {
+        throw new Error(`expected exact JSON for ${style}, got ${JSON.stringify(json)}`);
+      }
+      const back = rightOf(parseCliRequest(['json-to-binary', 'c.json', 'd']));
+      if (back.kind !== 'json-to-binary') {
+        throw new Error('not a json-to-binary request');
+      }
+      const rebuilt = planFileRequest(SHIPPED_FACTORY_CATALOG, back, json.bytes);
+      if (rebuilt.kind !== 'write') {
+        throw new Error('expected a rebuild');
+      }
+      // Clip order is the exporter's sorted order, not the
+      // generator's, and a drum clip's hits are stated per lane in
+      // JSON but generated per sound; the clips must be identical
+      // once both orderings are normalized away.
+      /** A clip with its drum hits in start order, for comparison. */
+      const normalized = (clip: Project['clips'][number]) =>
+        clip.kind === 'drum'
+          ? {
+              ...clip,
+              hits: [...clip.hits].sort((a, b) => {
+                const byStart = a.start - b.start;
+                return byStart !== 0 ? byStart : a.sound.localeCompare(b.sound);
+              }),
+            }
+          : clip;
+      /** The clips of a project, by id. */
+      const byId = (bytes: Uint8Array) =>
+        new Map(
+          rightOf(decodeBinaryProject(bytes)).clips.map((clip) => [clip.id, normalized(clip)]),
+        );
+      expect(byId(rebuilt.bytes)).toEqual(byId(drafted.bytes));
+    });
   });
 
   it('unknown styles, parts, options, and a missing section are usage errors', () => {

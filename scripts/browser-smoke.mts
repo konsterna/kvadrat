@@ -2716,7 +2716,7 @@ const run = async (): Promise<void> => {
       tempo: 120,
       title: 'Pasted Square',
       tracks: [{ id: 'lead', preset: 'square-lead', role: 'lead' }],
-      version: 1,
+      formatVersion: '0.2',
     });
     const pastedRefused = pastedSong.replace('square-lead', 'squar-lead');
     await pressPoint(

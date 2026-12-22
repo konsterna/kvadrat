@@ -149,10 +149,10 @@ describe('exact round-trips', () => {
 });
 
 describe('the byte layout', () => {
-  it('starts with the magic, version 1 requiring version 1, and no flags', () => {
+  it('starts with the magic, version 0.1 as major and minor, and the semver flag', () => {
     const bytes = bytesOf(richProject());
     expect(Array.from(bytes.slice(0, 16))).toEqual([
-      0x89, 0x4b, 0x56, 0x44, 0x0d, 0x0a, 0x1a, 0x0a, 1, 0, 1, 0, 0, 0, 0, 0,
+      0x89, 0x4b, 0x56, 0x44, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 1, 0, 1, 0, 0, 0,
     ]);
   });
 
@@ -186,16 +186,17 @@ describe('the byte layout', () => {
     expect(rightOf(decodeBinaryProject(reordered))).toEqual(richProject());
   });
 
-  it('loads the version 1 golden file and re-encodes it byte for byte', () => {
+  it('refuses the pre-semver golden file as legacy, naming its integer version', () => {
     // Binary fixtures are stored as base64 text, so every fixture
-    // travels through text-only tooling and shows up in diffs.
+    // travels through text-only tooling and shows up in diffs. This
+    // golden is the integer version 1 layout, kept as the legacy
+    // evidence: since ADR 0049 the reader refuses it by name rather
+    // than reading a shape whose compatibility is not guaranteed.
     const golden = Buffer.from(
       readFileSync(new URL('../fixtures/binary/v1-rich.kvadrat.b64', import.meta.url), 'utf8'),
       'base64',
     );
-    const project = rightOf(decodeBinaryProject(golden));
-    expect(project).toEqual(richProject());
-    expect(bytesOf(project)).toEqual(Uint8Array.from(golden));
+    expect(errorOf(Uint8Array.from(golden))).toEqual({ kind: 'version-legacy', found: 1 });
   });
 });
 
@@ -208,14 +209,22 @@ describe('versioning and unknown chunks', () => {
     expect(rightOf(decodeBinaryProject(bytes))).toEqual(richProject());
   });
 
-  it('reads a newer format that requires only this reader, skipping its samples', () => {
-    // The v2 rule of docs/binary-format.md: a writer may state format
-    // version 2 with required version 1 and an optional SMPL chunk
-    // only when the project still sounds correctly without it.
+  it('judges semver headers by the shared rule: incompatible and not guaranteed differ', () => {
     const base = bytesOf(richProject());
-    const future = withChunkInserted(base, chunkBytes('SMPL', 0, Array.from({ length: 64 }, () => 7)));
-    const bytes = Uint8Array.from([...headerWith(future, 2, 1), ...future.slice(20)]);
-    expect(rightOf(decodeBinaryProject(bytes))).toEqual(richProject());
+    /** The file restated at a semver version, header CRC rebuilt. */
+    const atVersion = (major: number, minor: number): Uint8Array =>
+      Uint8Array.from([...headerWith(base, major, minor, 1), ...base.slice(20)]);
+    expect(rightOf(decodeBinaryProject(atVersion(0, 1)))).toEqual(richProject());
+    expect(errorOf(atVersion(1, 0))).toEqual({
+      kind: 'version-incompatible',
+      found: '1.0',
+      supported: '0.1',
+    });
+    expect(errorOf(atVersion(0, 2))).toEqual({
+      kind: 'version-not-guaranteed',
+      found: '0.2',
+      supported: '0.1',
+    });
   });
 
   it('refuses an unknown critical chunk rather than losing music', () => {
@@ -223,17 +232,6 @@ describe('versioning and unknown chunks', () => {
     const error = errorOf(bytes);
     expect(error.kind).toBe('unknown-critical-chunk');
     expect(renderBinaryError(error)).toContain('cannot be read without losing music');
-  });
-
-  it('refuses a file requiring a newer reader, naming both versions', () => {
-    const base = bytesOf(richProject());
-    const bytes = Uint8Array.from([...headerWith(base, 2, 2), ...base.slice(20)]);
-    expect(errorOf(bytes)).toEqual({
-      kind: 'version-too-new',
-      formatVersion: 2,
-      requiredVersion: 2,
-      supported: 1,
-    });
   });
 
   it('refuses version fields that are not versions', () => {
@@ -275,8 +273,8 @@ describe('corruption, truncation, and limits', () => {
 
   it('refuses nonzero header flags and unknown or missing chunk criticality', () => {
     const base = bytesOf(richProject());
-    const flagged = Uint8Array.from([...headerWith(base, 1, 1, 4), ...base.slice(20)]);
-    expect(errorOf(flagged)).toEqual({ kind: 'invalid-header-flags', flags: 4 });
+    const flagged = Uint8Array.from([...headerWith(base, 0, 1, 5), ...base.slice(20)]);
+    expect(errorOf(flagged)).toEqual({ kind: 'invalid-header-flags', flags: 5 });
     const unknownBit = withChunkInserted(base, chunkBytes('NOTE', 2, []));
     expect(errorOf(unknownBit).kind).toBe('invalid-chunk-flags');
     const optionalSong = withChunkReplaced(
@@ -400,12 +398,20 @@ describe('messages', () => {
         'format version 1 requiring reader version 2 is not a Kvadrat version; both are at least 1, and the required version is never newer than the format version.',
       ],
       [
-        { kind: 'version-too-new', formatVersion: 2, requiredVersion: 2, supported: 1 },
-        'this project was made by a newer version of Kvadrat (format version 2, requiring reader version 2); this build reads up to version 1. Update Kvadrat to open it.',
+        { kind: 'version-legacy', found: 1 },
+        'this project states the integer format version 1 from before the binary format versioned itself; that shape is not read by this build, which reads 0.1. Re-export the project from a build that writes 0.1.',
+      ],
+      [
+        { kind: 'version-incompatible', found: '1.0', supported: '0.1' },
+        'this project states format version 1.0, which is not compatible with this build, which reads 0.1: a different major version is a different format. Update Kvadrat, or re-export the project from a build that writes 0.1.',
+      ],
+      [
+        { kind: 'version-not-guaranteed', found: '0.2', supported: '0.1' },
+        'this project states format version 0.2, which carries no compatibility guarantee with this build, which reads 0.1: before 1.0, compatibility between minors is not guaranteed. Re-export the project from a build that writes 0.1.',
       ],
       [
         { kind: 'invalid-header-flags', flags: 4 },
-        'the file header states flags 4; no header flag is defined, and a file that needs one must require a newer reader.',
+        'the file header states flags 4; the only header flag is the semver flag (1), and a file that needs another must state a version this reader refuses first.',
       ],
       [
         { kind: 'invalid-chunk-type', offset: 20, bytes: [0x6e, 0x6f, 0x74, 0x65] },

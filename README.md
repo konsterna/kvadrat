@@ -8,6 +8,15 @@ that AI agents can compose for it through a validated JSON format.
 The name comes from the Russian word for a square, after the square wave
 at the core of the sound. The Latin spelling, Kvadrat, is canonical.
 
+> [!CAUTION]
+> Until 1.0.0, the file formats carry **no compatibility guarantee**:
+> a future 0.x release may refuse or change files written today, and
+> the version number alone does not tell you whether it will (the
+> release notes state it instead — see
+> [docs/releasing.md](docs/releasing.md)). Treat Kvadrat as something
+> to try out, not as the only home for a song you care about: keep a
+> JSON export of it somewhere else.
+
 Seven chip tracks and one drum track, one project, one static page,
 four modes in hierarchy order: **Sounds, Clips, Sections, Song**
 (ADR 0029, ADR 0030) - the sounds tracks own, clips with no sound of
@@ -23,7 +32,8 @@ This is a preview address, not the final home. **The URL will
 change** when a custom domain or subdomain is put in place, so do not
 treat it as a permanent link. Browser autosaves belong to an origin:
 a song autosaved on this preview will not follow you to the final
-address. Save `.kvadrat` files of anything you care about.
+address. Save `.kvadrat` files — and a JSON export — of anything you
+care about.
 
 ## Status: 0.x, played on real hardware
 
@@ -51,9 +61,11 @@ state the blockers in one place:
 [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md).
 
 Save `.kvadrat` files of anything you care about, and keep a JSON or
-WAV export beside one you cannot afford to lose. The binary format is
-version 1, 0.x does not freeze it, and the formats and the factory
-presets may change during 0.x - every such change stated in the release
+WAV export beside one you cannot afford to lose. Both formats are
+versioned in `x.y` form and evolve independently — the JSON format is
+0.2 and the binary format is 0.1 — and before 1.0 neither carries a
+compatibility guarantee between minors; the formats and the factory
+presets may change during 0.x, every such change stated in the release
 notes that makes it, with a tested migration or an explicit documented
 rejection, never a silent break ([docs/releasing.md](docs/releasing.md)).
 The CLI runs from a checkout only; there is no published package or

@@ -1,11 +1,13 @@
-# Kvadrat binary project format, version 1
+# Kvadrat binary project format, version 0.1
 
 Status: specified and implemented 2026-12-20 for M1, as the pure
 encoder and decoder in `packages/project-format` (`binary-encode.ts`,
 `binary-decode.ts`, `binary-format.ts`, `binary-bytes.ts`,
-`binary-errors.ts`), with a version 1 golden file in
+`binary-errors.ts`), with a golden file in
 `packages/project-format/fixtures/binary/`, stored as base64 text
-like every binary fixture. The CLI saves and opens one
+like every binary fixture. The golden file states the retired integer
+version 1 header; since ADR 0049 it is kept as the legacy evidence,
+and the test suite asserts the reader refuses it by name. The CLI saves and opens one
 ([cli.md](cli.md)); the editing UI is the M3 slice, and
 the format is not frozen by a release until v1.0.0 ships it. Decisions
 and reasoning: [ADR 0003](adr/0003-custom-chunked-binary-format.md) for
@@ -24,7 +26,7 @@ project; this format has no such case inside its limits, and no
 section base clips or overrides anywhere, because those are JSON's
 authoring shorthand (ADR 0028); instance overrides are domain data and are stored. It is not an interchange format anyone
 else's tool reads, not a container for arbitrary attachments, and not
-compressed in version 1: a large project is mostly ten-byte notes, and
+compressed in 0.1: a large project is mostly ten-byte notes, and
 compression would put a decompressor and its limits between a hostile
 file and every check below for a saving no one has measured a need for.
 
@@ -57,9 +59,9 @@ integers are little-endian. There is no alignment or padding anywhere.
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0 | 8 | Magic: `89 4b 56 44 0d 0a 1a 0a` |
-| 8 | 2 | Format version, u16: the version the writer wrote |
-| 10 | 2 | Required reader version, u16: the oldest reader that reads this file correctly |
-| 12 | 4 | Header flags, u32: zero; no flag is defined |
+| 8 | 2 | Format version major, u16 (section 8) |
+| 10 | 2 | Format version minor, u16 |
+| 12 | 4 | Header flags, u32: bit 0 states the version fields are a semver pair; this build writes exactly 1 and refuses any other value |
 | 16 | 4 | CRC-32 of the 16 bytes before it |
 
 The magic is PNG's shape for PNG's reasons: `0x89` catches a channel
@@ -142,9 +144,10 @@ file earns:
 1. **Size and magic.** Past the file limit, or not the magic, on the
    length and the first bytes alone.
 2. **Header CRC**, before the header is believed, so a flipped version
-   byte is corruption and not a file from the future. Then versions
-   (section 8) and flags: a file requiring a newer reader is refused
-   by name before its chunks are scanned.
+   byte is corruption and not a file from the future. Then flags and
+   the version judgment (section 8): a legacy, incompatible, or
+   not-guaranteed file is refused by name before its chunks are
+   scanned.
 3. **Chunk structure and every CRC**, whole file, before any payload is
    interpreted. A length is judged against the file limit and the bytes
    that remain before it is used for anything, including finding the
@@ -177,7 +180,7 @@ or yields a partial project.
 
 ## 5. The chunk registry
 
-Version 1 knows eight chunks. Every chunk but `TAIL` states a `u8`
+Version 0.1 knows eight chunks. Every chunk but `TAIL` states a `u8`
 payload version, 1, before its fields. A list chunk states a count and
 that many elements in project order.
 
@@ -315,72 +318,87 @@ establish.
 
 ## 8. Versioning and compatibility
 
-The binary and JSON formats share one format version number, so a
-project means the same thing in both. The binary header states two
-versions because chunks can be skipped and JSON fields cannot: the
-format version the writer wrote, and the required reader version, the
-oldest reader that reads this file correctly. Both are at least 1, and
-the required version is never newer than the format version. A reader
-refuses a file whose required version is newer than itself, naming
-both versions and saying to update. A newer format that requires only
-this reader is read.
+The format version is a Semantic Versioning pair, major and minor as
+two u16 fields in the header, with header flag bit 0 set to say so.
+This build writes and reads **0.1**. The JSON format carries its own
+version under the same rules; the two are independent and their
+numbers need not match (JSON is 0.2 while this format is 0.1), because
+each evolves on its own timeline
+([ADR 0049](adr/0049-format-versions-are-semver-pairs.md)).
 
-Criticality is the other half. A chunk is critical when the project
-cannot be read correctly without it, and optional only when ignoring
-it, and dropping it on the next save, leaves the same song. A reader
-skips an unknown optional chunk by length and refuses an unknown
-critical one by name. The rules for a change:
+Compatibility, judged from the header before any chunk is scanned:
+
+- Same major, and the major is 1 or more: **compatible**, whatever the
+  minor.
+- Different major: **incompatible** — the `version-incompatible`
+  error, naming both versions.
+- Major 0, different minor: **not guaranteed**. Until 1.0,
+  compatibility between minors is not guaranteed, so a 0.x reader
+  refuses a different 0.y with the distinct `version-not-guaranteed`
+  error, naming both versions. In 0.x the release notes are where a
+  change is made knowable; the version number alone does not tell
+  compatibility, and that is accepted and intentional
+  ([releasing.md](releasing.md)).
+- A header whose semver flag is unset states the retired integer
+  layout (a format version and a required reader version). That shape
+  is retrospectively format 0.0-era and is refused with the
+  `version-legacy` error, which names the migration: re-export the
+  project from a build that writes 0.1. A flag word with any other bit
+  set is `invalid-header-flags`, and an integer pair that is not a
+  version at all (zero, or required newer than format) is
+  `invalid-version`.
+
+The separate required-reader field is retired: from 1.0 on, the
+same-major rule is what lets a newer minor file reach an older reader,
+and within a compatible file the mechanisms below — chunk criticality
+and per-chunk payload versions — are how a reader judges what it
+meets. Criticality: a chunk is critical when the project cannot be
+read correctly without it, and optional only when ignoring it, and
+dropping it on the next save, leaves the same song. A reader skips an
+unknown optional chunk by length and refuses an unknown critical one
+by name. The rules for a change:
 
 1. **New data an old reader may safely ignore** goes in a new optional
-   chunk type. The required version does not move. This is the only
-   additive change that does not move it.
+   chunk type.
 2. **New data that changes what the song is** goes in a new critical
-   chunk, and the required version rises to the version that
-   introduced it. Either alone would refuse an old reader; both are
-   stated, so the header says so before the scan and the chunk says so
-   if a writer got the header wrong.
+   chunk, so a reader that does not know it refuses by name instead of
+   playing a different song.
 3. **Changed fields in a known chunk** are a new payload version for
-   that chunk and a raised required version. Fields are never appended
-   to a payload version a reader already knows, because a version 1
-   reader refuses bytes past the last field, and that refusal is a
-   feature: it is how a truncated or padded chunk is caught.
-4. **A new code** in a table of section 6 raises the required version,
-   because an old reader refuses a code it does not hold. A code is
-   never reused.
-5. **A raised limit** raises the required version of any file that
-   needs it. A file past 32 MiB cannot state required version 1.
+   that chunk. Fields are never appended to a payload version a reader
+   already knows, because a reader refuses bytes past the last field,
+   and that refusal is a feature: it is how a truncated or padded chunk
+   is caught.
+4. **A new code** in a table of section 6 is refused by a reader that
+   does not hold it. A code is never reused.
+5. **A raised limit** is a version decision stated in the release
+   notes; a file past 32 MiB is refused by the limit before any of
+   this.
 6. **Existing bytes are never reinterpreted**, a type or code is never
    reused, and a chunk is never removed from what a reader accepts
    without a version decision and a tested migration or an explicit,
    documented rejection.
-7. **A new reader reads old versions** through a pure, tested migration
-   into the current domain model. Golden files for every released
-   version are loaded in tests forever.
+7. **Golden files for every released version are kept.** Where a
+   version is refused rather than migrated, its golden file stays as
+   the evidence and its test asserts the refusal by name.
 
 User samples in v2.0.0 are the worked example, and the reason
-criticality exists now rather than then. Samples go in new chunks, so
-the version 1 chunks keep their meaning and a version 1 reader's
-skipping behavior is intact: it skips an optional sample chunk by
-length, CRC checked, exactly as it skips any optional chunk today, and
-that is tested with a format version 2 file requiring reader 1. But a
-project whose kit references those samples does not sound correctly
-without them, so such a file must state its sample chunks critical and
-require reader 2, and a version 1 reader refuses it cleanly by name
-instead of playing a different song with the built-in kit. Optional is
-for sample data a project genuinely does not need, such as an
-unreferenced pool, if v2 chooses to have one. The 32 MiB limit will
+criticality exists now rather than then. Samples go in new chunks at
+format 2.0, so the 0.1 chunks keep their meaning. A project whose kit
+references those samples does not sound correctly without them, so
+such a file states its sample chunks critical, and any reader that
+does not know them — a 2.x reader included — refuses by name instead
+of playing a different song with the built-in kit; a 0.1 or 1.x reader
+refuses the file earlier, as incompatible, naming both versions.
+Optional is for sample data a project genuinely does not need, such as
+an unreferenced pool, if v2 chooses to have one. The 32 MiB limit will
 not hold embedded audio, so v2 raises it with its version, per rule 5.
-
-Compatibility in both directions, for this slice: there are no older
-files, version 1 being the first; a newer file that requires only this
-reader is read with its optional chunks skipped, and one that requires
-more is refused with both versions named.
 
 ## 9. Errors
 
 The variants, in the order a reader meets them: `file-too-large`,
 `bad-magic`, `truncated`, `header-crc-mismatch`, `invalid-version`,
-`version-too-new`, `invalid-header-flags`, `limit-exceeded`,
+`version-legacy`, `version-incompatible`, `version-not-guaranteed`,
+`invalid-header-flags`, `limit-exceeded`,
 `chunk-crc-mismatch`, `invalid-chunk-type`, `invalid-chunk-flags`,
 `too-many-chunks`, `duplicate-chunk`, `unknown-critical-chunk`,
 `missing-chunk`, `trailing-bytes`, `unsupported-chunk-version`,
@@ -392,7 +410,7 @@ Examples of the required standard:
 
 ```text
 chunk SONG at offset 20 is corrupt: its CRC is 0x00000001, and its bytes give 0x00000002.
-this project was made by a newer version of Kvadrat (format version 2, requiring reader version 2); this build reads up to version 1. Update Kvadrat to open it.
+this file states format version 1.0, which is not compatible with this build (binary format 0.1): a different major version is a different format. Update Kvadrat, or re-export the project from a build that writes 0.1.
 chunk SMPL at offset 90 is critical and this build does not know it, so the project cannot be read without losing music. Update Kvadrat to open it.
 the project in the file is not a valid project: placements "p-1" and "p-2" overlap on track 0.
 ```
@@ -403,7 +421,7 @@ truncated or corrupt and another copy is needed. What a shell does with
 that (a dialog, an exit code, never a blank page or a lost autosave) is
 the shell's slice.
 
-## 10. Deliberately not in version 1
+## 10. Deliberately not in 0.1
 
 Compression, embedded samples, attachments, a thumbnail or preview
 render, edit history or undo state, timestamps, the writing

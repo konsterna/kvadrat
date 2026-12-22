@@ -1,4 +1,5 @@
 import type { TimeSignature } from '@kvadrat/domain/music';
+import type { Project } from '@kvadrat/domain/project';
 import { createEmptyProject, createProject } from '@kvadrat/domain/project';
 import { decodeBinaryProject } from '@kvadrat/project-format/binary-decode';
 import { encodeBinaryProject } from '@kvadrat/project-format/binary-encode';
@@ -24,6 +25,42 @@ const empty = (timeSignature?: TimeSignature): Uint8Array => {
       ? base
       : rightOf(createProject({ ...base, timeSignature }));
   return rightOf(encodeBinaryProject(project));
+};
+
+/**
+ * A song whose tracks name factory presets, built through JSON: the
+ * shape binary-to-json can state exactly, which the empty project
+ * (tracks on empty preset slots) is not.
+ */
+const presetSong = (): Uint8Array => {
+  const text = JSON.stringify({
+    format: 'kvadrat',
+    formatVersion: '0.2',
+    title: 'Round Trip',
+    tempo: 120,
+    timeSignature: '4/4',
+    tracks: [
+      { id: 'lead', role: 'lead', preset: 'square-lead' },
+      { id: 'bass', role: 'bass', preset: 'triangle-bass' },
+      { id: 'drums', role: 'drums' },
+    ],
+    clips: { seed: { bars: 1, steps: { kick: 'x...............' } } },
+    sections: [{ name: 'section-1', bars: 1 }],
+    sequence: [{ section: 'section-1' }],
+  });
+  const request = rightOf(parseCliRequest(['json-to-binary', 'song.json', 'song.kvadrat']));
+  if (request.kind !== 'json-to-binary') {
+    throw new Error('not a json-to-binary request');
+  }
+  const planned = planFileRequest(
+    SHIPPED_FACTORY_CATALOG,
+    request,
+    new TextEncoder().encode(text),
+  );
+  if (planned.kind !== 'write') {
+    throw new Error(`expected a write, got ${JSON.stringify(planned)}`);
+  }
+  return planned.bytes;
 };
 
 /** One pattern invocation planned whole, from raw arguments. */
@@ -88,6 +125,63 @@ describe('kvadrat pattern', () => {
     expect(refused.kind).toBe('finish');
     expect(refused.kind === 'finish' ? refused.code : 0).toBe(1);
     expect(refused.kind === 'finish' ? refused.stderr : '').toContain('fill-one-bar');
+  });
+
+  it('every pattern round-trips through exact JSON, clips identical', () => {
+    // Pattern velocities sit between the step levels; format 0.2
+    // states them with suffixes, so exact JSON holds every pattern.
+    const patterns = [
+      'four-on-the-floor',
+      'eight-beat',
+      'sixteen-beat',
+      'half-time',
+      'double-time',
+      'fill-one-bar',
+      'fill-two-bars',
+    ] as const;
+    patterns.forEach((pattern) => {
+      const written = plan(['pattern', `--pattern=${pattern}`, 'a', 'b'], presetSong());
+      if (written.kind !== 'write') {
+        throw new Error('expected a write');
+      }
+      const toJson = rightOf(parseCliRequest(['binary-to-json', 'b', 'c.json']));
+      if (toJson.kind !== 'binary-to-json') {
+        throw new Error('not a binary-to-json request');
+      }
+      const json = planFileRequest(SHIPPED_FACTORY_CATALOG, toJson, written.bytes);
+      if (json.kind !== 'write') {
+        throw new Error(`expected exact JSON for ${pattern}, got ${JSON.stringify(json)}`);
+      }
+      const back = rightOf(parseCliRequest(['json-to-binary', 'c.json', 'd']));
+      if (back.kind !== 'json-to-binary') {
+        throw new Error('not a json-to-binary request');
+      }
+      const rebuilt = planFileRequest(SHIPPED_FACTORY_CATALOG, back, json.bytes);
+      if (rebuilt.kind !== 'write') {
+        throw new Error('expected a rebuild');
+      }
+      // Clip order is the exporter's sorted order, not the
+      // generator's, and a drum clip's hits are stated per lane in
+      // JSON but generated per sound; the clips must be identical
+      // once both orderings are normalized away.
+      /** A clip with its drum hits in start order, for comparison. */
+      const normalized = (clip: Project['clips'][number]) =>
+        clip.kind === 'drum'
+          ? {
+              ...clip,
+              hits: [...clip.hits].sort((a, b) => {
+                const byStart = a.start - b.start;
+                return byStart !== 0 ? byStart : a.sound.localeCompare(b.sound);
+              }),
+            }
+          : clip;
+      /** The clips of a project, by id. */
+      const byId = (bytes: Uint8Array) =>
+        new Map(
+          rightOf(decodeBinaryProject(bytes)).clips.map((clip) => [clip.id, normalized(clip)]),
+        );
+      expect(byId(rebuilt.bytes)).toEqual(byId(written.bytes));
+    });
   });
 
   it('unknown patterns, names, options, and a missing pattern are usage errors', () => {

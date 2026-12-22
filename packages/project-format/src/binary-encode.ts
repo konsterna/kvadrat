@@ -41,12 +41,13 @@ import {
   DRUM_KIT_CODES,
   DRUM_SOUND_CODES,
   DUTY_CYCLE_CODES,
+  HEADER_FLAG_SEMVER,
   KEY_MODE_CODES,
   MAX_HITS_PER_CLIP,
   MAX_NOTES_PER_CLIP,
   MIXER_STATE_CODES,
 } from './binary-format.ts';
-import { CURRENT_FORMAT_VERSION } from './format-version.ts';
+import { BINARY_FORMAT_VERSION } from './format-version.ts';
 
 /**
  * Writing a project as a `.kvadrat` file, specified byte for byte in
@@ -366,17 +367,18 @@ const listChunk = <T>(
   chunkOf(type, payloadOf([...u32Bytes(values.length), ...values.flatMap(write)]));
 
 /**
- * The file header: the magic, the format version this build writes,
- * the reader version a file it writes requires (the same, in version
- * 1: nothing a version 1 writer states is optional), no flags, and a
- * CRC over the sixteen bytes before it.
+ * The file header: the magic, the format version this build writes
+ * as Semantic Versioning major and minor (ADR 0049), the semver
+ * header flag, and a CRC over the sixteen bytes before it. There is
+ * no separate required-reader field any more: the shared
+ * compatibility rule is what a stated version is judged by.
  */
 const headerBytes = (): readonly number[] => {
   const head = [
     ...BINARY_MAGIC,
-    ...u16Bytes(CURRENT_FORMAT_VERSION),
-    ...u16Bytes(CURRENT_FORMAT_VERSION),
-    ...u32Bytes(0),
+    ...u16Bytes(BINARY_FORMAT_VERSION.major),
+    ...u16Bytes(BINARY_FORMAT_VERSION.minor),
+    ...u32Bytes(HEADER_FLAG_SEMVER),
   ];
   return [...head, ...u32Bytes(crc32(Uint8Array.from(head)))];
 };

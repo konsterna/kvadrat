@@ -14,7 +14,8 @@ can delete without anyone noticing what was lost.
   project properties (P), stateful command sequences (S), and the
   regressions the propositions found (R).
 - [Notation and JSON](json.md) — notation (F), JSON import and the
-  public schema (J1 to J10), and JSON export (J11 to J13).
+  public schema (J1 to J10), JSON export (J11 to J13), and format
+  versioning and exactness (J14).
 - [Binary](binary.md) — the chunked project format (B).
 - [CLI](cli.md) — commands, exit codes, and refusal behavior (C).
 - [Audio core](audio.md) — DSP, drums, offline render, and WAV (A).

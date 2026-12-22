@@ -89,6 +89,32 @@ describe('parseDrumLane', () => {
     expect(rightOf(parseDrumLane(context(), '................'))).toEqual([]);
   });
 
+  it('reads velocity suffixes as their step, at any velocity (format 0.2)', () => {
+    expect(rightOf(parseDrumLane(context(), 'x!118..o!52..>!90..x......'))).toEqual([
+      { sound: 'kick', start: 0, velocity: 118 },
+      { sound: 'kick', start: 360, velocity: 52 },
+      { sound: 'kick', start: 720, velocity: 90 },
+      { sound: 'kick', start: 1080, velocity: 100 },
+    ]);
+    // A suffix states its level exactly, suffix or not: x!100 is x.
+    expect(rightOf(parseDrumLane(context(), 'x!100...............'))).toEqual([
+      { sound: 'kick', start: 0, velocity: 100 },
+    ]);
+  });
+
+  it('rejects bad suffixes by name, and counts steps, not characters', () => {
+    const bad = parseDrumLane(context(), 'x!0................');
+    expect(E.isLeft(bad) ? bad.left.map((error) => error.detail.kind) : []).toEqual([
+      'invalid-velocity',
+    ]);
+    const leading = parseDrumLane(context(), 'x!01................');
+    expect(E.isLeft(leading) ? leading.left.map((error) => error.detail.kind) : []).toEqual([
+      'invalid-velocity',
+    ]);
+    // 17 characters but 16 steps is a lane, not a count error.
+    expect(rightOf(parseDrumLane(context(), 'x!118...............'))).toHaveLength(1);
+  });
+
   it('rejects a wrong step count with both expected counts', () => {
     expect(parseDrumLane(context({ path: 'clips.drums-a.steps.hat', sound: 'hat' }), 'x'.repeat(15))).toEqual(
       E.left([

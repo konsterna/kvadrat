@@ -173,11 +173,11 @@ describe('invalid-schema fixtures, exact messages', () => {
     ],
     [
       'unknown-field.json',
-      'surprise [structural]: unknown field "surprise"; known fields are "$schema", "format", "version", "title", "author", "comment", "tempo", "timeSignature", "key", "swing", "drumKit", "tracks", "presets", "clips", "sections", "sequence", "scenes", "effects". Unknown fields are errors, never ignored.',
+      'surprise [structural]: unknown field "surprise"; known fields are "$schema", "format", "formatVersion", "title", "author", "comment", "tempo", "timeSignature", "key", "swing", "drumKit", "tracks", "presets", "clips", "sections", "sequence", "scenes", "effects". Unknown fields are errors, never ignored.',
     ],
     [
       'unsupported-version.json',
-      'version [semantic]: version 2 was made by a newer version of Kvadrat; this build reads version 1. Update Kvadrat to open it.',
+      'formatVersion [semantic]: "formatVersion" "2" is not a format version; state it as "x.y", like "0.2".',
     ],
   ];
   cases.forEach(([file, message]) => {

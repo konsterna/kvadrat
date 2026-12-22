@@ -42,7 +42,7 @@ instead of reading them whole.
 | Binary or JSON | [project-formats](.agents/skills/project-formats/SKILL.md), the format doc it names |
 | DSP, worklet, WAV | [audio-core](.agents/skills/audio-core/SKILL.md) |
 | `apps/web`, UI | [web-ui](.agents/skills/web-ui/SKILL.md), touched parts of [docs/ui-design.md](docs/ui-design.md) |
-| Release or audit | [release-audit](.agents/skills/release-audit/SKILL.md), [docs/releasing.md](docs/releasing.md) |
+| Release or audit | [release-audit](.agents/skills/release-audit/SKILL.md), [release-notes](.agents/skills/release-notes/SKILL.md) for the notes themselves, [docs/releasing.md](docs/releasing.md) |
 | Deploy, PWA hosting | [docs/deployment.md](docs/deployment.md) |
 | Scope or status | [docs/MILESTONES.md](docs/MILESTONES.md), [docs/specification.md](docs/specification.md) (search) |
 | A past decision | [docs/adr/](docs/adr/README.md) index, then that ADR only |

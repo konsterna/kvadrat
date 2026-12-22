@@ -9,7 +9,7 @@ import type { Option } from 'fp-ts/lib/Option.js';
 
 import type { ErrorPath, NotationError, ParseResult } from './json-errors.ts';
 import { notationError, resultOrErrors } from './json-errors.ts';
-import { durationSpellingOf, spelledPitch } from './musical-names.ts';
+import { durationSpellingOf, fractionDurationOf, spelledPitch } from './musical-names.ts';
 
 /**
  * What a note clip's notation is judged against: where it is, the song
@@ -227,20 +227,35 @@ const flushed = (fold: SyntaxFold): readonly NotationItem[] =>
  * there; anything else is an invalid token, collected so an author fixes
  * every bad token in one pass.
  */
+/**
+ * The ticks one duration token states: a named duration from the
+ * table, or a fraction of a whole note (ADR 0048), absent when the
+ * token is neither.
+ */
+const durationTicksOf = (token: string): Option<DurationTicks> => {
+  const named = durationSpellingOf(token);
+  return O.isSome(named) ? O.some(named.value.ticks) : fractionDurationOf(token);
+};
+
+/**
+ * One token folded into the notation's syntax state: a duration token
+ * completes the pending event, and anything else is judged by the
+ * caller's token scan.
+ */
 const syntaxStep = (
   path: ErrorPath,
   fold: SyntaxFold,
   token: string,
   tokenIndex: number,
 ): SyntaxFold => {
-  const duration = durationSpellingOf(token);
+  const duration = durationTicksOf(token);
   if (O.isSome(duration)) {
     switch (fold.pending.kind) {
       case 'event':
         return {
           items: [
             ...fold.items,
-            { kind: 'event', event: fold.pending.event, duration: O.some(duration.value.ticks) },
+            { kind: 'event', event: fold.pending.event, duration: O.some(duration.value) },
           ],
           errors: fold.errors,
           pending: { kind: 'none' },

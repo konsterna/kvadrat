@@ -19,8 +19,8 @@ import { songWith, TEST_CATALOG } from './song-fixtures.ts';
  *
  * Two layer placements differ by design, and the propositions below are
  * worded so they stay true rather than claiming layer-for-layer
- * identity. The schema states `version` as a constant, where the parser
- * refuses a newer version semantically, naming both versions; and the
+ * identity. The schema states `formatVersion` as a pattern, where the parser
+ * refuses an incompatible version semantically, naming both versions; and the
  * schema's chord-bar pattern stops at 32 slots, where the parser reads
  * any number of valid slots and refuses the count semantically against
  * the meter. Acceptance agrees in both places; the layer and the
@@ -338,8 +338,8 @@ describe('single-rule probes', () => {
       parser: 'structural',
     },
     {
-      name: 'a newer version: the schema constant, the parser semantic gate',
-      document: songWith({ version: 2 }),
+      name: 'a malformed version: the schema pattern, the parser semantic gate',
+      document: songWith({ formatVersion: '2' }),
       schema: 'refuses',
       parser: 'semantic',
     },
@@ -575,7 +575,7 @@ describe('mutated songs: the schema and the parser agree', () => {
         }
         // (b) Everything the parser accepts, the schema accepts. A
         // refusal here is drift the other way, including the two named
-        // layer differences: a newer version and a 33-slot chord bar
+        // layer differences: an incompatible version and a 33-slot chord bar
         // are refused by both, so neither can appear accepted.
         if (outcome === 'accepted') {
           expect(schemaOk, `${JSON.stringify(document)} ${schemaErrors()}`).toBe(true);

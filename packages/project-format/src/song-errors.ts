@@ -2,7 +2,8 @@ import type { DomainError } from '@kvadrat/domain/errors';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import type { FormatVersionError } from './format-version.ts';
+import type { JsonFormatVersionError } from './json-format-version.ts';
+import { JSON_FORMAT_VERSION_TEXT } from './json-format-version.ts';
 import type {
   ErrorLayer,
   ErrorPath,
@@ -124,7 +125,7 @@ export type StructuralErrorDetail =
  * one instead of crashing a shell on an author's file.
  */
 export type SemanticErrorDetail =
-  | FormatVersionError
+  | JsonFormatVersionError
   | { readonly kind: 'duplicate-track-id'; readonly id: string }
   | { readonly kind: 'multiple-drum-tracks'; readonly tracks: readonly string[] }
   | { readonly kind: 'unknown-preset'; readonly name: string; readonly suggestions: readonly string[] }
@@ -301,10 +302,14 @@ const closest = (noun: string, suggestions: readonly string[]): string =>
  */
 export const renderSemanticErrorDetail = (detail: SemanticErrorDetail): string => {
   switch (detail.kind) {
-    case 'format-version-invalid':
-      return `version ${String(detail.value)} is not a format version; "version" is 1.`;
-    case 'format-version-too-new':
-      return `version ${String(detail.found)} was made by a newer version of Kvadrat; this build reads version ${String(detail.supported)}. Update Kvadrat to open it.`;
+    case 'json-format-version-invalid':
+      return `"formatVersion" ${JSON.stringify(detail.value)} is not a format version; state it as "x.y", like "${JSON_FORMAT_VERSION_TEXT}".`;
+    case 'json-format-version-incompatible':
+      return `format version ${detail.found} is not compatible with this build, which reads ${detail.supported}: a different major version is a different format. Update Kvadrat, or export the song again from a build that writes ${detail.supported}.`;
+    case 'json-format-version-not-guaranteed':
+      return `format version ${detail.found} carries no compatibility guarantee with this build, which reads ${detail.supported}: before 1.0, compatibility between minors is not guaranteed, so this build does not promise it can read ${detail.found}. Export the song again from a build that writes ${detail.supported}.`;
+    case 'json-format-version-legacy':
+      return `this document states the integer "version" ${String(detail.found)} from before the JSON format versioned itself; that was format 0.1, and this build reads 0.2. See the migration note in the JSON format documentation.`;
     case 'duplicate-track-id':
       return `track id "${detail.id}" is stated twice; track ids are unique.`;
     case 'multiple-drum-tracks':
@@ -401,8 +406,10 @@ export const renderSongErrorDetail = (detail: SongErrorDetail): string => {
     case 'chord-slot-count-mismatch':
     case 'chord-continuation-without-previous':
       return renderNotationErrorDetail(detail);
-    case 'format-version-invalid':
-    case 'format-version-too-new':
+    case 'json-format-version-invalid':
+    case 'json-format-version-incompatible':
+    case 'json-format-version-not-guaranteed':
+    case 'json-format-version-legacy':
     case 'duplicate-track-id':
     case 'multiple-drum-tracks':
     case 'unknown-preset':

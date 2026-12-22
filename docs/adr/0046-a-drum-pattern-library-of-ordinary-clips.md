@@ -90,3 +90,11 @@ as owed in the verification propositions. Grooves in meters past
 6/8 - and fills refuse in bars too short to hold their ending,
 which will occasionally read as strictness; both are stated
 rather than smoothed over.
+
+## Addendum, 2026-12-22: pattern velocities state exactly in JSON
+
+Pattern velocities sit between the three step levels, which JSON 0.1
+could not state; exact export refused every pattern clip.
+[ADR 0048](0048-fraction-durations-and-velocity-suffixes.md) added
+the velocity suffix (`x!118`), and all seven patterns now round-trip
+through exact JSON, clips identical, held by the CLI tests.

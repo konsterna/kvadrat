@@ -83,3 +83,12 @@ another role refuses by name instead of drafting somewhere surprising,
 which will occasionally read as strictness. The draft writes no melody
 and no lead: the top line stays the person's, which is the product
 claim, not an omission.
+
+## Addendum, 2026-12-22: the draft states exactly in JSON
+
+The draft's short-of-the-grid lengths (210 and 100 ticks) at first
+could not be stated in JSON, so a drafted song exported only lossily.
+[ADR 0048](0048-fraction-durations-and-velocity-suffixes.md) grew the
+notation instead of quantizing the draft: fraction durations and drum
+velocity suffixes make every draft style round-trip through exact
+JSON, clips identical, and the CLI tests hold that.

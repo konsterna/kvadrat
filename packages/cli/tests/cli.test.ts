@@ -400,7 +400,7 @@ describe('json-to-binary and binary-to-json', () => {
  */
 const RENDER_SONG = `{
   "format": "kvadrat",
-  "version": 1,
+  "formatVersion": "0.2",
   "title": "Render Test",
   "tempo": 120,
   "drumKit": "acoustic",

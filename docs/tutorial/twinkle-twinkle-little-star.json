@@ -78,7 +78,7 @@
             "notes": ". 4n. E6 8n . 4n. A5 8n | . 4n. E6 8n . 4n. B5 8n"
         }
     },
-    "comment": "The Kvadrat tutorial song. Traditional public-domain melody, three two-bar parts sequenced without copies. The accompaniment is the Draft band's technopop shapes and the fill is the pattern library's, both squared to the JSON grid; the tutorial states where the binary keeps them finer.",
+    "comment": "The Kvadrat tutorial song. Traditional public-domain melody, three two-bar parts sequenced without copies. The accompaniment is the Draft band's technopop shapes and the fill is the pattern library's, written on the named grid so the file reads as an example; the app's own export of a drafted song states the finer lengths exactly, as fraction durations and velocity suffixes.",
     "drumKit": "acoustic",
     "effects": {
         "delay": {
@@ -251,5 +251,5 @@
             "role": "drums"
         }
     ],
-    "version": 1
+    "formatVersion": "0.2"
 }

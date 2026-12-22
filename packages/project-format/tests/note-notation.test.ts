@@ -121,6 +121,29 @@ describe('parseNoteNotation, valid notation', () => {
   });
 });
 
+describe('parseNoteNotation, fraction durations (format 0.2)', () => {
+  it('reads a fraction of a whole note as exact ticks', () => {
+    // 7/64 of a whole note is 210 ticks: the draft bass length.
+    expect(rightOf(parseNoteNotation(context(), 'C4 7/64n . 57/64n'))).toEqual([
+      { pitch: 60, start: 0, duration: 210, velocity: 100 },
+    ]);
+    // Unreduced fractions read too, and 5/96n is the draft's 100.
+    expect(rightOf(parseNoteNotation(context(), 'C4 10/192n . 91/96n'))).toEqual([
+      { pitch: 60, start: 0, duration: 100, velocity: 100 },
+    ]);
+  });
+
+  it('rejects fractions that are not durations', () => {
+    // Not a whole number of ticks, a zero part, a leading zero.
+    ['C4 1/7n', 'C4 0/64n', 'C4 7/0n', 'C4 07/64n', 'C4 7/64'].forEach((text) => {
+      const result = parseNoteNotation(context(), text);
+      expect(E.isLeft(result) ? result.left.map((error) => error.detail.kind) : []).toContain(
+        'invalid-token',
+      );
+    });
+  });
+});
+
 describe('parseNoteNotation, structural errors', () => {
   it('collects every bad token, and stops before meaningless arithmetic', () => {
     expect(parseNoteNotation(context(), 'H4 4n C4 xyz')).toEqual(

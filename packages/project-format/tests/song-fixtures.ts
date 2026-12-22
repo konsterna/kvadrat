@@ -61,7 +61,7 @@ export const songWith = (
   patch: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> => ({
   format: 'kvadrat',
-  version: 1,
+  formatVersion: '0.2',
   title: 'Test Song',
   tempo: 120,
   tracks: [{ id: 'lead', role: 'lead', preset: 'square-lead' }],

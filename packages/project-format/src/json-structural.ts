@@ -40,7 +40,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
 
-import { parseFormatVersion } from './format-version.ts';
+import { parseJsonFormatVersion } from './json-format-version.ts';
 import type { ErrorPath, ParseResult } from './json-errors.ts';
 import { fieldPath, indexPath, namedIndexPath, sequenceResults } from './json-errors.ts';
 import { isRecord } from './json-syntax.ts';
@@ -977,7 +977,7 @@ const effects = (path: ErrorPath, value: unknown): R<Effects> => {
 };
 
 const ROOT_FIELDS: readonly string[] = [
-  '$schema', 'format', 'version', 'title', 'author', 'comment', 'tempo', 'timeSignature', 'key',
+  '$schema', 'format', 'formatVersion', 'title', 'author', 'comment', 'tempo', 'timeSignature', 'key',
   'swing', 'drumKit', 'tracks', 'presets', 'clips', 'sections', 'sequence', 'scenes', 'effects',
 ];
 
@@ -990,27 +990,29 @@ const ROOT_FIELDS: readonly string[] = [
  */
 const formatGate = (record: Readonly<Record<string, unknown>>): readonly SongError[] => {
   const format = required('', record, 'format', stringValue);
-  const version = required('', record, 'version', (path, value): R<number> =>
-    typeof value === 'number'
-      ? E.right(value)
-      : fail(structuralError(path, { kind: 'wrong-type', expected: 'a number', found: jsonTypeName(value) })),
-  );
   const formatErrors =
     E.isRight(format) && format.right !== 'kvadrat'
       ? [structuralError('format', { kind: 'invalid-format', value: format.right })]
       : [];
-  const versionErrors = E.isRight(version)
-    ? pipeVersion(version.right)
-    : [];
-  return [...errorsOf(format, version), ...formatErrors, ...versionErrors];
+  return [...errorsOf(format), ...formatErrors, ...versionGate(record)];
 };
 
 /**
- * A stated version as its semantic error, absent when readable.
+ * The stated `formatVersion` judged before the shape, as its semantic
+ * error, absent when this build reads it. A document stating the
+ * pre-semver integer `version` instead gets the legacy error naming
+ * the migration, because that is the author's actual situation; a
+ * document stating neither gets the ordinary missing-field error.
  */
-const pipeVersion = (value: number): readonly SongError[] => {
-  const parsed = parseFormatVersion(value);
-  return E.isLeft(parsed) ? [semanticError('version', parsed.left)] : [];
+const versionGate = (record: Readonly<Record<string, unknown>>): readonly SongError[] => {
+  if ('formatVersion' in record) {
+    const parsed = parseJsonFormatVersion(record['formatVersion']);
+    return E.isLeft(parsed) ? [semanticError('formatVersion', parsed.left)] : [];
+  }
+  const legacy = record['version'];
+  return typeof legacy === 'number'
+    ? [semanticError('formatVersion', { kind: 'json-format-version-legacy', found: legacy })]
+    : errorsOf(required('', record, 'formatVersion', stringValue));
 };
 
 /**

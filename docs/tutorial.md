@@ -16,8 +16,11 @@ stuck. Your version will differ in small ways - preset slots, exact
 envelope frames, the tracks you left empty - and that is fine. The
 music is the point. One difference is stated now and explained in
 section 6: the draft band and the pattern library write finer than
-JSON can spell, so the companion JSON states their shapes squared to
-the grid, and your `.kvadrat` keeps the finer original.
+the named grid - lengths that stop a breath short, velocities
+between the step levels. JSON states that fineness exactly, as
+fraction durations and velocity suffixes; the companion JSON is
+written on the named grid instead, so it reads cleanly, and your
+`.kvadrat` keeps the finer original.
 
 Button and field names are the words on the screen, in **bold**. The
 four modes stand at the far left: **Sounds, Clips, Sections, Song**.
@@ -201,9 +204,9 @@ Two things to know about a draft. It is deterministic: the same part,
 style, and voices always draft the same clips, so a second press is a
 refusal, not a variation - variation is your editing, from here. And
 it writes like a player, not a notation program: notes stop a breath
-short of the grid and carry accents the grid does not state. That
-fineness is real, it lives in the `.kvadrat` file, and section 6 is
-honest about what it costs an exact JSON export.
+short of the grid and carry accents the three step levels do not
+state. That fineness is real, it lives in the `.kvadrat` file, and
+JSON states it exactly too - section 6 shows the spellings.
 
 **Loop part**. The part alone, through the tracks' real sounds -
 which are still the default slot 0 everywhere, so it sounds plain.
@@ -328,14 +331,14 @@ technopop song alike.
   engine playback runs, effect tails included. A short song renders
   at once.
 - **File, Export JSON** - the composition format a person or an AI
-  agent writes. Here the draft's fineness presents its bill: its
-  notes stop short of the grid and the library fill carries drum
-  velocities finer than JSON's three step levels, so the export of
-  your song refuses in words and offers the explicit lossy choice.
-  Nothing is silently rounded. The companion
+  agent writes. The draft's fineness exports exactly: a note that
+  stops short of the grid is spelled as a fraction of a whole note
+  (`7/64n`), and a drum velocity between the step levels carries its
+  number as a suffix (`x!118`). Nothing is silently rounded, and no
+  lossy choice is needed for generated music. The companion
   [tutorial/twinkle-twinkle-little-star.json](tutorial/twinkle-twinkle-little-star.json)
-  states the same shapes squared to the grid - full-length notes,
-  three-level drums - which is why it can stand as exact JSON: three
+  states the same shapes on the named grid - full-length notes,
+  three-level drums - so it reads as an example: three
   parts defined once, a sequence of six, a fill and a crash by
   exception, one silenced track on the ending. Compare yours with it.
   The `.kvadrat` file stays the real song.
