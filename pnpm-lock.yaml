@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: false
   excludeLinksFromLockfile: false
 
+overrides:
+  eslint-plugin-functional>deepmerge-ts: 8.0.2
+
 importers:
 
   .:
@@ -1493,9 +1496,9 @@ packages:
   deep-is@0.1.4:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
 
-  deepmerge-ts@7.1.6:
-    resolution: {integrity: sha512-gQhL1ksGBLQbHeAo47YU6cs2ahd3Pv+8PFYoWogNZbQnNwQyOh9Ad5kbeHFiWwbKdeWQJ5Z7Y7mwb9ew2hXBLw==}
-    engines: {node: '>=16.0.0'}
+  deepmerge-ts@8.0.2:
+    resolution: {integrity: sha512-uqbvqLUMrc6p0MO+WBRtTxY55hmyh94WRwI5a++PZe54X+bfVh59FSN7uWCBCW1CCVjzjnrwzfI8zidE2obMMw==}
+    engines: {node: '>=16.9.0'}
 
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
@@ -3109,7 +3112,7 @@ snapshots:
 
   deep-is@0.1.4: {}
 
-  deepmerge-ts@7.1.6: {}
+  deepmerge-ts@8.0.2: {}
 
   detect-libc@2.1.2: {}
 
@@ -3153,7 +3156,7 @@ snapshots:
   eslint-plugin-functional@10.0.1(eslint@10.17.0)(typescript@6.0.3):
     dependencies:
       '@typescript-eslint/utils': 8.76.0(eslint@10.17.0)(typescript@6.0.3)
-      deepmerge-ts: 7.1.6
+      deepmerge-ts: 8.0.2
       escape-string-regexp: 5.0.0
       eslint: 10.17.0
       is-immutable-type: 5.0.4(eslint@10.17.0)(typescript@6.0.3)

@@ -19,3 +19,11 @@ saveExact: true
 strictPeerDependencies: true
 autoInstallPeers: false
 resolutionMode: highest
+overrides:
+  # eslint-plugin-functional 10.0.1 states deepmerge-ts ^7.1.5, and
+  # 7.x carries GHSA-ggr8-5vv4-36mx (stack exhaustion on recursive
+  # object graphs), fixed in 8.0.0. 8.0.2 keeps the same entry points
+  # and exports, and the full lint run is its compatibility check:
+  # the plugin merges rule options through this package on every
+  # file. Scoped to the plugin's path so nothing else is moved.
+  eslint-plugin-functional>deepmerge-ts: 8.0.2
