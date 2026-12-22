@@ -31,7 +31,7 @@ const SONG = JSON.stringify({
   tempo: 120,
   title: 'First Square',
   tracks: [{ id: 'lead', preset: 'square-lead', role: 'lead' }],
-  version: 1,
+  formatVersion: '0.2',
 });
 
 /** An envelope with its project text replaced. */
@@ -126,7 +126,7 @@ describe('project files', () => {
             tempo: 120,
             title: 'Beat',
             tracks: [{ id: 'drums', role: 'drums' }],
-            version: 1,
+            formatVersion: '0.2',
           }),
         ),
       ),
