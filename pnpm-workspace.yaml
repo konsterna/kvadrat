@@ -3,6 +3,22 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: false
+# pnpm 11+ reads only registry and auth settings from .npmrc; the settings
+# below were silently ignored there and belong here.
+# frozenLockfile is deliberately not set: CI passes --frozen-lockfile, and a
+# file setting would block local updates and Dependabot's pnpm updater.
+# ignoreScripts is deliberately not set: it would disable the project's own
+# preinstall pnpm-only guard, and dependency build scripts are already
+# blocked by default (strictDepBuilds) plus allowBuilds above.
+# Three days, in minutes. The registry analyzes packages at publication and
+# blocks some within minutes, so this is a second layer for misses;
+# compromised-release removals are essentially complete by 72 hours, and a
+# longer cooldown mainly delays security fixes.
+minimumReleaseAge: 4320
+saveExact: true
+strictPeerDependencies: true
+autoInstallPeers: false
+resolutionMode: highest
 overrides:
   # eslint-plugin-functional 10.0.1 states deepmerge-ts ^7.1.5, and
   # 7.x carries GHSA-ggr8-5vv4-36mx (stack exhaustion on recursive
