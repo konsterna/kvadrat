@@ -2,55 +2,55 @@
     "clips": {
         "draft-1-arpeggio": {
             "bars": 2,
-            "notes": "C5!96 16n E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80 | F5!96 A5!80 C6!80 F6!80 F5!96 A5!80 C6!80 F6!80 C5!96 E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80"
+            "notes": "C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n | F5!96 5/96n . 1/96n A5!80 5/96n . 1/96n C6!80 5/96n . 1/96n F6!80 5/96n . 1/96n F5!96 5/96n . 1/96n A5!80 5/96n . 1/96n C6!80 5/96n . 1/96n F6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n"
         },
         "draft-1-bass": {
             "bars": 2,
-            "notes": "C2!112 8n C3!92 C2!112 C3!92 C2!112 C3!92 C2!112 C3!92 | F2!112 F3!92 F2!112 F3!92 C2!112 C3!92 C2!112 C3!92"
+            "notes": "C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n | F2!112 16n - 32n. . 1/64n F3!92 16n - 32n. . 1/64n F2!112 16n - 32n. . 1/64n F3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n"
         },
         "draft-1-drums": {
             "bars": 2,
             "steps": {
-                "kick": ">...>...>...>...",
-                "clap": "....x.......x...",
-                "hat": ".o.o.o.o.o.o.o.o",
-                "open-hat": "..x...x...x...x."
+                "kick": ">!118...>!118...>!118...>!118...",
+                "clap": "....x!104.......x!104...",
+                "hat": ".o!52.o!52.o!52.o!52.o!52.o!52.o!52.o!52",
+                "open-hat": "..x!78...x!78...x!78...x!78."
             }
         },
         "draft-2-arpeggio": {
             "bars": 2,
-            "notes": "F5!96 16n A5!80 C6!80 F6!80 F5!96 A5!80 C6!80 F6!80 C5!96 E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80 | G4!96 B4!80 D5!80 G5!80 G4!96 B4!80 D5!80 G5!80 C5!96 E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80"
+            "notes": "F5!96 5/96n . 1/96n A5!80 5/96n . 1/96n C6!80 5/96n . 1/96n F6!80 5/96n . 1/96n F5!96 5/96n . 1/96n A5!80 5/96n . 1/96n C6!80 5/96n . 1/96n F6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n | G4!96 5/96n . 1/96n B4!80 5/96n . 1/96n D5!80 5/96n . 1/96n G5!80 5/96n . 1/96n G4!96 5/96n . 1/96n B4!80 5/96n . 1/96n D5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n"
         },
         "draft-2-bass": {
             "bars": 2,
-            "notes": "F2!112 8n F3!92 F2!112 F3!92 C2!112 C3!92 C2!112 C3!92 | G2!112 G3!92 G2!112 G3!92 C2!112 C3!92 C2!112 C3!92"
+            "notes": "F2!112 16n - 32n. . 1/64n F3!92 16n - 32n. . 1/64n F2!112 16n - 32n. . 1/64n F3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n | G2!112 16n - 32n. . 1/64n G3!92 16n - 32n. . 1/64n G2!112 16n - 32n. . 1/64n G3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n"
         },
         "draft-3-arpeggio": {
             "bars": 2,
-            "notes": "C5!96 16n E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80 F5!96 A5!80 C6!80 F6!80 F5!96 A5!80 C6!80 F6!80 | C5!96 E5!80 G5!80 C6!80 C5!96 E5!80 G5!80 C6!80 G4!96 B4!80 D5!80 G5!80 G4!96 B4!80 D5!80 G5!80"
+            "notes": "C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n F5!96 5/96n . 1/96n A5!80 5/96n . 1/96n C6!80 5/96n . 1/96n F6!80 5/96n . 1/96n F5!96 5/96n . 1/96n A5!80 5/96n . 1/96n C6!80 5/96n . 1/96n F6!80 5/96n . 1/96n | C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n C5!96 5/96n . 1/96n E5!80 5/96n . 1/96n G5!80 5/96n . 1/96n C6!80 5/96n . 1/96n G4!96 5/96n . 1/96n B4!80 5/96n . 1/96n D5!80 5/96n . 1/96n G5!80 5/96n . 1/96n G4!96 5/96n . 1/96n B4!80 5/96n . 1/96n D5!80 5/96n . 1/96n G5!80 5/96n . 1/96n"
         },
         "draft-3-bass": {
             "bars": 2,
-            "notes": "C2!112 8n C3!92 C2!112 C3!92 F2!112 F3!92 F2!112 F3!92 | C2!112 C3!92 C2!112 C3!92 G2!112 G3!92 G2!112 G3!92"
+            "notes": "C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n F2!112 16n - 32n. . 1/64n F3!92 16n - 32n. . 1/64n F2!112 16n - 32n. . 1/64n F3!92 16n - 32n. . 1/64n | C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n C2!112 16n - 32n. . 1/64n C3!92 16n - 32n. . 1/64n G2!112 16n - 32n. . 1/64n G3!92 16n - 32n. . 1/64n G2!112 16n - 32n. . 1/64n G3!92 16n - 32n. . 1/64n"
         },
         "drums-crash": {
             "bars": 1,
             "steps": {
-                "kick": ">...>...>...>...",
-                "clap": "....x.......x...",
-                "hat": ".o.o.o.o.o.o.o.o",
-                "open-hat": "..x...x...x...x.",
+                "kick": ">!118...>!118...>!118...>!118...",
+                "clap": "....x!104.......x!104...",
+                "hat": ".o!52.o!52.o!52.o!52.o!52.o!52.o!52.o!52",
+                "open-hat": "..x!78...x!78...x!78...x!78.",
                 "crash": "x..............."
             }
         },
         "drums-fill": {
             "bars": 1,
             "steps": {
-                "kick": "...............>",
-                "snare": "ooooxxxx........",
-                "tom-high": "........xx......",
+                "kick": "...............>!118",
+                "snare": "o!64o!64o!72o!72x!80x!80x!88x!88........",
+                "tom-high": "........x!96x!96......",
                 "tom-mid": "..........xx....",
-                "tom-low": "............xxx."
+                "tom-low": "............x!104x!104x!108."
             }
         },
         "melody-a": {
@@ -78,7 +78,7 @@
             "notes": ". 4n. E6 8n . 4n. A5 8n | . 4n. E6 8n . 4n. B5 8n"
         }
     },
-    "comment": "The Kvadrat tutorial song. Traditional public-domain melody, three two-bar parts sequenced without copies. The accompaniment is the Draft band's technopop shapes and the fill is the pattern library's, written on the named grid so the file reads as an example; the app's own export of a drafted song states the finer lengths exactly, as fraction durations and velocity suffixes.",
+    "comment": "The Kvadrat tutorial song. Traditional public-domain melody, three two-bar parts sequenced without copies. The accompaniment is the Draft band's technopop output and the fill is the pattern library's, exactly as generated: fraction durations for the lengths that stop short of the grid, and velocity suffixes for the drum hits between the step levels.",
     "drumKit": "acoustic",
     "effects": {
         "delay": {

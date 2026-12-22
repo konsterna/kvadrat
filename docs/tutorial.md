@@ -14,13 +14,14 @@ validated and rendered through the CLI. Build yours first; open that
 file with **File, Open...** afterward to compare, or whenever you get
 stuck. Your version will differ in small ways - preset slots, exact
 envelope frames, the tracks you left empty - and that is fine. The
-music is the point. One difference is stated now and explained in
+music is the point. One thing is stated now and explained in
 section 6: the draft band and the pattern library write finer than
 the named grid - lengths that stop a breath short, velocities
 between the step levels. JSON states that fineness exactly, as
-fraction durations and velocity suffixes; the companion JSON is
-written on the named grid instead, so it reads cleanly, and your
-`.kvadrat` keeps the finer original.
+fraction durations and velocity suffixes, and the companion JSON
+states the accompaniment exactly as the draft and the library
+wrote it, so the file and your song are the same music spelled
+the same way.
 
 Button and field names are the words on the screen, in **bold**. The
 four modes stand at the far left: **Sounds, Clips, Sections, Song**.
@@ -337,11 +338,12 @@ technopop song alike.
   number as a suffix (`x!118`). Nothing is silently rounded, and no
   lossy choice is needed for generated music. The companion
   [tutorial/twinkle-twinkle-little-star.json](tutorial/twinkle-twinkle-little-star.json)
-  states the same shapes on the named grid - full-length notes,
-  three-level drums - so it reads as an example: three
-  parts defined once, a sequence of six, a fill and a crash by
-  exception, one silenced track on the ending. Compare yours with it.
-  The `.kvadrat` file stays the real song.
+  states this song exactly: the hand-written melody and stars, and
+  the accompaniment as the draft band and the pattern library
+  generated it - fraction durations, velocity suffixes and all.
+  Three parts defined once, a sequence of six, a fill and a crash
+  by exception, one silenced track on the ending. Compare yours
+  with it. The `.kvadrat` file stays the real song.
 - **File, Copy JSON** puts that exact export's text on the clipboard,
   which is how a song is handed to an AI agent; **File, Paste
   JSON...** opens a song from text the same way **Open...** opens a
