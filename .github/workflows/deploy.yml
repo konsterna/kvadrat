@@ -40,6 +40,8 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
       - name: Build
+        env:
+          NEXT_PUBLIC_KVADRAT_REVISION: ${{ github.sha }}
         run: pnpm build
       - name: Deploy to Cloudflare Pages
         env:
