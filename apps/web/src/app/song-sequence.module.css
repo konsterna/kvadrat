@@ -1,23 +1,32 @@
 /* The song bar and the instance inspector, in the panel's dress
-   (ADR 0045): the title on its own row with the tools, the structure
-   strip under it scrolling sideways inside itself, and the
-   inspector as lines of presses, never a page. */
+   (ADR 0045, ADR 0053): the title on its own row with the tools,
+   the structure map under it - connected blocks, each as wide as
+   its part is long, scrolling sideways inside itself - and the
+   inspector as the exception grid, never a page. */
 
 .titleRow { display: flex; align-items: center; gap: 0.7rem; flex: none; min-width: 0; padding: 0.1rem 0.1rem 0; }
 .songTitle { margin: 0; font-family: var(--font-mono); font-size: 1.02rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cream); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .songMeta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
 .titleTools { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; flex: none; }
 .tool { display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); }
-.strip { display: flex; align-items: stretch; gap: 0.5rem; flex: none; padding: 0.5rem 0.6rem; background: var(--panel-raised); border: 1px solid var(--line); border-top: 0.3rem solid var(--red); min-width: 0; }
+.strip { display: flex; align-items: stretch; gap: 0.5rem; flex: none; padding: 0.55rem 0.6rem 0.65rem; background: var(--panel-raised); border: 1px solid var(--line); border-top: 0.35rem solid var(--red); min-width: 0; }
 .structureLabel { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); align-self: center; flex: none; }
-.chips { display: flex; gap: 0.4rem; overflow-x: auto; flex: 1; min-width: 0; padding-bottom: 0.3rem; scrollbar-width: thin; scrollbar-color: var(--cream-dim) var(--ink); }
-/* The blocks stand half again as tall as the strip's old chips, so
-   the song reads as blocks - a name, its bars, its badges - before
-   the timeline below states every bar of it (ADR 0045). */
-.chip, .chipSelected { display: grid; align-content: center; gap: 0.2rem; text-align: left; flex: none; min-width: 8.5rem; min-height: 3.9rem; padding: 0.55rem 0.7rem; cursor: pointer; border: 1px solid var(--line); border-left: 0.3rem solid var(--cream-dim); background: var(--ink); color: var(--cream); font-family: var(--font-mono); }
-.chipSelected { border-left-color: var(--red); outline: 2px solid var(--cream); outline-offset: -2px; background: var(--panel); }
-.chipName { font-size: 0.95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
-.chipMeta { display: flex; align-items: center; gap: 0.35rem; font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
+/* The map: one connected row of blocks, no gaps between them, the
+   whole sharing the strip's width in proportion to the parts'
+   lengths - a long part stands wide, a short one narrow, and the
+   song's form is its shape (ADR 0053). Where the blocks' least
+   widths overflow the strip, the map scrolls sideways in itself. */
+.map { display: flex; overflow-x: auto; flex: 1; min-width: 0; padding-bottom: 0.3rem; scrollbar-width: thin; scrollbar-color: var(--cream-dim) var(--ink); }
+.block, .blockSelected { display: grid; align-content: space-between; gap: 0.3rem; text-align: left; flex: 1 1 0; min-width: 5.6rem; min-height: 5.5rem; padding: 0.6rem 0.7rem; cursor: pointer; border: 1px solid var(--line); border-top: 0.3rem solid var(--cream-dim); background: var(--ink); color: var(--cream); font-family: var(--font-mono); }
+.block:not(:first-child), .blockSelected:not(:first-child) { margin-left: -1px; }
+.blockSelected { border-top-color: var(--red); outline: 2px solid var(--cream); outline-offset: -2px; background: var(--panel); z-index: 1; }
+.blockHead { display: flex; align-items: baseline; gap: 0.45rem; min-width: 0; }
+.blockIndex { font-size: 0.72rem; color: var(--cream-dim); flex: none; }
+.blockName { font-size: 1.02rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blockMeta { display: flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--cream-dim); white-space: nowrap; min-width: 0; }
+.blockBars { flex: none; }
+.blockLabel { overflow: hidden; text-overflow: ellipsis; color: var(--cream); }
+.badgeChip { display: inline-flex; align-items: center; gap: 0.2rem; background: var(--red); color: var(--cream); padding: 0.05rem 0.3rem; font-size: 0.66rem; font-weight: 700; flex: none; }
 .addDialog { display: flex; flex-direction: column; gap: 0.4rem; min-width: min(24rem, 80vw); }
 .addPlace { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim); }
 .addChoice { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.84rem; padding: 0.55rem 0.7rem; min-height: 2.6rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); text-align: left; }
@@ -25,33 +34,59 @@
 .addChoiceMeta { margin-left: auto; font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
 .addRule { border-top: 1px solid var(--line); margin: 0.2rem 0; }
 .refusal { margin: 0; font-family: var(--font-mono); font-size: 0.8rem; color: var(--cream); border-left: 0.35rem solid var(--red); background: var(--ink); padding: 0.45rem 0.7rem; }
-.badge { background: var(--red); color: var(--cream); padding: 0.02rem 0.35rem; font-size: 0.64rem; font-weight: 700; }
-.inspector { flex: none; display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.7rem; background: var(--panel); border: 1px solid var(--line); overflow-y: auto; max-height: 42%; min-height: 0; }
+.inspector { flex: none; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.55rem 0.7rem; background: var(--panel); border: 1px solid var(--line); overflow-y: auto; max-height: 46%; min-height: 0; }
 .hint { flex: none; margin: 0; padding: 0.45rem 0.7rem; font-family: var(--font-mono); font-size: 0.76rem; color: var(--cream-dim); background: var(--panel); border: 1px solid var(--line); }
 .line { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; min-width: 0; }
 .lineEnd { margin-left: auto; display: inline-flex; gap: 0.4rem; flex-wrap: wrap; }
 .title { font-family: var(--font-mono); font-size: 0.92rem; }
 .meta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); }
-.groupLabel { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim); min-width: 7rem; }
+.groupLabel { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim); }
 .field { display: flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cream-dim); }
-.input, .select { font-family: var(--font-mono); font-size: 0.8rem; min-height: 2.1rem; background: var(--ink); color: var(--cream); border: 1px solid var(--line); padding: 0.3rem 0.5rem; max-width: 14rem; }
-.key, .primary, .toggle { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; padding: 0.35rem 0.65rem; height: 2.1rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.input { font-family: var(--font-mono); font-size: 0.8rem; min-height: 2.1rem; background: var(--ink); color: var(--cream); border: 1px solid var(--line); padding: 0.3rem 0.5rem; max-width: 14rem; }
+.key { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; padding: 0.35rem 0.65rem; height: 2.1rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
 .iconKey { width: 2.1rem; padding: 0; }
-.primary { background: var(--red); border-color: var(--red); font-weight: 700; align-self: center; }
 .key:disabled { opacity: 0.35; cursor: default; }
-.toggle[aria-pressed="true"] { background: var(--red); border-color: var(--red); text-decoration: line-through; }
-.exception { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--font-mono); font-size: 0.74rem; border: 1px solid var(--red); padding: 0.2rem 0.25rem 0.2rem 0.55rem; background: var(--ink); }
-.clear { display: inline-flex; cursor: pointer; border: 0; background: transparent; color: var(--cream); padding: 0.2rem; }
-.titleRow button:focus-visible, .strip button:focus-visible, .inspector button:focus-visible, .inspector select:focus-visible, .inspector input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
-.chip, .chipSelected { touch-action: none; user-select: none; }
-.chip[data-drop="before"], .chipSelected[data-drop="before"] { box-shadow: -4px 0 0 var(--cream); }
-.chip[data-drop="after"], .chipSelected[data-drop="after"] { box-shadow: 4px 0 0 var(--cream); }
 
-/* The small window (layout alone, ADR 0039): the chips keep their sideways
-   scroll and a swipe on a chip scrolls the strip - reordering by
-   touch drag gives way to the inspector's Move earlier and Move
-   later presses, which are already there. The inspector stacks its
-   lines full width and scrolls inside its own share. */
+/* The exception grid (ADR 0053): tracks down the side, the part's
+   bars across, each cell a press stating its standing by shape and
+   mark, not by color alone - a filled block where the part sounds,
+   a hollow one at its rest, the mute mark on a silenced bar, the
+   swap mark and the clip's name where a clip replaces the part. */
+.gridBlock { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.gridBar { display: flex; align-items: center; gap: 0.45rem; min-height: 2.1rem; }
+.gridBar .key { margin-left: auto; }
+.gridWrap { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--cream-dim) var(--ink); }
+.grid { display: flex; flex-direction: column; gap: 2px; min-width: min-content; }
+.gridRow { display: flex; gap: 2px; }
+.gridCorner { flex: 0 0 8.5rem; }
+.gridBarNumber { flex: 1 1 0; min-width: 2.3rem; text-align: center; font-family: var(--font-mono); font-size: 0.66rem; color: var(--cream-dim); padding-bottom: 0.1rem; }
+.gridTrack { flex: 0 0 8.5rem; display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.72rem; min-height: 2.2rem; padding: 0.2rem 0.45rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); text-align: left; }
+.gridTrack[aria-pressed="true"] { background: var(--red); border-color: var(--red); }
+.gridTrack[aria-pressed="true"] .gridTrackName { text-decoration: line-through; }
+.gridTrackName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gridCell, .gridCellHeld { flex: 1 1 0; min-width: 2.3rem; min-height: 2.2rem; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); padding: 0.15rem; }
+.gridCellHeld { outline: 2px solid var(--cream); outline-offset: -2px; background: var(--panel); }
+.gridCell[data-cell-state="silence"], .gridCellHeld[data-cell-state="silence"] { border-color: var(--red); color: var(--red); background: var(--panel); }
+.gridCell[data-cell-state="clip"], .gridCellHeld[data-cell-state="clip"] { border-color: var(--cream); background: var(--panel-raised); }
+.gridCell[data-cell-state="dropped"], .gridCellHeld[data-cell-state="dropped"] { opacity: 0.35; }
+.cellSound { display: block; width: 62%; height: 0.6rem; background: var(--cream-dim); }
+.cellRest { display: block; width: 62%; height: 0.6rem; border: 1px solid var(--cream-dim); }
+.cellClip { font-family: var(--font-mono); font-size: 0.58rem; line-height: 1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.4rem 0.5rem; background: var(--panel-raised); border: 1px solid var(--line); }
+.pickerLabel { font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
+.pick { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.74rem; padding: 0.35rem 0.6rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.pick[aria-pressed="true"] { background: var(--red); border-color: var(--red); font-weight: 700; }
+.titleRow button:focus-visible, .strip button:focus-visible, .inspector button:focus-visible, .inspector input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.block, .blockSelected { touch-action: none; user-select: none; }
+.block[data-drop="before"], .blockSelected[data-drop="before"] { box-shadow: -4px 0 0 var(--cream); }
+.block[data-drop="after"], .blockSelected[data-drop="after"] { box-shadow: 4px 0 0 var(--cream); }
+
+/* The small window (layout alone, ADR 0039): the map keeps its
+   sideways scroll and a swipe on a block scrolls it - reordering
+   by touch drag gives way to the inspector's Move earlier and
+   Move later presses, which are already there. The inspector is
+   the sheet (ADR 0040) and scrolls inside its own share; the
+   grid's track headers narrow, its cells keep a finger's width. */
 @media (max-width: 48rem) {
   /* The title keeps its own row small too (ADR 0045): it is the
      panel's name, not chrome; its count beside it gives ground. */
@@ -59,43 +94,43 @@
   .songMeta { display: none; }
   /* The row and the strip stand as close as they read: the title
      row's own padding and the strip's vertical padding and the
-     chips' bottom padding are height the timeline states as
-     lanes (ADR 0045 addendum), so small they are trimmed to the
-     reading, never the blocks themselves. */
+     map's bottom padding are height the timeline states as lanes
+     (ADR 0045 addendum), so small they are trimmed to the reading,
+     never the blocks themselves. */
   .titleRow { padding-top: 0; }
-  .strip { gap: 0.4rem; padding: 0.2rem 0.5rem; }
-  .chips { padding-bottom: 0; }
+  .strip { gap: 0.4rem; padding: 0.25rem 0.5rem 0.3rem; }
+  .map { padding-bottom: 0; }
   .structureLabel { display: none; }
-  .chip, .chipSelected { min-width: 7rem; min-height: 3.6rem; padding: 0.45rem 0.55rem; }
-  .chipName { max-width: 9rem; }
+  .block, .blockSelected { min-width: 4.9rem; min-height: 4.7rem; padding: 0.45rem 0.55rem; }
+  .blockName { font-size: 0.92rem; }
   /* In the sheet (ADR 0040) the sheet states the height; the
      hint is text a phone does not spend a row on. */
   .inspector { max-height: none; padding: 0; border: 0; }
   .hint { display: none; }
   .line { gap: 0.4rem; }
   .lineEnd { margin-left: 0; }
-  .groupLabel { min-width: 0; flex: 1 1 100%; }
   .field { flex: 1 1 9rem; min-width: 0; }
-    .input, .select { flex: 1; min-width: 0; max-width: none; }
-  .key, .primary, .toggle { padding: 0.4rem 0.7rem; }
+  .input { flex: 1; min-width: 0; max-width: none; }
+  .key { padding: 0.4rem 0.7rem; }
   .iconKey { padding: 0; }
-  .exception { padding: 0.1rem 0.1rem 0.1rem 0.55rem; }
-  .clear { align-items: center; justify-content: center; }
+  .gridCorner, .gridTrack { flex-basis: 6.2rem; }
+  .gridCell, .gridCellHeld, .gridBarNumber { min-width: 2rem; }
 }
 
-/* Chips, fields, and presses at a finger's size, at every width. */
+/* Blocks, fields, presses, and grid cells at a finger's size, at
+   every width. */
 @media (pointer: coarse) {
-  .chip, .chipSelected { min-height: 2.75rem; }
-  .input, .select { min-height: 2.75rem; font-size: 1rem; }
-  .key, .primary, .toggle, .exception { min-height: 2.75rem; }
+  .block, .blockSelected { min-height: 2.75rem; }
+  .input { min-height: 2.75rem; font-size: 1rem; }
+  .key, .pick { min-height: 2.75rem; }
   .iconKey { width: 2.75rem; height: 2.75rem; }
-  .clear { min-width: 2.75rem; min-height: 2.75rem; }
+  .gridTrack, .gridCell, .gridCellHeld { min-height: 2.75rem; }
 }
 
-/* A swipe on a chip scrolls the strip wherever a finger may land;
+/* A swipe on a block scrolls the map wherever a finger may land;
    reordering by touch drag gives way to the inspector's Move
-   earlier and Move later presses, and a long press is the chip's
+   earlier and Move later presses, and a long press is the block's
    menu (ADR 0039). A mouse drag never reads the touch action. */
 @media (any-pointer: coarse) {
-  .chip, .chipSelected { touch-action: pan-x pan-y; }
+  .block, .blockSelected { touch-action: pan-x pan-y; }
 }

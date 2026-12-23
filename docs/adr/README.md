@@ -61,6 +61,7 @@ to say so.
 | [0050](0050-the-release-version-is-stated-once.md) | The release version is stated once, in the root manifest | Accepted | 2026-12-23 |
 | [0051](0051-pictograms-over-words-and-fixed-control-sizes.md) | Pictograms over words, and controls at fixed sizes - localize by removing language | Accepted | 2026-12-23 |
 | [0052](0052-menus-stand-only-at-the-large-window.md) | Menus stand only at the large window, tool buttons below it, and a dialog is the whole small window | Accepted | 2026-12-23 |
+| [0053](0053-the-structure-map-is-the-subject-and-exceptions-are-a-grid.md) | The structure map is the subject, and exceptions are a grid - connected blocks as wide as their parts, tracks by bars over the part | Accepted | 2026-12-23 |
 
 ## Writing a new ADR
 

@@ -1,6 +1,8 @@
 # ADR 0045: The song bar states its two levels, and notices stand by weight
 
-- Status: Accepted
+- Status: Accepted; its layout part (the strip's blocks and the
+  inspector's form) superseded by
+  [ADR 0053](0053-the-structure-map-is-the-subject-and-exceptions-are-a-grid.md)
 - Date: 2026-12-22
 - Extends: [ADR 0028](0028-sections-are-reusable-parts.md) (the song
   as a sequence of instances over an expanded timeline),

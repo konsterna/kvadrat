@@ -2,20 +2,41 @@
 
 import type { Command } from '@kvadrat/domain/commands';
 import type { Identifier } from '@kvadrat/domain/primitives';
+import { parseBarNumber } from '@kvadrat/domain/primitives';
 import type { Project, SectionDefinition, Track } from '@kvadrat/domain/project';
+import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { ChevronLeft, ChevronRight, Copy, LayoutTemplate, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Drum,
+  Eraser,
+  FileMusic,
+  LayoutTemplate,
+  Pencil,
+  Plus,
+  Replace,
+  Settings2,
+  Trash2,
+  Undo2,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { InstanceRow } from '../sections/sequence';
 import {
   duplicateInstance,
+  exceptionCell,
   insertInstance,
   instanceRows,
   labelInstanceCommand,
   overrideClips,
   overrideCommand,
+  partSoundsAt,
   removeInstanceCommand,
   silenceInstanceCommands,
 } from '../sections/sequence';
@@ -26,6 +47,7 @@ import {
   renderClipboardError,
 } from '../editing/clipboard';
 import { dragStanding, insertionIndexAt, moveIndexForInsertion } from '../editing/drag';
+import { renderDomainError } from '../state/editor-state';
 import type { CommandOutcome } from './arrange-dialogs';
 import { useEditing } from './editing-shell';
 import styles from './song-sequence.module.css';
@@ -36,20 +58,25 @@ import { BottomSheet } from './compact-controls';
 import { useSmallWindow, useTapGate } from './use-window-axes';
 
 /**
- * The song's sequence and one instance's exceptions (ADR 0028): the
- * appearances in order as presses with their badges, and the
- * inspector of the appearance in hand - its label, its place, the
- * tracks it drops, and its per-bar replacements and silences.
+ * The song's structure and one instance's exceptions (ADR 0028,
+ * ADR 0053): the appearances in order as one connected map of
+ * blocks, each block as wide as its part is long, and the inspector
+ * of the appearance in hand - its label, its place, and its
+ * exceptions stated as a grid of tracks by bars over the part.
  *
- * Exceptions are stated by instance, track, and 1-based bar of the
- * part, never by an expanded block: the timeline below is a display
- * reading, and this is where the dropped chorus and the fill are
- * actually written. A dropped chorus is a few presses - duplicate,
- * then silence the tracks that fall away, overrides on a silenced
- * track cleared on the way - and every exception clears alone, or
- * all of them in one command. Legality is the domain's: an override
- * past the part, overlapping another, or naming a silenced track is
- * refused in its words.
+ * The map is the screen's subject and its editing surface; the
+ * expanded timeline under it is a display reading. Exceptions are
+ * stated by instance, track, and 1-based bar of the part, never by
+ * an expanded block. On the grid a track's header drops or sounds
+ * the track for this instance, and a bar's cell opens the picker
+ * that states what plays there instead: the part as written,
+ * silence for that bar, or one clip in full from that bar. A
+ * dropped chorus is a few presses - duplicate, then drop the
+ * tracks that fall away, overrides on a silenced track cleared on
+ * the way - and every exception clears alone, from its own cell,
+ * or all of them in one command. Legality is the domain's: an
+ * override past the part, overlapping another, or naming a
+ * silenced track is refused in its words.
  */
 
 /** What the sequence surfaces are handed: the project, the selection, the routes. */
@@ -72,10 +99,10 @@ export type SequenceInspectorProps = Omit<
   'settingsPressed' | 'onToggleSettings'
 >;
 
-/** How far a pointer travels before a chip press is a reorder, in pixels. */
+/** How far a pointer travels before a block press is a reorder, in pixels. */
 const DRAG_THRESHOLD_PIXELS = 4;
 
-/** A chip carried along the sequence, or none. */
+/** A block carried along the sequence, or none. */
 type ChipDrag =
   | { readonly kind: 'none' }
   | {
@@ -88,6 +115,9 @@ type ChipDrag =
       readonly currentY: number;
       readonly insertion: number;
     };
+
+/** The one grid cell in hand: its track and its 1-based bar of the part. */
+type GridCell = { readonly track: TrackIndex; readonly bar: number };
 
 /** A track's name as shown: the stated name, or its identifier. */
 const trackName = (track: Track): string => (O.isSome(track.name) ? track.name.value : track.id);
@@ -193,15 +223,16 @@ const AddInstanceDialog = (props: AddInstanceDialogProps) => {
 };
 
 /**
- * The song bar (ADR 0045): the title on its own row, with the tools
- * - add, and Song settings by its icon alone - and under it the
- * structure strip, the appearances in order as tall blocks, so the
- * song reads as the blocks it is built from before the timeline
- * below states every bar. A click selects; a double-click opens
- * the part itself in Sections.
+ * The song bar (ADR 0045, ADR 0053): the title on its own row, with
+ * the tools - add, and Song settings by its icon alone - and under
+ * it the structure map, the appearances in order as connected
+ * blocks, each as wide as its part is long, so the song reads as
+ * the form it is built from before the timeline below states every
+ * bar. A click selects; a double-click opens the part itself in
+ * Sections.
  *
  * @param props - The sequence standing and routes.
- * @returns The song bar: the title row and the structure strip.
+ * @returns The song bar: the title row and the structure map.
  */
 export const SequenceBar = (props: SequenceProps) => {
   const { project } = props;
@@ -209,7 +240,7 @@ export const SequenceBar = (props: SequenceProps) => {
   const [drag, setDrag] = useState<ChipDrag>({ kind: 'none' });
   const chips = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<'dragged' | 'pressed'>('pressed');
-  // A chip answers its release, never its landing (ADR 0042): a
+  // A block answers its release, never its landing (ADR 0042): a
   // swipe along the sequence scrolls it and selects nothing.
   const tapGate = useTapGate();
   const rows = instanceRows(project);
@@ -267,7 +298,7 @@ export const SequenceBar = (props: SequenceProps) => {
     if (drag.kind === 'none') {
       return undefined;
     }
-    /** The carried chip followed on the window; the insertion place is the pure reading. */
+    /** The carried block followed on the window; the insertion place is the pure reading. */
     const move = (event: PointerEvent): void => {
       const centers = [...(chips.current?.querySelectorAll<HTMLElement>('[data-instance]') ?? [])].map(
         (element) => {
@@ -284,7 +315,7 @@ export const SequenceBar = (props: SequenceProps) => {
     };
     /**
      * Released: the one `move-instance` the insertion means, or no
-     * command where the chip stands in its own place - a reorder is
+     * command where the block stands in its own place - a reorder is
      * one undo step, and a click that wandered is none.
      */
     const up = (event: PointerEvent): void => {
@@ -306,7 +337,7 @@ export const SequenceBar = (props: SequenceProps) => {
         props.onCommand({ kind: 'move-instance', instance: finished.id, to: to.value });
       }
     };
-    /** A cancelled pointer: the chip put down where it stood. */
+    /** A cancelled pointer: the block put down where it stood. */
     const cancel = (): void => {
       setDrag({ kind: 'none' });
     };
@@ -380,7 +411,7 @@ export const SequenceBar = (props: SequenceProps) => {
       <div className={styles['strip']} data-sequence="true">
       <span className={styles['structureLabel']}>Structure</span>
       <div
-        className={styles['chips']}
+        className={styles['map']}
         ref={chips}
         data-insertion={carried?.insertion}
         onPointerMove={(event) => {
@@ -409,8 +440,9 @@ export const SequenceBar = (props: SequenceProps) => {
           <button
             key={row.instance.id}
             type="button"
-            className={row.instance.id === props.selectedId ? styles['chipSelected'] : styles['chip']}
+            className={row.instance.id === props.selectedId ? styles['blockSelected'] : styles['block']}
             data-instance={row.instance.id}
+            data-bars={row.definition.bars}
             aria-pressed={row.instance.id === props.selectedId}
             aria-label={`Instance ${String(row.index + 1)}, ${row.label}, bar ${String(row.startBar)}${row.badges.length === 0 ? '' : `, ${row.badges.join(', ')}`}. Drag to reorder`}
             data-drop={
@@ -422,7 +454,10 @@ export const SequenceBar = (props: SequenceProps) => {
                     ? 'after'
                     : undefined
             }
-            style={carried?.id === row.instance.id ? { opacity: 0.4 } : undefined}
+            style={{
+              flexGrow: row.definition.bars,
+              opacity: carried?.id === row.instance.id ? 0.4 : undefined,
+            }}
             onFocus={(event) => {
               // Focus a finger or a mouse states on the landing is
               // no selection (ADR 0042); focus the keyboard walks
@@ -435,7 +470,7 @@ export const SequenceBar = (props: SequenceProps) => {
               tapGate.down(`instance-chip:${row.instance.id}`, event);
               if (event.button === 0 && event.pointerType !== 'touch') {
                 // Reordering by drag is the mouse's; a finger
-                // scrolls the sequence and moves a chip by its
+                // scrolls the sequence and moves a block by its
                 // menu's Move earlier and later, as ADR 0039 stated.
                 setDragged('pressed');
                 setDrag({
@@ -486,16 +521,29 @@ export const SequenceBar = (props: SequenceProps) => {
               props.onOpenSection(row.definition.id);
             }}
           >
-            <span className={styles['chipName']}>
-              {String(row.index + 1)}. {row.label}
+            <span className={styles['blockHead']}>
+              <span className={styles['blockIndex']}>{String(row.index + 1)}</span>
+              <span className={styles['blockName']}>{row.definition.name}</span>
             </span>
-            <span className={styles['chipMeta']}>
-              bar {String(row.startBar)} / {String(row.definition.bars)}b
-              {row.badges.map((badge) => (
-                <span key={badge} className={styles['badge']} data-instance-badge={badge}>
-                  {badge}
+            <span className={styles['blockMeta']}>
+              <span className={styles['blockBars']}>
+                {String(row.definition.bars)} bars / {String(row.startBar)}-{String(row.startBar + row.definition.bars - 1)}
+              </span>
+              {O.isSome(row.instance.name) ? (
+                <span className={styles['blockLabel']}>{row.instance.name.value}</span>
+              ) : null}
+              {row.instance.silencedTracks.length === 0 ? null : (
+                <span className={styles['badgeChip']} data-instance-badge={`${String(row.instance.silencedTracks.length)} silenced`} title={`${String(row.instance.silencedTracks.length)} tracks silenced`}>
+                  <VolumeX size={11} aria-hidden="true" />
+                  {String(row.instance.silencedTracks.length)}
                 </span>
-              ))}
+              )}
+              {row.instance.overrides.length === 0 ? null : (
+                <span className={styles['badgeChip']} data-instance-badge={`${String(row.instance.overrides.length)} override${row.instance.overrides.length === 1 ? '' : 's'}`} title={`${String(row.instance.overrides.length)} bar overrides`}>
+                  <Replace size={11} aria-hidden="true" />
+                  {String(row.instance.overrides.length)}
+                </span>
+              )}
             </span>
           </button>
         ))}
@@ -505,8 +553,270 @@ export const SequenceBar = (props: SequenceProps) => {
   );
 };
 
+/** What the exception grid is handed: the project, the row in hand, the routes. */
+type ExceptionGridProps = {
+  readonly project: Project;
+  readonly row: InstanceRow;
+  readonly onCommand: (command: Command) => CommandOutcome;
+  readonly onCommands: (commands: readonly Command[]) => CommandOutcome;
+  readonly onNotice: (message: string) => void;
+};
+
 /**
- * One appearance in hand: label, place, drops, and per-bar exceptions.
+ * One instance's exceptions as a grid (ADR 0053): the tracks down
+ * the side, the part's bars across, and every cell stating its
+ * standing at a glance - the part sounding as written, the part's
+ * own rest, a bar silenced, or the clip that replaces the part
+ * there. A track's header is the drop press for the whole row; a
+ * cell press puts that cell in hand and opens its picker under the
+ * grid: the part as written, silence, or one clip of the track's
+ * own kind in full from that bar, the standing choice marked.
+ * Nothing here is typed and nothing is committed by a form: each
+ * press is its command, and the domain refuses what does not fit.
+ *
+ * @param props - The project, the row in hand, and the routes.
+ * @returns The exception grid and its picker.
+ */
+const ExceptionGrid = (props: ExceptionGridProps) => {
+  const { project, row } = props;
+  const { instance, definition } = row;
+  const [inHand, setInHand] = useState<GridCell | undefined>(undefined);
+  const tracks = orderedTracks(project);
+  const bars = Array.from({ length: definition.bars }, (_, index) => index + 1);
+  const handTrack = inHand === undefined ? undefined : tracks.find((track) => track.index === inHand.track);
+  const handCell =
+    inHand === undefined ? undefined : exceptionCell(instance, inHand.track, inHand.bar);
+  const handClips = inHand === undefined ? [] : overrideClips(project, inHand.track);
+
+  /** One reading judged: its refusal stated, or its command run. */
+  const run = (command: E.Either<string, Command>): void => {
+    if (E.isLeft(command)) {
+      props.onNotice(command.left);
+    } else {
+      props.onCommand(command.right);
+    }
+  };
+  /** The cell in hand states the standing the picker was asked for. */
+  const pick = (clip: O.Option<Identifier>): void => {
+    if (inHand !== undefined) {
+      run(overrideCommand(instance.id, inHand.track, inHand.bar, clip));
+    }
+  };
+  /** The cell in hand back to the part as written: its override cleared. */
+  const pickPart = (): void => {
+    if (inHand === undefined) {
+      return;
+    }
+    const bar = parseBarNumber(inHand.bar);
+    if (E.isLeft(bar)) {
+      props.onNotice(renderDomainError(bar.left));
+      return;
+    }
+    props.onCommand({
+      kind: 'clear-instance-override',
+      instance: instance.id,
+      track: inHand.track,
+      bar: bar.right,
+    });
+  };
+  /** A track dropped or sounded for this instance, its overrides cleared on the way down. */
+  const toggleTrack = (track: Track): void => {
+    const silenced = instance.silencedTracks.includes(track.index);
+    if (!silenced && inHand?.track === track.index) {
+      setInHand(undefined);
+    }
+    props.onCommands(
+      silenceInstanceCommands(project, instance.id, track.index, silenced ? 'sounding' : 'silenced'),
+    );
+  };
+  /** A cell pressed: in hand, or the same cell again putting the picker down. */
+  const pressCell = (track: Track, bar: number): void => {
+    if (instance.silencedTracks.includes(track.index)) {
+      props.onNotice('That track is dropped here; sound it first.');
+      return;
+    }
+    setInHand(
+      inHand?.track === track.index && inHand.bar === bar ? undefined : { track: track.index, bar },
+    );
+  };
+
+  return (
+    <div className={styles['gridBlock']}>
+      <div className={styles['gridBar']}>
+        <span className={styles['groupLabel']}>Exceptions</span>
+        {row.exceptionCount === 0 ? null : (
+          <button
+            type="button"
+            className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+            data-action="clear-instance-exceptions"
+            aria-label="Clear all exceptions"
+            title="Clear all exceptions"
+            onClick={() => {
+              setInHand(undefined);
+              props.onCommand({ kind: 'clear-instance-exceptions', instance: instance.id });
+            }}
+          >
+            <Eraser size={14} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <div className={styles['gridWrap']}>
+        <div
+          className={styles['grid']}
+          role="group"
+          aria-label={`Exceptions for ${row.label}, by track and bar`}
+          data-exception-grid="true"
+          {...(row.exceptionCount === 0 ? {} : { 'data-instance-exceptions': 'true' })}
+        >
+          <div className={styles['gridRow']} aria-hidden="true">
+            <span className={styles['gridCorner']} />
+            {bars.map((bar) => (
+              <span key={bar} className={styles['gridBarNumber']}>
+                {String(bar)}
+              </span>
+            ))}
+          </div>
+          {tracks.map((track) => {
+            const silenced = instance.silencedTracks.includes(track.index);
+            const held = instance.overrides.filter((override) => override.track === track.index).length;
+            return (
+              <div key={track.id} className={styles['gridRow']}>
+                <button
+                  type="button"
+                  className={styles['gridTrack']}
+                  data-silence-track={track.index}
+                  aria-pressed={silenced}
+                  aria-label={`${silenced ? 'Sound' : 'Silence'} ${trackName(track)} in ${row.label}${held === 0 || silenced ? '' : `, clearing ${String(held)} override${held === 1 ? '' : 's'} first`}`}
+                  title={silenced ? `Sound ${trackName(track)}` : `Silence ${trackName(track)}`}
+                  onClick={() => {
+                    toggleTrack(track);
+                  }}
+                >
+                  {silenced ? (
+                    <VolumeX size={13} aria-hidden="true" />
+                  ) : (
+                    <Volume2 size={13} aria-hidden="true" />
+                  )}
+                  <span className={styles['gridTrackName']}>
+                    {String(track.index + 1)} {trackName(track)}
+                  </span>
+                </button>
+                {bars.map((bar) => {
+                  const cell = exceptionCell(instance, track.index, bar);
+                  const sounds = partSoundsAt(definition, project.timeSignature, track.index, bar);
+                  const heldHere = inHand?.track === track.index && inHand.bar === bar;
+                  const words = silenced
+                    ? `${trackName(track)}, bar ${String(bar)}: this track is dropped in this instance`
+                    : cell.kind === 'clip'
+                      ? `${trackName(track)}, bar ${String(bar)}: plays ${cell.clip} instead of the part. Change it`
+                      : cell.kind === 'silence'
+                        ? `${trackName(track)}, bar ${String(bar)}: silenced here. Change it`
+                        : sounds
+                          ? `${trackName(track)}, bar ${String(bar)}: the part sounds. Change it`
+                          : `${trackName(track)}, bar ${String(bar)}: the part is silent. Change it`;
+                  return (
+                    <button
+                      key={bar}
+                      type="button"
+                      className={heldHere ? styles['gridCellHeld'] : styles['gridCell']}
+                      data-exception-cell={`${String(track.index)}-${String(bar)}`}
+                      data-cell-state={silenced ? 'dropped' : cell.kind}
+                      aria-label={words}
+                      title={words}
+                      onClick={() => {
+                        pressCell(track, bar);
+                      }}
+                    >
+                      {silenced ? null : cell.kind === 'clip' ? (
+                        <>
+                          <Replace size={13} aria-hidden="true" />
+                          <span className={styles['cellClip']}>{cell.clip}</span>
+                        </>
+                      ) : cell.kind === 'silence' ? (
+                        <VolumeX size={14} aria-hidden="true" />
+                      ) : sounds ? (
+                        <span className={styles['cellSound']} aria-hidden="true" />
+                      ) : (
+                        <span className={styles['cellRest']} aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {inHand === undefined || handTrack === undefined || handCell === undefined ? null : (
+        <div
+          className={styles['picker']}
+          role="group"
+          aria-label={`${trackName(handTrack)}, bar ${String(inHand.bar)} of ${definition.name}`}
+          data-exception-picker="true"
+        >
+          <span className={styles['pickerLabel']}>
+            {trackName(handTrack)} / bar {String(inHand.bar)}
+          </span>
+          <button
+            type="button"
+            className={styles['pick']}
+            data-exception-pick="own"
+            aria-pressed={handCell.kind === 'part'}
+            onClick={pickPart}
+          >
+            <Undo2 size={13} aria-hidden="true" />
+            Part
+          </button>
+          <button
+            type="button"
+            className={styles['pick']}
+            data-exception-pick="silence"
+            aria-pressed={handCell.kind === 'silence'}
+            onClick={() => {
+              pick(O.none);
+            }}
+          >
+            <VolumeX size={13} aria-hidden="true" />
+            Silence
+          </button>
+          {handClips.map((clip) => (
+            <button
+              key={clip.id}
+              type="button"
+              className={styles['pick']}
+              data-exception-pick="clip"
+              data-pick-clip={clip.id}
+              aria-pressed={handCell.kind === 'clip' && handCell.clip === clip.id}
+              onClick={() => {
+                pick(O.some(clip.id));
+              }}
+            >
+              {clip.kind === 'drum' ? (
+                <Drum size={13} aria-hidden="true" />
+              ) : (
+                <FileMusic size={13} aria-hidden="true" />
+              )}
+              {clip.id} ({String(clip.bars)}b)
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+            aria-label="Close the bar picker"
+            onClick={() => {
+              setInHand(undefined);
+            }}
+          >
+            <X size={13} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/**
+ * One appearance in hand: label, place, and the exception grid.
  *
  * @param props - The sequence routes, and the row standing selected.
  * @returns The instance inspector.
@@ -515,13 +825,6 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
   const { project, row } = props;
   const { instance, definition } = row;
   const [label, setLabel] = useState(O.isSome(instance.name) ? instance.name.value : '');
-  const [trackValue, setTrackValue] = useState('0');
-  const [barValue, setBarValue] = useState('1');
-  const [clipValue, setClipValue] = useState('silence');
-  const tracks = orderedTracks(project);
-  const track = tracks.find((candidate) => String(candidate.index) === trackValue) ?? tracks[0];
-  const clips = track === undefined ? [] : overrideClips(project, track.index);
-  const clip = clips.find((candidate) => candidate.id === clipValue);
 
   /** One reading judged: its refusal stated, or its command run. */
   const run = (command: E.Either<string, Command>): 'accepted' | 'refused' => {
@@ -544,19 +847,6 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
   const remove = (): void => {
     if (run(removeInstanceCommand(project, instance.id)) === 'accepted') {
       props.onSelect(undefined);
-    }
-  };
-  /** The per-bar exception the form states, as its one command. */
-  const setOverride = (): void => {
-    if (track !== undefined) {
-      run(
-        overrideCommand(
-          instance.id,
-          track.index,
-          Number(barValue),
-          clip === undefined ? O.none : O.some(clip.id),
-        ),
-      );
     }
   };
 
@@ -610,103 +900,13 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
         </span>
       </div>
 
-      <div className={styles['line']} role="group" aria-label="Silenced tracks for this instance">
-        <span className={styles['groupLabel']}>Drop tracks</span>
-        {tracks.map((candidate) => {
-          const silenced = instance.silencedTracks.includes(candidate.index);
-          const held = instance.overrides.filter((override) => override.track === candidate.index).length;
-          return (
-            <ToggleButton
-              key={candidate.id}
-              mark={['data-silence-track', String(candidate.index)]}
-              pressed={silenced ? 'pressed' : 'unpressed'}
-              label={`${silenced ? 'Sound' : 'Silence'} ${trackName(candidate)} in ${row.label}${held === 0 || silenced ? '' : `, clearing ${String(held)} override${held === 1 ? '' : 's'} first`}`}
-              onPress={() => {
-                props.onCommands(
-                  silenceInstanceCommands(project, instance.id, candidate.index, silenced ? 'sounding' : 'silenced'),
-                );
-              }}
-            >
-              {String(candidate.index + 1)} {trackName(candidate)}
-            </ToggleButton>
-          );
-        })}
-      </div>
-
-      <div className={styles['line']} role="group" aria-label="Per-bar override">
-        <span className={styles['groupLabel']}>Bar exception</span>
-        <label className={styles['field']}>
-          Track
-          <select className={styles['select']} data-field="override-track" value={track === undefined ? '' : String(track.index)} onChange={(event) => { setTrackValue(event.currentTarget.value); setClipValue('silence'); }}>
-            {tracks.map((candidate) => (
-              <option key={candidate.id} value={candidate.index}>
-                {String(candidate.index + 1)} {trackName(candidate)}
-                {instance.silencedTracks.includes(candidate.index) ? ' (silenced)' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles['field']}>
-          Bar
-          <select className={styles['select']} data-field="override-bar" value={barValue} onChange={(event) => { setBarValue(event.currentTarget.value); }}>
-            {Array.from({ length: definition.bars }, (_, index) => (
-              <option key={index + 1} value={index + 1}>
-                {String(index + 1)} of {definition.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles['field']}>
-          Plays
-          <select className={styles['select']} data-field="override-clip" value={clip === undefined ? 'silence' : clip.id} onChange={(event) => { setClipValue(event.currentTarget.value); }}>
-            <option value="silence">Silence, this bar</option>
-            {clips.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.id} ({String(candidate.bars)}b)
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className={styles['primary']} data-action="set-override" onClick={setOverride}>
-          Set exception
-        </button>
-        {track !== undefined && instance.silencedTracks.includes(track.index) ? (
-          <span className={styles['meta']}>That track is dropped here; sound it first.</span>
-        ) : null}
-      </div>
-
-      {row.exceptionCount === 0 ? null : (
-        <div className={styles['line']} data-instance-exceptions="true">
-          <span className={styles['groupLabel']}>Exceptions</span>
-          {instance.silencedTracks.map((index) => {
-            const standing = tracks.find((candidate) => candidate.index === index);
-            return (
-              <span key={`silence-${String(index)}`} className={styles['exception']}>
-                {standing === undefined ? `track ${String(index + 1)}` : trackName(standing)} silenced
-                <button type="button" className={styles['clear']} aria-label={`Clear silence on track ${String(index + 1)}`} data-clear-silence={index} onClick={() => { props.onCommand({ kind: 'set-instance-silence', instance: instance.id, track: index, state: 'sounding' }); }}>
-                  <X size={12} aria-hidden="true" />
-                </button>
-              </span>
-            );
-          })}
-          {[...instance.overrides]
-            .sort((first, second) => (first.track === second.track ? first.bar - second.bar : first.track - second.track))
-            .map((override) => {
-              const standing = tracks.find((candidate) => candidate.index === override.track);
-              return (
-                <span key={`override-${String(override.track)}-${String(override.bar)}`} className={styles['exception']} data-override={`${String(override.track)}-${String(override.bar)}`}>
-                  {standing === undefined ? `track ${String(override.track + 1)}` : trackName(standing)} bar {String(override.bar)}: {O.isSome(override.clip) ? override.clip.value : 'silence'}
-                  <button type="button" className={styles['clear']} aria-label={`Clear override on track ${String(override.track + 1)} bar ${String(override.bar)}`} data-clear-override={`${String(override.track)}-${String(override.bar)}`} onClick={() => { props.onCommand({ kind: 'clear-instance-override', instance: instance.id, track: override.track, bar: override.bar }); }}>
-                    <X size={12} aria-hidden="true" />
-                  </button>
-                </span>
-              );
-            })}
-          <button type="button" className={styles['key']} data-action="clear-instance-exceptions" onClick={() => { props.onCommand({ kind: 'clear-instance-exceptions', instance: instance.id }); }}>
-            Clear all exceptions
-          </button>
-        </div>
-      )}
+      <ExceptionGrid
+        project={project}
+        row={row}
+        onCommand={props.onCommand}
+        onCommands={props.onCommands}
+        onNotice={props.onNotice}
+      />
     </section>
   );
 };
@@ -723,8 +923,8 @@ export const InstanceInspector = (props: SequenceInspectorProps) => {
   if (row === undefined) {
     return (
       <p className={styles['hint']} data-instance-hint="true">
-        Click a section in the song to drop tracks or except a bar. Double-click edits the part
-        itself, for every instance.
+        Click a section in the structure to drop tracks or except a bar on its grid. Double-click
+        edits the part itself, for every instance.
       </p>
     );
   }
@@ -734,7 +934,7 @@ export const InstanceInspector = (props: SequenceInspectorProps) => {
   return inspectorPresentation(size) === 'bottom-sheet' ? (
     <BottomSheet
       title={row.label}
-      description="This instance: its label, its place, dropped tracks, and per-bar exceptions."
+      description="This instance: its label, its place, and its exceptions on a grid of tracks and bars."
       mark="instance"
       onClose={() => {
         props.onSelect(undefined);

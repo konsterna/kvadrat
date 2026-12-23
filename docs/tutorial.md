@@ -282,22 +282,25 @@ This is where the flashy arrangement stays cheap. The parts never
 change; appearances do.
 
 The fill was fetched in section 2. Select the second `c`. In the
-inspector under the timeline, a **Bar exception** replaces one bar of
-one track in one appearance: bar 2 of the drums, `drums-fill`. The
-first `c` keeps the draft groove.
+inspector under the structure map, the **Exceptions** grid states the
+part as tracks by bars: press the drums row's bar 2 cell and pick
+`drums-fill` in the picker, and that one bar of that one track in
+that one appearance is replaced. The first `c` keeps the draft
+groove.
 
 The crash the fill leads into is made, not fetched, and making it is
 one small edit of generated material - the other half of working with
 a draft. In **Clips**, duplicate `draft-1-drums` as `drums-crash`,
 open it, set its **Bars** to 1, and paint a **Crash** on beat 1.
-Back in **Song**, select the returning `a` and give bar 1 of its
-drums `drums-crash`, so the tune comes back with a crash the opening
-did not have.
+Back in **Song**, select the returning `a` and, on the same grid,
+give bar 1 of its drums `drums-crash`, so the tune comes back with
+a crash the opening did not have.
 
 Select the last instance, the final `b`. Give it the **Label**
-`ending` with **Set label**, and under **Drop tracks** press the
-drums. The part is untouched - the first `b` still has its drums - and
-the badge on the chip states the difference. The soft flute, the
+`ending` with **Set label**, and in the grid press the drums track's
+header at the left, which drops the track for this appearance alone.
+The part is untouched - the first `b` still has its drums - and
+the badge on the block states the difference. The soft flute, the
 arpeggio, and the stars close the song alone. A dropped final phrase
 is a duplicate and a few presses in a bigger song, never a copy; here
 it is one press.

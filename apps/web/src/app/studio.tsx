@@ -2512,6 +2512,7 @@ export const Studio = () => {
       )}
           </div>
         )}
+        <InstanceInspector {...sequenceProps} />
         {trackHeaderPresentation(windowWidth) === 'column' ? null : (
           <TrackStrip
             chips={tracksInOrder.map((track) => ({
@@ -2896,8 +2897,6 @@ export const Studio = () => {
               ))}
           </div>
         </section>
-
-        <InstanceInspector {...sequenceProps} />
       </div>
       )}
 
