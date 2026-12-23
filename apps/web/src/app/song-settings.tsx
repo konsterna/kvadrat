@@ -704,5 +704,10 @@ export const CreditsText = () => (
         </a>
         .
       </p>
+      <p>
+        Third-party notices for the libraries bundled into this page (React, Next.js, Radix,
+        fp-ts, Lucide) and for the sampled recordings are collected in{' '}
+        <a href="https://github.com/konsterna/kvadrat/blob/main/NOTICE.md">NOTICE.md</a>.
+      </p>
     </div>
 );
