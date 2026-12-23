@@ -464,12 +464,14 @@
 .key, .keyWarn, .play {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   font-family: var(--font-mono);
   font-size: 0.76rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 0.35rem 0.7rem;
+  height: 2.1rem;
   min-height: 2.1rem;
   cursor: pointer;
   border: 1px solid var(--line);
@@ -477,6 +479,9 @@
   color: var(--cream);
   white-space: nowrap;
 }
+
+/* An icon alone, a fixed square (ADR 0051). */
+.iconKey { width: 2.1rem; padding: 0; }
 
 @media (hover: hover) {
   .key:hover:not(:disabled), .play:hover { border-color: var(--cream-dim); }
@@ -647,6 +652,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .moduleHead { flex-wrap: wrap; }
 
   .key, .keyWarn, .play { padding: 0.4rem 0.7rem; }
+  .iconKey { padding: 0; }
 
   .keyboard {
     position: sticky;
@@ -691,6 +697,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .search, .select, .name, .number { min-height: 2.75rem; font-size: 1rem; }
   .slot, .slotEmpty { min-height: 2.75rem; }
   .key, .keyWarn, .play { min-height: 2.75rem; min-width: 2.75rem; }
+  .iconKey { width: 2.75rem; height: 2.75rem; }
   .range { height: 2.75rem; }
 
   .range::-webkit-slider-thumb {

@@ -14,15 +14,17 @@
   border: 0;
 }
 
+/* A fixed square at every size (ADR 0051): an icon button's box
+   never follows its word, because it carries no visible word. */
 .iconButton,
 .playButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  min-width: 2.5rem;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.55rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
   cursor: pointer;
   border: 1px solid var(--line);
   background: var(--panel-raised);
@@ -34,7 +36,7 @@
 .playButton {
   background: var(--red);
   border-color: var(--red);
-  min-width: 3.4rem;
+  width: 3.4rem;
 }
 
 @media (hover: hover) {
@@ -215,11 +217,15 @@
 }
 
 .tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-mono);
   font-size: 0.8rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 0.5rem 0.7rem;
+  width: 3.25rem;
+  padding: 0.5rem 0;
   min-height: 2.5rem;
   cursor: pointer;
   border: 0;
@@ -227,9 +233,10 @@
   color: var(--cream-dim);
 }
 
-/* The mode icon stands only where the word gives ground (ADR 0040). */
+/* The mode icon stands at every size (ADR 0051); the word is a
+   reader's, in the visually hidden span. */
 .tabIcon {
-  display: none;
+  display: inline-flex;
 }
 
 .tab[data-state="active"] {
@@ -341,6 +348,7 @@
   gap: 0.4rem;
   font-family: var(--font-mono);
   font-size: 0.78rem;
+  height: 1.9rem;
   min-height: 1.9rem;
   padding: 0.25rem 0.55rem;
   cursor: pointer;
@@ -468,19 +476,7 @@
   }
 
   .tab {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.3rem 0.45rem;
-    white-space: nowrap;
-  }
-
-  .tabIcon {
-    display: inline-flex;
-  }
-
-  .tabLabel {
-    display: none;
+    padding: 0.3rem 0;
   }
 
   .dialog {
@@ -541,12 +537,12 @@
 @media (pointer: coarse) {
   .iconButton,
   .playButton {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
+    width: 2.75rem;
+    height: 2.75rem;
   }
 
   .playButton {
-    min-width: 3.5rem;
+    width: 3.5rem;
   }
 
   .menuTrigger,

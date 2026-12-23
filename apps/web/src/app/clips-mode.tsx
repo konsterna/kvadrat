@@ -5,7 +5,7 @@ import { isPresetSlot } from '@kvadrat/domain/primitives';
 import type { Clip, Project } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { Play, Square, X } from 'lucide-react';
+import { Drum, FileMusic, LibraryBig, Play, Square, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { clipPaletteRows } from '../arrange/clip-palette';
@@ -140,25 +140,31 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
           type="button"
           className={styles['paletteKey']}
           data-action="new-note-clip"
+          aria-label="New note clip"
+          title="New note clip"
           onClick={props.onNewClip}
         >
-          New note clip...
+          <FileMusic size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={styles['paletteKey']}
           data-action="new-drum-clip"
+          aria-label="New drum pattern"
+          title="New drum pattern"
           onClick={props.onNewPattern}
         >
-          New drum pattern...
+          <Drum size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={styles['paletteKey']}
           data-action="pattern-library"
+          aria-label="Pattern library"
+          title="Pattern library"
           onClick={props.onPatternLibrary}
         >
-          Pattern library...
+          <LibraryBig size={15} aria-hidden="true" />
         </button>
         <label className={styles['paletteFilter']}>
           Filter

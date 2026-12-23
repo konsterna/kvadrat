@@ -44,18 +44,18 @@
   white-space: nowrap;
 }
 
+/* The palette's verbs are pictograms at a fixed square (ADR 0051). */
 .paletteKey {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 0.28rem 0.6rem;
-  min-height: 1.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
   cursor: pointer;
   border: 1px solid var(--line);
   background: var(--ink);
   color: var(--cream);
-  white-space: nowrap;
 }
 
 @media (hover: hover) {
@@ -363,10 +363,6 @@
     padding: 0.4rem 0.5rem;
   }
 
-  .paletteKey {
-    padding: 0.35rem 0.7rem;
-  }
-
   .paletteFilter {
     flex: 1 1 100%;
   }
@@ -434,7 +430,12 @@
 /* Rows a finger can land on, at every width, and the frame's play
    and close at full target. */
 @media (pointer: coarse) {
-  .paletteKey,
+  .paletteKey {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+  }
+
   .clipRow,
   .crumbBack,
   .playKey,

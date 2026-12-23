@@ -2062,3 +2062,38 @@ browser answering, so the copy is judged by its pure halves
 hand on the deployed page. Whether the dialog's size and the
 refusal's lines read well at phone widths is likewise a real
 device's judgment, not this change's.
+
+## Pictograms and fixed control sizes (ADR 0051)
+
+### W50
+
+**Proposition:** The controls ADR 0051 names state no visible
+word at any size: the mode tabs are their icons alone (the word
+in the accessible name and the title, not in the page's text),
+and the editor toolbars' verbs, the Clips palette's creation
+verbs, the preset panel's duplicate, save-as, and new, and the
+instance inspector's duplicate, edit, and remove are icon
+buttons whose boxes are stated in the stylesheets - a fixed
+square per size and hand - so no wording can size a control or
+reflow its row. Every converted control keeps its accessible
+name and a tooltip or title stating the same word.
+
+**Method:** The stylesheets and components read whole beside
+the ADR's list; the committed browser smoke over the rebuilt
+export, which presses the converted controls by accessible
+name and data-action as it always has.
+
+**Where:** `apps/web/src/app/shell.tsx`,
+`apps/web/src/app/piano-roll.tsx`,
+`apps/web/src/app/drum-sequencer.tsx`,
+`apps/web/src/app/sections-mode.tsx`,
+`apps/web/src/app/clips-mode.tsx`,
+`apps/web/src/app/preset-editor.tsx`,
+`apps/web/src/app/song-sequence.tsx`, and their CSS modules.
+
+Limits, plainly: whether each pictogram is learned as fast as
+its word was read is a person's judgment on the real page, at
+real sizes; the smoke states names and outcomes, not
+learnability. The exceptions the ADR keeps in words - dialog
+answers, field commits, menus, value selections - are unchanged
+and unmeasured here beyond the smoke's standing checks.

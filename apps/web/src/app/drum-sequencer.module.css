@@ -25,16 +25,27 @@
 
 .key,
 .keyWarn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-mono);
   font-size: 0.8rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 0.5rem 0.8rem;
+  height: 2.5rem;
   min-height: 2.5rem;
   cursor: pointer;
   border: 1px solid var(--line);
   background: var(--panel-raised);
   color: var(--cream);
+}
+
+/* An icon alone, a fixed square (ADR 0051): the box is stated, so
+   no wording in any language can move the toolbar. */
+.iconKey {
+  width: 2.5rem;
+  padding: 0;
 }
 
 .keyWarn {
@@ -304,8 +315,7 @@
    gesture commits nothing. The keyboard help stands down here -
    it also claims the drag a phone no longer paints with. */
 @media (max-width: 48rem) {
-  /* Icons and readouts alone in the strips (ADR 0040). */
-  .wideWord { display: none; }
+  /* Icons and readouts alone in the strips (ADR 0040, 0051). */
   .bar > span.field { display: none; }
   .editor {
     gap: 0.35rem;
@@ -330,6 +340,10 @@
   .keyWarn {
     padding: 0.4rem 0.7rem;
     white-space: nowrap;
+  }
+
+  .iconKey {
+    padding: 0;
   }
 
     .select {
@@ -379,6 +393,11 @@
   .keyWarn {
     min-height: 2.75rem;
     min-width: 2.75rem;
+  }
+
+  .iconKey {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 
   .select {

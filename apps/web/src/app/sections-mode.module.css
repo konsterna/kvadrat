@@ -17,7 +17,8 @@
 }
 .meta { flex: none; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); }
 .where { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.key, .primary { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.04em; padding: 0.35rem 0.65rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.key, .primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.04em; padding: 0.35rem 0.65rem; height: 2.1rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.iconKey { width: 2.1rem; padding: 0; }
 .primary { background: var(--red); border-color: var(--red); font-weight: 700; }
 .key[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
 .field { display: flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream-dim); }
@@ -68,8 +69,7 @@
    track; the clip dock gives its swipe back to scrolling, since
    picking a clip and tapping a track already places it. */
 @media (max-width: 48rem) {
-  /* Icons alone in the bar, the standing line one line (ADR 0040). */
-  .wideWord { display: none; }
+  /* Icons alone in the bar, the standing line one line (ADR 0040, 0051). */
   .standing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bar > span.field { display: none; }
   .bar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; gap: 0.4rem; padding: 0.35rem 0.5rem; }
@@ -84,6 +84,7 @@
   .name { flex: 1 1 55%; }
   .where { flex: 1 1 100%; white-space: normal; }
   .key, .primary { padding: 0.4rem 0.7rem; }  .input { width: 9rem; }
+  .iconKey { padding: 0; }
   /* The headers stand above the part (ADR 0041): the lanes keep
      the 28-pixel gutter the script counts from, and the heading
      words stay for a reader, hidden from the eye alone. */
@@ -101,6 +102,7 @@
    from the gutter, the chord lane, and empty track. */
 @media (pointer: coarse) {
   .name, .key, .primary, .clip, .clipPicked { min-height: 2.75rem; }
+  .iconKey { width: 2.75rem; height: 2.75rem; }
   .input, .select { min-height: 2.75rem; font-size: 1rem; }
   .laneArea { height: 44px; }
   .ruler { height: 36px; }
