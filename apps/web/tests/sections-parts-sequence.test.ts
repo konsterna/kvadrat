@@ -1,7 +1,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import { applyCommand } from '@kvadrat/domain/commands';
 import { parseBarCount, parseBarNumber } from '@kvadrat/domain/primitives';
-import type { Project } from '@kvadrat/domain/project';
+import type { Clip, Project } from '@kvadrat/domain/project';
 import { createEmptyProject, createProject } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
@@ -21,6 +21,7 @@ import {
   sectionPlacementCommand,
 } from '../src/sections/parts';
 import {
+  clipFitsAt,
   duplicateInstance,
   exceptionCell,
   instanceRows,
@@ -258,6 +259,33 @@ describe('the song sequence, purely', () => {
     expect(exceptionCell(excepted, trackOf(0), 2)).toEqual({ kind: 'silence' });
     expect(exceptionCell(excepted, trackOf(7), 4)).toEqual({ kind: 'clip', clip: 'fill' });
     expect(exceptionCell(excepted, trackOf(7), 3)).toEqual({ kind: 'part' });
+  });
+
+  it('fits a clip at a bar only where its bars reach no further than the part ends', () => {
+    const project = song();
+    const chorus = project.sectionDefinitions[0];
+    const outro = project.sectionDefinitions[1];
+    const hook = project.clips.find((clip) => clip.id === idOf('hook'));
+    const hookB = project.clips.find((clip) => clip.id === idOf('hook-b'));
+    if (chorus === undefined || outro === undefined || hook === undefined || hookB === undefined) {
+      throw new Error('fixture parts or clips missing');
+    }
+    // Room to spare in the four-bar chorus, and an exact fit
+    // standing in its last two bars.
+    expect(clipFitsAt(chorus, 1, hook)).toBe(true);
+    expect(clipFitsAt(chorus, 3, hook)).toBe(true);
+    // One bar over: at the last bar the two-bar hook would cross
+    // the part's end, which the model forbids.
+    expect(clipFitsAt(chorus, 4, hook)).toBe(false);
+    // A one-bar clip fits at the last bar; the hook fills the
+    // two-bar outro exactly from its first bar and no later.
+    expect(clipFitsAt(chorus, 4, hookB)).toBe(true);
+    expect(clipFitsAt(outro, 1, hook)).toBe(true);
+    expect(clipFitsAt(outro, 2, hook)).toBe(false);
+    // A clip longer than the part fits at no bar of it.
+    const long: Clip = { kind: 'note', id: idOf('long'), bars: unwrap(parseBarCount(8)), notes: [] };
+    expect(clipFitsAt(chorus, 1, long)).toBe(false);
+    expect(clipFitsAt(outro, 1, long)).toBe(false);
   });
 
   it('reads where the part itself sounds, bar by bar and track by track', () => {

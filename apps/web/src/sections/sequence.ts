@@ -243,6 +243,18 @@ export const exceptionCell = (
 };
 
 /**
+ * Whether one clip fits as an exception at one 1-based bar of a
+ * part: its bars within the bars from that bar to the part's end.
+ * An override sounds its clip in full from its bar, and a clip
+ * crossing the part's end is the domain's refusal - so the choice
+ * states the fit before it is offered, and an unfitting clip is
+ * no choice at all. The part as written and silence state no
+ * clip, and always fit.
+ */
+export const clipFitsAt = (definition: SectionDefinition, bar: number, clip: Clip): boolean =>
+  clip.bars <= definition.bars - bar + 1;
+
+/**
  * Whether the part itself sounds on one track in one 1-based bar:
  * any of the part's placements on that track reaching into the
  * bar's span. The grid's ground under the exceptions - a cell over

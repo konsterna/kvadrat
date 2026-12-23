@@ -35,13 +35,20 @@
 .blocksRow { display: flex; flex: 1; min-height: 0; }
 .blockGrid { display: flex; gap: 2px; min-width: 0; }
 .blockUnit { flex: 1 1 0; min-width: 2px; height: 0.55rem; background: var(--cream-dim); }
-.block, .blockSelected { display: grid; align-content: space-between; gap: 0.3rem; text-align: left; flex: 1 1 0; min-width: 5.6rem; min-height: 5.5rem; padding: 0.6rem 0.7rem; cursor: pointer; border: 1px solid var(--line); border-top: 0.3rem solid var(--cream-dim); background: var(--ink); color: var(--cream); font-family: var(--font-mono); }
+/* One row structure for every block - head, unit grid, meta -
+   stated once as the block's own grid rows: the head at the top,
+   the unit grid under it, and the meta row reserved at a line's
+   height even where a block carries no label and no badge, its
+   content footed at the block's bottom. Names, unit grids, and
+   meta rows then line up across the strip, whatever each block
+   carries (ADR 0053, second addendum). */
+.block, .blockSelected { display: grid; grid-template-rows: auto auto 1fr; gap: 0.3rem; text-align: left; flex: 1 1 0; min-width: 5.6rem; min-height: 5.5rem; padding: 0.6rem 0.7rem; cursor: pointer; border: 1px solid var(--line); border-top: 0.3rem solid var(--cream-dim); background: var(--ink); color: var(--cream); font-family: var(--font-mono); }
 .block:not(:first-child), .blockSelected:not(:first-child) { margin-left: -1px; }
 .blockSelected { border-top-color: var(--red); outline: 2px solid var(--cream); outline-offset: -2px; background: var(--panel); z-index: 1; }
 .blockHead { display: flex; align-items: baseline; gap: 0.45rem; min-width: 0; }
 .blockIndex { font-size: 0.72rem; color: var(--cream-dim); flex: none; }
 .blockName { font-size: 1.02rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.blockMeta { display: flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--cream-dim); white-space: nowrap; min-width: 0; }
+.blockMeta { display: flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--cream-dim); white-space: nowrap; min-width: 0; min-height: 1.05rem; align-self: end; }
 .blockLabel { overflow: hidden; text-overflow: ellipsis; color: var(--cream); }
 .badgeChip { display: inline-flex; align-items: center; gap: 0.2rem; background: var(--red); color: var(--cream); padding: 0.05rem 0.3rem; font-size: 0.66rem; font-weight: 700; flex: none; }
 .addDialog { display: flex; flex-direction: column; gap: 0.4rem; min-width: min(24rem, 80vw); }
@@ -102,21 +109,25 @@
 .cellSound { display: block; width: 62%; height: 0.6rem; background: var(--cream-dim); }
 .cellRest { display: block; width: 62%; height: 0.6rem; border: 1px solid var(--cream-dim); }
 .cellClip { font-family: var(--font-mono); font-size: 0.58rem; line-height: 1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.picker { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.4rem 0.5rem; background: var(--panel-raised); border: 1px solid var(--line); }
-/* The picker floated over the timeline (ADR 0053 addendum): in
-   Song the timeline is a playback preview, so the choice stands
-   on it, at its top-left, shadowed off the lanes it covers, as
-   wide as its picks need and no wider than the stage. In the
-   sheet it never floats - the sheet is already over the song. */
-.pickerFloat { position: absolute; top: 0.5rem; left: 0.5rem; max-width: min(44rem, calc(100% - 1rem)); box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 55%); z-index: 5; }
-.pickerLabel { font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; }
-/* A clip pick and its hearing as one pair: the pick states the
-   choice, the square beside it hears the clip first, through the
-   track's own song sound, and states the hearing while it sounds. */
-.pickPair { display: inline-flex; align-items: stretch; gap: 0.25rem; }
-.pickPair .key[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: var(--cream); }
-.pick { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.74rem; padding: 0.35rem 0.6rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+/* The exception dialog's own grid (ADR 0053, second addendum):
+   the part and silence stand wide over it, then one row per
+   clip - its hearing, its name, its length - in three columns
+   the grid states once, so hearings line up, names line up, and
+   lengths line up down the whole list. A clip that would cross
+   the part's end is greyed where it stands: its pick disabled
+   and dimmed, its length dimmed beside it - the hearing stays
+   live, hearing stating no setting where choosing does. */
+.pickGrid { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.35rem 0.45rem; align-items: center; min-width: min(26rem, 82vw); }
+.pickGrid button:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.pickGrid .key[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: var(--cream); }
+.pickWide { grid-column: 1 / -1; }
+.pickMeta { margin-left: auto; font-size: 0.7rem; color: var(--cream-dim); }
+.pickRule { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+.pickLength { font-family: var(--font-mono); font-size: 0.74rem; color: var(--cream-dim); white-space: nowrap; text-align: right; }
+.pickDim { opacity: 0.45; }
+.pick { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.74rem; padding: 0.35rem 0.6rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; overflow: hidden; }
 .pick[aria-pressed="true"] { background: var(--red); border-color: var(--red); font-weight: 700; }
+.pick:disabled { cursor: default; }
 .titleRow button:focus-visible, .strip button:focus-visible, .inspector button:focus-visible, .inspector input:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
 .block, .blockSelected { touch-action: none; user-select: none; }
 .block[data-drop="before"], .blockSelected[data-drop="before"] { box-shadow: -4px 0 0 var(--cream); }

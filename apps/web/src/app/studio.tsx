@@ -325,17 +325,15 @@ export const Studio = () => {
   const [sound, setSound] = useState<TemporarySound | undefined>(undefined);
   const [audition, setAudition] = useState<'playing' | 'stopped'>('stopped');
   /**
-   * One clip in the Song exception picker, heard on its grid
+   * One clip in the Song exception dialog, heard on its grid
    * track: the clip and the track, or nothing. The hearing is
    * view state like every audition - no command states it, and
-   * picking, closing the picker, changing the instance in hand,
+   * picking, closing the dialog, changing the instance in hand,
    * or pressing the song transport puts it down.
    */
   const [pickerAudition, setPickerAudition] = useState<
     { readonly clip: Identifier; readonly track: TrackIndex } | undefined
   >(undefined);
-  /** The overlay node standing over the timeline, where the cell picker is portaled. */
-  const [pickerOverlayNode, setPickerOverlayNode] = useState<HTMLDivElement | null>(null);
   const [returnMode, setReturnMode] = useState<AppMode>('clips');
   const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
   const [openSectionId, setOpenSectionId] = useState<string | undefined>(undefined);
@@ -747,8 +745,8 @@ export const Studio = () => {
     enterMode(wanted);
   };
   useEffect(() => {
-    // A picker hearing belongs to the instance in hand: another
-    // instance in hand puts it down, as closing the picker does.
+    // A dialog hearing belongs to the instance in hand: another
+    // instance in hand puts it down, as closing the dialog does.
     setPickerAudition(undefined);
   }, [selectedId]);
   useEffect(() => {
@@ -1027,7 +1025,13 @@ export const Studio = () => {
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
         deleteSelected();
-      } else if (event.key === 'Escape') {
+      } else if (event.key === 'Escape' && !event.defaultPrevented) {
+        // A layer that dismissed on this same Escape (a dialog, a
+        // menu) has already claimed the key: Radix hears it on the
+        // document in the capture phase and marks the event, and by
+        // the time this bubble listener runs the layer is gone, so
+        // the overlay reading above cannot see it stood. Only an
+        // unclaimed Escape clears the hand.
         setDrag({ kind: 'none' });
         setPaletteId(undefined);
         setSelectedId(undefined);
@@ -1993,7 +1997,7 @@ export const Studio = () => {
     </div>
   );
 
-  /** A picker clip heard, or the one sounding silenced: the picker's toggle. */
+  /** A dialog clip heard, or the one sounding silenced: the dialog's toggle. */
   const togglePickerAudition = (track: TrackIndex, clip: Clip): void => {
     setPickerAudition((standing) =>
       standing?.clip === clip.id && standing.track === track
@@ -2016,7 +2020,6 @@ export const Studio = () => {
     onInfo: (message: string) => {
       setNotice({ kind: 'info', message });
     },
-    pickerOverlay: pickerOverlayNode,
     auditioningClip: pickerAudition?.clip,
     onAuditionClip: togglePickerAudition,
     onAuditionStop: () => {
@@ -2631,7 +2634,6 @@ export const Studio = () => {
             {project.drumKit} / {String(bars)} bars
           </span>
         </div>
-        <div className={styles['timelineStage']}>
         <section
           className={styles['scroller']}
           data-track-layout={trackHeaderPresentation(windowWidth)}
@@ -2984,12 +2986,6 @@ export const Studio = () => {
               ))}
           </div>
         </section>
-        <div
-          className={styles['pickerOverlay']}
-          ref={setPickerOverlayNode}
-          data-picker-overlay-root="true"
-        />
-        </div>
       </div>
       )}
 

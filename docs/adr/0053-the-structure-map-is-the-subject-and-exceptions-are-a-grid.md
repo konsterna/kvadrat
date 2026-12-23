@@ -164,3 +164,54 @@ no autosave, and picking, closing the picker, changing the
 instance in hand, or pressing the song transport puts it down.
 An empty preset slot on the track is stated instead of playing
 silence, as the clip audition states it.
+
+## Addendum (2026-12-24): the choice is a dialog, the fit is stated, the rows line up
+
+Three refinements from the maintainer's hands on the screen the
+addendum above dressed, and one on the map itself. Together they
+retire the picker the addendum stood over the timeline.
+
+**The choice is a dialog.** The picker stood over the timeline
+in the docked presentation and in the sheet's flow in the small
+window; the choice is now the shell's one short question about
+the cell already pointed at - a dialog, modal in either
+presentation, full-modal in a small window as ADR 0052 states -
+and its title states the cell it answers: the track, the bar,
+the part. The overlay the picker was portaled into, and the
+stage that held it over the lanes, are gone. What the first
+addendum said about covering a preview is retired with the
+panel it described: a dialog asks its question and closes, an
+accepted pick is the close, and a refusal - an overlap is still
+the domain's to state - leaves it open on the cell it answers.
+
+**The fit is stated before the choice.** A clip whose bars
+would cross the part's end from the chosen bar was met as the
+domain's refusal after the pick. It is now no choice at all:
+the pure reading `clipFitsAt` - a clip's bars within the bars
+from the bar to the part's end - greys the unfitting clips
+where they stand in the dialog, disabled and dimmed, their
+lengths in their own column so the reason reads at a glance.
+The part as written and silence state no clip, and always
+stand. A hearing stays live on a greyed row: hearing states no
+setting, and a clip that fits nowhere here may still be worth
+hearing before an earlier bar is chosen for it.
+
+**The dialog's rows are a grid.** A clip's hearing, name, and
+length stood as a wrapping row of pairs, their offsets
+wandering with each name's length. They are now three columns
+the dialog states once - hearing, name, length - so the
+hearings line up, the names line up, and the lengths line up
+down the list. The hearing itself is unchanged from the first
+addendum: the track's own song sound, view state, stopped by
+picking or by closing.
+
+**The blocks share one row structure.** A block's rows sat at
+different heights by what it carried - a badge or a label moved
+its unit grid - because the rows were spread between the
+block's edges. The block is now a grid of three stated rows -
+head, unit grid, meta - the meta's row reserved at a line's
+height even where a block carries no label and no badge, its
+content footed at the block's bottom: names, unit grids, and
+meta rows line up across the strip, at a desktop and a phone
+alike. No height is spent: the reserved line stands inside the
+heights the blocks already kept at both sizes.
