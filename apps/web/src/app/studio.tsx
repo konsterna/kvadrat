@@ -12,12 +12,16 @@ import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import {
+  FileMusic,
+  FilePlus,
+  FolderOpen,
   LocateFixed,
   Magnet,
   Pause,
   Play,
   Redo2,
   Repeat,
+  Save,
   Settings2,
   Square,
   Undo2,
@@ -118,6 +122,7 @@ import {
   MenuRule,
   MenuToggle,
   ModeTabs,
+  OverflowMenu,
   ShellDialog,
   ShellMenu,
   ShellMenubar,
@@ -155,6 +160,7 @@ import { usePlayheadFollow } from './use-playhead-follow';
 import {
   scrollAfterZoom,
   useCoarsePointer,
+  useLargeWindow,
   useSmallWindow,
   useTapGate,
   useZoomGestures,
@@ -293,6 +299,7 @@ const clipOf = (project: Project, placement: Placement): Clip | undefined =>
 export const Studio = () => {
   const editing = useEditing();
   const windowWidth = useSmallWindow();
+  const largeWindow = useLargeWindow();
   const hand = useCoarsePointer();
   const [status, setStatus] = useState<PlayerStatus>({ kind: 'loading' });
   const [player] = useState(() => createPlayer(setStatus));
@@ -1811,6 +1818,110 @@ export const Studio = () => {
     </ClipLibrary>
   );
 
+  /**
+   * The menubar's verbs as tool buttons, standing where the bar
+   * stood below the large window (ADR 0052): a menu is a mouse's
+   * shape, and the tablet's width does not make it a finger's.
+   * The four file verbs a hand reaches for stand as pictogram
+   * buttons; the rest of the bar - the JSON routes, the demo
+   * songs, Settings, and Help's three - stands in one overflow
+   * menu behind them, so nothing the bar alone carried is lost.
+   * The Edit menu's instance verbs need no second home: the
+   * instance inspector and the block's own menu already state
+   * them at every size, and Undo and Redo stand in the bar below.
+   */
+  const fileTools = (
+    <div className={styles['fileTools']}>
+      <IconButton label="New song" action="file-new" onPress={newSong}>
+        <FilePlus size={16} aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        label="Open song"
+        action="file-open"
+        onPress={() => {
+          void openFile();
+        }}
+      >
+        <FolderOpen size={16} aria-hidden="true" />
+      </IconButton>
+      <IconButton label="Save .kvadrat" action="file-save" onPress={saveSong}>
+        <Save size={16} aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        label="Export WAV"
+        action="file-export-wav"
+        onPress={() => {
+          void exportWav();
+        }}
+      >
+        <FileMusic size={16} aria-hidden="true" />
+      </IconButton>
+      <OverflowMenu label="File and app tools" mark="file-tools">
+        <MenuAction
+          label="Paste JSON..."
+          onSelect={() => {
+            setPasteDialog('open');
+          }}
+        />
+        <MenuAction
+          label="Copy JSON"
+          onSelect={() => {
+            void copyJson();
+          }}
+        />
+        <MenuAction
+          label="Export JSON"
+          onSelect={() => {
+            exportJson('exact');
+          }}
+        />
+        <MenuAction
+          label="Export lossy JSON"
+          standing={lossyOffer === 'offered' ? 'enabled' : 'disabled'}
+          onSelect={() => {
+            exportJson('lossy');
+          }}
+        />
+        <MenuRule />
+        {DEMO_SONGS.map((demo) => (
+          <MenuAction
+            key={demo.id}
+            label={`${demo.title} (${demo.detail})`}
+            onSelect={() => {
+              void loadDemo(demo.id);
+            }}
+          />
+        ))}
+        <MenuRule />
+        <MenuAction
+          label="Settings..."
+          mark="app-settings"
+          onSelect={() => {
+            setSettingsOpen('open');
+          }}
+        />
+        <MenuAction
+          label="Keyboard shortcuts"
+          onSelect={() => {
+            setDialog('shortcuts');
+          }}
+        />
+        <MenuAction
+          label="Credits"
+          onSelect={() => {
+            setDialog('credits');
+          }}
+        />
+        <MenuAction
+          label="GitHub"
+          onSelect={() => {
+            window.open('https://github.com/konsterna/kvadrat', '_blank', 'noopener');
+          }}
+        />
+      </OverflowMenu>
+    </div>
+  );
+
   /** The sequence surfaces' standing and routes, stated once. */
   const sequenceProps = {
     project,
@@ -1834,6 +1945,7 @@ export const Studio = () => {
         <div className={styles['menuRow']}>
           <span className={styles['square']} aria-hidden="true" />
           <h1 className={styles['wordmark']}>Kvadrat</h1>
+          {largeWindow === 'below-large' ? fileTools : (
           <ShellMenubar>
             <ShellMenu label="File">
               <MenuAction label="New" onSelect={newSong} />
@@ -2048,6 +2160,7 @@ export const Studio = () => {
               />
             </ShellMenu>
           </ShellMenubar>
+          )}
           <span className={styles['buildStamp']} data-build-stamp={APP_BUILD_STAMP}>
             {APP_BUILD_STAMP}
           </span>

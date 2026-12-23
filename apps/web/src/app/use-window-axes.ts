@@ -17,7 +17,7 @@ import {
   tapPressStep,
   wheelZoomSteps,
 } from '../state/touch-gestures';
-import { COARSE_POINTER_QUERY, SMALL_WINDOW_QUERY } from '../state/window-axes';
+import { COARSE_POINTER_QUERY, MEDIUM_WINDOW_QUERY, SMALL_WINDOW_QUERY } from '../state/window-axes';
 
 /**
  * The window axes and the hand's operations as shells (ADR 0039):
@@ -56,6 +56,21 @@ export const useSmallWindow = (): 'small' | 'wide' =>
   ) === 'standing'
     ? 'small'
     : 'wide';
+
+/**
+ * Whether the window is the large one, the only size where the
+ * menubar stands (ADR 0052): below large the bar's verbs stand as
+ * tool buttons instead, because a menu is a mouse's shape at the
+ * tablet's width too. Layout alone, like every size reading here.
+ */
+export const useLargeWindow = (): 'large' | 'below-large' =>
+  useSyncExternalStore(
+    subscribeQuery(MEDIUM_WINDOW_QUERY),
+    queryStanding(MEDIUM_WINDOW_QUERY),
+    queryOnServer,
+  ) === 'standing'
+    ? 'below-large'
+    : 'large';
 
 /** Whether the primary pointer is coarse, the hand alone. */
 export const useCoarsePointer = (): 'coarse' | 'fine' =>

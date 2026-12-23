@@ -28,6 +28,16 @@
   flex-wrap: wrap;
 }
 
+/* The menubar's verbs as tool buttons below the large window
+   (ADR 0052): the four file pictograms at their fixed squares and
+   one overflow trigger, in the row the bar stood in. */
+.fileTools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
 .barRight {
   margin-left: auto;
   display: inline-flex;
@@ -846,8 +856,8 @@ button.sectionSelected {
 
   /* The square is the brand a phone can afford; the wordmark and
      the build stamp are text a phone does not spend a row on, and
-     the version stands whole in Credits (ADR 0040). The menus take
-     the row they share. */
+     the version stands whole in Credits (ADR 0040). The file tool
+     buttons take the row they share (ADR 0052). */
   .wordmark,
   .buildStamp,
   .loopText {
