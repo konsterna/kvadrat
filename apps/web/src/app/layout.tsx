@@ -21,12 +21,50 @@ import { PwaRegistration } from './pwa-registration';
  * the touch icon - so the favicon beside this layout is named again
  * by the address the export already writes it to, with the touch icon
  * iOS takes instead of the manifest's.
+ *
+ * The one absolute address the page states is the link-preview
+ * origin below. Open Graph and Twitter cards are read by other
+ * sites' crawlers, which take no relative address for the page or
+ * its image, so those two fields alone are absolute - the manifest,
+ * the icons, and every fetch the page itself makes stay relative to
+ * the document, as they must for a fork on plain hosting. The image
+ * is the repository's social preview, copied beside the document by
+ * the prepare step from its committed home in `docs/assets/`. The
+ * origin is the preview deployment's; the custom domain (issue #52)
+ * changes this one constant and nothing else.
  */
+
+/** The origin link previews name, absolute because crawlers take nothing else. */
+const LINK_PREVIEW_ORIGIN = 'https://kvadrat-5fo.pages.dev';
+
+/** What the page is, in one sentence, stated once for every reader of it. */
+const DESCRIPTION =
+  'Kvadrat is an 8-track chiptune DAW in the browser: sounds, clips, sections, and song, with a validated JSON format for AI composition.';
+
 export const metadata: Metadata = {
   title: 'Kvadrat',
-  description:
-    'Kvadrat is an 8-track chiptune DAW in the browser: sounds, clips, sections, and song, with a validated JSON format for AI composition.',
+  description: DESCRIPTION,
   applicationName: 'Kvadrat',
+  openGraph: {
+    title: 'Kvadrat',
+    description: DESCRIPTION,
+    type: 'website',
+    url: `${LINK_PREVIEW_ORIGIN}/`,
+    images: [
+      {
+        url: `${LINK_PREVIEW_ORIGIN}/social-preview.png`,
+        width: 1280,
+        height: 640,
+        alt: 'An illustration, not a screenshot: an 8-track song timeline in Kvadrat whose chorus section appears twice.',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Kvadrat',
+    description: DESCRIPTION,
+    images: [`${LINK_PREVIEW_ORIGIN}/social-preview.png`],
+  },
   manifest: 'manifest.webmanifest',
   icons: {
     icon: [{ url: 'icon.svg', type: 'image/svg+xml' }],

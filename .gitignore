@@ -14,5 +14,6 @@ test-results/
 apps/web/public/worklet/
 apps/web/public/samples/
 apps/web/public/demos/
+apps/web/public/social-preview.png
 # Drawn by scripts/prepare-web.mts from scripts/pwa-icons.mts (ADR 0037); the SVG beside them is committed
 apps/web/public/icons/*.png

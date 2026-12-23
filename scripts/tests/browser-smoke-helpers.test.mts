@@ -5,9 +5,11 @@ import {
   cleanUrlRouteFor,
   contentTypeFor,
   devToolsUrlFrom,
+  headersForPath,
   numberFieldOf,
   pageErrorOf,
   parseCdpMessage,
+  parseHeadersFile,
   staticFileFor,
   stringFieldOf,
   virtualKeyCodeOf,
@@ -242,5 +244,87 @@ describe('the virtual key code a key code names', () => {
     expect(virtualKeyCodeOf('Keya')).toBeUndefined();
     expect(virtualKeyCodeOf('Digit')).toBeUndefined();
     expect(virtualKeyCodeOf('')).toBeUndefined();
+  });
+});
+
+describe('the host headers file', () => {
+  it('parses one rule and its headers, in order', () => {
+    const parsed = parseHeadersFile(
+      '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n',
+    );
+    expect(parsed).toEqual({
+      kind: 'parsed',
+      rules: [
+        {
+          path: '/*',
+          headers: [
+            { name: 'X-Content-Type-Options', value: 'nosniff' },
+            { name: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('skips blank lines and comments, and keeps a value whole past its first colon', () => {
+    const parsed = parseHeadersFile(
+      '# a note\n\n/assets/*\n\tPermissions-Policy: camera=(), microphone=()\n',
+    );
+    expect(parsed).toEqual({
+      kind: 'parsed',
+      rules: [
+        {
+          path: '/assets/*',
+          headers: [{ name: 'Permissions-Policy', value: 'camera=(), microphone=()' }],
+        },
+      ],
+    });
+  });
+
+  it('parses an empty file to no rules', () => {
+    expect(parseHeadersFile('')).toEqual({ kind: 'parsed', rules: [] });
+  });
+
+  it('refuses a header line standing before any path, naming its line', () => {
+    const parsed = parseHeadersFile('  X-Test: 1\n/*\n  X-Test: 2\n');
+    expect(parsed.kind).toBe('refused');
+    if (parsed.kind === 'refused') {
+      expect(parsed.reason).toContain('line 1');
+    }
+  });
+
+  it('refuses a header line with no colon, and one with an empty name', () => {
+    const noColon = parseHeadersFile('/*\n  X-Test 1\n');
+    expect(noColon.kind).toBe('refused');
+    const noName = parseHeadersFile('/*\n  : 1\n');
+    expect(noName.kind).toBe('refused');
+  });
+
+  it('answers the headers of every matching rule for a path', () => {
+    const parsed = parseHeadersFile(
+      '/*\n  X-One: all\n  X-Two: all\n/index.html\n  X-Two: document\n',
+    );
+    if (parsed.kind !== 'parsed') {
+      throw new Error('the fixture must parse');
+    }
+    expect(headersForPath(parsed.rules, '/index.html')).toEqual([
+      { name: 'X-One', value: 'all' },
+      { name: 'X-Two', value: 'document' },
+    ]);
+    expect(headersForPath(parsed.rules, '/sw.js')).toEqual([
+      { name: 'X-One', value: 'all' },
+      { name: 'X-Two', value: 'all' },
+    ]);
+  });
+
+  it('matches a splat by the prefix before it, and nothing past it', () => {
+    const parsed = parseHeadersFile('/assets/*\n  X-One: assets\n');
+    if (parsed.kind !== 'parsed') {
+      throw new Error('the fixture must parse');
+    }
+    expect(headersForPath(parsed.rules, '/assets/app.js')).toEqual([
+      { name: 'X-One', value: 'assets' },
+    ]);
+    expect(headersForPath(parsed.rules, '/other/app.js')).toEqual([]);
   });
 });

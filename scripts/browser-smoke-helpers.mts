@@ -336,3 +336,147 @@ export const pageErrorOf = (method: string, params: unknown): string | undefined
   }
   return undefined;
 };
+
+/** One response header a host states for a path: its name and its value whole. */
+export type StatedHeader = {
+  readonly name: string;
+  readonly value: string;
+};
+
+/**
+ * One rule of a host headers file (the `_headers` a Cloudflare Pages
+ * deployment carries): the path it stands for - stated exactly, or
+ * ending in `*` for every path under the prefix before it - and the
+ * headers it states, in file order.
+ */
+export type HeaderRule = {
+  readonly path: string;
+  readonly headers: readonly StatedHeader[];
+};
+
+/**
+ * A headers file read, or the refusal naming the line that does not
+ * read. A malformed file is a build defect the run states before any
+ * browser starts, never a file half-applied in silence.
+ */
+export type ParsedHeadersFile =
+  | { readonly kind: 'parsed'; readonly rules: readonly HeaderRule[] }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/**
+ * The characters a header name may stand in: the token characters of
+ * the field-name grammar, tested one character at a time rather than
+ * by a pattern, as this repository prefers.
+ */
+const HEADER_NAME_CHARACTERS =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'*+-.^_`|~";
+
+/** Whether a stated header name is one token character or more, and nothing else. */
+const isHeaderName = (name: string): boolean =>
+  name.length > 0 &&
+  Array.from(name).every((character) => HEADER_NAME_CHARACTERS.includes(character));
+
+/**
+ * A headers file half-read: the rules so far, or the refusal that
+ * ended the reading. The refusal stands where it fell - a later,
+ * well-formed line does not revive a file a host would not apply.
+ */
+type HeadersReading =
+  | { readonly kind: 'reading'; readonly rules: readonly HeaderRule[] }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/**
+ * One line of a headers file, read into the standing reading: a
+ * blank line or a comment changes nothing, a path line opens a rule,
+ * an indented line states a header of the rule standing open - and
+ * anything else refuses the file, naming the line.
+ */
+const readHeadersLine = (reading: HeadersReading, raw: string, index: number): HeadersReading => {
+  if (reading.kind === 'refused') {
+    return reading;
+  }
+  const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+  const trimmed = line.trim();
+  if (trimmed === '' || trimmed.startsWith('#')) {
+    return reading;
+  }
+  if (!line.startsWith(' ') && !line.startsWith('\t')) {
+    return { kind: 'reading', rules: [...reading.rules, { path: trimmed, headers: [] }] };
+  }
+  const current = reading.rules[reading.rules.length - 1];
+  if (current === undefined) {
+    return {
+      kind: 'refused',
+      reason: `line ${String(index + 1)} states a header before any path`,
+    };
+  }
+  const colon = trimmed.indexOf(':');
+  const name = colon === -1 ? '' : trimmed.slice(0, colon).trim();
+  if (colon === -1 || !isHeaderName(name)) {
+    return {
+      kind: 'refused',
+      reason: `line ${String(index + 1)} does not state a header as Name: value`,
+    };
+  }
+  const stated: StatedHeader = { name, value: trimmed.slice(colon + 1).trim() };
+  return {
+    kind: 'reading',
+    rules: [
+      ...reading.rules.slice(0, -1),
+      { path: current.path, headers: [...current.headers, stated] },
+    ],
+  };
+};
+
+/**
+ * Reads a host headers file: a path line begins a rule, an indented
+ * line states one of its headers as `Name: value` with the value kept
+ * whole past its first colon, and blank lines and lines opening with
+ * `#` are skipped. Anything else - a header before any path, a header
+ * line with no colon, a name that is not a token - refuses the file
+ * whole, naming the line. The format is the host's (Cloudflare
+ * Pages); this reading is the subset of it this repository states,
+ * which is the whole of what the shipped file uses.
+ *
+ * @param text - The file's text.
+ * @returns The rules in file order, or the refusal.
+ */
+export const parseHeadersFile = (text: string): ParsedHeadersFile => {
+  const read = text
+    .split('\n')
+    .reduce<HeadersReading>(readHeadersLine, { kind: 'reading', rules: [] });
+  return read.kind === 'refused'
+    ? { kind: 'refused', reason: read.reason }
+    : { kind: 'parsed', rules: read.rules };
+};
+
+/** Whether one rule stands for a path: exactly, or by the prefix before its closing `*`. */
+const ruleStandsFor = (rule: HeaderRule, path: string): boolean =>
+  rule.path.endsWith('*') ? path.startsWith(rule.path.slice(0, -1)) : rule.path === path;
+
+/**
+ * The headers standing for one path: every matching rule's, in file
+ * order, a later statement of a name replacing the earlier wherever
+ * it stood, as the host applies them. Names compare without case, as
+ * header names do.
+ *
+ * @param rules - The file's rules, in order.
+ * @param path - The request path being answered.
+ * @returns The headers to answer with, in first-stated order.
+ */
+export const headersForPath = (
+  rules: readonly HeaderRule[],
+  path: string,
+): readonly StatedHeader[] =>
+  rules
+    .filter((rule) => ruleStandsFor(rule, path))
+    .flatMap((rule) => rule.headers)
+    .reduce<readonly StatedHeader[]>(
+      (standing, header) => [
+        ...standing.filter(
+          (kept) => kept.name.toLowerCase() !== header.name.toLowerCase(),
+        ),
+        header,
+      ],
+      [],
+    );
