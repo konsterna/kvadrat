@@ -284,3 +284,7 @@ What this does not establish stands in the verification list: the
 recovery was exercised headless over a simulated broken shell and a
 simulated healthy one, not over two real deployments, and Safari,
 whose worker and cache behavior are its own, remains unverified.
+
+## Addendum, 2026-12-24: the open page asks again when it comes back to the eye
+
+The decision above has the page ask for an update once, at its birth, and otherwise leave the schedule to the browser - whose own schedule is a day. A tab or an installed window left open across a release therefore never heard of it: the release waited, correctly, but nobody was ever offered it, which read from the chair as updates not arriving. The page now asks again whenever it comes back to the eye - the document shown again, the window focused. Those are a person's events, on a person's timescale, and the browser coalesces update checks of its own, so no page-side throttle is needed between them and the ask. Nothing else moves: a worker found this way installs whole and waits, and is offered by the same banner with the same two answers; the automatic takeover stays exactly the one broken-shell case the first addendum named, and this must not grow into a forced update either. A check the browser itself defers still defers: this is an asking, not a freshness guarantee.
