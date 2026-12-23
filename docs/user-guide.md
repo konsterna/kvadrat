@@ -367,19 +367,23 @@ its track's color behind the name.
   The dropped chorus is a duplicate and a few presses, no copy.
   Silencing a track clears its overrides first, so a drop is one
   press, not an ordering puzzle.
-- **Except one bar**: press its cell, and in the picker that opens
-  over the timeline choose what plays there - the **Part** as
-  written, **Silence** for that bar, or one fitting clip in full
-  from that bar. The part's material is cut out of that bar and
-  resumes at the offset it would have reached. Pressing **Part**
-  on an excepted cell clears that one exception; the eraser over
-  the grid clears them all in one command.
+- **Except one bar**: press its cell, and in the dialog that
+  opens choose what plays there - the **Part** as written,
+  **Silence** for that bar, or one clip in full from that bar.
+  The clips stand in a grid - hearing, name, and length in
+  columns that line up - and a clip longer than the bars left
+  in the part stands greyed, unchoosable: the fit is stated
+  before the choice, not refused after it. The part's material
+  is cut out of that bar and resumes at the offset it would
+  have reached. Pressing **Part** on an excepted cell clears
+  that one exception; the eraser over the grid clears them all
+  in one command.
 - **Hear a clip first**: the play square beside a clip in the
-  picker sounds that clip through the track's own song sound -
+  dialog sounds that clip through the track's own song sound -
   its preset, or the project's kit on the drum track - so the
   choice is heard as the song would play it, before it is made.
   The hearing sets nothing; press the square again to stop it,
-  and picking or closing the picker stops it too.
+  and picking or closing the dialog stops it too.
 
 Legality is the domain's, refused in words: an override past the
 part, overlapping another override on the track, or naming a silenced

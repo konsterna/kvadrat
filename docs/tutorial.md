@@ -286,7 +286,7 @@ change; appearances do.
 The fill was fetched in section 2. Select the second `c`. In the
 inspector under the structure map, the **Exceptions** grid states the
 part as tracks by bars: press the drums row's bar 2 cell and pick
-`drums-fill` in the picker, and that one bar of that one track in
+`drums-fill` in the dialog, and that one bar of that one track in
 that one appearance is replaced. The first `c` keeps the draft
 groove.
 

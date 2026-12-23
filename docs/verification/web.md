@@ -2169,6 +2169,9 @@ span is the timeline's to show, not the grid's. Whether the
 map's proportions teach the form faster, and whether the grid
 reads at a glance under a finger, are a person's eye on the
 deployed page and a real phone, as W45 and W36 already owe.
+The picker named above is the exception dialog since
+2026-12-24 (W54); the grid, the map, and the set-and-clear
+readings stated here stand as written.
 
 ### W53
 
@@ -2223,3 +2226,64 @@ not the Clips assignment is the pure audition copy's
 proposition, not this run's. Whether the colors read at a
 glance and the start row teaches position are a person's eye on
 the deployed page and a real phone, as W52 already owes.
+
+The picker's overlay placement stated above was retired on
+2026-12-24: the choice is a dialog, and its placement, fit, and
+columns are W54's claims. The head row, the start row, the
+label dialog, the exception colors, and the hearing stated
+here stand as written.
+
+### W54
+
+**Proposition:** The exception choice is a dialog, the fit is
+stated in it before the choice, and the structure blocks' rows
+line up (ADR 0053, second addendum). A cell press opens the
+exception dialog in the page's dialog layer - never inside the
+inspector, and the overlay root the picker once stood in no
+longer stands in the page - its title stating the cell's track
+and bar. In the dialog, each clip's pick stands disabled
+exactly where the clip's bars outrun the bars left in the part
+from that cell - the pure reading `clipFitsAt`, exampled
+without a browser at an exact fit, one bar over, and a clip
+longer than the part - and a disabled pick stands greyed, its
+computed opacity under one, while the part and silence picks
+are never disabled; at the part's last bar, only the one-bar
+clips stand choosable. The dialog's clip rows are one grid:
+the hearing presses at one left offset, the name picks at one
+left offset, and the lengths at one right offset, each spread
+within two pixels. A hearing pressed in the dialog sounds its
+clip through the track's song sound and stops from its own
+square, as W53 stated of the picker. An accepted pick closes
+the dialog with the cell stating the choice; Escape closes it
+with the cell untouched. Across the structure strip, every
+block's unit grid starts at one height and every block's meta
+row ends at one height, each spread within two pixels,
+whatever label or badges a block carries.
+
+**Method:** Examples over the pure fit reading; the committed
+browser smoke over the rebuilt export for the dialog's place
+and title, the per-pick disabled and opacity readings judged
+against the grid's own part at two cells, the column spreads,
+the hearing measured as non-silent windows as the clip audition
+is measured, the pick-and-close and Escape readings off the
+cell's stated state, and the blocks' row spreads measured off
+the live map.
+
+**Where:** `apps/web/src/sections/sequence.ts`,
+`apps/web/tests/sections-parts-sequence.test.ts`,
+`apps/web/src/app/song-sequence.tsx`,
+`apps/web/src/app/song-sequence.module.css`,
+`apps/web/src/app/studio.tsx`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: the dialog's place, fit, and columns are
+stated at the desktop window; in the small window the dialog
+stands full-modal over the sheet by ADR 0052, which the smoke
+does not measure as a failure or a success. A standing override
+whose clip a shortened part no longer fits keeps its place on
+the grid - the dialog shows that clip disabled behind its
+pressed state, and the part pick clears it - which is the
+domain's standing data, not a new choice. Whether the greying
+reads at a glance, and whether the dialog's one question is
+quicker than the panel it replaced, are a person's eye on the
+deployed page and a real phone, as W52 already owes.

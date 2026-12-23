@@ -25,13 +25,12 @@ import {
   Undo2,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import type { InstanceRow } from '../sections/sequence';
 import {
+  clipFitsAt,
   duplicateInstance,
   exceptionCell,
   insertInstance,
@@ -74,14 +73,16 @@ import { useSmallWindow, useTapGate } from './use-window-axes';
  * names it, and states its lengths as the timeline states its own:
  * a start row over the blocks gives each appearance's first bar,
  * and each block carries one unit cell per bar of its part rather
- * than a count in numbers. Exceptions are stated by instance,
- * track, and 1-based bar of the part, never by an expanded block.
- * On the grid a track's header drops or sounds the track for this
- * instance, and a bar's cell opens the picker that states what
+ * than a count in numbers - and the blocks share one row structure,
+ * so the names, the unit grids, and the meta rows line up across
+ * the strip. Exceptions are stated by instance, track, and
+ * 1-based bar of the part, never by an expanded block. On the
+ * grid a track's header drops or sounds the track for this
+ * instance, and a bar's cell opens the dialog that states what
  * plays there instead: the part as written, silence for that bar,
- * or one clip in full from that bar. The picker stands over the
- * timeline - a preview it may cover while a choice is made - and
- * each clip it offers can be heard there first, through the
+ * or one clip in full from that bar - a clip that would cross the
+ * part's end standing greyed and unchoosable, its length in its
+ * own column, each offered clip hearable there first through the
  * track's own song sound, the hearing stating no setting. A
  * dropped chorus is a few presses - duplicate, then drop the
  * tracks that fall away, overrides on a silenced track cleared on
@@ -103,17 +104,11 @@ export type SequenceProps = {
   readonly onInfo: (message: string) => void;
   readonly settingsPressed: 'pressed' | 'unpressed';
   readonly onToggleSettings: () => void;
-  /**
-   * The overlay standing over the timeline, where the cell picker
-   * is portaled in the docked presentation; null where the picker
-   * stands in its surface instead (the small window's sheet).
-   */
-  readonly pickerOverlay: HTMLElement | null;
-  /** The clip the picker is hearing, where one sounds. */
+  /** The clip the exception dialog is hearing, where one sounds. */
   readonly auditioningClip: Identifier | undefined;
-  /** A picker clip heard or silenced, on its grid track. */
+  /** A dialog clip heard or silenced, on its grid track. */
   readonly onAuditionClip: (track: TrackIndex, clip: Clip) => void;
-  /** The picker hearing stopped, from the picker's own closes. */
+  /** The dialog hearing stopped, from the dialog's own closes. */
   readonly onAuditionStop: () => void;
 };
 
@@ -575,7 +570,7 @@ export const SequenceBar = (props: SequenceProps) => {
                 <span key={bar} className={styles['blockUnit']} data-block-unit="true" />
               ))}
             </span>
-            <span className={styles['blockMeta']}>
+            <span className={styles['blockMeta']} data-block-meta="true">
               {O.isSome(row.instance.name) ? (
                 <span className={styles['blockLabel']}>{row.instance.name.value}</span>
               ) : null}
@@ -608,35 +603,37 @@ type ExceptionGridProps = {
   readonly onCommand: (command: Command) => CommandOutcome;
   readonly onCommands: (commands: readonly Command[]) => CommandOutcome;
   readonly onNotice: (message: string) => void;
-  /** The overlay over the timeline the picker stands in, or null for in place. */
-  readonly pickerOverlay: HTMLElement | null;
-  /** The clip the picker is hearing, where one sounds. */
+  /** The clip the exception dialog is hearing, where one sounds. */
   readonly auditioningClip: Identifier | undefined;
-  /** A picker clip heard or silenced, on its grid track. */
+  /** A dialog clip heard or silenced, on its grid track. */
   readonly onAuditionClip: (track: TrackIndex, clip: Clip) => void;
-  /** The picker hearing stopped, from the picker's own closes. */
+  /** The dialog hearing stopped, from the dialog's own closes. */
   readonly onAuditionStop: () => void;
 };
 
 /**
- * One instance's exceptions as a grid (ADR 0053 and its addendum):
+ * One instance's exceptions as a grid (ADR 0053 and its addenda):
  * the tracks down the side, the part's bars across, and every cell
  * stating its standing at a glance - the part sounding as written,
  * the part's own rest, a bar silenced standing red, or the clip
  * that replaces the part there standing in its track's color, the
  * marks riding the colors so no state is color's word alone. A
  * track's header is the drop press for the whole row; a cell press
- * puts that cell in hand and opens its picker over the timeline -
- * in Song the timeline is a playback preview, and choosing may
- * cover it - or in place where the grid itself stands in a sheet:
- * the part as written, silence, or one clip of the track's own
- * kind in full from that bar, the standing choice marked, and each
- * clip hearable there first through the track's own song sound.
+ * puts that cell in hand and opens its dialog - one short question
+ * about the cell already pointed at, modal as the shell's dialogs
+ * are (full-modal in a small window, ADR 0052): the part as
+ * written, silence, or one clip of the track's own kind in full
+ * from that bar, the standing choice marked. A clip that would
+ * cross the part's end is no choice there - greyed, disabled, its
+ * length standing in its own column so the reason reads at a
+ * glance - and each clip stands in a grid of its own, hearing,
+ * name, and length in columns that line up down the list, each
+ * hearable there first through the track's own song sound.
  * Nothing here is typed and nothing is committed by a form: each
  * press is its command, and the domain refuses what does not fit.
  *
  * @param props - The project, the row in hand, and the routes.
- * @returns The exception grid and its picker.
+ * @returns The exception grid and its dialog.
  */
 const ExceptionGrid = (props: ExceptionGridProps) => {
   const { project, row } = props;
@@ -649,38 +646,46 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
     inHand === undefined ? undefined : exceptionCell(instance, inHand.track, inHand.bar);
   const handClips = inHand === undefined ? [] : overrideClips(project, inHand.track);
 
-  /** One reading judged: its refusal stated, or its command run. */
-  const run = (command: E.Either<string, Command>): void => {
+  /** The dialog put down: its hearing stopped, the cell let go. */
+  const closeDialog = (): void => {
+    props.onAuditionStop();
+    setInHand(undefined);
+  };
+  /** The cell in hand states the standing the dialog was asked for; an accepted pick closes it. */
+  const pick = (clip: O.Option<Identifier>): void => {
+    if (inHand === undefined) {
+      return;
+    }
+    const command = overrideCommand(instance.id, inHand.track, inHand.bar, clip);
     if (E.isLeft(command)) {
       props.onNotice(command.left);
-    } else {
-      props.onCommand(command.right);
+      return;
+    }
+    props.onAuditionStop();
+    if (props.onCommand(command.right).kind === 'accepted') {
+      setInHand(undefined);
     }
   };
-  /** The cell in hand states the standing the picker was asked for. */
-  const pick = (clip: O.Option<Identifier>): void => {
-    if (inHand !== undefined) {
-      props.onAuditionStop();
-      run(overrideCommand(instance.id, inHand.track, inHand.bar, clip));
-    }
-  };
-  /** The cell in hand back to the part as written: its override cleared. */
+  /** The cell in hand back to the part as written: its override cleared, the dialog closed. */
   const pickPart = (): void => {
     if (inHand === undefined) {
       return;
     }
-    props.onAuditionStop();
     const bar = parseBarNumber(inHand.bar);
     if (E.isLeft(bar)) {
       props.onNotice(renderDomainError(bar.left));
       return;
     }
-    props.onCommand({
+    props.onAuditionStop();
+    const outcome = props.onCommand({
       kind: 'clear-instance-override',
       instance: instance.id,
       track: inHand.track,
       bar: bar.right,
     });
+    if (outcome.kind === 'accepted') {
+      setInHand(undefined);
+    }
   };
   /** A track dropped or sounded for this instance, its overrides cleared on the way down. */
   const toggleTrack = (track: Track): void => {
@@ -693,124 +698,129 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
       silenceInstanceCommands(project, instance.id, track.index, silenced ? 'sounding' : 'silenced'),
     );
   };
-  /** A cell pressed: in hand, or the same cell again putting the picker down. */
+  /** A cell pressed: in hand, its dialog opened over the grid. */
   const pressCell = (track: Track, bar: number): void => {
     if (instance.silencedTracks.includes(track.index)) {
       props.onNotice('That track is dropped here; sound it first.');
       return;
     }
-    props.onAuditionStop();
-    setInHand(
-      inHand?.track === track.index && inHand.bar === bar ? undefined : { track: track.index, bar },
-    );
+    setInHand({ track: track.index, bar });
   };
 
   /**
-   * The picker for the cell in hand, where one stands: the part as
-   * written, silence, or one clip of the track's kind, each clip
-   * hearable first through the track's own song sound. In the
-   * docked presentation it is portaled over the timeline; in the
-   * sheet it stands here, under the grid.
+   * The dialog for the cell in hand, where one stands: the part
+   * as written, silence, or one clip of the track's kind - each
+   * clip a row of the dialog's own grid, its hearing, its name,
+   * and its length in columns that line up down the list, each
+   * hearable first through the track's own song sound, and a
+   * clip that would cross the part's end greyed and disabled
+   * where it stands, its length the reason read at a glance.
    */
-  const picker =
+  const dialog =
     inHand === undefined || handTrack === undefined || handCell === undefined ? null : (
-      <div
-        className={
-          props.pickerOverlay === null
-            ? styles['picker']
-            : `${styles['picker'] ?? ''} ${styles['pickerFloat'] ?? ''}`
-        }
-        role="group"
-        aria-label={`${trackName(handTrack)}, bar ${String(inHand.bar)} of ${definition.name}`}
-        data-exception-picker="true"
-        data-picker-placement={props.pickerOverlay === null ? 'inline' : 'overlay'}
+      <ShellDialog
+        title={`${trackName(handTrack)} / bar ${String(inHand.bar)} of ${definition.name}`}
+        description="What plays on this track at this bar of this appearance: the part as written, silence for the bar, or one clip in full from this bar. A clip longer than the bars left in the part cannot stand here, and stands greyed, unchoosable."
+        standing="open"
+        onStanding={(standing) => {
+          if (standing === 'closed') {
+            closeDialog();
+          }
+        }}
       >
-        <span className={styles['pickerLabel']}>
-          {trackName(handTrack)} / bar {String(inHand.bar)}
-        </span>
-        <button
-          type="button"
-          className={styles['pick']}
-          data-exception-pick="own"
-          aria-pressed={handCell.kind === 'part'}
-          onClick={pickPart}
-        >
-          <Undo2 size={13} aria-hidden="true" />
-          Part
-        </button>
-        <button
-          type="button"
-          className={styles['pick']}
-          data-exception-pick="silence"
-          aria-pressed={handCell.kind === 'silence'}
-          onClick={() => {
-            pick(O.none);
-          }}
-        >
-          <VolumeX size={13} aria-hidden="true" />
-          Silence
-        </button>
-        {handClips.map((clip) => {
-          const hearing = props.auditioningClip === clip.id;
-          return (
-            <span key={clip.id} className={styles['pickPair']}>
-              <button
-                type="button"
-                className={styles['pick']}
-                data-exception-pick="clip"
-                data-pick-clip={clip.id}
-                aria-pressed={handCell.kind === 'clip' && handCell.clip === clip.id}
-                onClick={() => {
-                  pick(O.some(clip.id));
-                }}
-              >
-                {clip.kind === 'drum' ? (
-                  <Drum size={13} aria-hidden="true" />
-                ) : (
-                  <FileMusic size={13} aria-hidden="true" />
-                )}
-                {clip.id} ({String(clip.bars)}b)
-              </button>
-              <button
-                type="button"
-                className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
-                data-exception-audition={clip.id}
-                aria-pressed={hearing}
-                aria-label={
-                  hearing
-                    ? `Stop hearing ${clip.id}`
-                    : `Hear ${clip.id} with the ${trackName(handTrack)} track's song sound`
-                }
-                title={
-                  hearing
-                    ? `Stop hearing ${clip.id}`
-                    : `Hear ${clip.id} with this track's song sound`
-                }
-                onClick={() => {
-                  props.onAuditionClip(inHand.track, clip);
-                }}
-              >
-                {hearing ? (
-                  <Square size={13} aria-hidden="true" />
-                ) : (
-                  <Play size={13} aria-hidden="true" />
-                )}
-              </button>
-            </span>
-          );
-        })}
-        <button
-          type="button"
-          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
-          aria-label="Close the bar picker"
-          onClick={() => {
-            props.onAuditionStop();
-            setInHand(undefined);
-          }}
-        >
-          <X size={13} aria-hidden="true" />
-        </button>
-      </div>
+        <div className={styles['pickGrid']} data-exception-dialog="true">
+          <button
+            type="button"
+            className={`${styles['pick'] ?? ''} ${styles['pickWide'] ?? ''}`}
+            data-exception-pick="own"
+            aria-pressed={handCell.kind === 'part'}
+            onClick={pickPart}
+          >
+            <Undo2 size={13} aria-hidden="true" />
+            Part
+            <span className={styles['pickMeta']}>as written</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles['pick'] ?? ''} ${styles['pickWide'] ?? ''}`}
+            data-exception-pick="silence"
+            aria-pressed={handCell.kind === 'silence'}
+            onClick={() => {
+              pick(O.none);
+            }}
+          >
+            <VolumeX size={13} aria-hidden="true" />
+            Silence
+            <span className={styles['pickMeta']}>this bar only</span>
+          </button>
+          <span className={styles['pickRule']} aria-hidden="true" />
+          {handClips.map((clip) => {
+            const hearing = props.auditioningClip === clip.id;
+            const fits = clipFitsAt(definition, inHand.bar, clip);
+            return (
+              <Fragment key={clip.id}>
+                <button
+                  type="button"
+                  className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+                  data-exception-audition={clip.id}
+                  aria-pressed={hearing}
+                  aria-label={
+                    hearing
+                      ? `Stop hearing ${clip.id}`
+                      : `Hear ${clip.id} with the ${trackName(handTrack)} track's song sound`
+                  }
+                  title={
+                    hearing
+                      ? `Stop hearing ${clip.id}`
+                      : `Hear ${clip.id} with this track's song sound`
+                  }
+                  onClick={() => {
+                    props.onAuditionClip(inHand.track, clip);
+                  }}
+                >
+                  {hearing ? (
+                    <Square size={13} aria-hidden="true" />
+                  ) : (
+                    <Play size={13} aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={
+                    fits ? styles['pick'] : `${styles['pick'] ?? ''} ${styles['pickDim'] ?? ''}`
+                  }
+                  data-exception-pick="clip"
+                  data-pick-clip={clip.id}
+                  data-pick-bars={String(clip.bars)}
+                  {...(fits ? {} : { 'data-unfit': 'true' })}
+                  disabled={!fits}
+                  aria-pressed={handCell.kind === 'clip' && handCell.clip === clip.id}
+                  onClick={() => {
+                    pick(O.some(clip.id));
+                  }}
+                >
+                  {clip.kind === 'drum' ? (
+                    <Drum size={13} aria-hidden="true" />
+                  ) : (
+                    <FileMusic size={13} aria-hidden="true" />
+                  )}
+                  {clip.id}
+                </button>
+                <span
+                  className={
+                    fits
+                      ? styles['pickLength']
+                      : `${styles['pickLength'] ?? ''} ${styles['pickDim'] ?? ''}`
+                  }
+                  data-pick-length={clip.id}
+                >
+                  {String(clip.bars)} {clip.bars === 1 ? 'bar' : 'bars'}
+                </span>
+              </Fragment>
+            );
+          })}
+        </div>
+      </ShellDialog>
     );
 
   return (
@@ -921,11 +931,7 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
           })}
         </div>
       </div>
-      {picker === null
-        ? null
-        : props.pickerOverlay === null
-          ? picker
-          : createPortal(picker, props.pickerOverlay)}
+      {dialog}
     </div>
   );
 };
@@ -1023,7 +1029,6 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
         onCommand={props.onCommand}
         onCommands={props.onCommands}
         onNotice={props.onNotice}
-        pickerOverlay={props.pickerOverlay}
         auditioningClip={props.auditioningClip}
         onAuditionClip={props.onAuditionClip}
         onAuditionStop={props.onAuditionStop}
@@ -1081,9 +1086,9 @@ export const InstanceInspector = (props: SequenceInspectorProps) => {
   }
   // Small, the exceptions are a half-modal sheet over the foot of
   // the timeline rather than a docked panel taking its height
-  // (ADR 0040); closing the sheet puts the instance down. The
-  // picker stands in the sheet there; docked, it stands over the
-  // timeline in the overlay the shell hands down.
+  // (ADR 0040); closing the sheet puts the instance down. A cell's
+  // choice is the shell's dialog in either presentation, standing
+  // over sheet and dock alike.
   return inspectorPresentation(size) === 'bottom-sheet' ? (
     <BottomSheet
       title={row.label}
@@ -1093,7 +1098,7 @@ export const InstanceInspector = (props: SequenceInspectorProps) => {
         props.onSelect(undefined);
       }}
     >
-      <Inspector key={row.instance.id} {...props} pickerOverlay={null} row={row} />
+      <Inspector key={row.instance.id} {...props} row={row} />
     </BottomSheet>
   ) : (
     <Inspector key={row.instance.id} {...props} row={row} />

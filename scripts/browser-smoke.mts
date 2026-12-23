@@ -1321,9 +1321,9 @@ const run = async (): Promise<void> => {
     check('an empty label gives the part name back', true);
 
     // The exception grid (ADR 0053): every track and bar of the
-    // part as a cell, a cell press opening its picker, a pick
-    // stated in the cell itself, and the part pick clearing it
-    // again - set and cleared, both visible in the grid's state.
+    // part as a cell, a cell press opening its exception dialog, a
+    // pick stated in the cell itself, and the part pick clearing
+    // it again - set and cleared, both visible in the grid's state.
     await waitFor(
       'the exception grid',
       `document.querySelectorAll('[data-exception-cell]').length === 32`,
@@ -1336,57 +1336,115 @@ const run = async (): Promise<void> => {
       throw new Error('no plain cell stands in the exception grid');
     }
     const freeCellSelector = `[data-exception-cell="${freeCell}"]`;
+    const freeBar = Number(freeCell.split('-')[1]);
     await press('a plain grid cell', freeCellSelector);
-    await waitFor('the cell picker', `document.querySelector('[data-exception-picker]') !== null`);
-    // The picker stands over the timeline (ADR 0053 addendum):
-    // portaled out of the inspector into the overlay root standing
-    // over the lanes - in Song the timeline is a playback preview,
-    // and a choice may cover it while it is made.
-    const pickerPlace = await read(
-      `(() => { const picker = document.querySelector('[data-exception-picker]'); ` +
-        `const root = document.querySelector('[data-picker-overlay-root]'); ` +
+    await waitFor('the exception dialog', `document.querySelector('[data-exception-dialog]') !== null`);
+    // The choice is a dialog (ADR 0053, second addendum): it
+    // stands in the page's dialog layer, its title stating the
+    // cell it answers - not in the inspector, and not over the
+    // timeline: the overlay root the picker once stood in is
+    // gone from the page whole.
+    const dialogPlace = await read(
+      `(() => { const dialog = document.querySelector('[data-exception-dialog]'); ` +
         `const inspector = document.querySelector('[data-instance-inspector]'); ` +
-        `const lanes = document.querySelector('[aria-label="Song timeline"]'); ` +
-        `const p = picker?.getBoundingClientRect(); ` +
-        `const l = lanes?.getBoundingClientRect(); ` +
-        `return { inRoot: root?.contains(picker) ?? false, ` +
-        `inInspector: inspector?.contains(picker) ?? false, ` +
-        `overLanes: p !== undefined && l !== undefined && p.top >= l.top - 1 && ` +
-        `p.top < l.bottom && p.left >= l.left - 1 && p.right <= l.right + 1 }; })()`,
+        `const layer = dialog?.closest('[role="dialog"]'); ` +
+        `const titleId = layer?.getAttribute('aria-labelledby') ?? ''; ` +
+        `const title = titleId === '' ? '' : document.getElementById(titleId)?.textContent ?? ''; ` +
+        `return { inInspector: inspector?.contains(dialog) ?? false, ` +
+        `overlayGone: document.querySelector('[data-picker-overlay-root]') === null, ` +
+        `statesTarget: title.includes('bar ${String(freeBar)}') }; })()`,
     );
     check(
-      'the cell picker stands over the timeline, not in the inspector',
-      fieldOf(pickerPlace, 'inRoot') === true &&
-        fieldOf(pickerPlace, 'inInspector') === false &&
-        fieldOf(pickerPlace, 'overLanes') === true,
+      'a cell press opens the exception dialog, its title stating the cell',
+      fieldOf(dialogPlace, 'inInspector') === false &&
+        fieldOf(dialogPlace, 'overlayGone') === true &&
+        fieldOf(dialogPlace, 'statesTarget') === true,
     );
-    // Each clip in the picker can be heard first, through the
+    // A clip that would cross the part's end is no choice
+    // (second addendum): each clip's pick stands disabled exactly
+    // where its bars outrun the bars left in the part from this
+    // cell, greyed as it stands - its computed opacity under one -
+    // and the part and silence are never disabled. Judged off the
+    // grid itself, against the part in hand, not a length stated
+    // here: some clip fits this cell and some does not.
+    const fitRead = await read(
+      `(() => { const partBars = document.querySelectorAll('[data-exception-cell]').length / ` +
+        `document.querySelectorAll('[data-silence-track]').length; ` +
+        `const space = partBars - ${String(freeBar)} + 1; ` +
+        `const picks = [...document.querySelectorAll('[data-exception-pick="clip"]')].map((e) => ` +
+        `({ bars: Number(e.dataset.pickBars), disabled: e.disabled, opacity: Number(getComputedStyle(e).opacity) })); ` +
+        `return { space, picks, ` +
+        `ownDisabled: document.querySelector('[data-exception-pick="own"]')?.disabled ?? true, ` +
+        `silenceDisabled: document.querySelector('[data-exception-pick="silence"]')?.disabled ?? true }; })()`,
+    );
+    const fitPicks = fieldOf(fitRead, 'picks');
+    const fitList = Array.isArray(fitPicks) ? fitPicks : [];
+    const fitSpace = numberFieldOf(fitRead, 'space') ?? 0;
+    check(
+      'a clip that does not fit stands greyed and unchoosable in the dialog',
+      fitList.length > 0 &&
+        fitList.every(
+          (entry) =>
+            fieldOf(entry, 'disabled') === ((numberFieldOf(entry, 'bars') ?? 0) > fitSpace) &&
+            (fieldOf(entry, 'disabled') === true
+              ? (numberFieldOf(entry, 'opacity') ?? 1) < 1
+              : (numberFieldOf(entry, 'opacity') ?? 0) === 1),
+        ) &&
+        fitList.some((entry) => fieldOf(entry, 'disabled') === true) &&
+        fitList.some((entry) => fieldOf(entry, 'disabled') === false) &&
+        fieldOf(fitRead, 'ownDisabled') === false &&
+        fieldOf(fitRead, 'silenceDisabled') === false,
+      `${String(fitList.length)} clips against ${String(fitSpace)} bars of room`,
+    );
+    // The dialog's rows are a grid (second addendum): hearings
+    // down one column, names down the next, lengths down the
+    // last, each column at one offset across every row.
+    const columns = await read(
+      `(() => { const spread = (xs) => xs.length === 0 ? 999 : Math.max(...xs) - Math.min(...xs); ` +
+        `const lefts = (sel) => [...document.querySelectorAll(sel)].map((e) => Math.round(e.getBoundingClientRect().left)); ` +
+        `const rights = (sel) => [...document.querySelectorAll(sel)].map((e) => Math.round(e.getBoundingClientRect().right)); ` +
+        `return { hearings: spread(lefts('[data-exception-audition]')), ` +
+        `names: spread(lefts('[data-exception-pick="clip"]')), ` +
+        `lengths: spread(rights('[data-pick-length]')) }; })()`,
+    );
+    check(
+      'the dialog rows line up: hearings, names, and lengths in columns',
+      (numberFieldOf(columns, 'hearings') ?? 999) <= 2 &&
+        (numberFieldOf(columns, 'names') ?? 999) <= 2 &&
+        (numberFieldOf(columns, 'lengths') ?? 999) <= 2,
+      `spreads ${String(numberFieldOf(columns, 'hearings') ?? -1)}/${String(numberFieldOf(columns, 'names') ?? -1)}/${String(numberFieldOf(columns, 'lengths') ?? -1)} pixels`,
+    );
+    // Each clip in the dialog can be heard first, through the
     // track's own song sound (ADR 0053 addendum): its square states
     // the hearing, the clip sounds, and the same square stops it.
     await read('window.__kvadratSmokeReset()');
-    await press('hearing a picker clip', '[data-exception-audition]');
+    await press('hearing a dialog clip', '[data-exception-audition]');
     await waitFor(
-      'the picker hearing stated',
+      'the dialog hearing stated',
       `document.querySelector('[data-exception-audition]')?.getAttribute('aria-pressed') === 'true'`,
     );
     await waitFor(
-      'the picker clip to sound',
+      'the dialog clip to sound',
       `window.__kvadratSmoke.nonSilent >= 2 && window.__kvadratSmoke.peak > 0.02`,
       15_000,
     );
-    check('a picker clip is heard with the track song sound', true, audioWords(await audio()));
-    await press('stopping the picker clip', '[data-exception-audition]');
+    check('a dialog clip is heard with the track song sound', true, audioWords(await audio()));
+    await press('stopping the dialog clip', '[data-exception-audition]');
     await waitFor(
-      'the picker hearing stopped',
+      'the dialog hearing stopped',
       `document.querySelector('[data-exception-audition]')?.getAttribute('aria-pressed') === 'false'`,
     );
-    check('the picker hearing stops from its own square', true);
-    await press('Silence, in the picker', '[data-exception-pick="silence"]');
+    check('the dialog hearing stops from its own square', true);
+    await press('Silence, in the dialog', '[data-exception-pick="silence"]');
     await waitFor(
       'the silenced cell',
       `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'silence'`,
     );
-    check('tapping a grid cell sets an override, stated in the cell', true);
+    await waitFor(
+      'the dialog closed by its pick',
+      `document.querySelector('[data-exception-dialog]') === null`,
+    );
+    check('choosing in the dialog sets the override, stated in the cell, and closes it', true);
     // An excepted cell stands colored (ADR 0053 addendum): the
     // silenced bar fills the exception red behind its mute mark,
     // apart from a plain cell's ground.
@@ -1402,16 +1460,20 @@ const run = async (): Promise<void> => {
         stringFieldOf(silenceColor, 'part') !== 'rgb(211, 58, 44)',
       `silence ${stringFieldOf(silenceColor, 'silence') ?? ''} against part ${stringFieldOf(silenceColor, 'part') ?? ''}`,
     );
-    await press('the part itself, in the picker', '[data-exception-pick="own"]');
+    await press('the silenced cell, reopening its dialog', freeCellSelector);
+    await waitFor('the exception dialog again', `document.querySelector('[data-exception-dialog]') !== null`);
+    await press('the part itself, in the dialog', '[data-exception-pick="own"]');
     await waitFor(
       'the cleared cell',
       `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'part'`,
     );
-    check('the picker clears the override from the same cell', true);
+    check('the dialog clears the override from the same cell', true);
     // A replaced cell stands in its track's color behind the swap
     // mark and the clip's name - neither the exception red nor a
     // plain cell's ground.
-    await press('a clip, in the picker', '[data-exception-pick="clip"]');
+    await press('the cell, for a clip', freeCellSelector);
+    await waitFor('the exception dialog for the clip', `document.querySelector('[data-exception-dialog]') !== null`);
+    await press('a fitting clip, in the dialog', '[data-exception-pick="clip"]:not(:disabled)');
     await waitFor(
       'the replaced cell',
       `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'clip'`,
@@ -1426,18 +1488,63 @@ const run = async (): Promise<void> => {
         clipColor !== 'rgb(16, 16, 19)',
       `replaced ${typeof clipColor === 'string' ? clipColor : ''}`,
     );
+    await press('the replaced cell, reopening its dialog', freeCellSelector);
+    await waitFor('the exception dialog once more', `document.querySelector('[data-exception-dialog]') !== null`);
     await press('the part itself, after the clip', '[data-exception-pick="own"]');
     await waitFor(
       'the cell whole again',
       `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'part'`,
     );
-    check('the picker clears a replacement from the same cell', true);
-    await press('the cell once more, closing its picker', freeCellSelector);
+    check('the dialog clears a replacement from the same cell', true);
+    // The dialog closes without a pick, the cell untouched:
+    // Escape puts it down, as the shell's dialogs close.
+    await press('the cell, for its dialog', freeCellSelector);
+    await waitFor('the exception dialog for the close', `document.querySelector('[data-exception-dialog]') !== null`);
+    await keyPress('Escape', 'Escape');
     await waitFor(
-      'the picker closed',
-      `document.querySelector('[data-exception-picker]') === null`,
+      'the dialog closed',
+      `document.querySelector('[data-exception-dialog]') === null`,
     );
-    check('the picker closes from its cell', true);
+    check(
+      'the dialog closes on Escape with the cell untouched',
+      (await read(`document.querySelector('${freeCellSelector}')?.dataset.cellState`)) === 'part',
+    );
+    // At the part's last bar one bar of room stands: the fit
+    // rule read there disables every longer clip and no shorter
+    // one - the one-bar clips of either demo among them - and
+    // the part and silence still stand.
+    const lastCell = await read(
+      `(() => { const cells = [...document.querySelectorAll('[data-exception-cell]')]` +
+        `.map((e) => e.dataset.exceptionCell).filter((key) => key?.startsWith('0-')); ` +
+        `return cells.sort().at(-1); })()`,
+    );
+    if (typeof lastCell !== 'string') {
+      throw new Error('no last bar cell stands in the exception grid');
+    }
+    await press('the last bar cell', `[data-exception-cell="${lastCell}"]`);
+    await waitFor('the last bar dialog', `document.querySelector('[data-exception-dialog]') !== null`);
+    const lastFit = await read(
+      `(() => { const picks = [...document.querySelectorAll('[data-exception-pick="clip"]')].map((e) => ` +
+        `({ bars: Number(e.dataset.pickBars), disabled: e.disabled })); ` +
+        `return { picks, ` +
+        `ownDisabled: document.querySelector('[data-exception-pick="own"]')?.disabled ?? true, ` +
+        `silenceDisabled: document.querySelector('[data-exception-pick="silence"]')?.disabled ?? true }; })()`,
+    );
+    const lastPicks = fieldOf(lastFit, 'picks');
+    const lastList = Array.isArray(lastPicks) ? lastPicks : [];
+    check(
+      'at the last bar only the one-bar clips stand choosable',
+      lastList.length > 0 &&
+        lastList.every(
+          (entry) => fieldOf(entry, 'disabled') === ((numberFieldOf(entry, 'bars') ?? 0) > 1),
+        ) &&
+        lastList.some((entry) => fieldOf(entry, 'disabled') === true) &&
+        fieldOf(lastFit, 'ownDisabled') === false &&
+        fieldOf(lastFit, 'silenceDisabled') === false,
+      `${String(lastList.length)} clips against one bar of room`,
+    );
+    await keyPress('Escape', 'Escape');
+    await waitFor('the last bar dialog closed', `document.querySelector('[data-exception-dialog]') === null`);
     // A track's header is its drop press, there on the grid.
     await press('the first track header', '[data-silence-track="0"]');
     await waitFor(
@@ -1542,6 +1649,24 @@ const run = async (): Promise<void> => {
         fieldOf(mapGrid, 'numbered') === false,
       `start drift ${String(Math.round(numberFieldOf(mapGrid, 'drift') ?? -1))} pixels, ` +
         `${String(numberFieldOf(mapGrid, 'units') ?? 0)} units in the first block`,
+    );
+    // The blocks share one row structure (ADR 0053, second
+    // addendum): every block's unit grid starts at one height and
+    // every meta row ends at one height, whatever label or badges
+    // a block carries - the rows are the block's grid, stated
+    // once, not spread by what stands in them.
+    const blockRows = await read(
+      `(() => { const blocks = [...document.querySelectorAll('[data-sequence] [data-instance]')]; ` +
+        `const spread = (xs) => xs.length === 0 || xs.some((x) => x < 0) ? 999 : Math.max(...xs) - Math.min(...xs); ` +
+        `const gridTops = blocks.map((b) => b.querySelector('[data-block-unit]')?.getBoundingClientRect().top ?? -1); ` +
+        `const metaFeet = blocks.map((b) => b.querySelector('[data-block-meta]')?.getBoundingClientRect().bottom ?? -1); ` +
+        `return { grids: spread(gridTops), metas: spread(metaFeet) }; })()`,
+    );
+    check(
+      'the blocks rows line up: unit grids at one height, meta rows at one foot',
+      (numberFieldOf(blockRows, 'grids') ?? 999) <= 2 &&
+        (numberFieldOf(blockRows, 'metas') ?? 999) <= 2,
+      `grid spread ${String(numberFieldOf(blockRows, 'grids') ?? -1)}, meta spread ${String(numberFieldOf(blockRows, 'metas') ?? -1)} pixels`,
     );
 
     // What to add is a dialog's question: the add tool opens it,
