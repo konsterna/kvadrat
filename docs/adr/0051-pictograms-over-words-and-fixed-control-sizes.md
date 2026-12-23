@@ -1,6 +1,10 @@
 # ADR 0051: Pictograms over words, and controls at fixed sizes
 
 - Status: Accepted
+- Addendum: [ADR 0055](0055-the-tempo-is-one-readout-and-the-transport-states-by-icon-color.md)
+  - the transport's loop and follow state by their icons' own
+  color in the same fixed square, with no lamp beside them; the
+  lamp dress stands for every other toggle.
 - Date: 2026-12-23
 
 ## Context

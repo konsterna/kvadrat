@@ -1,6 +1,11 @@
 # ADR 0040: Compact chrome - the music keeps the window
 
-- Status: Accepted
+- Status: Superseded in part by
+  [ADR 0055](0055-the-tempo-is-one-readout-and-the-transport-states-by-icon-color.md)
+  (the tempo branch below: the wide fine-pointer window no longer
+  keeps the inline stepper - the readout and its dialog stand at
+  every size; the compaction, the cycling selection, the zoom
+  rule, and the bottom sheet stand as written)
 - Date: 2026-12-21
 - Extends: [ADR 0036](0036-a-phone-window-not-parity.md) (a phone
   for playback, browsing, and basic edits) and

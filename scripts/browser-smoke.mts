@@ -1068,14 +1068,39 @@ const run = async (): Promise<void> => {
     check(
       'enabling a loop past its end seeks to its start',
       (await read(
-        `document.querySelector('[data-action="loop"]').textContent.includes('bars 1-4')`,
+        `document.querySelector('[data-action="loop"]').getAttribute('aria-label') === 'Loop bars 1-4'`,
       )) === true,
       String(await read(`document.querySelector('[data-loop-range]').dataset.loopRange`)),
+    );
+    // The transport toggles state by their icon's own color, no
+    // lamp beside the pictogram and no range text in the box
+    // (ADR 0055): lit cream while the range stands, dim when it
+    // is put down, the button the shell's fixed square either way.
+    const loopLit = await read(
+      `(() => { const e = document.querySelector('[data-action="loop"]'); ` +
+        `const box = e.getBoundingClientRect(); ` +
+        `return { color: getComputedStyle(e).color, led: e.querySelector('[data-led]') !== null, ` +
+        `tone: e.dataset.pressedTone ?? '', width: Math.round(box.width), height: Math.round(box.height) }; })()`,
+    );
+    check(
+      'the loop states its standing in its icon color, at the fixed square',
+      stringFieldOf(loopLit, 'color') === 'rgb(240, 230, 210)' &&
+        fieldOf(loopLit, 'led') === false &&
+        stringFieldOf(loopLit, 'tone') === 'icon' &&
+        numberFieldOf(loopLit, 'width') === numberFieldOf(loopLit, 'height'),
+      `color ${stringFieldOf(loopLit, 'color') ?? ''}, ` +
+        `${String(numberFieldOf(loopLit, 'width') ?? -1)} by ${String(numberFieldOf(loopLit, 'height') ?? -1)}`,
     );
     await press('the loop toggle off', '[data-action="loop"]');
     await waitFor(
       'the loop off again',
       `document.querySelector('[data-action="loop"]').getAttribute('aria-pressed') === 'false'`,
+    );
+    check(
+      'the loop icon dims with the range down',
+      (await read(
+        `getComputedStyle(document.querySelector('[data-action="loop"]')).color`,
+      )) === 'rgb(185, 176, 160)',
     );
 
     // A track's sound, on the track (ADR 0031): the header beside
@@ -1830,7 +1855,7 @@ const run = async (): Promise<void> => {
     await press('the clips mode, while playing', '[data-action="mode-clips"]');
     await waitFor('the clip library', `document.querySelector('[data-clip-library]') !== null`);
     const shellInClips = await read(
-      `({ transport: ['play', 'stop', 'loop'].some((a) => document.querySelector('[data-action="' + a + '"]') !== null) || document.querySelector('[data-stepper="transport-tempo"]') !== null || document.querySelector('[aria-label="Position"]') !== null || document.querySelector('[data-field="snap"]') !== null, ` +
+      `({ transport: ['play', 'stop', 'loop'].some((a) => document.querySelector('[data-action="' + a + '"]') !== null) || document.querySelector('[data-action="bpm"]') !== null || document.querySelector('[aria-label="Position"]') !== null || document.querySelector('[data-field="snap"]') !== null, ` +
         `settings: document.querySelector('[data-action="song-settings"]') !== null || document.querySelector('[data-song-settings]') !== null, ` +
         `first: document.querySelector('[role="toolbar"] button')?.dataset.action ?? '', ` +
         `tabs: document.querySelectorAll('[role="tab"]').length })`,
@@ -2659,6 +2684,14 @@ const run = async (): Promise<void> => {
       'Follow off',
       `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'false'`,
     );
+    check(
+      'Follow states by its icon color too, dim when off, no lamp in its box',
+      (await read(
+        `(() => { const e = document.querySelector('[data-action="follow-playhead"]'); ` +
+          `return getComputedStyle(e).color === 'rgb(185, 176, 160)' && ` +
+          `e.querySelector('[data-led]') === null && e.dataset.pressedTone === 'icon'; })()`,
+      )) === true,
+    );
     await read(
       `document.querySelector('section[aria-label="Song timeline"]').scrollLeft = 0; true`,
     );
@@ -3280,9 +3313,10 @@ const run = async (): Promise<void> => {
     await press('the block sheet close', '[data-action="sheet-close"]');
     await waitFor('the block sheet put away', `document.querySelector('[data-bottom-sheet]') === null`);
 
-    // The desktop whole: segments side by side, the tempo
-    // stepper, zoom buttons - and the modes as icons there too
-    // (ADR 0051), their words in the accessible names alone.
+    // The desktop whole: segments side by side, the tempo one
+    // readout and its dialog there too (ADR 0055), zoom buttons -
+    // and the modes as icons there too (ADR 0051), their words in
+    // the accessible names alone.
     await axesWindow('a desktop, after the phone', 1440, 950, 'pointer');
     const desktop = await read(
       `(() => ({ segments: document.querySelectorAll('[data-field="snap"] [role="radio"]').length, ` +
@@ -3306,13 +3340,53 @@ const run = async (): Promise<void> => {
       'a wide pointer window: the desktop layout, the modes as icons',
       numberFieldOf(desktop, 'segments') === 3 &&
         fieldOf(desktop, 'compact') === false &&
-        fieldOf(desktop, 'stepper') === true &&
-        fieldOf(desktop, 'bpm') === false &&
+        fieldOf(desktop, 'stepper') === false &&
+        fieldOf(desktop, 'bpm') === true &&
         fieldOf(desktop, 'zoom') === true &&
         !(stringFieldOf(desktop, 'words') ?? '').includes('SOUNDS') &&
         stringFieldOf(desktop, 'tabNames') === 'Sounds,Clips,Sections,Song',
       JSON.stringify((stringFieldOf(desktop, 'words') ?? '').slice(0, 90)),
     );
+    // No transport control is sliced by the bar (ADR 0055): the
+    // loop and follow buttons, the ones that stand right of the
+    // tempo, lie whole inside the bar's box at this size.
+    const barBoxes = await read(
+      `(() => { const bar = document.querySelector('[role="toolbar"]').getBoundingClientRect(); ` +
+        `const whole = (selector) => { const box = document.querySelector(selector)` +
+        `.getBoundingClientRect(); ` +
+        `return box.left >= bar.left - 1 && box.right <= bar.right + 1 && ` +
+        `box.top >= bar.top - 1 && box.bottom <= bar.bottom + 1; }; ` +
+        `return { loop: whole('[data-action="loop"]'), follow: whole('[data-action="follow-playhead"]'), ` +
+        `tempo: whole('[data-action="bpm"]') }; })()`,
+    );
+    check(
+      'the loop, follow, and tempo stand whole inside the bar, none sliced',
+      fieldOf(barBoxes, 'loop') === true &&
+        fieldOf(barBoxes, 'follow') === true &&
+        fieldOf(barBoxes, 'tempo') === true,
+    );
+    // The readout's own arrows step the tempo, committed at once
+    // (ADR 0055): the keyboard route the stepper's keys stated,
+    // kept on the one button the tempo now is.
+    await read(`document.querySelector('[data-action="bpm"]').focus(); true`);
+    const tempoBeforeArrows = Number(
+      await read(`document.querySelector('[data-action="bpm"]').dataset.value`),
+    );
+    await keyPress('ArrowUp', 'ArrowUp');
+    await waitUntil(
+      'the tempo stepped up by the readout arrow',
+      async () =>
+        Number(await read(`document.querySelector('[data-action="bpm"]').dataset.value`)) ===
+        tempoBeforeArrows + 1,
+    );
+    await keyPress('ArrowDown', 'ArrowDown');
+    await waitUntil(
+      'the tempo stepped back down by the readout arrow',
+      async () =>
+        Number(await read(`document.querySelector('[data-action="bpm"]').dataset.value`)) ===
+        tempoBeforeArrows,
+    );
+    check('the readout arrows step the tempo one beat, committed at once', true);
     check(
       'the wide column stands whole: no strip, 220 pixels, sound and mute and solo in it',
       fieldOf(desktop, 'strip') === false &&

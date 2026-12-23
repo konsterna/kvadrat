@@ -45,13 +45,6 @@
   gap: 0.45rem;
 }
 
-.loopText {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
 .square {
   width: 1.25rem;
   height: 1.25rem;
@@ -110,13 +103,22 @@
   padding: 0.55rem 0.7rem;
 }
 
-/* The bar's families, stated for the small window's rows and
-   nothing at all wide: display contents leaves the desktop bar
-   exactly the row it always was (ADR 0040). */
+/* The bar's families are boxes at every size (ADR 0055): each
+   group wraps whole inside itself, so a narrow line moves a
+   family as a unit, and a family alone on a line still too
+   narrow folds its own buttons whole - its least width is its
+   widest button, never less - and no button is ever sliced by
+   the frame. Display contents, which left the desktop bar one
+   flat row (ADR 0040), stated no such guarantee. The bar's own
+   gap stands between the families, and each group's gap repeats
+   it inside, so the spacing is the row it always was. */
 .transportGroup,
 .historyGroup,
 .viewGroup {
-  display: contents;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .modeGroup {
@@ -883,8 +885,7 @@ button.sectionSelected {
      the version stands whole in Credits (ADR 0040). The file tool
      buttons take the row they share (ADR 0052). */
   .wordmark,
-  .buildStamp,
-  .loopText {
+  .buildStamp {
     display: none;
   }
 
@@ -935,15 +936,15 @@ button.sectionSelected {
   .transportGroup {
     order: 3;
     flex: 1 1 100%;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .bar [data-action="play"] {
     min-width: 3rem;
   }
 
-  /* The tempo stepper is another module's dress; whatever it states,
-     it wraps inside the bar rather than widening the window. */
+  /* Whatever a family states, it wraps inside the bar rather
+     than widening the window (ADR 0055). */
   .bar > * {
     max-width: 100%;
   }
@@ -958,10 +959,6 @@ button.sectionSelected {
 
     font-size: 1.05rem;
     padding: 0.3rem 0.45rem;
-  }
-
-  .loopText {
-    font-size: 0.72rem;
   }
 
   /* Bar, Beat, and Off state their own question in a toolbar, and the

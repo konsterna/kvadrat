@@ -179,16 +179,24 @@ type TempoButtonProps = {
 };
 
 /**
- * The tempo where a stepper does not fit or a finger would fumble
- * it (ADR 0040): the number itself is the button, and its dialog
- * holds a slider at the domain's 40 to 240, steppers and a field
- * for the exact beat, and the draft stated large. Sliding states
- * a draft and nothing else - no command, no undo step, no autosave
- * per pixel - Done commits the one tempo command, and Cancel,
- * Escape, or the close discards the draft whole. That is the
- * preview-then-commit-once shape the synth sliders already use,
- * with the commit on the word rather than the release, because a
- * dialog owes a way back.
+ * The tempo, at every size and under every hand (ADR 0055,
+ * superseding ADR 0040's stepper branch): the number itself is
+ * the button, and its dialog holds a slider at the domain's 40
+ * to 240, steppers and a field for the exact beat, and the draft
+ * stated large. Sliding states a draft and nothing else - no
+ * command, no undo step, no autosave per pixel - Done commits
+ * the one tempo command, and Cancel, Escape, or the close
+ * discards the draft whole. That is the preview-then-commit-once
+ * shape the synth sliders already use, with the commit on the
+ * word rather than the release, because a dialog owes a way
+ * back. The keyboard keeps a route that needs no dialog: the
+ * inline stepper this readout replaced stated its keys as
+ * separate tab stops, and the closest equivalent on one button
+ * is the vertical arrows - up and down step the standing tempo
+ * by one beat, committed at once through the same route as
+ * Done, the bounds holding as the stepper's disabled keys held
+ * them. The dialog's own slider, keys, and field answer the
+ * keyboard as they always did.
  *
  * @returns The readout and its dialog.
  */
@@ -200,6 +208,17 @@ export const TempoButton = (props: TempoButtonProps) => {
     setDraft(props.value);
     setDialog('open');
   };
+  /** The arrows on the readout: one beat, committed at once. */
+  const arrows = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+      return;
+    }
+    event.preventDefault();
+    const stepped = tempoDraftOf(props.value + (event.key === 'ArrowUp' ? 1 : -1), props.value);
+    if (stepped !== props.value) {
+      props.onValue(stepped);
+    }
+  };
   return (
     <>
       <button
@@ -208,8 +227,9 @@ export const TempoButton = (props: TempoButtonProps) => {
         data-action="bpm"
         data-value={props.value}
         aria-haspopup="dialog"
-        aria-label={`Tempo ${String(props.value)} BPM. Press to change it`}
+        aria-label={`Tempo ${String(props.value)} BPM. Press to change it, or step it with the up and down arrows`}
         onClick={open}
+        onKeyDown={arrows}
       >
         <Gauge size={15} aria-hidden="true" />
         {String(props.value)}

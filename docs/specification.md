@@ -414,7 +414,9 @@ history, snap, and zoom. Song settings and Mixer stand in Song alone, behind tha
 language for state (ADR 0030): selection, one of many, is a connected
 segmented control in an inset track with the standing choice filled;
 a toggle, an independent on or off, is a standalone button with an
-LED indicator, lit when on and stating `aria-pressed`; a plain action
+LED indicator, lit when on and stating `aria-pressed` - the
+transport's loop and follow alone state by their icons' color, dim
+or lit, in the same fixed square (ADR 0055); a plain action
 is neither. The shape is the explanation, and no text in the
 interface narrates it. Editing is docked; modal is for reading and for one short
 question about one thing (ADR 0027). Radix unstyled primitives and Lucide icons supply the

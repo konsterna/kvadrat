@@ -138,7 +138,7 @@ import { ShortcutsTable } from './shortcuts';
 import { newClipFromDialog } from '../arrange/pickers';
 import type { ChordSlotTarget } from '../arrange/pickers';
 import type { CommandOutcome, NewClipRequest } from './arrange-dialogs';
-import { ChordDialog, ClipDialog, NewClipDialog, Stepper } from './arrange-dialogs';
+import { ChordDialog, ClipDialog, NewClipDialog } from './arrange-dialogs';
 import { newSectionDefinition, partAuditionProject } from '../sections/parts';
 import { duplicateInstance, instanceRows, placementBadge, removeInstanceCommand } from '../sections/sequence';
 import { InstanceInspector, SequenceBar } from './song-sequence';
@@ -169,7 +169,7 @@ import {
   useTapGate,
   useZoomGestures,
 } from './use-window-axes';
-import { tempoControl, zoomControl } from '../state/compact-controls';
+import { zoomControl } from '../state/compact-controls';
 import { TempoButton, ToolbarSelection } from './compact-controls';
 import { headerPixelsFor, trackChipLabel, trackHeaderPresentation } from '../state/track-strip';
 import { APP_BUILD_STAMP } from '../state/version';
@@ -2290,27 +2290,8 @@ export const Studio = () => {
               <span className={styles['counter']} ref={counter} aria-label="Position">
                 001.1
               </span>
-              {tempoControl(windowWidth, hand) === 'dialog' ? (
-                <TempoButton
-                  value={project.tempo}
-                  onValue={(value) => {
-                    const reading = tempoCommand(String(value));
-                    if (E.isLeft(reading)) {
-                      setNotice({ kind: 'warning', message: reading.left });
-                    } else {
-                      apply(reading.right);
-                    }
-                  }}
-                />
-              ) : (
-              <Stepper
-                label="BPM"
-                action="transport-tempo"
-                shape="inline"
+              <TempoButton
                 value={project.tempo}
-                min={40}
-                max={240}
-                coarse={10}
                 onValue={(value) => {
                   const reading = tempoCommand(String(value));
                   if (E.isLeft(reading)) {
@@ -2320,20 +2301,20 @@ export const Studio = () => {
                   }
                 }}
               />
-              )}
               <IconButton
                 label={`Loop ${loopText}`}
                 action="loop"
                 pressed={loop.kind === 'range' ? 'pressed' : 'unpressed'}
+                pressedTone="icon"
                 onPress={toggleLoop}
               >
                 <Repeat size={16} aria-hidden="true" />
-                <span className={styles['loopText']}>{loopText}</span>
               </IconButton>
               <IconButton
                 label="Follow playhead"
                 action="follow-playhead"
                 pressed={settings.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
+                pressedTone="icon"
                 onPress={() => {
                   restatePlayheadFollow(settings.playheadFollow === 'on' ? 'off' : 'on');
                 }}

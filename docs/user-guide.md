@@ -112,8 +112,9 @@ stating the value standing: tap it for the next value, long-press it
 choice that edits the music, a clip's bars, opens that dialog on the
 tap itself. The tempo is the number itself; press it for a slider at
 40 to 240, steppers, and an exact field - Done states it as one
-change, Cancel keeps the tempo standing. That dialog stands under a
-finger at every size, and zoom buttons stand only where no pinch
+change, Cancel keeps the tempo standing. That readout and its dialog
+stand at every size, and the readout's up and down arrows step the
+tempo one beat at a time without opening it. Zoom buttons stand only where no pinch
 does: a finger pinches, a mouse keeps its buttons, the modified
 wheel, and the View menu. A placed clip in a part and an instance in
 Song answer in a sheet over the foot of the window, about half of it
@@ -241,7 +242,9 @@ of silently doing something else.
 Controls say what kind of choice they are. A selection - one of many,
 the modes first - is a connected segmented control with the standing
 choice filled. A toggle - an independent on or off, mute and solo
-among them - is a standalone button with an LED, lit when on. A plain
+among them - is a standalone button with an LED, lit when on. The
+transport's loop and follow toggles are the exception: no LED, their
+pictograms dim while off and lit while on. A plain
 action is neither.
 
 The modes stand in hierarchy order, small material first:
@@ -398,8 +401,9 @@ last bar reharmonizes is its own part.
   by bars, **Off** by the tick - and the arrows move the focused
   handle a bar. Scrubbing past a loop range hears what stands there;
   the loop never drags an explicit seek back.
-- The transport loop button states its range (**bars 9-16**) or
-  **off**. Turning it on restores the range you last used, or
+- The transport loop button is the repeat pictogram alone: dim
+  while no range stands, lit while one does, its name stating the
+  range (**Loop bars 9-16**) or **Loop off**. Turning it on restores the range you last used, or
   the first bars where there is none. Enabling a range - the button
   or a ruler drag - brings a playhead outside it to its start, so
   turning bars 1-4 on at bar 9 plays bars 1-4 rather than lighting a
@@ -429,9 +433,10 @@ Your hand wins. Scroll a surface sideways while it sounds and that
 surface stops following for the rest of that run, so you can look at
 the intro while the chorus plays; the next **Play** follows again,
 as does turning **Follow** off and on. Scrolling up and down suspends nothing,
-and no page turns in the middle of a drag. **Follow** is the LED
-toggle on each of those surfaces, one switch in three places, on by
-default; turn it off and no view moves on its own. It is an
+and no page turns in the middle of a drag. **Follow** is one switch
+in three places, on by default: in **Song** its pictogram in the
+transport, dim while off and lit while on; in a part and the roll,
+the LED toggle of the same name. Turn it off and no view moves on its own. It is an
 application setting kept in that browser, never part of a song, so a
 song you send somebody does not rearrange their window.
 
@@ -1003,8 +1008,8 @@ sound from its header - the two stacks, SONG over SECTION over CLIP and
 SONG over TRACK over SOUND.
 
 **Song settings**, under **Settings** in **Song** itself (Song settings and Mixer are one selection there, and neither stands in another mode), is where the song itself is set: title,
-author, comment, tempo stepped (Song's **BPM** stepper is
-the same tempo, with -10 and +10 beside the single steps), meter
+author, comment, tempo stepped (the same tempo the transport's
+readout states, there as a slider dialog), meter
 stepped, key picked, and the sections, each a press into **Sections**
 with its chord bars as presses into the picker, and **New section...**
 beside them. Setting a chord in a
