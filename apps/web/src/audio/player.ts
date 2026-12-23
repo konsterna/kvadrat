@@ -579,8 +579,11 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
    * The playhead now, in fractional ticks: the last report
    * interpolated on the context clock while playing, wrapped inside
    * a loop the report states, the report itself otherwise, and the
-   * cue before any graph stands. Read per frame by drawing code;
-   * never React state.
+   * cue before any graph stands. A seek while stopped restates the
+   * report at the cue on this thread (see {@link Player.seek}), so
+   * the stopped playhead never waits on the audio thread to state
+   * where it was put. Read per frame by drawing code; never React
+   * state.
    */
   const currentTick = (): number => {
     if (report === undefined || plan === undefined || context === undefined) {
@@ -875,6 +878,21 @@ export const createPlayer = (onStatus: (status: PlayerStatus) => void): Player =
       cue = tick;
       if (mode === 'arrange') {
         send({ kind: 'transport', command: { kind: 'seek', tick } });
+        if (report !== undefined && report.transport.kind !== 'playing') {
+          // A stopped transport stands where the cue states, so the
+          // page states it at once instead of waiting for the audio
+          // thread to answer the same fact: a busy or suspended
+          // rendering thread would otherwise leave the playhead
+          // standing at the old place for as long as it pleased.
+          // The worklet's own report of the seek, when it lands,
+          // states the same tick. A playing transport is untouched:
+          // its reports own the interpolated position.
+          const restated = { ...report, tick };
+          report = restated;
+          listeners.forEach((listener) => {
+            listener({ tick, transport: restated.transport, revision: restated.revision });
+          });
+        }
       }
       return E.right('accepted');
     },
