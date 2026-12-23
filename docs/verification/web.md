@@ -2287,3 +2287,69 @@ domain's standing data, not a new choice. Whether the greying
 reads at a glance, and whether the dialog's one question is
 quicker than the panel it replaced, are a person's eye on the
 deployed page and a real phone, as W52 already owes.
+
+## The temporary sound is one source (ADR 0054)
+
+### W55
+
+**Proposition:** The temporary sound is one source, and the clip
+frame states and chooses it in one place (ADR 0054). W25's
+temporary sound - a note clip defaulting to a chip track and its
+own slot, a pattern to the drum track and the project kit - and
+W32's kit switched in the pattern editor remain true of the runs
+they describe; they no longer describe the model. The pure
+readings, restated for the sum: a clip's default source is its
+track - the preferred fitting track, else the first - for notes
+and patterns alike. A track source's two-pass copy holds only
+the clip, on that track, through the track's own preset and the
+project's kit, every track unmuted in the copy only. A preset
+source's copy seats the clip on the first chip track with the
+slot in place of that track's preset and the default mixer in
+place of its mixer, the song's own track keeping its place and
+level untouched. A kit source's copy states the chosen kit
+either way, an electronic song previewed acoustic and an
+acoustic song previewed electronic, the song itself untouched,
+and a track source's copy keeping the song's kit for either clip
+kind. A source with no carrier - a note clip on the drum track,
+a pattern on a chip track, a kit for notes, a preset for a
+pattern - is refused as data. The standings: a preset states its
+own slot, empty for silence; a track states the slot its chip
+track carries; the drum track and a kit always sound.
+
+The browser paths, in the committed smoke run: a pattern opens
+at the project kit, its drum track stated on the frame's sound
+button; the button opens the sound dialog, whose first line
+states that the final sound is decided by the track and the
+sound is temporary, over a track group and a kit group; the
+electronic kit row states the button as Kit electronic and the
+editor's effective kit electronic, the autosave text identical
+whole and the undo and redo standings as they were, undo taking
+back the edit before the choice and redo restoring the song -
+the choice was never an undo step. A note clip's dialog states
+the track and preset groups; a preset row states the button
+with that preset's own words, and the clip sounds non-silently
+through it; the track row the editor stands on states the
+button as that track again.
+
+**Method:** Unit tests over the pure audition module, restated
+for the sum; the committed smoke run, grown - headless Chromium
+over the static export, DevTools protocol, real pointer and key
+events, an analyser tap, the autosave compared whole, no page
+error.
+
+**Where:** `apps/web/src/audio/clip-audition.ts`,
+`apps/web/tests/modes.test.ts`, `apps/web/src/app/clips-mode.tsx`,
+`apps/web/src/app/studio.tsx`, `apps/web/src/app/drum-sequencer.tsx`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: non-silence does not identify a preset or a
+kit - which source the copy holds is the pure reading above and
+the one temporary sound both routes read, not a measurement.
+The neutral seat is stated as data (the carrier's preset and
+mixer in the copy), not judged by an ear against the track's own
+seat. The chosen empty slot's disabled row, a drum clip's track
+row, and the dialog at a phone size are the construction and
+ADR 0052's sheet, not browser presses in this run; one demo, one
+window size, one headless Chromium, so focus order with a
+screen reader, Safari, Firefox, and whether a person reads the
+one button as one choice are unchecked.

@@ -35,9 +35,13 @@ SONG > TRACK   > SOUND       what it sounds like
   project's one kit for the drum track. A **sound** is made in Sounds
   and assigned nowhere there; a track's sound is chosen on its header
   in Song.
-- A clip heard in its editor sounds through a temporary track and
-  preset, or a temporary kit, labeled not saved. Switching it writes
-  no command, no undo step, no autosave.
+- A clip heard in its editor sounds through a temporary sound -
+  one source, never a pair: a track as the song plays it, a preset
+  slot on a neutral seat, or a kit through the drum track (ADR
+  0054). The editor's frame states the source on one button; its
+  dialog chooses it, under a first line stating the final sound is
+  decided by the track and this one is for hearing only. Switching
+  it writes no command, no undo step, no autosave.
 
 ## The four modes
 
@@ -168,7 +172,7 @@ smaller target; a coarse hand keeps its 44 pixels throughout.
   The long press cancels on travel, a scroll, or a second finger, and
   its release states no click, so opening the dialog never also
   cycles. Cycling is for view state (snap, tool, note length, MIDI
-  step duration, drum brush, grid, temporary kit, the Song settings
+  step duration, drum brush, grid, the Song settings
   panel choice); a choice that edits the music on the way past, a
   clip's bars above all, opens the dialog on the tap itself.
   Selections inside a work area - synth modules, docked settings,

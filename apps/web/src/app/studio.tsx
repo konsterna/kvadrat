@@ -1584,41 +1584,39 @@ export const Studio = () => {
         ? stated.value
         : track === undefined
           ? undefined
-          : { kind: 'chip', track: track.index, preset: track.preset },
+          : { kind: 'track', track: track.index },
     );
     setDrumSession(undefined);
     setSession(next);
   };
 
   /**
-   * Opens a drum pattern in the step sequencer, through the project
-   * kit as its temporary sound: it sounds as the song plays it until
-   * a hand tries the other kit there, which saves nothing (ADR 0031).
+   * Opens a drum pattern in the step sequencer, through its drum
+   * track as its temporary sound: it sounds as the song plays it
+   * until a hand chooses the other kit in the frame's sound dialog,
+   * which saves nothing (ADR 0031, ADR 0054).
    */
   const openDrums = (next: DrumSession): void => {
     const drums = project.tracks.find((candidate) => candidate.kind === 'drums');
-    enterClipEditor(
-      drums === undefined
-        ? undefined
-        : { kind: 'drums', track: drums.index, kit: project.drumKit },
-    );
+    enterClipEditor(drums === undefined ? undefined : { kind: 'track', track: drums.index });
     setSession(undefined);
     setDrumSession(next);
   };
 
   /**
-   * Another pattern, picked inside the editor: the temporary kit
-   * stands at the project kit again, as a pattern opened anywhere
-   * does, and a preview sounding restates over the new pattern
-   * rather than stopping under the hand. A different song drops the
-   * temporary sound whole (`openSong`); the project kit changing
-   * under an open editor - an undo, say - leaves the temporary kit
-   * standing, because it was never the project's.
+   * Another pattern, picked inside the editor: the temporary sound
+   * stands at the drum track again - the project kit through it, as
+   * a pattern opened anywhere does - and a preview sounding
+   * restates over the new pattern rather than stopping under the
+   * hand. A different song drops the temporary sound whole
+   * (`openSong`); the project kit changing under an open editor -
+   * an undo, say - never restates a chosen kit, because it was
+   * never the project's.
    */
   const switchDrumSession = (next: DrumSession): void => {
     const drums = project.tracks.find((candidate) => candidate.kind === 'drums');
     if (drums !== undefined) {
-      setSound({ kind: 'drums', track: drums.index, kit: project.drumKit });
+      setSound({ kind: 'track', track: drums.index });
     }
     setDrumSession(next);
   };
@@ -1717,10 +1715,15 @@ export const Studio = () => {
     enterMode(returnMode);
   };
 
-  /** The temporary sound restated; a note clip's editor follows its track. */
+  /**
+   * The temporary sound restated; a track source moves a note
+   * clip's editor to that track, a preset or kit source leaves the
+   * editor standing where it is - the seat and the kit are the
+   * sound dialog's business, not the editor's place.
+   */
   const restateSound = (next: TemporarySound): void => {
     setSound(next);
-    if (session !== undefined && next.kind === 'chip') {
+    if (session !== undefined && next.kind === 'track') {
       setSession({ ...session, track: next.track });
     }
   };
@@ -2478,7 +2481,7 @@ export const Studio = () => {
             }
           }}
         />
-      ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound?.kind === 'drums' ? (
+      ) : mode === 'clips' && drumSession !== undefined && drumClip !== undefined && sound !== undefined ? (
         <ClipEditorFrame
           project={project}
           clip={drumClip}
@@ -2494,10 +2497,7 @@ export const Studio = () => {
             clip={drumClip}
             session={drumSession}
             player={player}
-            temporaryKit={sound.kit}
-            onTemporaryKit={(kit) => {
-              restateSound({ kind: 'drums', track: sound.track, kit });
-            }}
+            temporaryKit={sound.kind === 'kit' ? sound.kit : project.drumKit}
             onCommand={apply}
             onNotice={surfaceEditorNotice}
             onSession={switchDrumSession}
@@ -2516,7 +2516,7 @@ export const Studio = () => {
         session !== undefined &&
         editorClip !== undefined &&
         editorTrack !== undefined &&
-        sound?.kind === 'chip' ? (
+        sound !== undefined ? (
         <ClipEditorFrame
           project={project}
           clip={editorClip}
@@ -2536,7 +2536,7 @@ export const Studio = () => {
             settings={settings}
             onPlayheadFollow={restatePlayheadFollow}
             midi={midi}
-            auditionPreset={sound.preset}
+            auditionPreset={sound.kind === 'preset' ? sound.preset : editorTrack.preset}
             onCommand={apply}
             onNotice={surfaceEditorNotice}
             onSession={setSession}

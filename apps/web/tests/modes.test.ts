@@ -1,6 +1,7 @@
 import { applyCommand } from '@kvadrat/domain/commands';
 import type { Command } from '@kvadrat/domain/commands';
-import { isPresetSlot, parseBarCount } from '@kvadrat/domain/primitives';
+import { defaultMixer } from '@kvadrat/domain/preset';
+import { isPresetSlot, parseBarCount, parsePercent } from '@kvadrat/domain/primitives';
 import type { PresetSlot } from '@kvadrat/domain/primitives';
 import type { Clip, Project } from '@kvadrat/domain/project';
 import { createEmptyProject } from '@kvadrat/domain/project';
@@ -250,36 +251,32 @@ describe('track sounds', () => {
 });
 
 describe('temporary clip audition', () => {
-  it('defaults a note clip to a chip track and its own preset slot', () => {
-    const project = applied(song(), {
-      kind: 'set-track-preset',
-      track: trackOf(2),
-      preset: slotOf(9),
-    });
+  it('defaults a note clip to a track source: the preferred fitting track, else the first', () => {
+    const project = song();
     expect(defaultTemporarySound(project, clipNamed(project, 'lead-a'), O.some(trackOf(2)))).toEqual(
-      O.some({ kind: 'chip', track: 2, preset: 9 }),
+      O.some({ kind: 'track', track: 2 }),
     );
     // A drum track preferred for notes falls back rather than mismatching.
-    const fallback = defaultTemporarySound(project, clipNamed(project, 'lead-a'), O.some(trackOf(7)));
-    expect(O.isSome(fallback) && fallback.value.kind).toBe('chip');
-  });
-
-  it('defaults a pattern to the drum track and the project kit', () => {
-    const project = applied(song(), { kind: 'set-drum-kit', drumKit: 'electronic' });
-    expect(defaultTemporarySound(project, clipNamed(project, 'beat-a'), O.none)).toEqual(
-      O.some({ kind: 'drums', track: 7, kit: 'electronic' }),
+    expect(defaultTemporarySound(project, clipNamed(project, 'lead-a'), O.some(trackOf(7)))).toEqual(
+      O.some({ kind: 'track', track: 0 }),
     );
   });
 
-  it('sounds a pattern through the temporary kit in the copy only, either way', () => {
+  it('defaults a pattern to a track source on the drum track', () => {
+    const project = song();
+    expect(defaultTemporarySound(project, clipNamed(project, 'beat-a'), O.none)).toEqual(
+      O.some({ kind: 'track', track: 7 }),
+    );
+  });
+
+  it('sounds a pattern through the chosen kit in the copy only, either way', () => {
     // An electronic song previewed acoustic is the loading case: the
     // copy states acoustic, which is what sends the shell to the
     // samples, refused by name where one did not arrive.
     const electronic = applied(song(), { kind: 'set-drum-kit', drumKit: 'electronic' });
     const acousticPreview = unwrap(
       clipAuditionProject(electronic, clipNamed(electronic, 'beat-a'), {
-        kind: 'drums',
-        track: trackOf(7),
+        kind: 'kit',
         kit: 'acoustic',
       }),
     );
@@ -288,40 +285,85 @@ describe('temporary clip audition', () => {
     const acoustic = song();
     const electronicPreview = unwrap(
       clipAuditionProject(acoustic, clipNamed(acoustic, 'beat-a'), {
-        kind: 'drums',
-        track: trackOf(7),
+        kind: 'kit',
         kit: 'electronic',
       }),
     );
     expect(electronicPreview.project.drumKit).toBe('electronic');
     expect(acoustic.drumKit).toBe('acoustic');
-    // A note clip states no kit, so its copy keeps the song's.
+    // A track source states no kit of its own, for either clip kind:
+    // the copy keeps the song's kit, patterns included.
     const notes = unwrap(
       clipAuditionProject(electronic, clipNamed(electronic, 'lead-a'), {
-        kind: 'chip',
+        kind: 'track',
         track: trackOf(1),
-        preset: slotOf(9),
       }),
     );
     expect(notes.project.drumKit).toBe('electronic');
+    const pattern = unwrap(
+      clipAuditionProject(electronic, clipNamed(electronic, 'beat-a'), {
+        kind: 'track',
+        track: trackOf(7),
+      }),
+    );
+    expect(pattern.project.drumKit).toBe('electronic');
+    expect(pattern.project.placements.every((entry) => entry.track === 7)).toBe(true);
   });
 
-  it('builds a two-pass project holding only the unplaced clip, through the temporary preset', () => {
-    const project = song();
+  it('builds a two-pass project holding only the unplaced clip, through its track', () => {
+    const project = applied(song(), {
+      kind: 'set-track-preset',
+      track: trackOf(1),
+      preset: slotOf(9),
+    });
     const clip = clipNamed(project, 'lead-a');
     const audition = unwrap(
-      clipAuditionProject(project, clip, { kind: 'chip', track: trackOf(1), preset: slotOf(9) }),
+      clipAuditionProject(project, clip, { kind: 'track', track: trackOf(1) }),
     );
     expect(audition.clipTicks).toBe(3840);
     expect(audition.project.clips.map((entry) => entry.id)).toEqual(['lead-a']);
     expect(audition.project.sequence).toHaveLength(2);
     expect(audition.project.placements).toHaveLength(2);
     expect(audition.project.placements.every((entry) => entry.track === 1)).toBe(true);
+    // The track source hears the track as the song states it: its
+    // own preset slot, no other substituted.
     const track = audition.project.tracks.find((entry) => entry.index === 1);
     expect(track).toMatchObject({ kind: 'chip', preset: 9 });
-    // The song itself is untouched: no placement, no track preset change.
+    // The song itself is untouched: no placement was invented in it.
     expect(project.placements).toEqual([]);
-    expect(project.tracks.find((entry) => entry.index === 1)).not.toMatchObject({ preset: 9 });
+  });
+
+  it('seats a preset source on the first chip track, on the default mixer', () => {
+    const base = song();
+    const first = base.tracks[0];
+    if (first === undefined) {
+      throw new Error('Fixture track missing');
+    }
+    // The first chip track stands somewhere of its own in the mix -
+    // a place, a level, a preset - none of which a preset hearing
+    // claims: the seat is neutral, only the sound is tried.
+    const placed = applied(base, {
+      kind: 'set-track-preset',
+      track: trackOf(0),
+      preset: slotOf(3),
+    });
+    const project = applied(placed, {
+      kind: 'set-track-mixer',
+      track: trackOf(0),
+      mixer: { ...first.mixer, state: 'muted', volume: unwrap(parsePercent(40)) },
+    });
+    const clip = clipNamed(project, 'lead-a');
+    const audition = unwrap(clipAuditionProject(project, clip, { kind: 'preset', preset: slotOf(9) }));
+    expect(audition.project.placements).toHaveLength(2);
+    expect(audition.project.placements.every((entry) => entry.track === 0)).toBe(true);
+    const carrier = audition.project.tracks.find((entry) => entry.index === 0);
+    expect(carrier).toMatchObject({ kind: 'chip', preset: 9 });
+    expect(carrier?.mixer).toEqual(defaultMixer());
+    // A preset source states no kit: the copy keeps the song's.
+    expect(audition.project.drumKit).toBe(project.drumKit);
+    // The song itself is untouched: its track keeps its place.
+    expect(project.tracks[0]?.mixer.state).toBe('muted');
+    expect(project.tracks[0]).toMatchObject({ kind: 'chip', preset: 3 });
   });
 
   it('unmutes every track in the audition copy only', () => {
@@ -337,44 +379,61 @@ describe('temporary clip audition', () => {
     });
     const audition = unwrap(
       clipAuditionProject(project, clipNamed(project, 'lead-a'), {
-        kind: 'chip',
+        kind: 'track',
         track: trackOf(1),
-        preset: slotOf(3),
       }),
     );
     expect(audition.project.tracks.every((entry) => entry.mixer.state === 'on')).toBe(true);
     expect(project.tracks[1]?.mixer.state).toBe('muted');
   });
 
-  it('refuses a note clip on the drum track and a pattern on a chip track', () => {
+  it('refuses a source with no carrier for the clip', () => {
     const project = song();
     expect(
       clipAuditionProject(project, clipNamed(project, 'lead-a'), {
-        kind: 'drums',
+        kind: 'track',
         track: trackOf(7),
-        kit: 'acoustic',
       }),
     ).toEqual(E.left({ kind: 'track-mismatch', clip: 'lead-a' }));
     expect(
       clipAuditionProject(project, clipNamed(project, 'beat-a'), {
-        kind: 'chip',
+        kind: 'track',
         track: trackOf(0),
+      }),
+    ).toEqual(E.left({ kind: 'track-mismatch', clip: 'beat-a' }));
+    expect(
+      clipAuditionProject(project, clipNamed(project, 'lead-a'), { kind: 'kit', kit: 'acoustic' }),
+    ).toEqual(E.left({ kind: 'track-mismatch', clip: 'lead-a' }));
+    expect(
+      clipAuditionProject(project, clipNamed(project, 'beat-a'), {
+        kind: 'preset',
         preset: slotOf(3),
       }),
     ).toEqual(E.left({ kind: 'track-mismatch', clip: 'beat-a' }));
   });
 
-  it('states an empty temporary slot as silence, drums as sounding', () => {
+  it('states the standing of each source: an empty slot silent, a kit always sounding', () => {
     const project = song();
-    expect(temporarySoundStanding(project, { kind: 'chip', track: trackOf(0), preset: slotOf(0) })).toBe(
+    // A preset source states its own slot: slot 0 is empty in the
+    // fixture, slot 3 occupied.
+    expect(temporarySoundStanding(project, { kind: 'preset', preset: slotOf(0) })).toBe(
       'empty-slot',
     );
-    expect(temporarySoundStanding(project, { kind: 'chip', track: trackOf(0), preset: slotOf(3) })).toBe(
-      'sounding',
+    expect(temporarySoundStanding(project, { kind: 'preset', preset: slotOf(3) })).toBe('sounding');
+    // A track source states the slot its track carries: track 1
+    // carries the empty slot 0 until the song gives it slot 3.
+    expect(temporarySoundStanding(project, { kind: 'track', track: trackOf(1) })).toBe(
+      'empty-slot',
     );
-    expect(
-      temporarySoundStanding(project, { kind: 'drums', track: trackOf(7), kit: 'electronic' }),
-    ).toBe('sounding');
+    const sounded = applied(project, {
+      kind: 'set-track-preset',
+      track: trackOf(1),
+      preset: slotOf(3),
+    });
+    expect(temporarySoundStanding(sounded, { kind: 'track', track: trackOf(1) })).toBe('sounding');
+    // The drum track and a kit always sound.
+    expect(temporarySoundStanding(project, { kind: 'track', track: trackOf(7) })).toBe('sounding');
+    expect(temporarySoundStanding(project, { kind: 'kit', kit: 'electronic' })).toBe('sounding');
   });
 });
 

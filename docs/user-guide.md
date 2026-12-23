@@ -601,14 +601,20 @@ leave: **Clips** / the clip's name, **Edits save immediately**, and a
 large **Close** - the breadcrumb, the close, and Escape all leave, and
 none of them can lose work, because every edit already landed.
 
-Because a clip holds no sound, the frame states a **Temporary sound,
-not saved**: a **Track** and a **Preset** for a note clip, screen state
-only, never written to the clip and never assigned to the track. An
-empty temporary slot is named silent before you press play. A
-pattern's temporary sound is a kit: it opens at the project kit and
-its editor switches it as **Temporary kit, not saved**, so trying the
-other kit changes neither the song nor its history - the project's
-kit changes only on the drum track, in **Song**. **Play clip** loops
+Because a clip holds no sound, the frame states its **temporary
+sound** on one button - its one source: a **Track**, a **Preset**, or
+a **Kit**. The button opens the **Temporary sound** dialog, whose
+first line states the standing: the final sound is decided by the
+track, and this sound is temporary, for hearing the clip only. A
+track hears the clip exactly as that track plays it in the song; a
+preset hears the slot itself, on a neutral seat, no track's place in
+the mix claimed; a kit hears a pattern through the drum track in the
+chosen kit rather than the project's. A clip opens at its track.
+The choice is screen state only, never written to the clip and never
+assigned to a track, so trying the other kit - or any preset -
+changes neither the song nor its history; the project's kit changes
+only on the drum track, in **Song**. An empty preset slot is named
+silent in the dialog and before you press play. **Play clip** loops
 the clip alone through that
 sound, placed or not, unmuted in the audition copy only; **Stop clip**
 and Space in the editor do the same work. To hear a clip in context,
@@ -617,8 +623,8 @@ loop its part in **Sections** or its bars in **Song**.
 ## Piano roll
 
 One note clip on a canvas, pitch up the side, time across, a velocity
-lane under it, inside the clip frame above: the temporary track and
-preset, **Play clip**, and **Close** stand over it. Its own toolbars
+lane under it, inside the clip frame above: the temporary sound,
+**Play clip**, and **Close** stand over it. Its own toolbars
 state the **Clip** (switch clips here), **New clip**, and the clip's
 **Bars** (1, 2, 4, 8, 16, 32, or its current count). Shortening a clip
 under its notes is refused rather than deleting them quietly. Where
@@ -708,9 +714,9 @@ One pattern as twelve rows of real buttons, in the layout both kits
 share: Kick, Snare, Clap, Rim, Hat, Open hat, Tom high, Tom mid, Tom
 low, Crash, Ride, Shaker. Switching kits never changes the pattern.
 
-It stands in the same clip frame, its temporary kit stated as its
-sound. The toolbars state the **Pattern**, **New pattern**, **Bars**,
-the **Temporary kit, not saved** (**Acoustic** or **Electronic**),
+It stands in the same clip frame, its temporary sound stated on the
+frame's button, like a note clip's. The toolbars state the
+**Pattern**, **New pattern**, **Bars**,
 the brush, the resolution, paging, and **Swing (song)**.
 
 - Brushes: **Normal** (velocity 100), **Accent** (127), **Ghost**
@@ -727,10 +733,12 @@ the brush, the resolution, paging, and **Swing (song)**.
   next-bars buttons beside the page readout.
 - Click a sound's name to audition it through the core's own hit.
 - The kit here is temporary, never project data: a pattern opens at
-  the project kit, picking another pattern stands it there again,
-  and switching it saves nothing - no undo step, no autosave - while
-  hit audition and **Play clip** follow it. The project's kit changes
-  only on the drum track, in **Song**. The acoustic kit's samples are
+  the project kit, through its drum track; picking another pattern
+  stands it there again. Choosing the other kit in the frame's
+  **Temporary sound** dialog saves nothing - no undo step, no
+  autosave - while hit audition and **Play clip** follow it. The
+  project's kit changes only on the drum track, in **Song**. The
+  acoustic kit's samples are
   fetched and judged even in an electronic song; a sample that did
   not arrive is refused by name, never replaced with the electronic
   kit quietly.

@@ -3,7 +3,10 @@
 - Status: Superseded in part by [ADR 0030](0030-four-modes-transport-ownership-selection-vs-toggle.md)
   (four modes, no Loop in the v1 interface, the song transport in
   Song only; the hierarchy, the four levels, and the display-only
-  song timeline below stand)
+  song timeline below stand) and by
+  [ADR 0054](0054-the-temporary-sound-is-one-source-chosen-in-a-dialog.md)
+  (the clip frame's temporary sound is one source chosen in a
+  dialog, not a track and preset stated as two selects)
 - Date: 2026-12-20
 
 ## Context

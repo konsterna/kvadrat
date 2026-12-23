@@ -1,12 +1,15 @@
 'use client';
 
 import type { Command } from '@kvadrat/domain/commands';
+import type { DrumKit } from '@kvadrat/domain/music';
 import { isPresetSlot } from '@kvadrat/domain/primitives';
-import type { Clip, Project } from '@kvadrat/domain/project';
+import type { PresetSlot } from '@kvadrat/domain/primitives';
+import type { Clip, Project, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { Drum, FileMusic, LibraryBig, Play, Square, X } from 'lucide-react';
+import { Drum, FileMusic, LibraryBig, Play, Square, Volume2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 
 import { clipPaletteRows } from '../arrange/clip-palette';
 import type { TemporarySound } from '../audio/clip-audition';
@@ -23,19 +26,22 @@ import { removeClipCommand } from '../settings/settings';
 import styles from './clips-mode.module.css';
 import type { ContextItem } from './editing-shell';
 import { useEditing } from './editing-shell';
-import { MenuAction, MenuRule, OverflowMenu, ToggleButton } from './shell';
+import type { DialogStanding } from './shell';
+import { MenuAction, MenuRule, OverflowMenu, ShellDialog, ToggleButton } from './shell';
 
 /**
  * The Clips mode's furniture: the library of one-line rows, whole in
  * its mode or docked under the song, and the frame a clip editor
  * stands in. A clip holds no sound (ADR 0028), so the frame states
- * the temporary track and preset it is heard through as temporary -
- * screen state, never saved in the clip and never written to the
- * track - beside a play button that loops the clip alone, placed or
- * not. Edits land as commands the moment they are made, so the frame
- * says saved immediately rather than offering a save that would
- * save nothing; closing is one large press, Escape, or the
- * breadcrumb, and none of them can lose work.
+ * the temporary sound it is heard through - one source, a track, a
+ * preset slot, or a kit (ADR 0054) - on one button opening the
+ * dialog that chooses it, screen state only, never saved in the
+ * clip and never written to a track, beside a play button that
+ * loops the clip alone, placed or not. Edits land as commands the
+ * moment they are made, so the frame says saved immediately rather
+ * than offering a save that would save nothing; closing is one
+ * large press, Escape, or the breadcrumb, and none of them can
+ * lose work.
  */
 
 /** What the library is handed: the song, the filter, and the verbs. */
@@ -324,20 +330,197 @@ export type ClipEditorFrameProps = {
   readonly children: ReactNode;
 };
 
+/** A track as the sound button and the dialog state it: its number, then its name or identifier. */
+const trackWords = (track: Track): string =>
+  `${String(track.index + 1)} ${O.isSome(track.name) ? track.name.value : track.id}`;
+
+/** A preset slot as stated anywhere: its number padded to three, then its name, or its emptiness. */
+const presetWords = (project: Project, slot: PresetSlot): string => {
+  const state = project.presets[slot];
+  return `${String(slot).padStart(3, '0')} ${state?.kind === 'occupied' ? state.preset.name : '(empty)'}`;
+};
+
+/** The one source a temporary sound states, as the frame's sound button says it. */
+const temporarySoundWords = (project: Project, sound: TemporarySound): string => {
+  switch (sound.kind) {
+    case 'track': {
+      const track = project.tracks.find((candidate) => candidate.index === sound.track);
+      return track === undefined ? 'Track' : `Track ${trackWords(track)}`;
+    }
+    case 'preset':
+      return `Preset ${presetWords(project, sound.preset)}`;
+    case 'kit':
+      return `Kit ${sound.kit}`;
+  }
+};
+
+/** The tracks a clip can be heard through: the chip tracks for notes, the drum track for a pattern. */
+const fittingTracks = (project: Project, clip: Clip): readonly Track[] =>
+  clip.kind === 'note'
+    ? chipTracks(project)
+    : project.tracks.flatMap((track) => (track.kind === 'drums' ? [track] : []));
+
+/** The kits a pattern can be heard through, acoustic first, as the song states them. */
+const KITS: readonly DrumKit[] = ['acoustic', 'electronic'];
+
+/** What the temporary sound dialog is handed: the clip, its sound, its standing, the routes. */
+export type TemporarySoundDialogProps = {
+  readonly project: Project;
+  readonly clip: Clip;
+  readonly sound: TemporarySound;
+  readonly standing: DialogStanding;
+  readonly onStanding: (standing: DialogStanding) => void;
+  readonly onSound: (sound: TemporarySound) => void;
+};
+
+/**
+ * The one place a clip's temporary sound is chosen (ADR 0054): a
+ * dialog whose first line states the standing - the final sound is
+ * decided by the track, and this sound is temporary, for hearing
+ * the clip only - over the sources as groups. The tracks the clip
+ * can be heard through, each stating what it carries, and beside
+ * them the second source: the preset slots themselves for a note
+ * clip, the kits for a pattern, the same dialog either way. The
+ * source in hand stands pressed; an empty slot stands in the list
+ * only where it is the one chosen, disabled and named silent. One
+ * press chooses and closes. Nothing is committed to the song,
+ * because a temporary sound is never a command.
+ *
+ * @param props - Clip, temporary sound, dialog standing, effects.
+ * @returns The temporary sound dialog.
+ */
+export const TemporarySoundDialog = (props: TemporarySoundDialogProps) => {
+  const { project, clip, sound } = props;
+  /** One source chosen: stated through the route, and the dialog put down. */
+  const choose = (next: TemporarySound): void => {
+    props.onSound(next);
+    props.onStanding('closed');
+  };
+  const presetSlots: readonly PresetSlot[] = project.presets.flatMap((state, slot) => {
+    if (!isPresetSlot(slot)) {
+      return [];
+    }
+    return state.kind === 'occupied' || (sound.kind === 'preset' && slot === sound.preset)
+      ? [slot]
+      : [];
+  });
+  return (
+    <ShellDialog
+      title="Temporary sound"
+      description="Choose the one source the clip is heard through: a track, a preset slot, or a kit. The choice is temporary and is never saved."
+      standing={props.standing}
+      onStanding={props.onStanding}
+    >
+      <div className={styles['soundDialog']} data-sound-dialog="true">
+        <p className={styles['soundNote']}>
+          <Volume2 size={15} aria-hidden="true" /> The final sound is decided by the track. This
+          sound is temporary, for hearing the clip only.
+        </p>
+        <section className={styles['soundGroup']} data-sound-group="track">
+          <h3 className={styles['soundHeading']}>Track</h3>
+          <ul className={styles['soundList']}>
+            {fittingTracks(project, clip).map((track) => {
+              const chosen = sound.kind === 'track' && sound.track === track.index;
+              return (
+                <li key={track.id}>
+                  <button
+                    type="button"
+                    className={chosen ? styles['soundRowChosen'] : styles['soundRow']}
+                    data-sound-track={track.index}
+                    aria-pressed={chosen}
+                    onClick={() => {
+                      choose({ kind: 'track', track: track.index });
+                    }}
+                  >
+                    <span className={styles['soundRowMain']}>Track {trackWords(track)}</span>
+                    <span className={styles['soundRowMeta']}>
+                      {track.kind === 'chip'
+                        ? `Preset ${presetWords(project, track.preset)}`
+                        : `Kit ${project.drumKit}, the project's`}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        {clip.kind === 'note' ? (
+          <section className={styles['soundGroup']} data-sound-group="preset">
+            <h3 className={styles['soundHeading']}>Preset</h3>
+            <ul className={styles['soundList']}>
+              {presetSlots.map((slot) => {
+                const occupied = project.presets[slot]?.kind === 'occupied';
+                const chosen = sound.kind === 'preset' && sound.preset === slot;
+                return (
+                  <li key={slot}>
+                    <button
+                      type="button"
+                      className={chosen ? styles['soundRowChosen'] : styles['soundRow']}
+                      data-sound-preset={slot}
+                      aria-pressed={chosen}
+                      disabled={!occupied}
+                      onClick={() => {
+                        choose({ kind: 'preset', preset: slot });
+                      }}
+                    >
+                      <span className={styles['soundRowMain']}>
+                        Preset {presetWords(project, slot)}
+                      </span>
+                      {occupied ? null : (
+                        <span className={styles['soundRowMeta']}>Empty, so silent</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : (
+          <section className={styles['soundGroup']} data-sound-group="kit">
+            <h3 className={styles['soundHeading']}>Kit</h3>
+            <ul className={styles['soundList']}>
+              {KITS.map((kit) => {
+                const chosen = sound.kind === 'kit' && sound.kit === kit;
+                return (
+                  <li key={kit}>
+                    <button
+                      type="button"
+                      className={chosen ? styles['soundRowChosen'] : styles['soundRow']}
+                      data-sound-kit={kit}
+                      aria-pressed={chosen}
+                      onClick={() => {
+                        choose({ kind: 'kit', kit });
+                      }}
+                    >
+                      <span className={styles['soundRowMain']}>Kit {kit}</span>
+                      {kit === project.drumKit ? (
+                        <span className={styles['soundRowMeta']}>The project's kit</span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
+    </ShellDialog>
+  );
+};
+
 /**
  * The chrome a clip editor stands in: Clips, then the clip, edits
- * saved immediately, the temporary sound with its play and stop, and
- * a close stated as an X and a word. A pattern's temporary kit is
- * stated here and switched in its editor, temporary either way -
- * the project's kit changes only on the drum track, in Song (ADR
- * 0031); an empty temporary slot is named silent before it is
- * pressed.
+ * saved immediately, the temporary sound stated on one button - its
+ * one source, opening the dialog that chooses it (ADR 0054) - with
+ * its play and stop, and a close stated as an X and a word. An
+ * empty temporary slot is named silent before it is pressed.
  *
  * @param props - Clip, temporary sound, audition standing, effects.
  * @returns The framed editor.
  */
 export const ClipEditorFrame = (props: ClipEditorFrameProps) => {
   const { project, clip, sound } = props;
+  const [soundDialog, setSoundDialog] = useState<DialogStanding>('closed');
   const silent = temporarySoundStanding(project, sound) === 'empty-slot';
   return (
     <section className={styles['frame']} aria-label={`Clip ${clip.id}`} data-clip-editor={clip.id}>
@@ -355,62 +538,19 @@ export const ClipEditorFrame = (props: ClipEditorFrameProps) => {
           Edits save immediately
         </span>
         <div className={styles['audition']} role="group" aria-label="Temporary sound">
-          <span className={styles['saved']}>Temporary sound, not saved</span>
-          {sound.kind === 'chip' ? (
-            <>
-              <label className={styles['field']}>
-                Track
-                <select
-                  className={styles['select']}
-                  data-field="audition-track"
-                  value={sound.track}
-                  onChange={(event) => {
-                    const track = chipTracks(project).find(
-                      (candidate) => candidate.index === Number(event.currentTarget.value),
-                    );
-                    if (track !== undefined) {
-                      props.onSound({ kind: 'chip', track: track.index, preset: track.preset });
-                    }
-                  }}
-                >
-                  {chipTracks(project).map((track) => (
-                    <option key={track.id} value={track.index}>
-                      {String(track.index + 1)} {O.isSome(track.name) ? track.name.value : track.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={styles['field']}>
-                Preset
-                <select
-                  className={styles['select']}
-                  data-field="audition-preset"
-                  value={sound.preset}
-                  onChange={(event) => {
-                    const slot = Number(event.currentTarget.value);
-                    if (isPresetSlot(slot)) {
-                      props.onSound({ ...sound, preset: slot });
-                    }
-                  }}
-                >
-                  {project.presets.flatMap((state, slot) =>
-                    state.kind === 'occupied' || slot === sound.preset
-                      ? [
-                          <option key={slot} value={slot}>
-                            {String(slot).padStart(3, '0')}{' '}
-                            {state.kind === 'occupied' ? state.preset.name : '(empty)'}
-                          </option>,
-                        ]
-                      : [],
-                  )}
-                </select>
-              </label>
-            </>
-          ) : (
-            <span className={styles['saved']}>
-              Track {String(sound.track + 1)} / {sound.kit} kit
-            </span>
-          )}
+          <button
+            type="button"
+            className={styles['soundKey']}
+            data-field="audition-sound"
+            aria-label={`Temporary sound: ${temporarySoundWords(project, sound)}`}
+            title="Temporary sound"
+            onClick={() => {
+              setSoundDialog('open');
+            }}
+          >
+            <Volume2 size={15} aria-hidden="true" />
+            {temporarySoundWords(project, sound)}
+          </button>
           <ToggleButton
             action="audition-clip"
             pressed={props.audition === 'playing' ? 'pressed' : 'unpressed'}
@@ -437,6 +577,14 @@ export const ClipEditorFrame = (props: ClipEditorFrameProps) => {
         </div>
       </div>
       {props.children}
+      <TemporarySoundDialog
+        project={project}
+        clip={clip}
+        sound={sound}
+        standing={soundDialog}
+        onStanding={setSoundDialog}
+        onSound={props.onSound}
+      />
     </section>
   );
 };

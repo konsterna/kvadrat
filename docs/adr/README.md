@@ -36,9 +36,9 @@ to say so.
 | [0026](0026-browser-smoke-over-the-devtools-protocol.md) | The browser smoke test over the DevTools protocol, not Playwright | Accepted | 2026-12-20 |
 | [0027](0027-radix-primitives-and-lucide-icons.md) | Radix unstyled primitives and Lucide icons, not a component library whole | Accepted | 2026-12-20 |
 | [0028](0028-sections-are-reusable-parts.md) | Sections are reusable parts, and the song is a sequence | Accepted | 2026-12-20 |
-| [0029](0029-five-modes-in-hierarchy-order.md) | Five modes in hierarchy order, and the song timeline displays | Superseded in part by 0030 | 2026-12-20 |
+| [0029](0029-five-modes-in-hierarchy-order.md) | Five modes in hierarchy order, and the song timeline displays | Superseded in part by 0030 and 0054 | 2026-12-20 |
 | [0030](0030-four-modes-transport-ownership-selection-vs-toggle.md) | Four modes, transport ownership, selection versus toggle | Accepted | 2026-12-20 |
-| [0031](0031-two-hierarchies-and-entering-a-loop.md) | Two hierarchies, and entering a loop range | Accepted | 2026-12-20 |
+| [0031](0031-two-hierarchies-and-entering-a-loop.md) | Two hierarchies, and entering a loop range | Superseded in part by 0054 | 2026-12-20 |
 | [0032](0032-basic-editing-operations.md) | Basic editing operations - own menus, a typed clipboard, drags, and a grabbable playhead | Accepted | 2026-12-20 |
 | [0033](0033-sounds-is-a-synth-panel.md) | Sounds is a synth panel - modules, native sliders, a keyboard | Accepted | 2026-12-21 |
 | [0034](0034-held-note-audition-in-the-worklet.md) | A held note in the worklet - voices by hand beside the engine | Accepted | 2026-12-21 |
@@ -62,6 +62,7 @@ to say so.
 | [0051](0051-pictograms-over-words-and-fixed-control-sizes.md) | Pictograms over words, and controls at fixed sizes - localize by removing language | Accepted | 2026-12-23 |
 | [0052](0052-menus-stand-only-at-the-large-window.md) | Menus stand only at the large window, tool buttons below it, and a dialog is the whole small window | Accepted | 2026-12-23 |
 | [0053](0053-the-structure-map-is-the-subject-and-exceptions-are-a-grid.md) | The structure map is the subject, and exceptions are a grid - connected blocks as wide as their parts, tracks by bars over the part | Accepted | 2026-12-23 |
+| [0054](0054-the-temporary-sound-is-one-source-chosen-in-a-dialog.md) | The temporary sound is one source, chosen in a dialog - a track, a preset on a neutral seat, or a kit, stated on one button in the clip frame | Accepted | 2026-12-24 |
 
 ## Writing a new ADR
 

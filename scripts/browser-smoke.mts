@@ -35,8 +35,11 @@
  * whole - a module powered on, a slider committed once and undone
  * whole, both keyboards sounding the preset alone, a slot's own
  * menu (ADR 0033); a drum pattern's kit
- * switched in Clips as a temporary sound alone, the project, its
- * history, and its autosave untouched; a reload restores
+ * chosen in the clip frame's sound dialog as a temporary sound
+ * alone (ADR 0054), the project, its history, and its autosave
+ * untouched, and a note clip's source chosen there too - a preset
+ * row, then a track row, the clip sounding through the preset; a
+ * reload restores
  * the edits from the autosave; and, last, the same page at a
  * phone window (ADR 0036) - no page horizontal overflow and the
  * four mode tabs standing in the window in every mode, Play a
@@ -1881,14 +1884,17 @@ const run = async (): Promise<void> => {
           `document.querySelector('[data-action="play"]') === null`,
       )) === true,
     );
-    // The pattern's kit, temporary alone (ADR 0031 addendum): it
-    // opens at the project kit, labeled not saved; switching it
-    // leaves the autosave text and the history exactly as they stood,
-    // and undo then takes back the edit before it - the track sound
-    // above - never a kit step, redo restoring the autosave whole.
-    // Hit audition and the clip loop below then sound through the
-    // temporary electronic kit; which kit a buffer holds is the pure
-    // audition copy's proposition, non-silence this run's.
+    // The pattern's kit, temporary alone (ADR 0031 addendum, ADR
+    // 0054): it opens at the project kit, through its drum track
+    // stated on the frame's one sound button; the kit is chosen in
+    // that button's dialog, the editor itself switching nothing.
+    // Switching it leaves the autosave text and the history exactly
+    // as they stood, and undo then takes back the edit before it -
+    // the track sound above - never a kit step, redo restoring the
+    // autosave whole. Hit audition and the clip loop below then
+    // sound through the temporary electronic kit; which kit a buffer
+    // holds is the pure audition copy's proposition, non-silence
+    // this run's.
     await waitFor(
       'the drum editor at the project kit',
       `document.querySelector('[data-temporary-kit="acoustic"]') !== null`,
@@ -1897,18 +1903,32 @@ const run = async (): Promise<void> => {
       `({ autosave: localStorage.getItem('kvadrat.autosave'), ` +
         `undo: document.querySelector('[data-action="undo"]').disabled, ` +
         `redo: document.querySelector('[data-action="redo"]').disabled, ` +
-        `labeled: document.querySelector('[data-drum-sequencer]').textContent.includes('Temporary kit, not saved') })`,
+        `button: document.querySelector('[data-field="audition-sound"]')?.textContent ?? '' })`,
     );
     const autosaveBeforeKit = stringFieldOf(beforeKit, 'autosave') ?? '';
     check(
-      'a pattern opens at the project kit, labeled temporary and not saved',
-      autosaveBeforeKit !== '' && fieldOf(beforeKit, 'labeled') === true,
+      'a pattern opens at the project kit, through its drum track on the sound button',
+      autosaveBeforeKit !== '' && (stringFieldOf(beforeKit, 'button') ?? '').includes('Track'),
     );
-    await press('the temporary electronic kit', '[data-action="kit-electronic"]');
+    await press('the temporary sound', '[data-field="audition-sound"]');
+    await waitFor(
+      'the temporary sound dialog',
+      `document.querySelector('[data-sound-dialog]') !== null`,
+    );
+    check(
+      'the sound dialog states the standing note and the track and kit groups',
+      (await read(
+        `document.querySelector('[data-sound-dialog]').textContent.includes('The final sound is decided by the track') && ` +
+          `document.querySelector('[data-sound-group="track"]') !== null && ` +
+          `document.querySelector('[data-sound-group="kit"]') !== null`,
+      )) === true,
+    );
+    await press('the electronic kit', '[data-sound-kit="electronic"]');
     await waitFor(
       'the temporary kit switched',
       `document.querySelector('[data-temporary-kit="electronic"]') !== null && ` +
-        `document.querySelector('[data-clip-editor]').textContent.includes('electronic kit')`,
+        `document.querySelector('[data-sound-dialog]') === null && ` +
+        `(document.querySelector('[data-field="audition-sound"]')?.textContent ?? '').includes('Kit electronic')`,
     );
     check(
       'switching the temporary kit writes no autosave and no history',
@@ -2156,6 +2176,64 @@ const run = async (): Promise<void> => {
     await press('Edit clip', '[data-menu-item="Edit clip"]');
     await waitFor('the piano roll', `document.querySelector('[data-piano-roll]') !== null`);
     const notesBefore = await read(`Number(document.querySelector('[data-piano-roll]').dataset.noteCount)`);
+
+    // The temporary sound is one source, chosen in a dialog (ADR
+    // 0054): the frame states it on one button - never a pair of
+    // selects - and the dialog states first that the track decides
+    // the final sound and this one is for hearing only. A preset
+    // row seats the clip on a neutral track copy and the clip
+    // sounds through it; a track row then hears it as the song
+    // plays it on that track. Neither choice writes anything.
+    await press('the temporary sound, for a note clip', '[data-field="audition-sound"]');
+    await waitFor(
+      'the temporary sound dialog, for a note clip',
+      `document.querySelector('[data-sound-dialog]') !== null`,
+    );
+    check(
+      'the sound dialog states the standing note and the track and preset groups',
+      (await read(
+        `document.querySelector('[data-sound-dialog]').textContent.includes('The final sound is decided by the track') && ` +
+          `document.querySelector('[data-sound-group="track"]') !== null && ` +
+          `document.querySelector('[data-sound-group="preset"]') !== null`,
+      )) === true,
+    );
+    const presetRowWords = await read(
+      `document.querySelector('[data-sound-group="preset"] [data-sound-preset]:not([disabled])')?.textContent ?? ''`,
+    );
+    await press('a preset row', '[data-sound-group="preset"] [data-sound-preset]:not([disabled])');
+    await waitFor(
+      'the dialog closed on the preset',
+      `document.querySelector('[data-sound-dialog]') === null`,
+    );
+    check(
+      'the frame states the chosen preset as its one source',
+      typeof presetRowWords === 'string' &&
+        presetRowWords !== '' &&
+        (await read(`document.querySelector('[data-field="audition-sound"]').textContent`)) ===
+          presetRowWords,
+      typeof presetRowWords === 'string' ? presetRowWords : '',
+    );
+    await read('window.__kvadratSmokeReset()');
+    await press('Play clip, through the preset', '[data-action="audition-clip"]');
+    const presetSound = await waitForSound('the clip through the chosen preset');
+    check('the clip sounds through the chosen preset', true, audioWords(presetSound));
+    await press('Stop clip, through the preset', '[data-action="audition-clip"]');
+    await press('the temporary sound, once more', '[data-field="audition-sound"]');
+    await waitFor(
+      'the temporary sound dialog, once more',
+      `document.querySelector('[data-sound-dialog]') !== null`,
+    );
+    await press('the track row the editor stands on', '[data-sound-group="track"] [data-sound-track="0"]');
+    await waitFor(
+      'the dialog closed on the track',
+      `document.querySelector('[data-sound-dialog]') === null`,
+    );
+    check(
+      'the frame states the chosen track as its one source',
+      (await read(
+        `(document.querySelector('[data-field="audition-sound"]')?.textContent ?? '').startsWith('Track 1 ')`,
+      )) === true,
+    );
     await read(`document.querySelector('[data-canvas="piano-roll"]').focus(); true`);
     // A copy with nothing selected is refused, and the refusal is
     // a warning snackbar (ADR 0045) - the person's next press is
@@ -2545,6 +2623,10 @@ const run = async (): Promise<void> => {
       return cueBars(rest - 1);
     };
     await read(`document.querySelector('[data-playhead-handle]').focus(); true`);
+    await waitFor(
+      'the handle holding the keyboard',
+      `document.activeElement === document.querySelector('[data-playhead-handle]')`,
+    );
     await cueBars(8);
     const cuedTick = await handleTick();
     await read(
