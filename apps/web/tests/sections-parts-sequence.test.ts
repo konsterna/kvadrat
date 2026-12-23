@@ -22,11 +22,13 @@ import {
 } from '../src/sections/parts';
 import {
   duplicateInstance,
+  exceptionCell,
   instanceRows,
   insertInstance,
   labelInstanceCommand,
   overrideClips,
   overrideCommand,
+  partSoundsAt,
   placementBadge,
   removeInstanceCommand,
   silenceInstanceCommands,
@@ -242,6 +244,39 @@ describe('the song sequence, purely', () => {
     expect(E.isLeft(overrideCommand(idOf('i-1'), trackOf(0), 0, O.none))).toBe(true);
     expect(overrideClips(song(), trackOf(7)).map((clip) => clip.id)).toEqual(['beat', 'fill']);
     expect(overrideClips(song(), trackOf(0)).map((clip) => clip.id)).toEqual(['hook', 'hook-b']);
+  });
+
+  it('reads one grid cell: the part whole, a silence, or the replacing clip', () => {
+    const project = song();
+    const plain = project.sequence[0];
+    const excepted = project.sequence[1];
+    if (plain === undefined || excepted === undefined) {
+      throw new Error('fixture instances missing');
+    }
+    expect(exceptionCell(plain, trackOf(0), 1)).toEqual({ kind: 'part' });
+    expect(exceptionCell(excepted, trackOf(0), 1)).toEqual({ kind: 'part' });
+    expect(exceptionCell(excepted, trackOf(0), 2)).toEqual({ kind: 'silence' });
+    expect(exceptionCell(excepted, trackOf(7), 4)).toEqual({ kind: 'clip', clip: 'fill' });
+    expect(exceptionCell(excepted, trackOf(7), 3)).toEqual({ kind: 'part' });
+  });
+
+  it('reads where the part itself sounds, bar by bar and track by track', () => {
+    const project = song();
+    const chorus = project.sectionDefinitions[0];
+    const outro = project.sectionDefinitions[1];
+    if (chorus === undefined || outro === undefined) {
+      throw new Error('fixture definitions missing');
+    }
+    const { timeSignature } = project;
+    // The lead sounds in every chorus bar (two 2-bar placements);
+    // the drums sound in bar 1 alone; track 2 never sounds.
+    expect(partSoundsAt(chorus, timeSignature, trackOf(0), 1)).toBe(true);
+    expect(partSoundsAt(chorus, timeSignature, trackOf(0), 3)).toBe(true);
+    expect(partSoundsAt(chorus, timeSignature, trackOf(0), 4)).toBe(true);
+    expect(partSoundsAt(chorus, timeSignature, trackOf(7), 1)).toBe(true);
+    expect(partSoundsAt(chorus, timeSignature, trackOf(7), 2)).toBe(false);
+    expect(partSoundsAt(chorus, timeSignature, trackOf(1), 1)).toBe(false);
+    expect(partSoundsAt(outro, timeSignature, trackOf(0), 1)).toBe(false);
   });
 
   it('badges expanded blocks by provenance, and keeps one instance standing', () => {

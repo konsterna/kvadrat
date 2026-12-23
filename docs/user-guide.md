@@ -346,21 +346,27 @@ in answers that instead. **Snap** in Song governs the ruler seek only.
 
 ### One instance's exceptions
 
-The inspector under the timeline states the selected appearance: its
-part, bars, and badges, a **Label** (**Set label**; empty text clears
-it, and the part's name stands again), move earlier and later,
+The inspector under the structure map states the selected appearance:
+its part, bars, and badges, a **Label** (**Set label**; empty text
+clears it, and the part's name stands again), move earlier and later,
 **Duplicate** (exceptions and all), **Edit section**, and **Remove**.
+Under it, the **Exceptions** grid: the tracks down the side, the
+part's bars across. A filled block in a cell is the part sounding as
+written, a hollow one the part's own rest there; the mute mark is a
+bar silenced, and a cell naming a clip is that bar replaced.
 
-- **Drop tracks**: press a track to silence it for this appearance
-  whole, press it again to bring it back. The dropped chorus is a
-  duplicate and a few presses, no copy. Silencing a track clears its
-  overrides first, so a drop is one press, not an ordering puzzle.
-- **Bar exception**: a **Track**, a **Bar** of the part, and what
-  **Plays** there - a fitting clip in full, or **Silence, this bar** -
-  then **Set exception**. The part's material is cut out of that bar
-  and resumes at the offset it would have reached.
-- **Exceptions** lists each one with its own clear, and **Clear all
-  exceptions** takes the lot in one command.
+- **Drop a track**: press its header at the grid's left to silence
+  it for this appearance whole, press it again to bring it back.
+  The dropped chorus is a duplicate and a few presses, no copy.
+  Silencing a track clears its overrides first, so a drop is one
+  press, not an ordering puzzle.
+- **Except one bar**: press its cell, and in the picker that opens
+  choose what plays there - the **Part** as written, **Silence**
+  for that bar, or one fitting clip in full from that bar. The
+  part's material is cut out of that bar and resumes at the offset
+  it would have reached. Pressing **Part** on an excepted cell
+  clears that one exception; the eraser over the grid clears them
+  all in one command.
 
 Legality is the domain's, refused in words: an override past the
 part, overlapping another override on the track, or naming a silenced

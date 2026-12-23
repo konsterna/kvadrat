@@ -1273,20 +1273,66 @@ const run = async (): Promise<void> => {
     );
     check('an instance selects into its exceptions', true);
 
-    // The song bar's two levels (ADR 0045): the title on its own
-    // row, outside the strip, with Settings by its icon alone; the
-    // strip named Structure, its blocks standing tall; and the
-    // timeline below named Timeline, a level of its own.
+    // The exception grid (ADR 0053): every track and bar of the
+    // part as a cell, a cell press opening its picker, a pick
+    // stated in the cell itself, and the part pick clearing it
+    // again - set and cleared, both visible in the grid's state.
+    await waitFor(
+      'the exception grid',
+      `document.querySelectorAll('[data-exception-cell]').length === 32`,
+    );
+    check('the exception grid states every track and bar of the part', true);
+    const freeCell = await read(
+      `document.querySelector('[data-exception-cell][data-cell-state="part"]')?.dataset.exceptionCell`,
+    );
+    if (typeof freeCell !== 'string') {
+      throw new Error('no plain cell stands in the exception grid');
+    }
+    const freeCellSelector = `[data-exception-cell="${freeCell}"]`;
+    await press('a plain grid cell', freeCellSelector);
+    await waitFor('the cell picker', `document.querySelector('[data-exception-picker]') !== null`);
+    await press('Silence, in the picker', '[data-exception-pick="silence"]');
+    await waitFor(
+      'the silenced cell',
+      `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'silence'`,
+    );
+    check('tapping a grid cell sets an override, stated in the cell', true);
+    await press('the part itself, in the picker', '[data-exception-pick="own"]');
+    await waitFor(
+      'the cleared cell',
+      `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'part'`,
+    );
+    check('the picker clears the override from the same cell', true);
+    // A track's header is its drop press, there on the grid.
+    await press('the first track header', '[data-silence-track="0"]');
+    await waitFor(
+      'the dropped track row',
+      `document.querySelector('[data-silence-track="0"]')?.getAttribute('aria-pressed') === 'true'`,
+    );
+    check('a track header drops its track for the instance', true);
+    await press('the first track header again', '[data-silence-track="0"]');
+    await waitFor(
+      'the sounded track row',
+      `document.querySelector('[data-silence-track="0"]')?.getAttribute('aria-pressed') === 'false'`,
+    );
+    check('the header sounds the track again', true);
+
+    // The song bar's two levels (ADR 0045), the structure level a
+    // map (ADR 0053): the title on its own row, outside the strip,
+    // with Settings by its icon alone; the strip named Structure,
+    // its blocks connected and standing tall, each as wide as its
+    // part is long; and the timeline below named Timeline, a level
+    // of its own.
     const songBar = await read(
       `(() => { const title = document.querySelector('[data-song-title]'); ` +
         `const strip = document.querySelector('[data-sequence]'); ` +
-        `const chip = document.querySelector('[data-sequence] [data-instance]'); ` +
+        `const block = document.querySelector('[data-sequence] [data-instance]'); ` +
         `const settings = document.querySelector('[data-action="song-settings"]'); ` +
         `return { titleOutsideStrip: title !== null && strip !== null && !strip.contains(title), ` +
         `titleRow: document.querySelector('[data-song-title-row]') !== null, ` +
         `structure: strip?.textContent.includes('Structure') ?? false, ` +
         `timeline: document.querySelector('[data-song-timeline-label]')?.textContent.includes('Timeline') ?? false, ` +
-        `chipHeight: chip?.getBoundingClientRect().height ?? 0, ` +
+        `blockHeight: block?.getBoundingClientRect().height ?? 0, ` +
         `settingsText: settings?.textContent.trim() ?? 'missing' }; })()`,
     );
     check(
@@ -1297,10 +1343,27 @@ const run = async (): Promise<void> => {
         fieldOf(songBar, 'timeline') === true,
     );
     check(
-      'the structure blocks stand half again as tall, and Settings is its icon alone',
-      (numberFieldOf(songBar, 'chipHeight') ?? 0) >= 54 &&
+      'the structure blocks stand tall as a map, and Settings is its icon alone',
+      (numberFieldOf(songBar, 'blockHeight') ?? 0) >= 80 &&
         stringFieldOf(songBar, 'settingsText') === '',
-      `${String(numberFieldOf(songBar, 'chipHeight') ?? 0)} pixels`,
+      `${String(numberFieldOf(songBar, 'blockHeight') ?? 0)} pixels`,
+    );
+    const mapWidths = await read(
+      `[...document.querySelectorAll('[data-sequence] [data-instance]')].map((e) => ` +
+        `({ bars: Number(e.dataset.bars), width: e.getBoundingClientRect().width }))`,
+    );
+    /** The map's average block width for one part length, in pixels. */
+    const meanWidth = (bars: number): number => {
+      const widths = (Array.isArray(mapWidths) ? mapWidths : [])
+        .filter((entry) => fieldOf(entry, 'bars') === bars)
+        .map((entry) => numberFieldOf(entry, 'width') ?? 0);
+      return widths.length === 0 ? 0 : widths.reduce((total, width) => total + width, 0) / widths.length;
+    };
+    const widthRatio = meanWidth(8) / Math.max(1, meanWidth(4));
+    check(
+      'the map blocks stand as wide as their parts are long',
+      widthRatio >= 1.6 && widthRatio <= 2.4,
+      `8-bar blocks average ${String(Math.round(meanWidth(8)))} pixels against 4-bar ${String(Math.round(meanWidth(4)))}`,
     );
 
     // What to add is a dialog's question: the add tool opens it,

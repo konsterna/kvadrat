@@ -1,5 +1,6 @@
 import type { Command } from '@kvadrat/domain/commands';
 import { barTicks } from '@kvadrat/domain/music';
+import type { TimeSignature } from '@kvadrat/domain/music';
 import type { Identifier, Tick } from '@kvadrat/domain/primitives';
 import { parseBarNumber } from '@kvadrat/domain/primitives';
 import type {
@@ -209,6 +210,59 @@ export const overrideCommand = (
       override: { track, bar, clip },
     })),
   );
+
+/**
+ * What one cell of an instance's exception grid states: the part
+ * sounds as written, the bar is silenced for that track, or a named
+ * clip replaces the part from that bar. The grid's whole vocabulary;
+ * a silenced track is not a cell state - it stands over the row.
+ */
+export type ExceptionCell =
+  | { readonly kind: 'part' }
+  | { readonly kind: 'silence' }
+  | { readonly kind: 'clip'; readonly clip: Identifier };
+
+/**
+ * One cell of the grid read off the instance: the override standing
+ * at that track and 1-based bar, or the part whole where none does.
+ */
+export const exceptionCell = (
+  instance: SectionInstance,
+  track: TrackIndex,
+  bar: number,
+): ExceptionCell => {
+  const standing = instance.overrides.find(
+    (override) => override.track === track && override.bar === bar,
+  );
+  if (standing === undefined) {
+    return { kind: 'part' };
+  }
+  return O.isSome(standing.clip)
+    ? { kind: 'clip', clip: standing.clip.value }
+    : { kind: 'silence' };
+};
+
+/**
+ * Whether the part itself sounds on one track in one 1-based bar:
+ * any of the part's placements on that track reaching into the
+ * bar's span. The grid's ground under the exceptions - a cell over
+ * sounding material and a cell over the part's own rest do not
+ * read alike, before any exception is stated.
+ */
+export const partSoundsAt = (
+  definition: SectionDefinition,
+  timeSignature: TimeSignature,
+  track: TrackIndex,
+  bar: number,
+): boolean => {
+  const span = barTicks(timeSignature);
+  const from = (bar - 1) * span;
+  const to = bar * span;
+  return definition.placements.some(
+    (placement) =>
+      placement.track === track && placement.start < to && placement.start + placement.length > from,
+  );
+};
 
 /** The clips one track may be excepted with: its own kind, in clip order. */
 export const overrideClips = (project: Project, track: TrackIndex): readonly Clip[] => {

@@ -2130,3 +2130,42 @@ geometry in an emulated window; whether the overflow's one menu
 is as quick to a finger as the bar was to a mouse, and whether a
 whole-window dialog reads better than the panel it replaced, are
 a person's judgment on a real device, as W36 already owes.
+
+## The structure map and the exception grid (ADR 0053)
+
+### W52
+
+**Proposition:** The Song screen's structure level is a map, not
+a row of like buttons: its blocks are connected and share the
+strip's width in proportion to their parts' bar counts - in the
+demo song an eight-bar block stands twice as wide as a four-bar
+one, within the tolerance the measured check states - and the
+blocks stand tall, the part's name large inside. The instance
+inspector states the exceptions as a grid of the eight tracks by
+the part's bars, one cell per track and bar. A plain cell, pressed,
+opens its picker; the picker's Silence states the override in the
+cell itself, and its Part pick clears it back, both read off the
+cell's stated state. A track's grid header drops the track for
+the instance and sounds it again, its pressed state stating
+which. The readings under the grid - a cell's standing and where
+the part itself sounds - are pure and exampled without a browser.
+
+**Method:** Examples over the pure readings; the committed
+browser smoke over the rebuilt export for the map's measured
+proportions and height, the grid's cell count for the part in
+hand, and the set-and-clear and drop-and-sound presses above.
+
+**Where:** `apps/web/src/sections/sequence.ts`,
+`apps/web/tests/sections-parts-sequence.test.ts`,
+`apps/web/src/app/song-sequence.tsx`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: proportional widths are stated at the desktop
+window, where the blocks' least widths do not bind; at a phone
+window they bind by design (ADR 0053) and the blocks read even,
+which the smoke does not measure as a failure or a success. The
+grid states an override at its first bar; a picked clip's full
+span is the timeline's to show, not the grid's. Whether the
+map's proportions teach the form faster, and whether the grid
+reads at a glance under a finger, are a person's eye on the
+deployed page and a real phone, as W45 and W36 already owe.
