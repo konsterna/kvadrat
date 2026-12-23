@@ -6,7 +6,10 @@
  * Chromium through the DevTools protocol, with Node's own HTTP
  * server, child process, and WebSocket and no dependency at all.
  *
- * What it states, end to end and in order: the export serves and a
+ * What it states, end to end and in order: the export serves, the
+ * headers its `_headers` file states stand on its answers and the
+ * whole run stands under them, the link preview stands in the
+ * document and its image in the export, and a
  * first run opens on the demo song with its eight tracks, the
  * service worker takes control with no redirected document in its
  * precache, and a reload under it opens the instrument again;
@@ -98,11 +101,14 @@ import {
   contentTypeFor,
   devToolsUrlFrom,
   fieldOf,
+  headersForPath,
   numberFieldOf,
   pageErrorOf,
   parseCdpMessage,
+  parseHeadersFile,
   stringFieldOf,
   virtualKeyCodeOf,
+  type HeaderRule,
 } from './browser-smoke-helpers.mts';
 import { APP_VERSION, buildStampOf, shortRevisionOf } from '../apps/web/src/state/version.ts';
 
@@ -159,6 +165,33 @@ const isSetupFailure = (value: unknown): value is Error =>
   value instanceof Error && value.name === 'KvadratSmokeSetupFailure';
 
 const root = resolve(process.argv[2] ?? join(import.meta.dirname, '..', 'apps', 'web', 'out'));
+
+/**
+ * The host headers the export states for itself, in the `_headers`
+ * file beside its document, read once before anything is served.
+ * The deployment's host (Cloudflare Pages) answers with these; this
+ * server answers with them too, by the same reading the helpers
+ * test, so the run below stands under the headers the page ships
+ * with - a policy that refused the worklet, a fetch, or a download
+ * would fail here as it would there, and the run also states that
+ * the headers stand on the answers themselves. An export with no
+ * `_headers` states none, as plain hosting serves it; a file that
+ * does not read refuses the run before a browser starts, because a
+ * host would not half-apply it either.
+ */
+const statedHeaderRules = (): readonly HeaderRule[] => {
+  const file = join(root, '_headers');
+  if (!existsSync(file)) {
+    return [];
+  }
+  const parsed = parseHeadersFile(readFileSync(file, 'utf8'));
+  if (parsed.kind === 'refused') {
+    throw setupFailure(`the export's _headers does not read: ${parsed.reason}`);
+  }
+  return parsed.rules;
+};
+const headerRules = statedHeaderRules();
+
 const failures: string[] = [];
 const pageErrors: string[] = [];
 let checks = 0;
@@ -224,7 +257,9 @@ const firstReadable = async (
  * `cleanUrlRouteFor`): an `.html` name redirected permanently to
  * its clean address, the query carried over as such hosts carry it,
  * an extensionless address served from the file beside it, and a
- * refusal where the export holds nothing by either name. This
+ * refusal where the export holds nothing by either name. The
+ * export's own stated headers (its `_headers`, above) stand on
+ * every answer, as the deployment's host states them. This
  * server once served every name directly, and that kindness hid
  * the redirected precache that broke every reload on the real
  * deployment (ADR 0037, addendum); the stricter host is the one
@@ -232,19 +267,23 @@ const firstReadable = async (
  */
 const serve = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+  const stated = Object.fromEntries(
+    headersForPath(headerRules, url.pathname).map((header) => [header.name, header.value]),
+  );
   const route = cleanUrlRouteFor(root, url.pathname);
   if (route.kind === 'redirect') {
-    response.writeHead(308, { location: `${route.location}${url.search}` });
+    response.writeHead(308, { ...stated, location: `${route.location}${url.search}` });
     response.end();
     return;
   }
   const found = route.kind === 'files' ? await firstReadable(route.files) : undefined;
   if (found === undefined) {
-    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    response.writeHead(404, { ...stated, 'content-type': 'text/plain; charset=utf-8' });
     response.end('not in the static export\n');
     return;
   }
   response.writeHead(200, {
+    ...stated,
     'content-type': contentTypeFor(found.file),
     'cache-control': 'no-store',
   });
@@ -349,6 +388,34 @@ const run = async (): Promise<void> => {
   const origin = `http://127.0.0.1:${String(port)}`;
   say(`Browser smoke: ${root}`);
   say(`  served at ${origin}/ and driven in ${chromium}`);
+
+  // The headers the export states stand on its answers, checked
+  // over HTTP before any browser starts: a header is a property of
+  // the answer, not of the page a browser makes of it, and the run
+  // below then stands under those same headers in the browser, so a
+  // stated policy the page cannot work under fails there as it
+  // would on the deployment. The preview image is asked for too:
+  // it is the one file the link-preview metadata names, and it must
+  // stand in the export for any crawler to find it.
+  /** Whether one path is answered 200 with every header its file states for it. */
+  const headersStand = async (path: string): Promise<boolean> => {
+    const response = await fetch(`${origin}${path}`);
+    return (
+      response.status === 200 &&
+      headersForPath(headerRules, path).every(
+        (header) => response.headers.get(header.name) === header.value,
+      )
+    );
+  };
+  check(
+    'the document is answered with the headers its file states',
+    await headersStand('/'),
+    `${String(headerRules.length)} stated rules`,
+  );
+  check(
+    'the link preview image stands in the export, under the same headers',
+    await headersStand('/social-preview.png'),
+  );
 
   const browser: ChildProcess = spawn(
     chromium,
@@ -818,6 +885,15 @@ const run = async (): Promise<void> => {
         (await read(`document.querySelector('header').textContent.includes('Soda Pop Heart')`)) ===
           false,
       expectedBuildStamp(),
+    );
+    check(
+      'the document states its link preview: title, card, and the image by its absolute address',
+      (await read(
+        `document.querySelector('meta[property="og:title"]')?.content === 'Kvadrat' && ` +
+          `document.querySelector('meta[property="og:type"]')?.content === 'website' && ` +
+          `(document.querySelector('meta[property="og:image"]')?.content ?? '').endsWith('/social-preview.png') && ` +
+          `document.querySelector('meta[name="twitter:card"]')?.content === 'summary_large_image'`,
+      )) === true,
     );
     check(
       'eight tracks with the demo placed',

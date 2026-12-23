@@ -101,8 +101,12 @@ Cloudflare's current documentation at the time:
 | Environment variables | none required by the app itself |
 
 No Pages Functions, no Workers, no KV, no bindings, and no
-compatibility flags are needed. A direct upload of `apps/web/out` is
-equally valid and avoids the toolchain question entirely.
+compatibility flags are needed. The `_headers` file in the build
+output is read by Pages itself, so no dashboard header rules are
+needed - and none should be added, as they would be a second home
+for the same statements, free to drift from the file. A direct
+upload of `apps/web/out` is equally valid and avoids the toolchain
+question entirely.
 
 Two host behaviors to check on the first deployment, because they
 decide whether playback works:
@@ -135,7 +139,7 @@ refuses playback in words naming the origin and the remedy. So:
   production URL, and moving domains loses autosaves. Files are the
   portable form; say so where a domain change is announced.
 
-## Headers: none required
+## Headers: none required, and the ones that ship
 
 Kvadrat does not use `SharedArrayBuffer` - verified in the source,
 where the worklet protocol carries plain data, no shared mutation, and
@@ -146,6 +150,58 @@ the static build also works on plain hosting for forks. Therefore:
   no cross-origin isolation.** Do not add them for Kvadrat's sake.
 - No CORS configuration: the page fetches only files beside itself.
 - No server-side anything, so no API, cookie, or session headers.
+
+The export does ship hardening headers, in `apps/web/public/_headers`,
+which the build copies to the root of `apps/web/out`, where Cloudflare
+Pages reads it. They are hardening, never function: a host that cannot
+state them - plain hosting for a fork - serves the same working page
+without them, and no code checks for them. The browser smoke serves
+the file exactly as the host does and states that the headers stand on
+the answers, so a shipped header the page cannot work under fails the
+run before it can fail a visitor. What stands, and why:
+
+- `X-Content-Type-Options: nosniff` - the content types the export
+  states are the ones a browser may act on; nothing is sniffed into a
+  script or a document it was not served as.
+- `Referrer-Policy: strict-origin-when-cross-origin` - a link out (to
+  the source, in the Help menu) carries the origin, never the page's
+  own address past it.
+- `X-Frame-Options: DENY`, and `frame-ancestors 'none'` in the policy
+  below - the page is never framed, by anything, including itself.
+- `Permissions-Policy` refusing the sensors and devices the page
+  never asks for: camera, microphone, geolocation, payment, USB,
+  serial, Bluetooth, display capture, accelerometer, gyroscope,
+  magnetometer. **No directive is stated for MIDI, deliberately:**
+  Web MIDI is the one device permission the page does ask for (the
+  split keyboard, ADR 0035), through the API's own permission prompt;
+  a `midi=()` here would refuse the hardware outright, and the
+  platform default - the page's own origin - is the standing the
+  feature was built under.
+- A content security policy of exactly the directives that need no
+  inline permission: `object-src 'none'; base-uri 'none';
+  form-action 'none'; frame-ancestors 'none'`. No plug-in content, no
+  base address an injected tag could move, no form to submit, no
+  framing - stated, and nothing else.
+
+**A full content security policy is decided against, on evidence.**
+The strict form - `default-src 'none'` with `script-src 'self'` and
+`style-src 'self'` beside the fetches, worklet, worker, and manifest
+the page makes - was run against the real export in the browser smoke
+(2026-12-23): the browser refuses the framework's own inline scripts
+(the export states its page data in inline script elements whose
+bytes change with the page, so no hash list can name them, and a
+nonce needs a server a static export does not have), the demo song
+never opens, and the run fails by name. The same policy with
+`'unsafe-inline'` added to `script-src` and `style-src` passes the
+whole run, all 129 checks - and is not shipped, because a script
+directive that names `'unsafe-inline'` permits any inline script
+that ever reaches the page, which is the one permission the policy
+exists to refuse. What would change this answer: the framework
+emitting its inline payloads as files, or stating hashes for them in
+a static export. Until then the four directives above are the policy,
+and a host or a maintainer who wants the wider one has the tested
+text in this paragraph's history rather than a policy copied from
+elsewhere.
 
 Optional, and a host decision rather than a requirement:
 
@@ -163,13 +219,6 @@ Optional, and a host decision rather than a requirement:
   files - the registration fetches it past the HTTP cache, so a
   generous lifetime delays nobody, but stating a short one costs
   nothing and says what is meant.
-- A content security policy, if a host or a maintainer wants one, must
-  allow the page's own scripts, its AudioWorklet module, its fetches of
-  JSON and WAV beside itself, blob URLs for downloads, and inline
-  styles as the framework emits them. None is shipped or tested here;
-  write one against a real deployment and check playback, demo
-  loading, and file download under it, rather than copying a policy
-  from elsewhere.
 
 ## Installable and offline, and what a deployment owes it
 
