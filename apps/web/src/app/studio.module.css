@@ -268,6 +268,31 @@
   text-overflow: ellipsis;
 }
 
+/* The timeline's stage: the scroller and, over it, the overlay
+   the exception picker is portaled into (ADR 0053 addendum). In
+   Song the timeline is a playback preview, so a choice may stand
+   on it; the overlay itself takes no pointer, only what stands
+   in it does. */
+.timelineStage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pickerOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.pickerOverlay > * {
+  pointer-events: auto;
+}
+
 .songSettings {
   display: flex;
   flex-direction: column;
@@ -829,10 +854,10 @@ button.sectionSelected {
    here restates them. Above 48rem the wider layout stands whole, whatever the hand. */
 @media (max-width: 48rem) {
   .shell {
-    gap: 0.35rem;
+    gap: 0.3rem;
     --shell-top: 0.4rem;
     --shell-side: 0.25rem;
-    --shell-bottom: 0.35rem;
+    --shell-bottom: 0.15rem;
   }
 
   /* The work's own rows stand closer in a small window: the song
@@ -840,7 +865,31 @@ button.sectionSelected {
      height, and the gaps between the work's rows are part of
      that price, stated here rather than taken from the lanes. */
   .work {
-    gap: 0.2rem;
+    gap: 0.1rem;
+  }
+
+  .bar {
+    padding: 0.35rem 0.5rem;
+  }
+
+  .timelineLabel {
+    line-height: 1.1;
+  }
+
+  /* The timeline's three heading lanes stand shorter in a small
+     window (20px and a border, tops at 0/21/42): the headings are
+     a reading aid here, and their height is lane height the
+     tracks state as whole lanes (ADR 0041). */
+  .laneArea,
+  .ruler {
+    height: 20px;
+  }
+
+  .laneChords { top: 21px; }
+  .laneBars { top: 42px; }
+
+  .bar {
+    border-top-width: 0.2rem;
   }
 
   .header {
@@ -1135,12 +1184,12 @@ button.sectionSelected {
    window's, not the finger's. */
 .scroller[data-track-layout="strip"] .laneArea,
 .scroller[data-track-layout="strip"] .ruler {
-  height: 26px;
+  height: 20px;
 }
 
 .scroller[data-track-layout="strip"] .laneSections { top: 0; }
-.scroller[data-track-layout="strip"] .laneChords { top: 27px; }
-.scroller[data-track-layout="strip"] .laneBars { top: 54px; }
+.scroller[data-track-layout="strip"] .laneChords { top: 21px; }
+.scroller[data-track-layout="strip"] .laneBars { top: 42px; }
 
 .scroller[data-track-layout="strip"] .trackRow {
   height: 38px;

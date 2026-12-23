@@ -257,9 +257,11 @@ Part `a` already stands from the new project. Press **Add** and pick
 a part in the **Add section** dialog - it lands at the end, or after
 the instance standing selected, and stands selected itself - in
 order: `b`, `c`, `c`, `a`, `b`. Six instances, twelve bars,
-three parts. The strip at the top states each appearance; drag a chip
-if one lands in the wrong place. Click an instance to select it;
-double-click it to open the part itself in Sections.
+three parts. The map at the top states each appearance - a start
+row over the blocks gives each one's first bar, and a block states
+its length as one unit per bar; drag a block if one lands in the
+wrong place. Click an instance to select it; double-click it to
+open the part itself in Sections.
 
 Press **Play**. The tune is whole already, in the default sound.
 
@@ -296,8 +298,10 @@ Back in **Song**, select the returning `a` and, on the same grid,
 give bar 1 of its drums `drums-crash`, so the tune comes back with
 a crash the opening did not have.
 
-Select the last instance, the final `b`. Give it the **Label**
-`ending` with **Set label**, and in the grid press the drums track's
+Select the last instance, the final `b`. Press its title in the
+inspector - the pencil beside the name - and give it the **Label**
+`ending` with **Set label** in the dialog that opens, and in the
+grid press the drums track's
 header at the left, which drops the track for this appearance alone.
 The part is untouched - the first `b` still has its drums - and
 the badge on the block states the difference. The soft flute, the

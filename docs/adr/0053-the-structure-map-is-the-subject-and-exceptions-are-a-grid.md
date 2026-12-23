@@ -101,3 +101,66 @@ for. Whether the map's proportions teach the form faster than
 even blocks did, and whether the grid reads at a glance on a real
 phone, are a person's eye on the deployed page, as they were for
 the decision this one supersedes.
+
+## Addendum (2026-12-23): the map dressed as a panel, the picker over the timeline
+
+Six refinements from the maintainer's hands on the screen this
+decision built, recorded together because they are one reading of
+it: the map was the subject but not yet dressed as one, and the
+picker still stood in the inspector's flow.
+
+**The map has a head row, as the timeline does.** The word
+Structure stood inside the strip, beside the blocks; it now
+stands on top in its own head row, in the timeline head's dress -
+the same letters, the song's counts at its right, the counts
+leaving the title row, which keeps the name and the tools. Two
+panels, two heads, one treatment.
+
+**A block's length is a grid, and a start row stands over the
+map.** The count in numbers ("8 bars / 9-16") is gone from the
+blocks. In its place each block carries one unit cell per bar of
+its part, a lane in miniature, and a dedicated row over the
+blocks states each appearance's first bar at its left edge, in
+the map's own proportions - a ruler's row, numbers being a
+ruler's business. The block's accessible name still states its
+bars in words; the grid is the sighted reading, the row the
+positional one.
+
+**The label is edited from the title.** The field and its Set
+label commit stood in the inspector's line, a form tax on every
+glance. The title itself is now the press - the name with a
+pencil beside it - and opens the one small dialog holding the
+field (full-modal at the small window, as ADR 0052 states for
+dialogs there). This revises the sentence above that the label
+field stays: the field stays, in the dialog; the line is the
+title's again. ADR 0051's list of words kept as form commits
+loses the same entry here as it lost Set exception there.
+
+**The picker stands over the timeline.** It opened under the
+grid and pushed the inspector's layout down; in the docked
+presentation it is now portaled into an overlay standing over
+the timeline lanes. In Song the timeline is only a playback
+preview, so covering it while a choice is made costs nothing
+that is being worked on. In the small window's sheet the picker
+stands in the sheet as before - the sheet is already over the
+song, and the choice stays beside the grid it answers.
+
+**Excepted cells stand colored.** A silenced bar now fills red
+behind its mute mark, and a replacement fills its track's own
+color behind the swap mark and the clip's name. The marks stay:
+color is a second carrier, never the only one, as the visual
+direction has always required. The exception badges on the map's
+blocks already spend the red the same way.
+
+**A picker clip can be heard before it is chosen.** Each clip in
+the picker carries its own hearing press beside the pick. The
+hearing is the clip-audition path with the temporary assignment
+set to the grid track exactly as the song states it - the
+track's own preset slot for a note clip, the project's one kit
+for a pattern - never the Clips mode's temporary assignment, so
+what sounds is the clip as the song would play it on that track.
+It is view state, like every audition: no command, no undo step,
+no autosave, and picking, closing the picker, changing the
+instance in hand, or pressing the song transport puts it down.
+An empty preset slot on the track is stated instead of playing
+silence, as the clip audition states it.

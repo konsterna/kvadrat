@@ -2169,3 +2169,57 @@ span is the timeline's to show, not the grid's. Whether the
 map's proportions teach the form faster, and whether the grid
 reads at a glance under a finger, are a person's eye on the
 deployed page and a real phone, as W45 and W36 already owe.
+
+### W53
+
+**Proposition:** The map stands as a panel beside the timeline
+(ADR 0053 addendum). Its name stands on top in a head row whose
+label carries the timeline head label's own dress - the same
+computed letter spacing, transform, and size - above the strip,
+with the song's counts at its right and none standing in the
+title row. A start row over the blocks states each appearance's
+first bar at its block's left edge, the first at 1, each start
+cell's left edge within two pixels of its block's; a block
+states its length as one unit cell per bar of its part, and no
+bar count in numbers stands inside it. The instance's label is
+edited from its title: no field or commit stands in the
+inspector's line, the title's press opens the label dialog, its
+commit restates the name on the inspector and the block, and an
+empty commit gives the part's name back. A cell's picker stands
+over the timeline - inside the overlay root over the lanes,
+within the lanes' rectangle, and not inside the inspector - and
+closes from its cell. An excepted cell stands colored behind its
+mark: a silenced cell's computed background is the exception
+red, a replaced cell's is its track's color, neither the plain
+cell's ground. Each clip in the picker carries a hearing press:
+pressed, it states the hearing and the clip sounds non-silently
+through the track's song sound; pressed again, the hearing is
+down. The hearing is view state on the clip audition's own
+path, and states no setting.
+
+**Method:** The committed browser smoke over the rebuilt
+export: the head row's place and dress read off computed styles
+beside the timeline head's, the start row's alignment and the
+first block's unit count measured off the live map, the label
+dialog driven end to end (set, seen on both surfaces, cleared),
+the picker's place read off the overlay root and the lanes'
+rectangle, the two exception colors read as computed
+backgrounds, and the hearing measured as non-silent windows on
+the smoke's analyser tap, as the clip audition is measured.
+
+**Where:** `apps/web/src/app/song-sequence.tsx`,
+`apps/web/src/app/song-sequence.module.css`,
+`apps/web/src/app/studio.tsx`,
+`apps/web/src/app/studio.module.css`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: the picker's overlay place and the head row's
+dress are stated at the desktop window; in the small window's
+sheet the picker stands in the sheet by design, which the smoke
+does not measure as a failure or a success. The hearing is
+measured as sound in headless Chromium, not judged as the right
+sound by an ear; that a heard clip is the track's song sound and
+not the Clips assignment is the pure audition copy's
+proposition, not this run's. Whether the colors read at a
+glance and the start row teaches position are a person's eye on
+the deployed page and a real phone, as W52 already owes.

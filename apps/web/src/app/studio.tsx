@@ -57,7 +57,11 @@ import {
   seekTickAtPixels,
 } from '../arrange/gestures';
 import type { TemporarySound } from '../audio/clip-audition';
-import { clipAuditionProject, defaultTemporarySound } from '../audio/clip-audition';
+import {
+  clipAuditionProject,
+  defaultTemporarySound,
+  temporarySoundStanding,
+} from '../audio/clip-audition';
 import type { PlayerStatus } from '../audio/player';
 import { createPlayer, loadDemoSong, renderPlayerTransportError } from '../audio/player';
 import { copyTextToClipboard, downloadFile, exportWavFile, pickProjectFile } from '../files/browser-files';
@@ -320,6 +324,18 @@ export const Studio = () => {
   const [mode, setMode] = useState<AppMode>('song');
   const [sound, setSound] = useState<TemporarySound | undefined>(undefined);
   const [audition, setAudition] = useState<'playing' | 'stopped'>('stopped');
+  /**
+   * One clip in the Song exception picker, heard on its grid
+   * track: the clip and the track, or nothing. The hearing is
+   * view state like every audition - no command states it, and
+   * picking, closing the picker, changing the instance in hand,
+   * or pressing the song transport puts it down.
+   */
+  const [pickerAudition, setPickerAudition] = useState<
+    { readonly clip: Identifier; readonly track: TrackIndex } | undefined
+  >(undefined);
+  /** The overlay node standing over the timeline, where the cell picker is portaled. */
+  const [pickerOverlayNode, setPickerOverlayNode] = useState<HTMLDivElement | null>(null);
   const [returnMode, setReturnMode] = useState<AppMode>('clips');
   const [libraryId, setLibraryId] = useState<string | undefined>(undefined);
   const [openSectionId, setOpenSectionId] = useState<string | undefined>(undefined);
@@ -680,6 +696,7 @@ export const Studio = () => {
   const togglePlay = (): void => {
     setAudition('stopped');
     setPartLoop(undefined);
+    setPickerAudition(undefined);
     if (status.kind === 'playing') {
       player.pause();
     } else {
@@ -725,9 +742,15 @@ export const Studio = () => {
       setSound(undefined);
       setAudition('stopped');
     }
+    setPickerAudition(undefined);
     setNotice(undefined);
     enterMode(wanted);
   };
+  useEffect(() => {
+    // A picker hearing belongs to the instance in hand: another
+    // instance in hand puts it down, as closing the picker does.
+    setPickerAudition(undefined);
+  }, [selectedId]);
   useEffect(() => {
     // The clip preview, whole: stopped unless a clip stands open
     // through a temporary sound and the preview was asked for, then
@@ -749,6 +772,54 @@ export const Studio = () => {
       void player.playClipAudition(made.right, partCue).then((done) => {
         if (E.isLeft(done)) {
           setPartLoop(undefined);
+          setNotice({ kind: 'warning', message: done.left });
+        }
+      });
+      return;
+    }
+    if (pickerAudition !== undefined && project !== undefined) {
+      // One clip in the exception picker, heard on its grid track's
+      // own song sound (ADR 0053 addendum): the temporary assignment
+      // is that track exactly as the song states it - its own
+      // preset slot, the project's one kit - never the Clips
+      // audition assignment, so what sounds is the clip as the song
+      // plays it on that track. The hearing states no setting: no
+      // command, no undo step, no autosave.
+      const clip = project.clips.find((candidate) => candidate.id === pickerAudition.clip);
+      const heard =
+        clip === undefined
+          ? O.none
+          : defaultTemporarySound(project, clip, O.some(pickerAudition.track));
+      if (clip === undefined || O.isNone(heard)) {
+        setPickerAudition(undefined);
+        player.stopClipAudition();
+        return;
+      }
+      if (temporarySoundStanding(project, heard.value) === 'empty-slot') {
+        setPickerAudition(undefined);
+        player.stopClipAudition();
+        setNotice({
+          kind: 'warning',
+          message: 'The preset slot on that track is empty, so the clip cannot be heard.',
+        });
+        return;
+      }
+      const made = clipAuditionProject(project, clip, heard.value);
+      if (E.isLeft(made)) {
+        setPickerAudition(undefined);
+        setNotice({
+          kind: 'warning',
+          message:
+            made.left.kind === 'track-mismatch'
+              ? `${clip.id} does not play on that track.`
+              : renderDomainError(made.left.error),
+        });
+        return;
+      }
+      player.stop();
+      void player.playClipAudition(made.right, tickOfProven(0)).then((done) => {
+        if (E.isLeft(done)) {
+          setPickerAudition(undefined);
           setNotice({ kind: 'warning', message: done.left });
         }
       });
@@ -779,7 +850,7 @@ export const Studio = () => {
         setNotice({ kind: 'warning', message: done.left });
       }
     });
-  }, [audition, editor, sound, session, drumSession, player, project, partLoop, partCue]);
+  }, [audition, editor, sound, session, drumSession, player, project, partLoop, partCue, pickerAudition]);
 
   /**
    * A loop setting, shown and sent; a transport refusal is stated.
@@ -1922,6 +1993,15 @@ export const Studio = () => {
     </div>
   );
 
+  /** A picker clip heard, or the one sounding silenced: the picker's toggle. */
+  const togglePickerAudition = (track: TrackIndex, clip: Clip): void => {
+    setPickerAudition((standing) =>
+      standing?.clip === clip.id && standing.track === track
+        ? undefined
+        : { clip: clip.id, track },
+    );
+  };
+
   /** The sequence surfaces' standing and routes, stated once. */
   const sequenceProps = {
     project,
@@ -1935,6 +2015,12 @@ export const Studio = () => {
     onOpenSection: openSection,
     onInfo: (message: string) => {
       setNotice({ kind: 'info', message });
+    },
+    pickerOverlay: pickerOverlayNode,
+    auditioningClip: pickerAudition?.clip,
+    onAuditionClip: togglePickerAudition,
+    onAuditionStop: () => {
+      setPickerAudition(undefined);
     },
   };
 
@@ -2545,6 +2631,7 @@ export const Studio = () => {
             {project.drumKit} / {String(bars)} bars
           </span>
         </div>
+        <div className={styles['timelineStage']}>
         <section
           className={styles['scroller']}
           data-track-layout={trackHeaderPresentation(windowWidth)}
@@ -2897,6 +2984,12 @@ export const Studio = () => {
               ))}
           </div>
         </section>
+        <div
+          className={styles['pickerOverlay']}
+          ref={setPickerOverlayNode}
+          data-picker-overlay-root="true"
+        />
+        </div>
       </div>
       )}
 
