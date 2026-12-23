@@ -75,7 +75,10 @@ size.
 ### Transport ownership
 
 The song transport - play, stop, position, tempo, loop range, follow,
-the timeline snap and zoom - stands in Song only. Leaving Song stops
+the timeline snap and zoom - stands in Song only. Its controls are
+stated fixed boxes, and the bar's families wrap whole inside
+themselves at every size, so no transport control is ever sliced
+by the frame (ADR 0055). Leaving Song stops
 song playback: no invisible playback, ever. Each other level
 auditions alone: a preset held in Sounds, a clip looped in Clips, a
 part looped in Sections. Space sounds the subject on the screen, or
@@ -136,7 +139,11 @@ The shape alone says whether a press picks, switches, or does.
   a panel, a silenced track, module power. A standalone button with
   an LED, lit with an accent border while on, `aria-pressed` saying
   the same. A toggle is never connected to its neighbors and never
-  cycles.
+  cycles. The transport's two toggles are the stated exception
+  (ADR 0055): loop and follow carry no LED and no word in the
+  layout - their pictograms stand dim while off and lit cream
+  while on, in the same fixed square, their names and
+  `aria-pressed` saying the same.
 - A **plain action** is neither: no LED, no track.
 - **Content is not a control family**: clip rows, preset slots,
   instances, blocks, and drum steps keep their own dress, because they
@@ -180,9 +187,11 @@ smaller target; a coarse hand keeps its 44 pixels throughout.
 - **Tempo is a readout**: the number is the button, its dialog a
   slider at 40 to 240 with steppers, an exact field, and the draft
   large. Sliding states a draft; Done commits one command; Cancel,
-  Escape, or the close discards it. This stands in a small window and
-  under a coarse hand at every size; only a wide fine-pointer window
-  keeps the stepper.
+  Escape, or the close discards it. This stands at every size and
+  under every hand (ADR 0055) - no window keeps an inline stepper -
+  and the readout itself answers the up and down arrows, one beat
+  committed at once, so the keyboard steps the tempo without the
+  dialog.
 - **No zoom buttons where pinch stands.** A coarse primary pinches
   Song, a part, and the roll at every size, so those buttons are gone
   under a finger, a large tablet included. A fine primary keeps them
@@ -263,7 +272,7 @@ scrolls its lanes sooner and reads far more of each bar.
 | Mode tabs | Icons, 44px | Icons, compact | Icons, 44px | Icons |
 | Menus and file tools | Tool buttons, one overflow | Tool buttons, one overflow | Below large: tool buttons, one overflow; at large: the menubar | Below large: tool buttons, one overflow; at large: the menubar |
 | Toolbar selection | One button; tap cycles, long press dialog | One button; click cycles, right-click or down-arrow dialog | Segments, 44px | Segments |
-| Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Stepper with tens |
+| Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog |
 | Zoom, Song/part/roll | Pinch | Buttons, modified wheel, View menu | Pinch | Buttons, modified wheel, View menu |
 | Inspector | Bottom sheet | Bottom sheet | Docked | Docked |
 | Track headers | Two rows of chips, 44px, a track sheet; 28px gutter, 38px lanes | Two rows of chips, compact; 28px gutter, 38px lanes | The sticky column, taller lanes | The sticky column |

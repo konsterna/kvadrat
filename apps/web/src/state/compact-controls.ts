@@ -7,9 +7,10 @@
  * for. The hand says which operation stands: a coarse primary
  * pinches a zoomable surface, so zoom buttons are chrome without a
  * job, while a fine primary keeps them at every size beside the
- * modified wheel and the View menu. Tempo reads both, stated
- * below. No user agent, no device list, and no width standing in
- * for a finger.
+ * modified wheel and the View menu. The tempo asks neither axis:
+ * it is the one readout and its dialog at every size (ADR 0055).
+ * No user agent, no device list, and no width standing in for a
+ * finger.
  */
 
 /** The size axis as the shell reads it: the small window, or the rest. */
@@ -35,16 +36,6 @@ export const inspectorPresentation = (size: WindowSize): 'bottom-sheet' | 'docke
  */
 export const zoomControl = (hand: PrimaryHand): 'pinch' | 'buttons' =>
   hand === 'coarse' ? 'pinch' : 'buttons';
-
-/**
- * The transport tempo's shape. The stepper with its tens is the
- * widest control in the bar and the fiddliest under a finger, so a
- * small window and a coarse hand each get the one readout opening
- * a slider dialog; only a wide window under a fine pointer, where
- * neither price is paid, keeps the stepper it always had.
- */
-export const tempoControl = (size: WindowSize, hand: PrimaryHand): 'dialog' | 'stepper' =>
-  size === 'wide' && hand === 'fine' ? 'stepper' : 'dialog';
 
 /**
  * The selection one step from the one standing, wrapping at both

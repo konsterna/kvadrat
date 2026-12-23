@@ -37,6 +37,13 @@ type IconButtonProps = {
   readonly dress?: 'key' | 'play';
   readonly standing?: ControlStanding;
   readonly pressed?: PressedStanding;
+  /**
+   * How a toggle's standing is carried: the lamp beside the icon,
+   * the house rule, or the icon's own color - the transport's two
+   * toggles alone (ADR 0055), whose boxes stay the fixed square
+   * with nothing standing beside the pictogram.
+   */
+  readonly pressedTone?: 'lamp' | 'icon';
   readonly hiddenText?: string;
   readonly onPress: () => void;
   readonly children: ReactNode;
@@ -46,7 +53,11 @@ type IconButtonProps = {
  * One icon button: a real button with an accessible name, a tooltip
  * stating the same name and the shortcut where one exists, and
  * hidden text where a reader of the page's text needs the word the
- * icon replaced. An icon alone never carries the meaning.
+ * icon replaced. An icon alone never carries the meaning. A toggle
+ * states its standing by its lamp, or - where the caller states
+ * the icon tone - by the icon's own color, dim while off and lit
+ * while on, the fixed square unchanged either way and
+ * `aria-pressed` saying the same to a reader.
  *
  * @returns The button, tooltip included.
  */
@@ -57,6 +68,13 @@ export const IconButton = (props: IconButtonProps) => (
         type="button"
         className={props.dress === 'play' ? styles['playButton'] : styles['iconButton']}
         data-action={props.action}
+        data-pressed-tone={
+          props.pressed === undefined ||
+          props.pressed === 'not-a-toggle' ||
+          props.pressedTone !== 'icon'
+            ? undefined
+            : 'icon'
+        }
         aria-label={props.label}
         aria-pressed={
           props.pressed === undefined || props.pressed === 'not-a-toggle'
@@ -66,7 +84,9 @@ export const IconButton = (props: IconButtonProps) => (
         disabled={props.standing === 'disabled'}
         onClick={props.onPress}
       >
-        {props.pressed === undefined || props.pressed === 'not-a-toggle' ? null : (
+        {props.pressed === undefined ||
+        props.pressed === 'not-a-toggle' ||
+        props.pressedTone === 'icon' ? null : (
           <span className={styles['led']} data-led={props.pressed} aria-hidden="true" />
         )}
         {props.children}
@@ -94,8 +114,12 @@ export const IconButton = (props: IconButtonProps) => (
  * A toggle - an independent on or off, mute, a panel, the loop
  * range, a silenced track - is a standalone button with an LED,
  * lit with an accent border while on, unlit while off, aria-pressed
- * saying the same. A plain action is neither: no LED, no track, so
- * the shape alone says whether a press picks, switches, or does.
+ * saying the same. The transport's loop and follow are the one
+ * stated exception (ADR 0055): no lamp stands beside their
+ * pictograms, and the icon's own color carries the standing in
+ * the same fixed square. A plain action is neither: no LED, no
+ * track, so the shape alone says whether a press picks, switches,
+ * or does.
  * Content is not a control family here: clip rows, preset slots,
  * instances, blocks, and drum steps keep their own dress, because
  * they are the material, not a setting; and a long named list (a

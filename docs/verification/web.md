@@ -1710,6 +1710,14 @@ desktop unchanged, executed as stated above
 **Where:** `apps/web/tests/compact-controls.test.ts`,
 `scripts/browser-smoke.mts`
 
+The tempo branch stated above was retired on 2026-12-24: the
+readout and its dialog stand at every size, no window keeps the
+stepper, and `tempoControl` no longer stands in the pure module
+or its tests (ADR 0055). The desktop check now states the readout
+there and the stepper's absence. The compaction, the cycling
+selection, the zoom rule, the sheets, and the tempo draft stated
+here stand as written; the unified tempo is W56's claim.
+
 ### W41
 
 Track headers above a small timeline (ADR 0041). The judgments are
@@ -2353,3 +2361,51 @@ ADR 0052's sheet, not browser presses in this run; one demo, one
 window size, one headless Chromium, so focus order with a
 screen reader, Safari, Firefox, and whether a person reads the
 one button as one choice are unchecked.
+
+## The tempo is one readout, and the transport states by icon color (ADR 0055)
+
+### W56
+
+**Proposition:** The tempo is one control at every size: the
+readout and its slider dialog, with no inline stepper standing
+in any window - the pure `tempoControl` branch no longer
+exists, and the desktop window states the readout present and
+the stepper absent, as the phone always did. The readout's own
+up and down arrows step the standing tempo one beat, committed
+at once: focused at the desktop, ArrowUp raises the stated
+tempo by one and ArrowDown returns it, each read off the
+readout's stated value. The transport's two toggles state by
+their icons' color: the loop button carries no lamp and no
+range text, its computed color the lit cream while a range
+stands and the dim cream-dim with it down, its box square -
+width equal to height - in both standings, and its name stating
+the range; Follow, pressed off in the phone run, reads the
+same dim color, no lamp, the icon tone stated on both. And no
+transport control is sliced: at the desktop window the tempo,
+loop, and follow boxes lie whole inside the bar's box, each
+edge within it.
+
+**Method:** The committed browser smoke over the rebuilt
+export: the desktop whole restated (segments, the readout, the
+stepper's absence, zoom buttons), the three boxes measured
+against the bar's box, the readout focused and stepped by real
+key events with the stated value judged in the harness, and
+the loop's and Follow's computed colors read at their standings
+beside the range and follow runs W38 and W40 already drive.
+
+**Where:** `apps/web/src/app/compact-controls.tsx`,
+`apps/web/src/app/shell.tsx`, `apps/web/src/app/shell.module.css`,
+`apps/web/src/app/studio.tsx`, `apps/web/src/app/studio.module.css`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: the boxes and colors are stated at the one
+desktop window the run visits and the phone window of W40; a
+medium window's folds are the construction - groups wrapping
+whole - not a measured line here. The arrow route is stated
+for the vertical pair; the stepper's coarse tens have no
+equivalent on the readout, by the decision's own terms, and
+their route is the dialog's slider and field. Whether dim and
+lit read apart at a glance, and whether the family's fold on a
+narrow desktop reads as one row moving rather than chrome
+rearranging, are a person's eye on the deployed page, as W40
+already owes.

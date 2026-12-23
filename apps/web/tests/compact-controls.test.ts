@@ -4,7 +4,6 @@ import {
   inspectorPresentation,
   selectionPresentation,
   selectionStep,
-  tempoControl,
   tempoDraftOf,
   zoomControl,
 } from '../src/state/compact-controls';
@@ -25,13 +24,6 @@ describe('compact controls', () => {
   it('gives zoom buttons to a fine hand and pinch to a coarse one, at every size', () => {
     expect(zoomControl('coarse')).toBe('pinch');
     expect(zoomControl('fine')).toBe('buttons');
-  });
-
-  it('states tempo as a dialog where space or a finger asks, a stepper on a wide pointer window', () => {
-    expect(tempoControl('small', 'coarse')).toBe('dialog');
-    expect(tempoControl('small', 'fine')).toBe('dialog');
-    expect(tempoControl('wide', 'coarse')).toBe('dialog');
-    expect(tempoControl('wide', 'fine')).toBe('stepper');
   });
 
   it('cycles a selection both ways and wraps', () => {

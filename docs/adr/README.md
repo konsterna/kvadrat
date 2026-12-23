@@ -48,7 +48,7 @@ to say so.
 | [0038](0038-the-playhead-turns-the-page.md) | The playhead turns the page - follow by page, never under a hand | Accepted | 2026-12-21 |
 
 | [0039](0039-size-and-hand-are-separate-axes.md) | Size and hand are separate axes - layout by width, operations by pointer | Accepted | 2026-12-21 |
-| [0040](0040-compact-chrome-the-music-keeps-the-window.md) | Compact chrome - the music keeps the window | Accepted | 2026-12-21 |
+| [0040](0040-compact-chrome-the-music-keeps-the-window.md) | Compact chrome - the music keeps the window | Superseded in part by 0055 | 2026-12-21 |
 | [0041](0041-track-headers-above-a-small-timeline.md) | Track headers above a small timeline - two rows of chips, a gutter, one time axis | Accepted | 2026-12-21 |
 | [0042](0042-a-tap-is-answered-on-its-release.md) | A tap is answered on its release, never its landing | Accepted | 2026-12-22 |
 | [0043](0043-a-draft-band-from-the-chord-lane.md) | A draft band from the chord lane - pure, deterministic, ordinary clips | Accepted | 2026-12-22 |
@@ -59,10 +59,11 @@ to say so.
 | [0048](0048-fraction-durations-and-velocity-suffixes.md) | Fraction durations and velocity suffixes - JSON states every length and velocity exactly | Accepted | 2026-12-22 |
 | [0049](0049-format-versions-are-semver-pairs.md) | Format versions are semver pairs - independent per format, no guarantee before 1.0 | Accepted | 2026-12-22 |
 | [0050](0050-the-release-version-is-stated-once.md) | The release version is stated once, in the root manifest | Accepted | 2026-12-23 |
-| [0051](0051-pictograms-over-words-and-fixed-control-sizes.md) | Pictograms over words, and controls at fixed sizes - localize by removing language | Accepted | 2026-12-23 |
+| [0051](0051-pictograms-over-words-and-fixed-control-sizes.md) | Pictograms over words, and controls at fixed sizes - localize by removing language | Accepted; transport addendum by 0055 | 2026-12-23 |
 | [0052](0052-menus-stand-only-at-the-large-window.md) | Menus stand only at the large window, tool buttons below it, and a dialog is the whole small window | Accepted | 2026-12-23 |
 | [0053](0053-the-structure-map-is-the-subject-and-exceptions-are-a-grid.md) | The structure map is the subject, and exceptions are a grid - connected blocks as wide as their parts, tracks by bars over the part | Accepted | 2026-12-23 |
 | [0054](0054-the-temporary-sound-is-one-source-chosen-in-a-dialog.md) | The temporary sound is one source, chosen in a dialog - a track, a preset on a neutral seat, or a kit, stated on one button in the clip frame | Accepted | 2026-12-24 |
+| [0055](0055-the-tempo-is-one-readout-and-the-transport-states-by-icon-color.md) | The tempo is one readout, and the transport states by icon color - no inline stepper at any size, loop and follow dim or lit in the fixed square, and no transport control sliced | Accepted | 2026-12-24 |
 
 ## Writing a new ADR
 
