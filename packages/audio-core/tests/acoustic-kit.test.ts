@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import type { AcousticKitBytes } from '../src/acoustic-kit.ts';
 import {
   ACOUSTIC_KIT_ASSETS,
+  ACOUSTIC_KIT_GAIN,
+  ACOUSTIC_KIT_GAIN_DB,
   ACOUSTIC_KIT_SAMPLE_RATE,
   acousticKitFromBytes,
   renderAcousticKitError,
@@ -67,11 +69,28 @@ describe('acoustic kit assembly', () => {
         expect(source.channels.kind).toBe('stereo');
         if (source.channels.kind === 'stereo') {
           expect(source.channels.left.length).toBe(2400 + index * 480);
-          expect(peak(source.channels.left)).toBeGreaterThan(0.5);
-          expect(peak(source.channels.left)).toBeLessThanOrEqual(1);
+          // The fixture burst peaks at 24000/32768 in the file; the
+          // assembled kit states it at the kit gain, exactly. This pin
+          // moved when the kit level was decided (issue #68).
+          expect(peak(source.channels.left)).toBeCloseTo((24000 / 32768) * ACOUSTIC_KIT_GAIN, 6);
         }
       }
     });
+  });
+
+  it('states the whole kit 4 decibels louder than the files, and nothing else about them', () => {
+    expect(ACOUSTIC_KIT_GAIN_DB).toBe(4);
+    expect(ACOUSTIC_KIT_GAIN).toBeCloseTo(1.5848931924611136, 12);
+    const kit = unwrap(acousticKitFromBytes(wholeKit()));
+    const kick = kit.sounds.kick;
+    expect(kick.kind).toBe('sample');
+    if (kick.kind === 'sample' && kick.channels.kind === 'stereo') {
+      // The file's first frame is 24000 on the left and 12000 on the
+      // right; the assembled kit holds both, scaled by the kit gain.
+      expect(kick.channels.left[0]).toBeCloseTo((24000 / 32768) * ACOUSTIC_KIT_GAIN, 6);
+      expect(kick.channels.right[0]).toBeCloseTo((12000 / 32768) * ACOUSTIC_KIT_GAIN, 6);
+      expect(kick.sampleRate).toBe(48000);
+    }
   });
 
   it('renders a song that sounds the acoustic kit, bounded and deterministic', () => {

@@ -64,6 +64,35 @@ export const ACOUSTIC_KIT_SAMPLE_RATE: SampleRate = (() => {
 })();
 
 /**
+ * The whole kit's level, in decibels, applied to every sample at
+ * assembly: the assembled kit sounds this much louder than the files
+ * state. The files carry one gain per sound for the kit's internal
+ * balance (the manifest beside them lists those); this is the kit's
+ * level against the electronic kit, and it is a separate number
+ * because the two kits are balanced against each other, not inside
+ * either.
+ *
+ * The number is measured, not guessed (issue #68): renders of the
+ * same drums-only patterns through the CLI put the acoustic kit
+ * 3.8 to 5.6 decibels below the electronic kit in RMS, and the
+ * decision was +4 decibels, which closes most of the gap while the
+ * loudest pattern peak (the acoustic kit at -5.0 dBFS before) stays
+ * under the master limiter's ceiling. Assembled samples may exceed
+ * 1.0 in float - the snare file peaks at -2.80 dBFS, so it assembles
+ * near 1.15 - and that is stated rather than clipped away: what
+ * bounds a finished render is the master limiter, as for any hot
+ * track, and per-hit velocity only ever turns a hit down.
+ */
+export const ACOUSTIC_KIT_GAIN_DB = 4;
+
+/** The kit gain as a linear multiplier: 10 raised to (ACOUSTIC_KIT_GAIN_DB / 20). */
+export const ACOUSTIC_KIT_GAIN: number = 10 ** (ACOUSTIC_KIT_GAIN_DB / 20);
+
+/** One decoded channel at the kit's stated level. */
+const atKitLevel = (samples: Float32Array): Float32Array =>
+  samples.map((sample) => sample * ACOUSTIC_KIT_GAIN);
+
+/**
  * The bytes a shell supplied, by sound. Partial at the boundary,
  * because a missing file is a fact to name, not a shape to pretend
  * away; the assembled kit's record type is where a missing sound
@@ -133,7 +162,11 @@ const sourceOf = (
   return E.right({
     kind: 'sample',
     sampleRate: decoded.right.sampleRate,
-    channels: decoded.right.channels,
+    channels: {
+      kind: 'stereo',
+      left: atKitLevel(decoded.right.channels.left),
+      right: atKitLevel(decoded.right.channels.right),
+    },
   });
 };
 

@@ -167,7 +167,11 @@ sounds in layout order, one `.wav` file named for each, and twelve
 stereo 48000-hertz samples assemble into the kit type the renderer
 already took, so a song that sounds the kit renders bounded,
 deterministic, and resampled at another rate, and is still refused by
-name where nobody supplied it. Every refusal is listed at once and
+name where nobody supplied it. Assembly states every sample at the
+one kit gain (`ACOUSTIC_KIT_GAIN_DB`, +4 decibels against the
+electronic kit, decided on the measurements in issue #68), pinned
+exactly: the fixture burst peaks at 24000/32768 in the file and at
+that times the gain in the kit, on both channels. Every refusal is listed at once and
 names the file to fix: a missing sound, undecodable bytes with the
 decoder's own error inside, a wrong rate with both rates stated, mono,
 empty, and all silence. Limits, stated plainly because they are the

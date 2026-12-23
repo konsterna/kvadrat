@@ -86,6 +86,19 @@ it down, and the first-100-ms RMS is given as the better loudness
 guide. No finished file clips, is silent, or ends above one least
 significant bit.
 
+The gains above are the kit's internal balance. The kit's level
+against the electronic kit is a separate, later decision, and it
+does not live in these files: assembly applies +4 dB to every sample
+(`ACOUSTIC_KIT_GAIN_DB` in `packages/audio-core/src/acoustic-kit.ts`).
+It was set by measurement (issue #68): renders of the same
+drums-only patterns through the CLI put this kit 3.8 to 5.6 dB below
+the electronic kit in RMS, and +4 dB closed most of the gap while
+the loudest pattern peak stayed under the master limiter's ceiling.
+Measured on the all-twelve-lanes pattern after the change, the
+acoustic render stands 1.99 dB below the electronic in RMS and
+0.01 dB below in peak. If the kit's level moves again, that constant
+and this paragraph move together; the per-sample gains below do not.
+
 ## Per-sample manifest
 
 
