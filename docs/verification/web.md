@@ -2097,3 +2097,36 @@ real sizes; the smoke states names and outcomes, not
 learnability. The exceptions the ADR keeps in words - dialog
 answers, field commits, menus, value selections - are unchanged
 and unmeasured here beyond the smoke's standing checks.
+
+## Menus only at the large window, dialogs whole (ADR 0052)
+
+### W51
+
+**Proposition:** Below the large window no menubar stands: at a
+phone window (390 by 844) and at a tablet window (820 by 1180)
+the element the bar states is absent, and in its row the four
+file verbs stand as tool buttons - New, Open, Save .kvadrat,
+Export WAV - with the one overflow menu that carries the rest of
+the bar. From that overflow on the phone, Paste JSON opens its
+dialog and Settings opens the settings screen and closes again,
+so no verb the bar alone carried is lost. A modal dialog on the
+phone is the whole window: its box stands at the window's edges,
+measured, not a panel floating inside them. At the large window
+the bar and the floating dialog stand as before.
+
+**Method:** The committed browser smoke over the rebuilt export:
+the standing read at the phone and tablet windows, the overflow
+opened and its items pressed by their words and marks, the paste
+dialog's box measured against the window it stands in, and the
+settings screen opened and closed from the overflow.
+
+**Where:** `apps/web/src/app/studio.tsx`,
+`apps/web/src/app/use-window-axes.ts`,
+`apps/web/src/app/studio.module.css`,
+`apps/web/src/app/shell.module.css`.
+
+Limits, plainly: the smoke states presence, reachability, and
+geometry in an emulated window; whether the overflow's one menu
+is as quick to a finger as the bar was to a mouse, and whether a
+whole-window dialog reads better than the panel it replaced, are
+a person's judgment on a real device, as W36 already owes.

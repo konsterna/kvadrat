@@ -2058,6 +2058,78 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
     );
 
+    // Below the large window the menubar stands down (ADR 0052):
+    // a menu is a mouse's shape, and the tablet's width does not
+    // make it a finger's. Its verbs stand as tool buttons in the
+    // row instead - the four file verbs a hand reaches for as
+    // pictograms, the rest behind one overflow menu - and a modal
+    // dialog is the whole window, a sheet from edge to edge. The
+    // tablet states the same standing at its own window below.
+    const phoneTools = await read(
+      `(() => ({ menubar: document.querySelector('[role="menubar"][aria-label="Kvadrat"]') !== null, ` +
+        `newSong: document.querySelector('[data-action="file-new"]') !== null, ` +
+        `open: document.querySelector('[data-action="file-open"]') !== null, ` +
+        `save: document.querySelector('[data-action="file-save"]') !== null, ` +
+        `wav: document.querySelector('[data-action="file-export-wav"]') !== null, ` +
+        `overflow: document.querySelector('[data-overflow-menu="file-tools"]') !== null }))()`,
+    );
+    check(
+      'no menubar on a phone: the file verbs stand as tool buttons',
+      fieldOf(phoneTools, 'menubar') === false &&
+        fieldOf(phoneTools, 'newSong') === true &&
+        fieldOf(phoneTools, 'open') === true &&
+        fieldOf(phoneTools, 'save') === true &&
+        fieldOf(phoneTools, 'wav') === true &&
+        fieldOf(phoneTools, 'overflow') === true,
+    );
+    await press('the file tools overflow, on a phone', '[data-overflow-menu="file-tools"]');
+    await waitFor(
+      'the overflow menu to open on a phone',
+      `[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.textContent.trim() === 'Paste JSON...')`,
+    );
+    await pressPoint(
+      'Paste JSON, in the overflow menu',
+      `(() => { const e = [...document.querySelectorAll('[role="menuitem"]')] ` +
+        `.find((b) => b.textContent.trim() === 'Paste JSON...'); ` +
+        `const b = e.getBoundingClientRect(); ` +
+        `return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`,
+    );
+    await waitFor('the paste dialog on a phone', `document.querySelector('[data-paste-dialog]') !== null`);
+    const phoneDialog = await read(
+      `(() => { const box = document.querySelector('[data-paste-dialog]')` +
+        `.closest('[role="dialog"]').getBoundingClientRect(); ` +
+        `return { left: box.left, top: box.top, right: box.right, bottom: box.bottom }; })()`,
+    );
+    check(
+      'a dialog on a phone is the whole window, edge to edge',
+      Math.abs(numberFieldOf(phoneDialog, 'left') ?? 99) <= 1 &&
+        Math.abs(numberFieldOf(phoneDialog, 'top') ?? 99) <= 1 &&
+        Math.abs((numberFieldOf(phoneDialog, 'right') ?? 0) - 390) <= 1 &&
+        Math.abs((numberFieldOf(phoneDialog, 'bottom') ?? 0) - 844) <= 1,
+      `dialog ${String(Math.round(numberFieldOf(phoneDialog, 'left') ?? -1))},` +
+        `${String(Math.round(numberFieldOf(phoneDialog, 'top') ?? -1))} to ` +
+        `${String(Math.round(numberFieldOf(phoneDialog, 'right') ?? -1))},` +
+        `${String(Math.round(numberFieldOf(phoneDialog, 'bottom') ?? -1))} of 390 by 844`,
+    );
+    await press('Close Paste JSON, on a phone', '[aria-label="Close Paste JSON"]');
+    await waitFor(
+      'the paste dialog closed on a phone',
+      `document.querySelector('[data-paste-dialog]') === null`,
+    );
+    await press('the file tools overflow, for Settings', '[data-overflow-menu="file-tools"]');
+    await waitFor(
+      'the Settings item in the overflow',
+      `document.querySelector('[data-menu-item="app-settings"]') !== null`,
+    );
+    await press('Settings, in the overflow', '[data-menu-item="app-settings"]');
+    await waitFor('the settings screen on a phone', `document.querySelector('[data-app-settings]') !== null`);
+    check('Settings stands from the overflow menu on a phone', true);
+    await press('close settings, on a phone', '[data-action="close-settings"]');
+    await waitFor(
+      'the settings screen closed on a phone',
+      `document.querySelector('[data-app-settings]') === null`,
+    );
+
     // The playhead followed by the page (ADR 0038), at the window
     // where it matters: this timeline holds a few bars, so a cue
     // eight bars in stands far past it. Nothing here waits a
@@ -2268,6 +2340,22 @@ const run = async (): Promise<void> => {
       `tabs ${String(Math.round(numberFieldOf(tablet, 'tabMinHeight') ?? 0))}, ` +
         `Play ${String(Math.round(numberFieldOf(tablet, 'playHeight') ?? 0))}, ` +
         `header ${String(Math.round(numberFieldOf(tablet, 'headerWidth') ?? 0))} pixels`,
+    );
+    // The menubar stands down at the tablet's width too (ADR
+    // 0052): the bar is past 72rem, this window is under it, so
+    // the file verbs stand as the same tool buttons the phone
+    // showed, and no menu bar stands to be missed by a finger.
+    const tabletTools = await read(
+      `(() => ({ menubar: document.querySelector('[role="menubar"][aria-label="Kvadrat"]') !== null, ` +
+        `fileButtons: ['file-new', 'file-open', 'file-save', 'file-export-wav']` +
+        `.every((a) => document.querySelector('[data-action="' + a + '"]') !== null), ` +
+        `overflow: document.querySelector('[data-overflow-menu="file-tools"]') !== null }))()`,
+    );
+    check(
+      'no menubar on a tablet either: the file verbs stand as tool buttons',
+      fieldOf(tabletTools, 'menubar') === false &&
+        fieldOf(tabletTools, 'fileButtons') === true &&
+        fieldOf(tabletTools, 'overflow') === true,
     );
     await press('the sounds mode, on a tablet', '[data-action="mode-sounds"]');
     await waitFor('the preset editor on a tablet', `document.querySelector('[data-preset-editor]') !== null`);

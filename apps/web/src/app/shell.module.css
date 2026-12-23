@@ -420,27 +420,13 @@
 }
 
 /* The furniture in the small window, layout alone (ADR 0039): the mode tabs a full row of their
-   own so no label is clipped and no mode is a scroll away, the menus
-   a row under the wordmark rather than a strip squeezed beside it,
-   and nothing a menu or a dialog opens wider or taller than the
-   window it opens in. Above 48rem the wider layout stands whole. */
+   own so no label is clipped and no mode is a scroll away, and
+   nothing a menu opens wider or taller than the window it opens
+   in. The menubar itself does not stand below the large window
+   (ADR 0052); the menu rules here dress the menus that do stand -
+   the overflow and point menus, whose shape is a surface's own.
+   Above 48rem the wider layout stands whole. */
 @media (max-width: 48rem) {
-  /* Its own row in the header (the studio gives the title the row
-     above), scrolling sideways inside itself only if a window is too
-     narrow for the five words, so the page never scrolls sideways. */
-  .menubar {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .menuTrigger {
-    flex: none;
-
-    padding: 0.42rem 0.6rem;
-  }
-
   .menuContent {
     min-width: min(15rem, calc(100vw - 1rem));
     max-width: calc(100vw - 1rem);
@@ -479,9 +465,21 @@
     padding: 0.3rem 0;
   }
 
+  /* A modal dialog is the whole window in a small one (ADR 0052):
+     the question takes the screen entire - a sheet from edge to
+     edge - rather than a panel floating over work the modal has
+     already put out of reach. The header and the scrolling body
+     keep their dress; only the frame gives its margins away. */
   .dialog {
-    width: min(42rem, calc(100vw - 1rem));
-    max-height: calc(100dvh - 1rem);
+    top: 0;
+    left: 0;
+    transform: none;
+    width: 100dvw;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-top: 0.35rem solid var(--red);
+    box-shadow: none;
   }
 
   .dialogHeader {

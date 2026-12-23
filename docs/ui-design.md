@@ -184,8 +184,10 @@ smaller target; a coarse hand keeps its 44 pixels throughout.
   under a finger, a large tablet included. A fine primary keeps them
   at every size, beside the modified wheel and Song's View menu. The
   drum grid and envelopes state no zoom levels and never had buttons.
-- **Icons and readouts alone.** The small header is two stated rows
-  under the menus: the square and the menus; the four modes as icons
+- **Icons and readouts alone.** The small header is two stated rows:
+  the square and, where the menus stood, the file tool buttons -
+  the menubar stands at the large window alone, and below it the
+  bar's verbs stand as buttons in its row (ADR 0052); the four modes as icons
   with history and snap beside them; the transport whole. The wordmark
   and the build stamp stand down (the version whole in Credits, the
   title whole in Song settings and beside the Song panel),
@@ -255,6 +257,7 @@ scrolls its lanes sooner and reads far more of each bar.
 | --- | --- | --- | --- | --- |
 | Layout | Stacked, two header rows | Stacked, two header rows | Multi-pane, compressed or whole | Multi-pane, compressed or whole |
 | Mode tabs | Icons, 44px | Icons, compact | Icons, 44px | Icons |
+| Menus and file tools | Tool buttons, one overflow | Tool buttons, one overflow | Below large: tool buttons, one overflow; at large: the menubar | Below large: tool buttons, one overflow; at large: the menubar |
 | Toolbar selection | One button; tap cycles, long press dialog | One button; click cycles, right-click or down-arrow dialog | Segments, 44px | Segments |
 | Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Stepper with tens |
 | Zoom, Song/part/roll | Pinch | Buttons, modified wheel, View menu | Pinch | Buttons, modified wheel, View menu |
@@ -269,7 +272,9 @@ scrolls its lanes sooner and reads far more of each bar.
   question about one thing already pointed at - a chord bar, a clip, a
   new clip, a track's sound, every choice of a compact selection, the
   tempo. Radix traps focus, answers Escape, returns focus. A modal
-  never holds work done while the song plays.
+  never holds work done while the song plays. In the small window a
+  modal is the whole window, a sheet from edge to edge with no
+  floating frame (ADR 0052); at medium and large it keeps the panel.
 - **Docked**: working in, beside or under the work, the level's
   audition still reachable - Song settings and Mixer in Song, the clip
   editors' frame, the part's clip dock, and, wide, the instance and
@@ -426,3 +431,7 @@ This document is the current state; these are why, in order:
   - pictograms over words, and controls at fixed sizes: localize by
   removing language, Lucide the one icon source, a control's box
   stated rather than measured from its wording.
+- [0052](adr/0052-menus-stand-only-at-the-large-window.md) - menus
+  stand only at the large window: below it the bar's verbs stand as
+  tool buttons and one overflow, and a modal dialog in the small
+  window is the whole window.
