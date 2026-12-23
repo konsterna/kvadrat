@@ -592,20 +592,20 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
           Set label
         </button>
         <span className={styles['lineEnd']}>
-          <button type="button" className={styles['key']} aria-label="Move earlier" data-action="instance-earlier" disabled={row.index === 0} onClick={() => { props.onCommand({ kind: 'move-instance', instance: instance.id, to: row.index - 1 }); }}>
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} aria-label="Move earlier" data-action="instance-earlier" disabled={row.index === 0} onClick={() => { props.onCommand({ kind: 'move-instance', instance: instance.id, to: row.index - 1 }); }}>
             <ChevronLeft size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={styles['key']} aria-label="Move later" data-action="instance-later" disabled={row.index >= project.sequence.length - 1} onClick={() => { props.onCommand({ kind: 'move-instance', instance: instance.id, to: row.index + 1 }); }}>
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} aria-label="Move later" data-action="instance-later" disabled={row.index >= project.sequence.length - 1} onClick={() => { props.onCommand({ kind: 'move-instance', instance: instance.id, to: row.index + 1 }); }}>
             <ChevronRight size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={styles['key']} data-action="duplicate-instance" onClick={duplicate}>
-            <Copy size={14} aria-hidden="true" /> Duplicate
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="duplicate-instance" aria-label="Duplicate instance" title="Duplicate instance" onClick={duplicate}>
+            <Copy size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={styles['key']} data-action="edit-instance-section" onClick={() => { props.onOpenSection(definition.id); }}>
-            <Pencil size={14} aria-hidden="true" /> Edit section
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="edit-instance-section" aria-label="Edit section" title="Edit section" onClick={() => { props.onOpenSection(definition.id); }}>
+            <Pencil size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={styles['key']} data-action="delete-instance" onClick={remove}>
-            <Trash2 size={14} aria-hidden="true" /> Remove
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="delete-instance" aria-label="Remove instance" title="Remove instance" onClick={remove}>
+            <Trash2 size={14} aria-hidden="true" />
           </button>
         </span>
       </div>

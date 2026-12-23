@@ -35,7 +35,8 @@
 .groupLabel { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim); min-width: 7rem; }
 .field { display: flex; align-items: center; gap: 0.4rem; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cream-dim); }
 .input, .select { font-family: var(--font-mono); font-size: 0.8rem; min-height: 2.1rem; background: var(--ink); color: var(--cream); border: 1px solid var(--line); padding: 0.3rem 0.5rem; max-width: 14rem; }
-.key, .primary, .toggle { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; padding: 0.35rem 0.65rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.key, .primary, .toggle { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; font-family: var(--font-mono); font-size: 0.76rem; padding: 0.35rem 0.65rem; height: 2.1rem; min-height: 2.1rem; cursor: pointer; border: 1px solid var(--line); background: var(--ink); color: var(--cream); white-space: nowrap; }
+.iconKey { width: 2.1rem; padding: 0; }
 .primary { background: var(--red); border-color: var(--red); font-weight: 700; align-self: center; }
 .key:disabled { opacity: 0.35; cursor: default; }
 .toggle[aria-pressed="true"] { background: var(--red); border-color: var(--red); text-decoration: line-through; }
@@ -77,6 +78,7 @@
   .field { flex: 1 1 9rem; min-width: 0; }
     .input, .select { flex: 1; min-width: 0; max-width: none; }
   .key, .primary, .toggle { padding: 0.4rem 0.7rem; }
+  .iconKey { padding: 0; }
   .exception { padding: 0.1rem 0.1rem 0.1rem 0.55rem; }
   .clear { align-items: center; justify-content: center; }
 }
@@ -86,6 +88,7 @@
   .chip, .chipSelected { min-height: 2.75rem; }
   .input, .select { min-height: 2.75rem; font-size: 1rem; }
   .key, .primary, .toggle, .exception { min-height: 2.75rem; }
+  .iconKey { width: 2.75rem; height: 2.75rem; }
   .clear { min-width: 2.75rem; min-height: 2.75rem; }
 }
 

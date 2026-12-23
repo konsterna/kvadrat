@@ -642,8 +642,8 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
             ))}
           </select>
         </label>
-        <button type="button" className={styles['key']} data-action="new-clip" aria-label="New pattern" onClick={props.onNewClip}>
-          <Plus size={15} aria-hidden="true" /> <span className={styles['wideWord']}>New pattern</span>
+        <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="new-clip" aria-label="New pattern" title="New pattern" onClick={props.onNewClip}>
+          <Plus size={15} aria-hidden="true" />
         </button>
         <span className={styles['field']}>Bars</span>
         <ToolbarSelection
@@ -712,7 +712,7 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
         <span className={styles['divider']} aria-hidden="true" />
         <button
           type="button"
-          className={styles['key']}
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
           data-action="page-prev"
           aria-label="Previous bars"
           disabled={heldPage === 0}
@@ -731,7 +731,7 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
         </span>
         <button
           type="button"
-          className={styles['key']}
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
           data-action="page-next"
           aria-label="Next bars"
           disabled={heldPage >= pages.length - 1}

@@ -1347,7 +1347,7 @@ const run = async (): Promise<void> => {
         `const tabs = [...document.querySelectorAll('[role="tab"]')]; ` +
         `const snap = document.querySelector('[data-field="snap"]'); ` +
         `const muteButton = document.querySelector(${JSON.stringify(mute)}); ` +
-        `return { labels: tabs.map((t) => t.textContent.trim()).join(','), ` +
+        `return { labels: tabs.map((t) => t.getAttribute('aria-label')).join(','), ` +
         `selected: tabs.filter((t) => t.getAttribute('aria-selected') === 'true').length, ` +
         `loopMode: document.querySelector('[data-action="mode-loop"]') !== null, ` +
         `first: bar.querySelector('button')?.dataset.action ?? '', ` +
@@ -2744,8 +2744,9 @@ const run = async (): Promise<void> => {
     await press('the block sheet close', '[data-action="sheet-close"]');
     await waitFor('the block sheet put away', `document.querySelector('[data-bottom-sheet]') === null`);
 
-    // The desktop whole, unchanged: segments side by side, the
-    // tempo stepper, zoom buttons, the mode words.
+    // The desktop whole: segments side by side, the tempo
+    // stepper, zoom buttons - and the modes as icons there too
+    // (ADR 0051), their words in the accessible names alone.
     await axesWindow('a desktop, after the phone', 1440, 950, 'pointer');
     const desktop = await read(
       `(() => ({ segments: document.querySelectorAll('[data-field="snap"] [role="radio"]').length, ` +
@@ -2762,16 +2763,18 @@ const run = async (): Promise<void> => {
         `headerPresses: document.querySelectorAll('[data-track] [data-track-sound]').length + ` +
         `document.querySelectorAll('[data-track] button[aria-label^="Mute"]').length + ` +
         `document.querySelectorAll('[data-track] button[aria-label^="Solo"]').length, ` +
-        `words: document.querySelector('[role="toolbar"]').innerText }))()`,
+        `words: document.querySelector('[role="toolbar"]').innerText, ` +
+        `tabNames: [...document.querySelectorAll('[role="tab"]')].map((t) => t.getAttribute('aria-label')).join(',') }))()`,
     );
     check(
-      'a wide pointer window is the desktop it always was',
+      'a wide pointer window: the desktop layout, the modes as icons',
       numberFieldOf(desktop, 'segments') === 3 &&
         fieldOf(desktop, 'compact') === false &&
         fieldOf(desktop, 'stepper') === true &&
         fieldOf(desktop, 'bpm') === false &&
         fieldOf(desktop, 'zoom') === true &&
-        (stringFieldOf(desktop, 'words') ?? '').includes('SOUNDS'),
+        !(stringFieldOf(desktop, 'words') ?? '').includes('SOUNDS') &&
+        stringFieldOf(desktop, 'tabNames') === 'Sounds,Clips,Sections,Song',
       JSON.stringify((stringFieldOf(desktop, 'words') ?? '').slice(0, 90)),
     );
     check(

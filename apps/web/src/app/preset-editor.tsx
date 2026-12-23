@@ -13,7 +13,7 @@ import * as E from 'fp-ts/lib/Either.js';
 import type { Either } from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
 import type { Option } from 'fp-ts/lib/Option.js';
-import { Copy, Minus, Play, Plus, Search, Trash2 } from 'lucide-react';
+import { Copy, Minus, Play, Plus, Save, Search, Trash2 } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -1663,22 +1663,26 @@ export const PresetEditor = (props: PresetEditorProps) => {
                 </button>
                 <button
                   type="button"
-                  className={styles['key']}
+                  className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
                   data-action="duplicate-preset"
+                  aria-label="Duplicate preset"
+                  title="Duplicate preset"
                   onClick={() => {
                     duplicate(view);
                   }}
                 >
-                  <Copy size={14} aria-hidden="true" /> Duplicate
+                  <Copy size={14} aria-hidden="true" />
                 </button>
                 <ToggleButton
                   action="save-preset-as"
+                  label="Save as..."
+                  title="Save as..."
                   pressed={saveAs === 'asked' ? 'pressed' : 'unpressed'}
                   onPress={() => {
                     setSaveAs(saveAs === 'asked' ? 'none' : 'asked');
                   }}
                 >
-                  Save as...
+                  <Save size={14} aria-hidden="true" />
                 </ToggleButton>
                 <button
                   type="button"
@@ -1699,13 +1703,15 @@ export const PresetEditor = (props: PresetEditorProps) => {
               <p className={styles['dark']}>Empty slot: silence by the model.</p>
               <button
                 type="button"
-                className={styles['play']}
+                className={`${styles['play'] ?? ''} ${styles['iconKey'] ?? ''}`}
                 data-action="new-preset"
+                aria-label="New preset"
+                title="New preset"
                 onClick={() => {
                   makeNew(view);
                 }}
               >
-                <Plus size={14} aria-hidden="true" /> New preset
+                <Plus size={14} aria-hidden="true" />
               </button>
             </div>
           ) : (

@@ -129,7 +129,7 @@ import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './piano-roll.module.css';
 import { ToggleButton } from './shell';
 import { ToolbarSelection, useZoomControl } from './compact-controls';
-import { Copy, Footprints, LocateFixed, Magnet, MousePointer2, Pencil, Plus, Ruler, Timer, Trash2, WandSparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, Delete, Footprints, LocateFixed, Magnet, MousePointer2, Pencil, Plus, Ruler, Timer, Trash2, WandSparkles } from 'lucide-react';
 import { anchoredScrollPixels } from '../state/touch-gestures';
 import { usePlayheadFollow } from './use-playhead-follow';
 import { useCoarsePointer, useZoomGestures } from './use-window-axes';
@@ -1299,8 +1299,8 @@ export const PianoRoll = (props: PianoRollProps) => {
             ))}
           </select>
         </label>
-        <button type="button" className={styles['key']} data-action="new-clip" aria-label="New clip" onClick={props.onNewClip}>
-          <Plus size={15} aria-hidden="true" /> <span className={styles['wideWord']}>New clip</span>
+        <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="new-clip" aria-label="New clip" title="New clip" onClick={props.onNewClip}>
+          <Plus size={15} aria-hidden="true" />
         </button>
         <span className={styles['field']}>Bars</span>
         <ToolbarSelection
@@ -1344,7 +1344,7 @@ export const PianoRoll = (props: PianoRollProps) => {
           <>
         <button
           type="button"
-          className={styles['key']}
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
           aria-label="Zoom out"
           onClick={() => {
             setZoom(pianoRollZoomOut(zoom));
@@ -1354,7 +1354,7 @@ export const PianoRoll = (props: PianoRollProps) => {
         </button>
         <button
           type="button"
-          className={styles['key']}
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
           aria-label="Zoom in"
           onClick={() => {
             setZoom(pianoRollZoomIn(zoom));
@@ -1366,47 +1366,48 @@ export const PianoRoll = (props: PianoRollProps) => {
         )}
         <ToggleButton
           label="Follow playhead"
+          title="Follow playhead"
           action="follow-playhead"
           pressed={props.settings.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
           onPress={() => {
             props.onPlayheadFollow(props.settings.playheadFollow === 'on' ? 'off' : 'on');
           }}
         >
-          <LocateFixed size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Follow</span>
+          <LocateFixed size={15} aria-hidden="true" />
         </ToggleButton>
         <button
           type="button"
-          className={styles['key']}
-          data-action="quantize" aria-label="Quantize"
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+          data-action="quantize" aria-label="Quantize" title="Quantize"
           onClick={() => {
             applyEdit(quantizeSelectedStarts(signature, clip, held, snap));
           }}
         >
-          <WandSparkles size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Quantize</span>
+          <WandSparkles size={15} aria-hidden="true" />
         </button>
-        <button type="button" className={styles['key']} data-action="duplicate-notes" aria-label="Duplicate notes" onClick={duplicate}>
-          <Copy size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Duplicate</span>
+        <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="duplicate-notes" aria-label="Duplicate notes" title="Duplicate notes" onClick={duplicate}>
+          <Copy size={15} aria-hidden="true" />
         </button>
         <button
           type="button"
-          className={styles['key']}
-          data-action="delete-notes" aria-label="Delete notes"
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+          data-action="delete-notes" aria-label="Delete notes" title="Delete notes"
           onClick={() => {
             applyEdit(deleteSelectedNotes(clip, held));
           }}
         >
-          <Trash2 size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Delete</span>
+          <Trash2 size={15} aria-hidden="true" />
         </button>
         <span className={styles['divider']} aria-hidden="true" />
         <ToggleButton
-          action="step-input" label="Step input"
+          action="step-input" label="Step input" title="Step input"
           pressed={mode === 'step' ? 'pressed' : 'unpressed'}
           onPress={() => {
             setMode(mode === 'step' ? 'play' : 'step');
             canvas.current?.focus();
           }}
         >
-          <Footprints size={15} aria-hidden="true" /> <span className={styles['wideWord']}>Step input</span>
+          <Footprints size={15} aria-hidden="true" />
         </ToggleButton>
         <span className={styles['field']}>Length</span>
         <ToolbarSelection
@@ -1425,26 +1426,28 @@ export const PianoRoll = (props: PianoRollProps) => {
         />
         <button
           type="button"
-          className={styles['key']}
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
           aria-label="Octave down"
+          title="Octave down"
           onClick={() => {
             setStep((s) => ({ ...s, octave: shiftKeyboardOctave(s.octave, 'down') }));
           }}
         >
-          Oct -
+          <ChevronDown size={15} aria-hidden="true" />
         </button>
         <span className={styles['readout']} data-octave={step.octave}>
           C{String(step.octave)}
         </span>
         <button
           type="button"
-          className={styles['key']}
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
           aria-label="Octave up"
+          title="Octave up"
           onClick={() => {
             setStep((s) => ({ ...s, octave: shiftKeyboardOctave(s.octave, 'up') }));
           }}
         >
-          Oct +
+          <ChevronUp size={15} aria-hidden="true" />
         </button>
         {mode === 'step' ? (
           <>
@@ -1460,13 +1463,15 @@ export const PianoRoll = (props: PianoRollProps) => {
             </button>
             <button
               type="button"
-              className={styles['key']}
+              className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
               data-action="step-back"
+              aria-label="Back"
+              title="Back"
               onClick={() => {
                 setStep((s) => stepInputBack(s));
               }}
             >
-              Back
+              <Delete size={15} aria-hidden="true" />
             </button>
           </>
         ) : null}

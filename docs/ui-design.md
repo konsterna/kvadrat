@@ -137,6 +137,17 @@ The shape alone says whether a press picks, switches, or does.
 - **Content is not a control family**: clip rows, preset slots,
   instances, blocks, and drum steps keep their own dress, because they
   are the material. A long named list stays a native select.
+- **Pictograms over words, at fixed sizes** (ADR 0051): a control
+  whose meaning an icon carries is its icon alone at every size -
+  the modes, the toolbars' verbs, the palette's creation verbs -
+  its word in the accessible name and the tooltip, never in the
+  layout; and a control's box is stated, not measured from its
+  content, so no wording in any language stretches a control or
+  reflows its row. Lucide is the one icon source. What keeps its
+  word is stated in the ADR: dialog titles and their answering
+  buttons, field labels and the commit beside a field, menus, a
+  confirming destructive press, selections stating values, and
+  the person's own names for their material.
 - Musical input is picked, not typed: grids, steppers and sliders at
   the domain's bounds, native selects; text only for a name, a title,
   a comment. A refusal is shown in the surface that earned it, in the
@@ -181,6 +192,9 @@ smaller target; a coarse hand keeps its 44 pixels throughout.
   control words give ground to icons, and the essential readouts stand
   - position, tempo, a compact selection's value. Menus keep their
   words. Every icon control keeps its accessible name and title.
+  Since ADR 0051 the pictogram rule is not the small window's alone:
+  the toolbars and the modes are icons at every size, and only the
+  header's compaction remains a small-window matter.
   Explanatory text is minimal everywhere: no interface text narrates
   what the UI already shows, and the instance hint stands down small.
   The song bar's title row is the one stated exception to the
@@ -240,7 +254,7 @@ scrolls its lanes sooner and reads far more of each bar.
 | | Small, coarse | Small, fine | Medium or large, coarse | Medium or large, fine |
 | --- | --- | --- | --- | --- |
 | Layout | Stacked, two header rows | Stacked, two header rows | Multi-pane, compressed or whole | Multi-pane, compressed or whole |
-| Mode tabs | Icons, 44px | Icons, compact | Words, 44px | Words |
+| Mode tabs | Icons, 44px | Icons, compact | Icons, 44px | Icons |
 | Toolbar selection | One button; tap cycles, long press dialog | One button; click cycles, right-click or down-arrow dialog | Segments, 44px | Segments |
 | Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Stepper with tens |
 | Zoom, Song/part/roll | Pinch | Buttons, modified wheel, View menu | Pinch | Buttons, modified wheel, View menu |
@@ -408,3 +422,7 @@ This document is the current state; these are why, in order:
   Timeline, tools and a dialog for adding; and notices stand by
   weight - snackbars for outcomes and refusals, one dialog for a
   failure that must be acted on.
+- [0051](adr/0051-pictograms-over-words-and-fixed-control-sizes.md)
+  - pictograms over words, and controls at fixed sizes: localize by
+  removing language, Lucide the one icon source, a control's box
+  stated rather than measured from its wording.

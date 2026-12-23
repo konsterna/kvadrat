@@ -372,7 +372,7 @@ export const OverflowMenu = (props: OverflowMenuProps) => (
 /** A rule between families of menu items. */
 export const MenuRule = () => <Menubar.Separator className={styles['menuRule']} />;
 
-/** One icon a mode, for the small window where the word gives ground (ADR 0040). */
+/** One icon a mode, at every size: the modes are pictograms, their words kept for a reader alone (ADR 0051). */
 const MODE_ICONS: Readonly<Record<AppMode, ReactNode>> = {
   sounds: <AudioWaveform size={18} aria-hidden="true" />,
   clips: <Scissors size={18} aria-hidden="true" />,
@@ -390,7 +390,9 @@ type ModeTabsProps = {
  * Sounds, Clips, Sections, and Song as tabs, in the hierarchy
  * order the pure modes module states - small material first, the
  * song last - so where a thing is edited is visible before
- * it is pressed. A selection like every other one of many, so the
+ * it is pressed. Each tab is its icon alone at a fixed width
+ * (ADR 0051): the word stands in the accessible name and the
+ * title, never in the layout or the page's text. A selection like every other one of many, so the
  * same inset track and filled standing segment, with tab roles
  * where a setting would carry radios. The value is controlled by
  * the studio, and activation stays manual: arrowing across the
@@ -428,7 +430,6 @@ export const ModeTabs = (props: ModeTabsProps) => (
           <span className={styles['tabIcon']} aria-hidden="true">
             {MODE_ICONS[entry.mode]}
           </span>
-          <span className={styles['tabLabel']}>{entry.label}</span>
         </Tabs.Trigger>
       ))}
     </Tabs.List>

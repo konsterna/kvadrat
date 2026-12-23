@@ -268,8 +268,8 @@ const SectionList = (props: SectionsModeProps) => {
           {props.paletteId === undefined ? '' : ` / placing ${props.paletteId}: open a section`}
         </span>
         <span className={styles['barEnd']}>
-          <button type="button" className={styles['primary']} data-action="new-section" onClick={create}>
-            <Plus size={14} aria-hidden="true" /> New section
+          <button type="button" className={`${styles['primary'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="new-section" aria-label="New section" title="New section" onClick={create}>
+            <Plus size={14} aria-hidden="true" />
           </button>
         </span>
       </div>
@@ -342,13 +342,15 @@ const SectionList = (props: SectionsModeProps) => {
                 </span>
                 <button
                   type="button"
-                  className={styles['key']}
+                  className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
                   data-section-add={row.definition.id}
+                  aria-label={`Add ${row.definition.name} to song`}
+                  title="Add to song"
                   onClick={() => {
                     props.onCommand(insertInstance(project, row.definition.id, O.none).command);
                   }}
                 >
-                  <ListPlus size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Add to song</span>
+                  <ListPlus size={14} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -849,22 +851,22 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
             <span className={styles['count']}>
               {selected.clip} / track {String(selected.track + 1)} / bar {String(barOf(selected.start))}
             </span>
-            <button type="button" className={styles['key']} data-action="section-block-edit" onClick={() => { props.onEditPlacement(selected); }}>
-              <Pencil size={14} aria-hidden="true" /> Edit clip
+            <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="section-block-edit" aria-label="Edit clip" title="Edit clip" onClick={() => { props.onEditPlacement(selected); }}>
+              <Pencil size={14} aria-hidden="true" />
             </button>
-            <button type="button" className={styles['key']} data-action="section-block-duplicate" onClick={() => { props.onCommand(duplicateSectionPlacementCommand(project, definition.id, selected)); }}>
-              <Copy size={14} aria-hidden="true" /> Duplicate
+            <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="section-block-duplicate" aria-label="Duplicate" title="Duplicate" onClick={() => { props.onCommand(duplicateSectionPlacementCommand(project, definition.id, selected)); }}>
+              <Copy size={14} aria-hidden="true" />
             </button>
             <button
               type="button"
-              className={styles['key']}
-              data-action="section-block-delete"
+              className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+              data-action="section-block-delete" aria-label="Delete" title="Delete"
               onClick={() => {
                 setSelectedId(undefined);
                 props.onCommand({ kind: 'remove-section-placement', section: definition.id, placement: selected.id });
               }}
             >
-              <Trash2 size={14} aria-hidden="true" /> Delete
+              <Trash2 size={14} aria-hidden="true" />
             </button>
           </div>
   );
@@ -874,13 +876,13 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       <div className={styles['bar']}>
         <button
           type="button"
-          className={styles['primary']}
-          data-action="close-section-editor" aria-label="All sections"
+          className={`${styles['primary'] ?? ''} ${styles['iconKey'] ?? ''}`}
+          data-action="close-section-editor" aria-label="All sections" title="All sections"
           onClick={() => {
             props.onOpen(undefined);
           }}
         >
-          <ArrowLeft size={14} aria-hidden="true" /> <span className={styles['wideWord']}>All sections</span>
+          <ArrowLeft size={14} aria-hidden="true" />
         </button>
         <label className={styles['field']}>
           Name
@@ -916,13 +918,13 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         <ToggleButton
           action="audition-section"
           label={props.audition === 'playing' ? 'Stop part' : 'Loop part'}
+          title={props.audition === 'playing' ? 'Stop part' : 'Loop part'}
           pressed={props.audition === 'playing' ? 'pressed' : 'unpressed'}
           onPress={() => {
             props.onToggleAudition(definition.id, cue);
           }}
         >
           {props.audition === 'playing' ? <Square size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-          <span className={styles['wideWord']}>{props.audition === 'playing' ? 'Stop part' : 'Loop part'}</span>
         </ToggleButton>
         <span className={styles['field']}>Snap</span>
         <ToolbarSelection
@@ -939,40 +941,41 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
         />
         {zoomButtons === 'pinch' ? null : (
           <>
-        <button type="button" className={styles['key']} aria-label="Zoom out" onClick={() => { setZoom(zoomLevelOut(zoom)); }}>
+        <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} aria-label="Zoom out" onClick={() => { setZoom(zoomLevelOut(zoom)); }}>
           <ZoomOut size={14} aria-hidden="true" />
         </button>
-        <button type="button" className={styles['key']} aria-label="Zoom in" onClick={() => { setZoom(zoomLevelIn(zoom)); }}>
+        <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} aria-label="Zoom in" onClick={() => { setZoom(zoomLevelIn(zoom)); }}>
           <ZoomIn size={14} aria-hidden="true" />
         </button>
           </>
         )}
         <ToggleButton
           label="Follow playhead"
+          title="Follow playhead"
           action="follow-playhead"
           pressed={props.playheadFollow === 'on' ? 'pressed' : 'unpressed'}
           onPress={() => {
             props.onPlayheadFollow(props.playheadFollow === 'on' ? 'off' : 'on');
           }}
         >
-          <LocateFixed size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Follow</span>
+          <LocateFixed size={14} aria-hidden="true" />
         </ToggleButton>
         <span className={styles['barEnd']}>
-          <button type="button" className={styles['key']} data-action="section-draft" aria-label="Draft band from the chord lane" onClick={() => { setDraftDialog('open'); }}>
-            <Sparkles size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Draft</span>
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="section-draft" aria-label="Draft band from the chord lane" title="Draft band from the chord lane" onClick={() => { setDraftDialog('open'); }}>
+            <Sparkles size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={styles['key']} data-action="section-add-to-song" aria-label="Add to song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
-            Add to song
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="section-add-to-song" aria-label="Add to song" title="Add to song" onClick={() => { props.onCommand(insertInstance(project, definition.id, O.none).command); }}>
+            <ListPlus size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={styles['key']} data-action="section-duplicate" aria-label="Duplicate section" onClick={duplicate}>
-            <Copy size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Duplicate</span>
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="section-duplicate" aria-label="Duplicate section" title="Duplicate section" onClick={duplicate}>
+            <Copy size={14} aria-hidden="true" />
           </button>
-          <button type="button" className={styles['key']} data-action="section-delete" aria-label="Delete section" onClick={remove}>
-            <Trash2 size={14} aria-hidden="true" /> <span className={styles['wideWord']}>Delete</span>
+          <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} data-action="section-delete" aria-label="Delete section" title="Delete section" onClick={remove}>
+            <Trash2 size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
-            className={styles['key']}
+            className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
             aria-label="Close section editor"
             onClick={() => {
               props.onOpen(undefined);
