@@ -295,15 +295,19 @@ gone on reload, and material between songs travels as a file.
 
 The song is a sequence of instances of parts, never copies
 (ADR 0028, ADR 0029, ADR 0030). The song bar states its two levels.
-Its title row names the song - **Song -** and its title - with the
-section and bar count beside it, and carries the bar's two tools:
-the add button, and **Settings** by its icon alone. Under it, the
-**Structure** strip states the appearances in order as blocks -
-number, label, start bar, bars, and a red badge where an
-appearance differs (`1 override`, dropped tracks) - scrolling
-sideways inside itself where the song is long. Under the strip,
-the **Timeline** states every bar of the song, expanded; its head
-row names it and states the meter, key, drum kit, and bar count.
+Its title row names the song - **Song -** and its title - and
+carries the bar's two tools: the add button, and **Settings** by
+its icon alone. Under it, the **Structure** map stands under its
+own head row - named Structure as the timeline's head below names
+it, the section and bar count at its right - and states the
+appearances in order as blocks: number, name, label, one unit
+cell per bar of the part, and a red badge where an appearance
+differs (`1 override`, dropped tracks). A start row over the
+blocks states each appearance's first bar at its left edge. The
+map scrolls sideways inside itself where the song is long. Under
+the map, the **Timeline** states every bar of the song, expanded;
+its head row names it and states the meter, key, drum kit, and
+bar count.
 The add button asks what to add: every part, named with its bars,
 sequenced **After** the instance in hand, or **At end** where none
 stands selected. At the dialog's foot, **Structure template...**
@@ -330,7 +334,7 @@ block for the instance's verbs: edit its part, cut, copy, paste after
 it, duplicate, move, remove. A block here answers for its instance,
 never for the block, because the expanded timeline displays only.
 
-Under the strip, the expanded timeline displays what sounds: the
+Under the map, the expanded timeline displays what sounds: the
 **Sections** lane, the **Chords** lane, the **Bars** ruler, and the
 eight track rows, each header stating number, name, and preset or kit
 with **M** and **S** - in a small window the headers are the two rows
@@ -347,13 +351,16 @@ in answers that instead. **Snap** in Song governs the ruler seek only.
 ### One instance's exceptions
 
 The inspector under the structure map states the selected appearance:
-its part, bars, and badges, a **Label** (**Set label**; empty text
-clears it, and the part's name stands again), move earlier and later,
-**Duplicate** (exceptions and all), **Edit section**, and **Remove**.
-Under it, the **Exceptions** grid: the tracks down the side, the
-part's bars across. A filled block in a cell is the part sounding as
-written, a hollow one the part's own rest there; the mute mark is a
-bar silenced, and a cell naming a clip is that bar replaced.
+its part, bars, and badges; press its title - the name, with the
+pencil beside it - for the **Label** dialog (**Set label** in the
+dialog; empty text clears the label, and the part's name stands
+again); move earlier and later, **Duplicate** (exceptions and all),
+**Edit section**, and **Remove**. Under it, the **Exceptions**
+grid: the tracks down the side, the part's bars across. A filled
+block in a cell is the part sounding as written, a hollow one the
+part's own rest there; the mute mark is a bar silenced, standing
+red, and a cell naming a clip is that bar replaced, standing in
+its track's color behind the name.
 
 - **Drop a track**: press its header at the grid's left to silence
   it for this appearance whole, press it again to bring it back.
@@ -361,12 +368,18 @@ bar silenced, and a cell naming a clip is that bar replaced.
   Silencing a track clears its overrides first, so a drop is one
   press, not an ordering puzzle.
 - **Except one bar**: press its cell, and in the picker that opens
-  choose what plays there - the **Part** as written, **Silence**
-  for that bar, or one fitting clip in full from that bar. The
-  part's material is cut out of that bar and resumes at the offset
-  it would have reached. Pressing **Part** on an excepted cell
-  clears that one exception; the eraser over the grid clears them
-  all in one command.
+  over the timeline choose what plays there - the **Part** as
+  written, **Silence** for that bar, or one fitting clip in full
+  from that bar. The part's material is cut out of that bar and
+  resumes at the offset it would have reached. Pressing **Part**
+  on an excepted cell clears that one exception; the eraser over
+  the grid clears them all in one command.
+- **Hear a clip first**: the play square beside a clip in the
+  picker sounds that clip through the track's own song sound -
+  its preset, or the project's kit on the drum track - so the
+  choice is heard as the song would play it, before it is made.
+  The hearing sets nothing; press the square again to stop it,
+  and picking or closing the picker stops it too.
 
 Legality is the domain's, refused in words: an override past the
 part, overlapping another override on the track, or naming a silenced

@@ -3,7 +3,7 @@
 import type { Command } from '@kvadrat/domain/commands';
 import type { Identifier } from '@kvadrat/domain/primitives';
 import { parseBarNumber } from '@kvadrat/domain/primitives';
-import type { Project, SectionDefinition, Track } from '@kvadrat/domain/project';
+import type { Clip, Project, SectionDefinition, Track } from '@kvadrat/domain/project';
 import type { TrackIndex } from '@kvadrat/domain/track-index';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
@@ -16,9 +16,11 @@ import {
   FileMusic,
   LayoutTemplate,
   Pencil,
+  Play,
   Plus,
   Replace,
   Settings2,
+  Square,
   Trash2,
   Undo2,
   Volume2,
@@ -26,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { InstanceRow } from '../sections/sequence';
 import {
@@ -59,18 +62,27 @@ import { useSmallWindow, useTapGate } from './use-window-axes';
 
 /**
  * The song's structure and one instance's exceptions (ADR 0028,
- * ADR 0053): the appearances in order as one connected map of
- * blocks, each block as wide as its part is long, and the inspector
- * of the appearance in hand - its label, its place, and its
- * exceptions stated as a grid of tracks by bars over the part.
+ * ADR 0053 and its addendum): the appearances in order as one
+ * connected map of blocks, each block as wide as its part is long,
+ * and the inspector of the appearance in hand - its label, its
+ * place, and its exceptions stated as a grid of tracks by bars
+ * over the part.
  *
  * The map is the screen's subject and its editing surface; the
- * expanded timeline under it is a display reading. Exceptions are
- * stated by instance, track, and 1-based bar of the part, never by
- * an expanded block. On the grid a track's header drops or sounds
- * the track for this instance, and a bar's cell opens the picker
- * that states what plays there instead: the part as written,
- * silence for that bar, or one clip in full from that bar. A
+ * expanded timeline under it is a display reading. The map stands
+ * under its own head row, named Structure as the timeline's head
+ * names it, and states its lengths as the timeline states its own:
+ * a start row over the blocks gives each appearance's first bar,
+ * and each block carries one unit cell per bar of its part rather
+ * than a count in numbers. Exceptions are stated by instance,
+ * track, and 1-based bar of the part, never by an expanded block.
+ * On the grid a track's header drops or sounds the track for this
+ * instance, and a bar's cell opens the picker that states what
+ * plays there instead: the part as written, silence for that bar,
+ * or one clip in full from that bar. The picker stands over the
+ * timeline - a preview it may cover while a choice is made - and
+ * each clip it offers can be heard there first, through the
+ * track's own song sound, the hearing stating no setting. A
  * dropped chorus is a few presses - duplicate, then drop the
  * tracks that fall away, overrides on a silenced track cleared on
  * the way - and every exception clears alone, from its own cell,
@@ -91,6 +103,18 @@ export type SequenceProps = {
   readonly onInfo: (message: string) => void;
   readonly settingsPressed: 'pressed' | 'unpressed';
   readonly onToggleSettings: () => void;
+  /**
+   * The overlay standing over the timeline, where the cell picker
+   * is portaled in the docked presentation; null where the picker
+   * stands in its surface instead (the small window's sheet).
+   */
+  readonly pickerOverlay: HTMLElement | null;
+  /** The clip the picker is hearing, where one sounds. */
+  readonly auditioningClip: Identifier | undefined;
+  /** A picker clip heard or silenced, on its grid track. */
+  readonly onAuditionClip: (track: TrackIndex, clip: Clip) => void;
+  /** The picker hearing stopped, from the picker's own closes. */
+  readonly onAuditionStop: () => void;
 };
 
 /** What the instance inspector is handed: the sequence routes, minus the bar's own tools. */
@@ -223,13 +247,18 @@ const AddInstanceDialog = (props: AddInstanceDialogProps) => {
 };
 
 /**
- * The song bar (ADR 0045, ADR 0053): the title on its own row, with
- * the tools - add, and Song settings by its icon alone - and under
- * it the structure map, the appearances in order as connected
- * blocks, each as wide as its part is long, so the song reads as
- * the form it is built from before the timeline below states every
- * bar. A click selects; a double-click opens the part itself in
- * Sections.
+ * The song bar (ADR 0045, ADR 0053 and its addendum): the title on
+ * its own row, with the tools - add, and Song settings by its icon
+ * alone - and under it the structure map under its own head row,
+ * named Structure in the dress the timeline's head wears, the
+ * song's counts at its right. The map states the appearances in
+ * order as connected blocks, each as wide as its part is long: a
+ * start row over the blocks gives each appearance's first bar at
+ * its left edge, and a block states its length as one unit cell
+ * per bar, as a timeline lane states its own - so the song reads
+ * as the form it is built from before the timeline below states
+ * every bar. A click selects; a double-click opens the part itself
+ * in Sections.
  *
  * @param props - The sequence standing and routes.
  * @returns The song bar: the title row and the structure map.
@@ -244,6 +273,7 @@ export const SequenceBar = (props: SequenceProps) => {
   // swipe along the sequence scrolls it and selects nothing.
   const tapGate = useTapGate();
   const rows = instanceRows(project);
+  const totalBars = rows.reduce((total, row) => total + row.definition.bars, 0);
   const [templateDialog, setTemplateDialog] = useState<'open' | 'closed'>('closed');
   const [addDialog, setAddDialog] = useState<'open' | 'closed'>('closed');
   const selected = rows.find((row) => row.instance.id === props.selectedId);
@@ -366,9 +396,6 @@ export const SequenceBar = (props: SequenceProps) => {
         <h2 className={styles['songTitle']} data-song-title="true" title={props.project.title}>
           Song - {props.project.title}
         </h2>
-        <span className={styles['songMeta']}>
-          {String(rows.length)} sections / {String(rows.reduce((total, row) => total + row.definition.bars, 0))} bars
-        </span>
         <span className={styles['titleTools']}>
           <button
             type="button"
@@ -408,8 +435,13 @@ export const SequenceBar = (props: SequenceProps) => {
         onStanding={setTemplateDialog}
         onCommand={props.onCommand}
       />
+      <div className={styles['structureHead']} data-structure-head="true">
+        <span className={styles['structureHeadLabel']}>Structure</span>
+        <span className={styles['structureHeadMeta']}>
+          {String(rows.length)} sections / {String(totalBars)} bars
+        </span>
+      </div>
       <div className={styles['strip']} data-sequence="true">
-      <span className={styles['structureLabel']}>Structure</span>
       <div
         className={styles['map']}
         ref={chips}
@@ -436,6 +468,19 @@ export const SequenceBar = (props: SequenceProps) => {
           ]);
         }}
       >
+        <div className={styles['startRow']} aria-hidden="true" data-structure-starts="true">
+          {rows.map((row) => (
+            <span
+              key={row.instance.id}
+              className={styles['startCell']}
+              data-structure-start={row.startBar}
+              style={{ flexGrow: row.definition.bars }}
+            >
+              {String(row.startBar)}
+            </span>
+          ))}
+        </div>
+        <div className={styles['blocksRow']}>
         {rows.map((row) => (
           <button
             key={row.instance.id}
@@ -444,7 +489,7 @@ export const SequenceBar = (props: SequenceProps) => {
             data-instance={row.instance.id}
             data-bars={row.definition.bars}
             aria-pressed={row.instance.id === props.selectedId}
-            aria-label={`Instance ${String(row.index + 1)}, ${row.label}, bar ${String(row.startBar)}${row.badges.length === 0 ? '' : `, ${row.badges.join(', ')}`}. Drag to reorder`}
+            aria-label={`Instance ${String(row.index + 1)}, ${row.label}, bars ${String(row.startBar)} to ${String(row.startBar + row.definition.bars - 1)}${row.badges.length === 0 ? '' : `, ${row.badges.join(', ')}`}. Drag to reorder`}
             data-drop={
               carried === undefined
                 ? undefined
@@ -525,10 +570,12 @@ export const SequenceBar = (props: SequenceProps) => {
               <span className={styles['blockIndex']}>{String(row.index + 1)}</span>
               <span className={styles['blockName']}>{row.definition.name}</span>
             </span>
+            <span className={styles['blockGrid']} aria-hidden="true">
+              {Array.from({ length: row.definition.bars }, (_, index) => index + 1).map((bar) => (
+                <span key={bar} className={styles['blockUnit']} data-block-unit="true" />
+              ))}
+            </span>
             <span className={styles['blockMeta']}>
-              <span className={styles['blockBars']}>
-                {String(row.definition.bars)} bars / {String(row.startBar)}-{String(row.startBar + row.definition.bars - 1)}
-              </span>
               {O.isSome(row.instance.name) ? (
                 <span className={styles['blockLabel']}>{row.instance.name.value}</span>
               ) : null}
@@ -547,6 +594,7 @@ export const SequenceBar = (props: SequenceProps) => {
             </span>
           </button>
         ))}
+        </div>
       </div>
       </div>
     </>
@@ -560,17 +608,30 @@ type ExceptionGridProps = {
   readonly onCommand: (command: Command) => CommandOutcome;
   readonly onCommands: (commands: readonly Command[]) => CommandOutcome;
   readonly onNotice: (message: string) => void;
+  /** The overlay over the timeline the picker stands in, or null for in place. */
+  readonly pickerOverlay: HTMLElement | null;
+  /** The clip the picker is hearing, where one sounds. */
+  readonly auditioningClip: Identifier | undefined;
+  /** A picker clip heard or silenced, on its grid track. */
+  readonly onAuditionClip: (track: TrackIndex, clip: Clip) => void;
+  /** The picker hearing stopped, from the picker's own closes. */
+  readonly onAuditionStop: () => void;
 };
 
 /**
- * One instance's exceptions as a grid (ADR 0053): the tracks down
- * the side, the part's bars across, and every cell stating its
- * standing at a glance - the part sounding as written, the part's
- * own rest, a bar silenced, or the clip that replaces the part
- * there. A track's header is the drop press for the whole row; a
- * cell press puts that cell in hand and opens its picker under the
- * grid: the part as written, silence, or one clip of the track's
- * own kind in full from that bar, the standing choice marked.
+ * One instance's exceptions as a grid (ADR 0053 and its addendum):
+ * the tracks down the side, the part's bars across, and every cell
+ * stating its standing at a glance - the part sounding as written,
+ * the part's own rest, a bar silenced standing red, or the clip
+ * that replaces the part there standing in its track's color, the
+ * marks riding the colors so no state is color's word alone. A
+ * track's header is the drop press for the whole row; a cell press
+ * puts that cell in hand and opens its picker over the timeline -
+ * in Song the timeline is a playback preview, and choosing may
+ * cover it - or in place where the grid itself stands in a sheet:
+ * the part as written, silence, or one clip of the track's own
+ * kind in full from that bar, the standing choice marked, and each
+ * clip hearable there first through the track's own song sound.
  * Nothing here is typed and nothing is committed by a form: each
  * press is its command, and the domain refuses what does not fit.
  *
@@ -599,6 +660,7 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
   /** The cell in hand states the standing the picker was asked for. */
   const pick = (clip: O.Option<Identifier>): void => {
     if (inHand !== undefined) {
+      props.onAuditionStop();
       run(overrideCommand(instance.id, inHand.track, inHand.bar, clip));
     }
   };
@@ -607,6 +669,7 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
     if (inHand === undefined) {
       return;
     }
+    props.onAuditionStop();
     const bar = parseBarNumber(inHand.bar);
     if (E.isLeft(bar)) {
       props.onNotice(renderDomainError(bar.left));
@@ -623,6 +686,7 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
   const toggleTrack = (track: Track): void => {
     const silenced = instance.silencedTracks.includes(track.index);
     if (!silenced && inHand?.track === track.index) {
+      props.onAuditionStop();
       setInHand(undefined);
     }
     props.onCommands(
@@ -635,10 +699,119 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
       props.onNotice('That track is dropped here; sound it first.');
       return;
     }
+    props.onAuditionStop();
     setInHand(
       inHand?.track === track.index && inHand.bar === bar ? undefined : { track: track.index, bar },
     );
   };
+
+  /**
+   * The picker for the cell in hand, where one stands: the part as
+   * written, silence, or one clip of the track's kind, each clip
+   * hearable first through the track's own song sound. In the
+   * docked presentation it is portaled over the timeline; in the
+   * sheet it stands here, under the grid.
+   */
+  const picker =
+    inHand === undefined || handTrack === undefined || handCell === undefined ? null : (
+      <div
+        className={
+          props.pickerOverlay === null
+            ? styles['picker']
+            : `${styles['picker'] ?? ''} ${styles['pickerFloat'] ?? ''}`
+        }
+        role="group"
+        aria-label={`${trackName(handTrack)}, bar ${String(inHand.bar)} of ${definition.name}`}
+        data-exception-picker="true"
+        data-picker-placement={props.pickerOverlay === null ? 'inline' : 'overlay'}
+      >
+        <span className={styles['pickerLabel']}>
+          {trackName(handTrack)} / bar {String(inHand.bar)}
+        </span>
+        <button
+          type="button"
+          className={styles['pick']}
+          data-exception-pick="own"
+          aria-pressed={handCell.kind === 'part'}
+          onClick={pickPart}
+        >
+          <Undo2 size={13} aria-hidden="true" />
+          Part
+        </button>
+        <button
+          type="button"
+          className={styles['pick']}
+          data-exception-pick="silence"
+          aria-pressed={handCell.kind === 'silence'}
+          onClick={() => {
+            pick(O.none);
+          }}
+        >
+          <VolumeX size={13} aria-hidden="true" />
+          Silence
+        </button>
+        {handClips.map((clip) => {
+          const hearing = props.auditioningClip === clip.id;
+          return (
+            <span key={clip.id} className={styles['pickPair']}>
+              <button
+                type="button"
+                className={styles['pick']}
+                data-exception-pick="clip"
+                data-pick-clip={clip.id}
+                aria-pressed={handCell.kind === 'clip' && handCell.clip === clip.id}
+                onClick={() => {
+                  pick(O.some(clip.id));
+                }}
+              >
+                {clip.kind === 'drum' ? (
+                  <Drum size={13} aria-hidden="true" />
+                ) : (
+                  <FileMusic size={13} aria-hidden="true" />
+                )}
+                {clip.id} ({String(clip.bars)}b)
+              </button>
+              <button
+                type="button"
+                className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+                data-exception-audition={clip.id}
+                aria-pressed={hearing}
+                aria-label={
+                  hearing
+                    ? `Stop hearing ${clip.id}`
+                    : `Hear ${clip.id} with the ${trackName(handTrack)} track's song sound`
+                }
+                title={
+                  hearing
+                    ? `Stop hearing ${clip.id}`
+                    : `Hear ${clip.id} with this track's song sound`
+                }
+                onClick={() => {
+                  props.onAuditionClip(inHand.track, clip);
+                }}
+              >
+                {hearing ? (
+                  <Square size={13} aria-hidden="true" />
+                ) : (
+                  <Play size={13} aria-hidden="true" />
+                )}
+              </button>
+            </span>
+          );
+        })}
+        <button
+          type="button"
+          className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
+          aria-label="Close the bar picker"
+          onClick={() => {
+            props.onAuditionStop();
+            setInHand(undefined);
+          }}
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
+      </div>
+    );
 
   return (
     <div className={styles['gridBlock']}>
@@ -652,6 +825,7 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
             aria-label="Clear all exceptions"
             title="Clear all exceptions"
             onClick={() => {
+              props.onAuditionStop();
               setInHand(undefined);
               props.onCommand({ kind: 'clear-instance-exceptions', instance: instance.id });
             }}
@@ -680,7 +854,7 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
             const silenced = instance.silencedTracks.includes(track.index);
             const held = instance.overrides.filter((override) => override.track === track.index).length;
             return (
-              <div key={track.id} className={styles['gridRow']}>
+              <div key={track.id} className={styles['gridRow']} data-track={track.index}>
                 <button
                   type="button"
                   className={styles['gridTrack']}
@@ -747,76 +921,20 @@ const ExceptionGrid = (props: ExceptionGridProps) => {
           })}
         </div>
       </div>
-      {inHand === undefined || handTrack === undefined || handCell === undefined ? null : (
-        <div
-          className={styles['picker']}
-          role="group"
-          aria-label={`${trackName(handTrack)}, bar ${String(inHand.bar)} of ${definition.name}`}
-          data-exception-picker="true"
-        >
-          <span className={styles['pickerLabel']}>
-            {trackName(handTrack)} / bar {String(inHand.bar)}
-          </span>
-          <button
-            type="button"
-            className={styles['pick']}
-            data-exception-pick="own"
-            aria-pressed={handCell.kind === 'part'}
-            onClick={pickPart}
-          >
-            <Undo2 size={13} aria-hidden="true" />
-            Part
-          </button>
-          <button
-            type="button"
-            className={styles['pick']}
-            data-exception-pick="silence"
-            aria-pressed={handCell.kind === 'silence'}
-            onClick={() => {
-              pick(O.none);
-            }}
-          >
-            <VolumeX size={13} aria-hidden="true" />
-            Silence
-          </button>
-          {handClips.map((clip) => (
-            <button
-              key={clip.id}
-              type="button"
-              className={styles['pick']}
-              data-exception-pick="clip"
-              data-pick-clip={clip.id}
-              aria-pressed={handCell.kind === 'clip' && handCell.clip === clip.id}
-              onClick={() => {
-                pick(O.some(clip.id));
-              }}
-            >
-              {clip.kind === 'drum' ? (
-                <Drum size={13} aria-hidden="true" />
-              ) : (
-                <FileMusic size={13} aria-hidden="true" />
-              )}
-              {clip.id} ({String(clip.bars)}b)
-            </button>
-          ))}
-          <button
-            type="button"
-            className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`}
-            aria-label="Close the bar picker"
-            onClick={() => {
-              setInHand(undefined);
-            }}
-          >
-            <X size={13} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      {picker === null
+        ? null
+        : props.pickerOverlay === null
+          ? picker
+          : createPortal(picker, props.pickerOverlay)}
     </div>
   );
 };
 
 /**
  * One appearance in hand: label, place, and the exception grid.
+ * The label is edited from the title itself - its press, pencil
+ * beside it, opens the one small dialog that holds the field, so
+ * the inspector's line carries no form of its own.
  *
  * @param props - The sequence routes, and the row standing selected.
  * @returns The instance inspector.
@@ -825,6 +943,13 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
   const { project, row } = props;
   const { instance, definition } = row;
   const [label, setLabel] = useState(O.isSome(instance.name) ? instance.name.value : '');
+  const [labelDialog, setLabelDialog] = useState<'open' | 'closed'>('closed');
+
+  /** The label as typed stated for this appearance, and its dialog closed. */
+  const commitLabel = (): void => {
+    props.onCommand(labelInstanceCommand(instance.id, label));
+    setLabelDialog('closed');
+  };
 
   /** One reading judged: its refusal stated, or its command run. */
   const run = (command: E.Either<string, Command>): 'accepted' | 'refused' => {
@@ -853,34 +978,26 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
   return (
     <section className={styles['inspector']} aria-label={`Instance ${row.label}`} data-instance-inspector={instance.id}>
       <div className={styles['line']}>
-        <strong className={styles['title']}>
-          {String(row.index + 1)}. {row.label}
-        </strong>
+        <button
+          type="button"
+          className={styles['titleButton']}
+          data-action="instance-label-edit"
+          aria-label={`Edit the label of ${row.label}`}
+          title="Edit label"
+          onClick={() => {
+            setLabel(O.isSome(instance.name) ? instance.name.value : '');
+            setLabelDialog('open');
+          }}
+        >
+          <strong className={styles['title']}>
+            {String(row.index + 1)}. {row.label}
+          </strong>
+          <Pencil size={13} aria-hidden="true" />
+        </button>
         <span className={styles['meta']}>
           {definition.name} / bar {String(row.startBar)}-{String(row.startBar + definition.bars - 1)}
           {row.badges.length === 0 ? ' / part whole' : ` / ${row.badges.join(' / ')}`}
         </span>
-        <label className={styles['field']}>
-          Label
-          <input
-            className={styles['input']}
-            data-field="instance-label"
-            type="text"
-            value={label}
-            placeholder={definition.name}
-            onChange={(event) => {
-              setLabel(event.currentTarget.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                props.onCommand(labelInstanceCommand(instance.id, label));
-              }
-            }}
-          />
-        </label>
-        <button type="button" className={styles['key']} data-action="instance-label-set" onClick={() => { props.onCommand(labelInstanceCommand(instance.id, label)); }}>
-          Set label
-        </button>
         <span className={styles['lineEnd']}>
           <button type="button" className={`${styles['key'] ?? ''} ${styles['iconKey'] ?? ''}`} aria-label="Move earlier" data-action="instance-earlier" disabled={row.index === 0} onClick={() => { props.onCommand({ kind: 'move-instance', instance: instance.id, to: row.index - 1 }); }}>
             <ChevronLeft size={14} aria-hidden="true" />
@@ -906,7 +1023,41 @@ const Inspector = (props: SequenceInspectorProps & { readonly row: InstanceRow }
         onCommand={props.onCommand}
         onCommands={props.onCommands}
         onNotice={props.onNotice}
+        pickerOverlay={props.pickerOverlay}
+        auditioningClip={props.auditioningClip}
+        onAuditionClip={props.onAuditionClip}
+        onAuditionStop={props.onAuditionStop}
       />
+      <ShellDialog
+        title="Instance label"
+        description="The name this appearance answers to in the sequence and on the timeline. Empty text clears it, and the part's name stands again."
+        standing={labelDialog}
+        onStanding={setLabelDialog}
+      >
+        <div className={styles['labelDialog']}>
+          <label className={styles['field']}>
+            Label
+            <input
+              className={styles['input']}
+              data-field="instance-label"
+              type="text"
+              value={label}
+              placeholder={definition.name}
+              onChange={(event) => {
+                setLabel(event.currentTarget.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  commitLabel();
+                }
+              }}
+            />
+          </label>
+          <button type="button" className={styles['key']} data-action="instance-label-set" onClick={commitLabel}>
+            Set label
+          </button>
+        </div>
+      </ShellDialog>
     </section>
   );
 };
@@ -930,7 +1081,9 @@ export const InstanceInspector = (props: SequenceInspectorProps) => {
   }
   // Small, the exceptions are a half-modal sheet over the foot of
   // the timeline rather than a docked panel taking its height
-  // (ADR 0040); closing the sheet puts the instance down.
+  // (ADR 0040); closing the sheet puts the instance down. The
+  // picker stands in the sheet there; docked, it stands over the
+  // timeline in the overlay the shell hands down.
   return inspectorPresentation(size) === 'bottom-sheet' ? (
     <BottomSheet
       title={row.label}
@@ -940,7 +1093,7 @@ export const InstanceInspector = (props: SequenceInspectorProps) => {
         props.onSelect(undefined);
       }}
     >
-      <Inspector key={row.instance.id} {...props} row={row} />
+      <Inspector key={row.instance.id} {...props} pickerOverlay={null} row={row} />
     </BottomSheet>
   ) : (
     <Inspector key={row.instance.id} {...props} row={row} />

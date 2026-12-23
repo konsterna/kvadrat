@@ -1273,6 +1273,53 @@ const run = async (): Promise<void> => {
     );
     check('an instance selects into its exceptions', true);
 
+    // The label is edited from the title (ADR 0053 addendum): no
+    // form stands in the inspector's line - the title's press, the
+    // pencil beside the name, opens the one dialog holding the
+    // field, its commit restates the name on the inspector and the
+    // block alike, and empty text gives the part's name back.
+    check(
+      'no label form stands in the inspector line',
+      (await read(
+        `document.querySelector('[data-instance-inspector] [data-field="instance-label"]') === null && ` +
+          `document.querySelector('[data-action="instance-label-set"]') === null && ` +
+          `document.querySelector('[data-action="instance-label-edit"]') !== null`,
+      )) === true,
+    );
+    await press('the instance title, for its label', '[data-action="instance-label-edit"]');
+    await waitFor(
+      'the label dialog',
+      `document.querySelector('[data-field="instance-label"]') !== null`,
+    );
+    await read(`document.querySelector('[data-field="instance-label"]').focus(); true`);
+    await page('Input.insertText', { text: 'smoke ending' });
+    await press('Set label, in the dialog', '[data-action="instance-label-set"]');
+    await waitFor(
+      'the label dialog closed by its commit',
+      `document.querySelector('[data-field="instance-label"]') === null`,
+    );
+    check(
+      'the title press edits the label in a dialog',
+      (await read(
+        `document.querySelector('[data-instance-inspector]').textContent.includes('smoke ending') && ` +
+          `document.querySelector('[data-sequence] [data-instance]').textContent.includes('smoke ending')`,
+      )) === true,
+    );
+    await press('the instance title again', '[data-action="instance-label-edit"]');
+    await waitFor(
+      'the label dialog again',
+      `document.querySelector('[data-field="instance-label"]') !== null`,
+    );
+    await read(`document.querySelector('[data-field="instance-label"]').focus(); true`);
+    await keyPress('a', 'KeyA', 2);
+    await keyPress('Backspace', 'Backspace');
+    await press('Set label, clearing it', '[data-action="instance-label-set"]');
+    await waitFor(
+      'the label cleared',
+      `!document.querySelector('[data-instance-inspector]').textContent.includes('smoke ending')`,
+    );
+    check('an empty label gives the part name back', true);
+
     // The exception grid (ADR 0053): every track and bar of the
     // part as a cell, a cell press opening its picker, a pick
     // stated in the cell itself, and the part pick clearing it
@@ -1291,18 +1338,106 @@ const run = async (): Promise<void> => {
     const freeCellSelector = `[data-exception-cell="${freeCell}"]`;
     await press('a plain grid cell', freeCellSelector);
     await waitFor('the cell picker', `document.querySelector('[data-exception-picker]') !== null`);
+    // The picker stands over the timeline (ADR 0053 addendum):
+    // portaled out of the inspector into the overlay root standing
+    // over the lanes - in Song the timeline is a playback preview,
+    // and a choice may cover it while it is made.
+    const pickerPlace = await read(
+      `(() => { const picker = document.querySelector('[data-exception-picker]'); ` +
+        `const root = document.querySelector('[data-picker-overlay-root]'); ` +
+        `const inspector = document.querySelector('[data-instance-inspector]'); ` +
+        `const lanes = document.querySelector('[aria-label="Song timeline"]'); ` +
+        `const p = picker?.getBoundingClientRect(); ` +
+        `const l = lanes?.getBoundingClientRect(); ` +
+        `return { inRoot: root?.contains(picker) ?? false, ` +
+        `inInspector: inspector?.contains(picker) ?? false, ` +
+        `overLanes: p !== undefined && l !== undefined && p.top >= l.top - 1 && ` +
+        `p.top < l.bottom && p.left >= l.left - 1 && p.right <= l.right + 1 }; })()`,
+    );
+    check(
+      'the cell picker stands over the timeline, not in the inspector',
+      fieldOf(pickerPlace, 'inRoot') === true &&
+        fieldOf(pickerPlace, 'inInspector') === false &&
+        fieldOf(pickerPlace, 'overLanes') === true,
+    );
+    // Each clip in the picker can be heard first, through the
+    // track's own song sound (ADR 0053 addendum): its square states
+    // the hearing, the clip sounds, and the same square stops it.
+    await read('window.__kvadratSmokeReset()');
+    await press('hearing a picker clip', '[data-exception-audition]');
+    await waitFor(
+      'the picker hearing stated',
+      `document.querySelector('[data-exception-audition]')?.getAttribute('aria-pressed') === 'true'`,
+    );
+    await waitFor(
+      'the picker clip to sound',
+      `window.__kvadratSmoke.nonSilent >= 2 && window.__kvadratSmoke.peak > 0.02`,
+      15_000,
+    );
+    check('a picker clip is heard with the track song sound', true, audioWords(await audio()));
+    await press('stopping the picker clip', '[data-exception-audition]');
+    await waitFor(
+      'the picker hearing stopped',
+      `document.querySelector('[data-exception-audition]')?.getAttribute('aria-pressed') === 'false'`,
+    );
+    check('the picker hearing stops from its own square', true);
     await press('Silence, in the picker', '[data-exception-pick="silence"]');
     await waitFor(
       'the silenced cell',
       `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'silence'`,
     );
     check('tapping a grid cell sets an override, stated in the cell', true);
+    // An excepted cell stands colored (ADR 0053 addendum): the
+    // silenced bar fills the exception red behind its mute mark,
+    // apart from a plain cell's ground.
+    const silenceColor = await read(
+      `(() => { const silence = document.querySelector('${freeCellSelector}'); ` +
+        `const part = document.querySelector('[data-exception-cell][data-cell-state="part"]'); ` +
+        `return { silence: silence === null ? '' : getComputedStyle(silence).backgroundColor, ` +
+        `part: part === null ? '' : getComputedStyle(part).backgroundColor }; })()`,
+    );
+    check(
+      'a silenced cell stands in the exception color',
+      stringFieldOf(silenceColor, 'silence') === 'rgb(211, 58, 44)' &&
+        stringFieldOf(silenceColor, 'part') !== 'rgb(211, 58, 44)',
+      `silence ${stringFieldOf(silenceColor, 'silence') ?? ''} against part ${stringFieldOf(silenceColor, 'part') ?? ''}`,
+    );
     await press('the part itself, in the picker', '[data-exception-pick="own"]');
     await waitFor(
       'the cleared cell',
       `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'part'`,
     );
     check('the picker clears the override from the same cell', true);
+    // A replaced cell stands in its track's color behind the swap
+    // mark and the clip's name - neither the exception red nor a
+    // plain cell's ground.
+    await press('a clip, in the picker', '[data-exception-pick="clip"]');
+    await waitFor(
+      'the replaced cell',
+      `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'clip'`,
+    );
+    const clipColor = await read(
+      `getComputedStyle(document.querySelector('${freeCellSelector}')).backgroundColor`,
+    );
+    check(
+      'a replaced cell stands colored apart from silence and the part',
+      typeof clipColor === 'string' &&
+        clipColor !== 'rgb(211, 58, 44)' &&
+        clipColor !== 'rgb(16, 16, 19)',
+      `replaced ${typeof clipColor === 'string' ? clipColor : ''}`,
+    );
+    await press('the part itself, after the clip', '[data-exception-pick="own"]');
+    await waitFor(
+      'the cell whole again',
+      `document.querySelector('${freeCellSelector}')?.dataset.cellState === 'part'`,
+    );
+    check('the picker clears a replacement from the same cell', true);
+    await press('the cell once more, closing its picker', freeCellSelector);
+    await waitFor(
+      'the picker closed',
+      `document.querySelector('[data-exception-picker]') === null`,
+    );
+    check('the picker closes from its cell', true);
     // A track's header is its drop press, there on the grid.
     await press('the first track header', '[data-silence-track="0"]');
     await waitFor(
@@ -1319,27 +1454,41 @@ const run = async (): Promise<void> => {
 
     // The song bar's two levels (ADR 0045), the structure level a
     // map (ADR 0053): the title on its own row, outside the strip,
-    // with Settings by its icon alone; the strip named Structure,
-    // its blocks connected and standing tall, each as wide as its
-    // part is long; and the timeline below named Timeline, a level
-    // of its own.
+    // with Settings by its icon alone; the map under its own head
+    // row, named Structure in the dress the timeline's head wears
+    // (its addendum), its blocks connected and standing tall, each
+    // as wide as its part is long; and the timeline below named
+    // Timeline in its own head, a level of its own.
     const songBar = await read(
       `(() => { const title = document.querySelector('[data-song-title]'); ` +
         `const strip = document.querySelector('[data-sequence]'); ` +
+        `const head = document.querySelector('[data-structure-head]'); ` +
+        `const headLabel = head?.querySelector('span'); ` +
+        `const timelineHead = document.querySelector('[data-song-timeline-label]'); ` +
+        `const timelineLabel = timelineHead?.querySelector('span'); ` +
         `const block = document.querySelector('[data-sequence] [data-instance]'); ` +
         `const settings = document.querySelector('[data-action="song-settings"]'); ` +
+        `const headBox = head?.getBoundingClientRect(); ` +
+        `const stripBox = strip?.getBoundingClientRect(); ` +
         `return { titleOutsideStrip: title !== null && strip !== null && !strip.contains(title), ` +
         `titleRow: document.querySelector('[data-song-title-row]') !== null, ` +
-        `structure: strip?.textContent.includes('Structure') ?? false, ` +
-        `timeline: document.querySelector('[data-song-timeline-label]')?.textContent.includes('Timeline') ?? false, ` +
+        `structure: head?.textContent.includes('Structure') ?? false, ` +
+        `structureAbove: headBox !== undefined && stripBox !== undefined && headBox.bottom <= stripBox.top + 1, ` +
+        `sameDress: headLabel !== undefined && timelineLabel !== undefined && ` +
+        `getComputedStyle(headLabel).letterSpacing === getComputedStyle(timelineLabel).letterSpacing && ` +
+        `getComputedStyle(headLabel).textTransform === getComputedStyle(timelineLabel).textTransform && ` +
+        `getComputedStyle(headLabel).fontSize === getComputedStyle(timelineLabel).fontSize, ` +
+        `timeline: timelineHead?.textContent.includes('Timeline') ?? false, ` +
         `blockHeight: block?.getBoundingClientRect().height ?? 0, ` +
         `settingsText: settings?.textContent.trim() ?? 'missing' }; })()`,
     );
     check(
-      'the title stands on its own row, the strip named Structure, the timeline named Timeline',
+      'the title stands on its own row, Structure heads its map as Timeline heads its lanes',
       fieldOf(songBar, 'titleOutsideStrip') === true &&
         fieldOf(songBar, 'titleRow') === true &&
         fieldOf(songBar, 'structure') === true &&
+        fieldOf(songBar, 'structureAbove') === true &&
+        fieldOf(songBar, 'sameDress') === true &&
         fieldOf(songBar, 'timeline') === true,
     );
     check(
@@ -1364,6 +1513,35 @@ const run = async (): Promise<void> => {
       'the map blocks stand as wide as their parts are long',
       widthRatio >= 1.6 && widthRatio <= 2.4,
       `8-bar blocks average ${String(Math.round(meanWidth(8)))} pixels against 4-bar ${String(Math.round(meanWidth(4)))}`,
+    );
+    // Lengths as a grid, starts as a row (ADR 0053 addendum): a
+    // start row over the blocks states each appearance's first bar
+    // at its left edge - the first stands at 1, each cell aligned
+    // with its block - and a block states its length as one unit
+    // cell per bar of its part, no count in numbers standing in it.
+    const mapGrid = await read(
+      `(() => { const starts = [...document.querySelectorAll('[data-structure-start]')]; ` +
+        `const blocks = [...document.querySelectorAll('[data-sequence] [data-instance]')]; ` +
+        `const first = blocks[0]; ` +
+        `const drift = starts.length === blocks.length && starts.length > 0 ` +
+        `? Math.max(...starts.map((e, i) => Math.abs(e.getBoundingClientRect().left - blocks[i].getBoundingClientRect().left))) : 999; ` +
+        `return { count: starts.length, blocks: blocks.length, drift, ` +
+        `firstStart: starts[0]?.textContent.trim() ?? '', ` +
+        `units: first?.querySelectorAll('[data-block-unit]').length ?? 0, ` +
+        `bars: Number(first?.dataset.bars ?? 0), ` +
+        `numbered: first?.textContent.includes(' bars /') ?? true }; })()`,
+    );
+    check(
+      'each block states its length as a grid of bars under a start row',
+      fieldOf(mapGrid, 'count') === fieldOf(mapGrid, 'blocks') &&
+        (numberFieldOf(mapGrid, 'count') ?? 0) > 0 &&
+        (numberFieldOf(mapGrid, 'drift') ?? 999) <= 2 &&
+        stringFieldOf(mapGrid, 'firstStart') === '1' &&
+        fieldOf(mapGrid, 'units') === fieldOf(mapGrid, 'bars') &&
+        (numberFieldOf(mapGrid, 'bars') ?? 0) > 0 &&
+        fieldOf(mapGrid, 'numbered') === false,
+      `start drift ${String(Math.round(numberFieldOf(mapGrid, 'drift') ?? -1))} pixels, ` +
+        `${String(numberFieldOf(mapGrid, 'units') ?? 0)} units in the first block`,
     );
 
     // What to add is a dialog's question: the add tool opens it,

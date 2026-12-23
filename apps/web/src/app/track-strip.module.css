@@ -152,3 +152,9 @@
     min-height: 2.75rem;
   }
 }
+
+/* The small window: the strip's own padding and gaps give a few
+   pixels back to the timeline's lanes (ADR 0041). */
+@media (max-width: 48rem) {
+  .strip { padding: 0.15rem; gap: 0.15rem; }
+}
