@@ -2545,6 +2545,10 @@ const run = async (): Promise<void> => {
       return cueBars(rest - 1);
     };
     await read(`document.querySelector('[data-playhead-handle]').focus(); true`);
+    await waitFor(
+      'the handle holding the keyboard',
+      `document.activeElement === document.querySelector('[data-playhead-handle]')`,
+    );
     await cueBars(8);
     const cuedTick = await handleTick();
     await read(
