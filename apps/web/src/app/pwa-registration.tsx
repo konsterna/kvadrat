@@ -72,6 +72,25 @@ const watch = async (offer: (worker: ServiceWorker) => void): Promise<void> => {
   // Offline, the check refuses, and rightly: the standing release is
   // the whole point, and there is nothing to tell a person about it.
   await registration.update().catch(() => undefined);
+  // A page left open across a release would otherwise never hear of
+  // it: the browser's own schedule is a day, and the check above runs
+  // once, at the page's birth. So the page asks again whenever it
+  // comes back to the eye - a tab shown again, a window focused.
+  // Those are a person's events, on a person's timescale, and the
+  // browser coalesces update checks of its own; no page-side
+  // throttle stands between them and the ask. A waiting worker found
+  // this way is offered by the same updatefound path as one found at
+  // birth (ADR 0037, 2026-12-24 addendum).
+  /** One re-check, asked of the registration whole. */
+  const askAgain = (): void => {
+    void registration.update().catch(() => undefined);
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      askAgain();
+    }
+  });
+  window.addEventListener('focus', askAgain);
 };
 
 /**

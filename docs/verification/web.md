@@ -2409,3 +2409,13 @@ lit read apart at a glance, and whether the family's fold on a
 narrow desktop reads as one row moving rather than chrome
 rearranging, are a person's eye on the deployed page, as W40
 already owes.
+
+### W57
+
+**Proposition:** A page left open asks for a service-worker update again when it comes back to the eye: the registration leaf re-checks on the document becoming visible and on the window focusing, and a worker found by a re-check is offered by the same waiting banner as one found at the page's birth. No re-check takes the page, and no standing changes but the offer.
+
+**Method:** Reading of `apps/web/src/app/pwa-registration.tsx` (the one registration path; the listeners stand in `watch`, beside the birth check) against ADR 0037 and its 2026-12-24 addendum. The banner flow itself is the standing smoke's PWA run, unchanged.
+
+**Where:** `apps/web/src/app/pwa-registration.tsx`
+
+Limits, plainly: the re-check's effect - a second release actually arriving at a page that never reloaded - is not exercised here; it wants two real deployments in sequence, which no local run stands in for. What is established is the asking, in the one place the page registers, and that the offer path it feeds is the tested one. Safari's worker behavior remains unverified, as W-series PWA entries already owe.
