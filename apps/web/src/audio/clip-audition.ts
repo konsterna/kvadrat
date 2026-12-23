@@ -1,5 +1,6 @@
 import type { DomainError } from '@kvadrat/domain/errors';
 import type { DrumKit } from '@kvadrat/domain/music';
+import { defaultMixer } from '@kvadrat/domain/preset';
 import type { Identifier, PresetSlot, Tick } from '@kvadrat/domain/primitives';
 import type { Clip, Project, Track } from '@kvadrat/domain/project';
 import { createProject } from '@kvadrat/domain/project';
@@ -15,40 +16,47 @@ import { freshIdentifier } from '../state/editor-state';
 
 /**
  * One clip heard alone, purely. A clip holds no sound (ADR 0028), so
- * hearing one outside a placement takes a temporary assignment - a
- * track and, for notes, a preset slot, for a pattern, a kit - that is
- * screen state only:
- * never a command, never saved in the clip, never written to the
- * track. This module states that assignment and builds the throwaway
- * project the shell renders and loops: the song's tempo, meter,
- * swing, effects, presets, and tracks, one part holding only
- * this clip whole on the temporary track (a pattern through its
- * temporary kit, never the song's by the back door), sequenced twice
- * so the
- * second pass carries the first pass's tails and a loop of it does
- * not chop a cymbal or a reverb at the join. The domain judges the
- * copy whole through `createProject`, so an audition can never state
- * a project a file could not hold; the song being edited is not
- * touched, which is what makes an unplaced clip playable without
- * inventing a placement in it.
+ * hearing one outside a placement takes a temporary sound - one
+ * source, a track, a preset slot, or a kit (ADR 0054) - that is
+ * screen state only: never a command, never saved in the clip,
+ * never written to the track. This module states that source and
+ * builds the throwaway project the shell renders and loops: the
+ * song's tempo, meter, swing, effects, presets, and tracks, one
+ * part holding only this clip whole on the source's carrier track,
+ * sequenced twice so the second pass carries the first pass's tails
+ * and a loop of it does not chop a cymbal or a reverb at the join.
+ * The domain judges the copy whole through `createProject`, so an
+ * audition can never state a project a file could not hold; the
+ * song being edited is not touched, which is what makes an unplaced
+ * clip playable without inventing a placement in it.
  */
 
 /**
- * The temporary sound a clip is heard through: a chip track and a
- * preset slot for notes (the slot may differ from the track's own,
- * which is the point of trying sounds), or the drum track and a kit
- * for a pattern (the kit may differ from the project's the same way;
- * the project's own changes only on the drum track, in Song, ADR
- * 0031). View state; no command states it, so trying a sound is
+ * The temporary sound a clip is heard through: one source, never a
+ * pair (ADR 0054). A track states the clip exactly as that track
+ * plays it in the song - a chip track through its own preset slot,
+ * the drum track through the project's kit, its mixer opened. A
+ * preset slot states the sound itself, for a note clip: the clip
+ * sits on a neutral seat, the first chip track with its preset
+ * replaced by the slot and the default mixer in place of its own,
+ * because no track's place in the mix is being claimed - only the
+ * sound is being tried. A kit states the drum kit itself, for a
+ * pattern: the chosen kit sounding through the project's drum
+ * track, its mixer opened. The final sound is always decided by a
+ * track (ADR 0028); this sound is temporary, for hearing the clip
+ * only. View state; no command states it, so trying a sound is
  * never an edit, an undo step, or an autosave.
  */
 export type TemporarySound =
-  | { readonly kind: 'chip'; readonly track: TrackIndex; readonly preset: PresetSlot }
-  | { readonly kind: 'drums'; readonly track: TrackIndex; readonly kit: DrumKit };
+  | { readonly kind: 'track'; readonly track: TrackIndex }
+  | { readonly kind: 'preset'; readonly preset: PresetSlot }
+  | { readonly kind: 'kit'; readonly kit: DrumKit };
 
 /**
- * Why a clip audition was refused: the temporary track is the wrong
- * kind for the clip, or the domain refused the copy, in its own error.
+ * Why a clip audition was refused: the stated source has no track
+ * that can carry the clip - a track of the wrong kind, a preset for
+ * a pattern, a kit for notes, or no fitting track at all - or the
+ * domain refused the copy, in its own error.
  */
 export type ClipAuditionError =
   | { readonly kind: 'track-mismatch'; readonly clip: Identifier }
@@ -65,12 +73,13 @@ export type ClipAudition = {
 };
 
 /**
- * The temporary sound a clip opens with: the preferred track where
- * its kind fits - the track it was opened from, usually - with that
- * track's own preset slot, else the first track of the fitting kind;
- * a pattern opens through the project kit, so it sounds as the song
- * plays it until a hand tries the other one. Absent only where the
- * song holds no track of that kind at all.
+ * The temporary sound a clip opens with: its track - the preferred
+ * track where its kind fits, the track it was opened from usually,
+ * else the first track of the fitting kind - so the clip sounds as
+ * the song plays it until a hand chooses a preset slot or a kit
+ * instead. Absent only where the song holds no track of that kind
+ * at all: a pattern with no drum track, a note clip with no chip
+ * track.
  */
 export const defaultTemporarySound = (
   project: Project,
@@ -79,44 +88,102 @@ export const defaultTemporarySound = (
 ): Option<TemporarySound> => {
   if (clip.kind === 'drum') {
     const drums = project.tracks.find((track) => track.kind === 'drums');
-    return drums === undefined ? O.none : O.some({ kind: 'drums', track: drums.index, kit: project.drumKit });
+    return drums === undefined ? O.none : O.some({ kind: 'track', track: drums.index });
   }
   const tracks = chipTracks(project);
   const chosen =
     (O.isSome(preferred)
       ? tracks.find((track) => track.index === preferred.value)
       : undefined) ?? tracks[0];
-  return chosen === undefined
-    ? O.none
-    : O.some({ kind: 'chip', track: chosen.index, preset: chosen.preset });
+  return chosen === undefined ? O.none : O.some({ kind: 'track', track: chosen.index });
 };
 
 /**
  * Whether the temporary sound can be heard: an empty preset slot is
  * silence by the model, and a screen must say so rather than playing
- * nothing and calling it a preview. The kit always sounds.
+ * nothing and calling it a preview. A preset source states its own
+ * slot; a track source states the standing of the slot its chip
+ * track carries, the drum track always sounding; a kit always
+ * sounds; a track that stands nowhere is silence, as an empty
+ * slot is.
  */
 export const temporarySoundStanding = (
   project: Project,
   sound: TemporarySound,
-): 'sounding' | 'empty-slot' =>
-  sound.kind === 'drums' || project.presets[sound.preset]?.kind === 'occupied'
-    ? 'sounding'
-    : 'empty-slot';
+): 'sounding' | 'empty-slot' => {
+  switch (sound.kind) {
+    case 'kit':
+      return 'sounding';
+    case 'preset':
+      return project.presets[sound.preset]?.kind === 'occupied' ? 'sounding' : 'empty-slot';
+    case 'track': {
+      const track = project.tracks.find((candidate) => candidate.index === sound.track);
+      return track === undefined ||
+        (track.kind === 'chip' && project.presets[track.preset]?.kind !== 'occupied')
+        ? 'empty-slot'
+        : 'sounding';
+    }
+  }
+};
+
+/**
+ * What a temporary sound resolves to in the copy: the carrier, the
+ * one track the clip stands on, and the kit the copy states. A
+ * track source carries on the track itself, through the project's
+ * kit; a preset source carries on the first chip track, through
+ * the project's kit; a kit source carries on the drum track,
+ * through its own kit. Absent where no track can carry the clip
+ * through the stated source.
+ */
+type Carrier = {
+  readonly track: Track;
+  readonly kit: DrumKit;
+};
+
+/**
+ * The carrier a clip and a temporary sound resolve to, or none
+ * where the source cannot hold the clip: a track of the wrong
+ * kind, a preset source for a pattern, a kit source for notes, or
+ * no track of the fitting kind standing in the song.
+ */
+const carrierOf = (project: Project, clip: Clip, sound: TemporarySound): Option<Carrier> => {
+  switch (sound.kind) {
+    case 'track': {
+      const track = project.tracks.find((candidate) => candidate.index === sound.track);
+      return track !== undefined &&
+        ((clip.kind === 'note' && track.kind === 'chip') ||
+          (clip.kind === 'drum' && track.kind === 'drums'))
+        ? O.some({ track, kit: project.drumKit })
+        : O.none;
+    }
+    case 'preset': {
+      const carrier = chipTracks(project)[0];
+      return clip.kind === 'note' && carrier !== undefined
+        ? O.some({ track: carrier, kit: project.drumKit })
+        : O.none;
+    }
+    case 'kit': {
+      const carrier = project.tracks.find((candidate) => candidate.kind === 'drums');
+      return clip.kind === 'drum' && carrier !== undefined
+        ? O.some({ track: carrier, kit: sound.kit })
+        : O.none;
+    }
+  }
+};
 
 /**
  * One track as the audition copy holds it: open, whatever the song's
- * mute or solo says - a clip previewed alone is not the mix - and,
- * for the temporary chip track, the temporary preset slot in place
- * of its own. Volume, pan, and sends stay the track's, so the clip
- * is heard where it would sit.
+ * mute or solo says - a clip previewed alone is not the mix. The
+ * carrier of a preset source sits on the neutral seat instead: the
+ * slot in place of its own preset and the default mixer in place of
+ * its place in the mix, because only the sound is being tried. A
+ * track or kit source's carrier keeps its own volume, pan, and
+ * sends, opened, so the clip is heard where that track sits.
  */
-const auditionTrack = (track: Track, sound: TemporarySound): Track => {
-  const mixer = { ...track.mixer, state: 'on' as const };
-  return track.kind === 'chip' && sound.kind === 'chip' && track.index === sound.track
-    ? { ...track, mixer, preset: sound.preset }
-    : { ...track, mixer };
-};
+const auditionTrack = (track: Track, carrier: TrackIndex, sound: TemporarySound): Track =>
+  sound.kind === 'preset' && track.kind === 'chip' && track.index === carrier
+    ? { ...track, mixer: defaultMixer(), preset: sound.preset }
+    : { ...track, mixer: { ...track.mixer, state: 'on' as const } };
 
 /**
  * The throwaway two-pass project for one clip through one temporary
@@ -129,14 +196,11 @@ export const clipAuditionProject = (
   clip: Clip,
   sound: TemporarySound,
 ): Either<ClipAuditionError, ClipAudition> => {
-  const track = project.tracks.find((candidate) => candidate.index === sound.track);
-  const fits =
-    track !== undefined &&
-    ((clip.kind === 'note' && track.kind === 'chip' && sound.kind === 'chip') ||
-      (clip.kind === 'drum' && track.kind === 'drums' && sound.kind === 'drums'));
-  if (!fits) {
+  const carrier = carrierOf(project, clip, sound);
+  if (O.isNone(carrier)) {
     return E.left({ kind: 'track-mismatch', clip: clip.id });
   }
+  const { track, kit } = carrier.value;
   const section = freshIdentifier(project, 'audition-section');
   const length = clipLengthTicks(project.timeSignature, clip);
   const made = createProject({
@@ -147,8 +211,8 @@ export const clipAuditionProject = (
     timeSignature: project.timeSignature,
     key: project.key,
     swing: project.swing,
-    drumKit: sound.kind === 'drums' ? sound.kit : project.drumKit,
-    tracks: project.tracks.map((candidate) => auditionTrack(candidate, sound)),
+    drumKit: kit,
+    tracks: project.tracks.map((candidate) => auditionTrack(candidate, track.index, sound)),
     clips: [clip],
     sectionDefinitions: [
       {
@@ -159,7 +223,7 @@ export const clipAuditionProject = (
         placements: [
           {
             id: freshIdentifier(project, 'audition-block'),
-            track: sound.track,
+            track: track.index,
             clip: clip.id,
             start: tickOfProven(0),
             offset: tickOfProven(0),

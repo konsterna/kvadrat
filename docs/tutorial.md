@@ -90,9 +90,11 @@ drift apart.
 ### The melodies
 
 **New note clip...**: name it `melody-a`, 2 bars, and open the editor.
-The frame states a **Temporary sound, not saved** - set its **Preset**
-to `star-flute`, so you write through the sound you just made. Nothing
-about that choice is written into the clip.
+The frame states the clip's **temporary sound** on its sound button -
+open it and choose the **Preset** `star-flute` in the dialog, so you
+write through the sound you just made. The dialog says it first: the
+final sound is decided by the track, and this one is for hearing the
+clip only. Nothing about that choice is written into the clip.
 
 In the piano roll, set **Snap** to **Beat**. With **Draw**, press on
 empty roll to write a note at the **Length** value, and drag to state
@@ -137,8 +139,9 @@ for.
 ### The stars
 
 One high music-box note on the last eighth of every two beats - the
-twinkle itself, and the cheapest arrangement trick there is. The
-temporary preset `music-box`; per chord, silence for a beat and a half,
+twinkle itself, and the cheapest arrangement trick there is. Hear
+them through the temporary **Preset** `music-box`, chosen in the
+sound dialog as before; per chord, silence for a beat and a half,
 then E6 for C, A5 for F, B5 for G. Three clips, `stars-a`, `stars-b`,
 `stars-c`, in the order the chords change in each part: `stars-a`
 C C, F C; `stars-b` F C, G C; `stars-c` C F, C G. Four notes a clip.

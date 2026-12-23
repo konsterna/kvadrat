@@ -173,8 +173,8 @@ pnpm kvadrat json-to-binary song.json song.kvadrat
   display reading: seek, bar loop, mute and solo, provenance badges,
   a double-click into the part. Blocks do not drag there.
 - **Clips** — the library whole, and one clip's editor stating a
-  temporary sound, not saved - a track and preset for notes, a kit
-  for a pattern - because a clip holds no
+  temporary sound, not saved - one source, a track, a preset, or a
+  kit, chosen in the frame's dialog - because a clip holds no
   sound; the clip loops alone, placed or not.
 - **Piano roll** — one note clip on Canvas: draw and select, marquee,
   move, resize, duplicate, delete, quantize, a velocity lane,

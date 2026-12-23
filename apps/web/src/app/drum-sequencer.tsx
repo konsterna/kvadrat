@@ -64,7 +64,7 @@ import { useEditing } from './editing-shell';
 import { focusStandingOf, overlayStandingNow } from './keyboard-standing';
 import styles from './drum-sequencer.module.css';
 import { ToolbarSelection } from './compact-controls';
-import { Brush, Drum, Grid2x2, Plus, Ruler } from 'lucide-react';
+import { Brush, Grid2x2, Plus, Ruler } from 'lucide-react';
 import type { EditorNotice } from './piano-roll';
 
 /**
@@ -81,11 +81,13 @@ import type { EditorNotice } from './piano-roll';
  * the stated resolution are marked in the step they fall in and
  * listed under the grid, kept through every gesture and deletable one
  * at a time, and a custom velocity or a stack states itself on its
- * cell. The kit here is the clip frame's temporary sound, not the
- * project's (ADR 0031): switching it tries the other kit for hit
- * audition and clip-only playback alone - no command, no undo step,
- * no autosave - and the project's kit changes only on the drum
- * track, in Song. The sampled kit is fetched and judged by the
+ * cell. The kit here is the clip frame's temporary sound, stated by
+ * the studio, not the project's (ADR 0031, ADR 0054): the frame's
+ * sound dialog is the one place it is chosen - the drum track, or a
+ * kit itself - and hit audition and clip-only playback follow the
+ * effective kit it states, no command, no undo step, no autosave,
+ * and the project's kit changes only on the drum track, in Song.
+ * The sampled kit is fetched and judged by the
  * core's contract and refused by name whichever kit the project
  * holds, and swing stays the song's, a project command delaying odd
  * sixteenths on every track, labeled so. Looping a
@@ -151,7 +153,6 @@ export type DrumSequencerProps = {
   readonly session: DrumSession;
   readonly player: Player;
   readonly temporaryKit: DrumKit;
-  readonly onTemporaryKit: (kit: DrumKit) => void;
   readonly onCommand: (command: Command) => 'accepted' | 'refused';
   readonly onNotice: (notice: EditorNotice) => void;
   readonly onSession: (session: DrumSession) => void;
@@ -573,17 +574,6 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
     };
   });
 
-  /**
-   * The temporary kit restated, screen state only: hit audition and
-   * the frame's clip playback follow it, and no command is stated,
-   * so the project, its history, and its autosave stand untouched.
-   */
-  const setKit = (kit: DrumKit): void => {
-    if (kit !== props.temporaryKit) {
-      props.onTemporaryKit(kit);
-    }
-  };
-
   /** Swing committed once a slider gesture ends, not per pixel. */
   const commitSwing = (): void => {
     if (swingPreview === undefined) {
@@ -666,18 +656,6 @@ export const DrumSequencer = (props: DrumSequencerProps) => {
               }
             }
           }}
-        />
-        <span className={styles['divider']} aria-hidden="true" />
-        <span className={styles['field']}>Temporary kit, not saved</span>
-        <ToolbarSelection
-          label="Temporary kit, not saved"
-          icon={<Drum size={15} aria-hidden="true" />}
-          value={props.temporaryKit}
-          options={[
-            { value: 'acoustic', label: 'Acoustic', compact: 'Ac', action: 'kit-acoustic' },
-            { value: 'electronic', label: 'Electronic', compact: 'El', action: 'kit-electronic' },
-          ]}
-          onValue={setKit}
         />
         <span className={styles['readout']} data-kit-status={samples.kind}>
           {kitText}

@@ -1,6 +1,9 @@
 # ADR 0031: Two hierarchies, and entering a loop range
 
-- Status: Accepted
+- Status: Accepted; the addendum below superseded in part by
+  [ADR 0054](0054-the-temporary-sound-is-one-source-chosen-in-a-dialog.md)
+  (the pattern editor's kit is chosen in the clip frame's sound
+  dialog, not switched in the editor; the kit stays temporary)
 - Date: 2026-12-20
 - Amends: [ADR 0029](0029-five-modes-in-hierarchy-order.md) and
   [ADR 0030](0030-four-modes-transport-ownership-selection-vs-toggle.md)

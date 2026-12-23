@@ -226,8 +226,9 @@ specific artist or song.
   erased by drag, one gesture one command, patterns switched by clip,
   the song's swing as a domain command, and a sound
   auditioned through the core's own hit. The kit in the editor is the
-  clip's temporary sound (ADR 0031 addendum): a pattern opens at the
-  project kit, switching it is labeled not saved and states no
+  clip's temporary sound (ADR 0031 addendum, ADR 0054): a pattern
+  opens at the project kit, through its drum track, and choosing
+  the other kit in the clip frame's sound dialog states no
   command - no undo step, no autosave - hit audition and clip-only
   playback follow it, and the sampled kit is fetched and refused by
   name even where the project is electronic. The project's kit
@@ -315,7 +316,8 @@ assigns nothing (ADR 0031).
 
 The clip library whole, and one clip's editor - piano roll on Canvas
 for notes, step sequencer for drums - in a frame stating a temporary
-track and preset, not saved, because a clip holds no sound. The clip
+sound, not saved: one source, a track, a preset, or a kit, chosen in
+the frame's dialog (ADR 0054), because a clip holds no sound. The clip
 loops alone, placed or not. Mouse editing plus computer-keyboard
 audition and step input. One gesture is one undoable command.
 
