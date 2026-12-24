@@ -444,7 +444,9 @@ export const SongPanel = (props: SongPanelProps) => {
           return (
             <div key={section.id} className={styles['section']} data-section={section.id}>
               <div className={styles['row']}>
-                <span className={styles['barSpan']}>{uses === 0 ? 'unused' : `x${String(uses)}`}</span>
+                <span className={`${styles['barSpan'] ?? ''} ${styles['barSpanUses'] ?? ''}`}>
+                  {uses === 0 ? 'unused' : `used ${String(uses)} time${uses === 1 ? '' : 's'}`}
+                </span>
                 <button
                   type="button"
                   className={styles['sectionName']}

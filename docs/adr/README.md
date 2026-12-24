@@ -63,7 +63,8 @@ to say so.
 | [0052](0052-menus-stand-only-at-the-large-window.md) | Menus stand only at the large window, tool buttons below it, and a dialog is the whole small window | Accepted | 2026-12-23 |
 | [0053](0053-the-structure-map-is-the-subject-and-exceptions-are-a-grid.md) | The structure map is the subject, and exceptions are a grid - connected blocks as wide as their parts, tracks by bars over the part | Accepted | 2026-12-23 |
 | [0054](0054-the-temporary-sound-is-one-source-chosen-in-a-dialog.md) | The temporary sound is one source, chosen in a dialog - a track, a preset on a neutral seat, or a kit, stated on one button in the clip frame | Accepted | 2026-12-24 |
-| [0055](0055-the-tempo-is-one-readout-and-the-transport-states-by-icon-color.md) | The tempo is one readout, and the transport states by icon color - no inline stepper at any size, loop and follow dim or lit in the fixed square, and no transport control sliced | Accepted | 2026-12-24 |
+| [0055](0055-the-tempo-is-one-readout-and-the-transport-states-by-icon-color.md) | The tempo is one readout, and the transport states by icon color - no inline stepper at any size, loop and follow dim or lit in the fixed square, and no transport control sliced | Accepted; addendum: the on standing is a filled ground | 2026-12-24 |
+| [0056](0056-choices-and-counts-state-themselves-plainly.md) | Choices and counts state themselves plainly - the Song snap chosen in a dialog, the clip library's order a view choice, and use counts in words, never a bare multiplier | Accepted | 2026-12-24 |
 
 ## Writing a new ADR
 

@@ -338,7 +338,9 @@ const SectionList = (props: SectionsModeProps) => {
                   {String(row.placements)} placement{row.placements === 1 ? '' : 's'}
                 </span>
                 <span className={styles['where']} data-section-usage={row.definition.id}>
-                  {uses.length === 0 ? 'not in song' : `x${String(uses.length)}: ${usageWords(uses)}`}
+                  {uses.length === 0
+                    ? 'not in song'
+                    : `${String(uses.length)} time${uses.length === 1 ? '' : 's'} in song: ${usageWords(uses)}`}
                 </span>
                 <button
                   type="button"
@@ -988,7 +990,7 @@ const SectionEditor = (props: SectionsModeProps & { readonly definition: Section
       <p className={styles['standing']} data-section-usage={definition.id}>
         {uses.length === 0
           ? 'Not in the song yet. Edits here are the part itself.'
-          : `x${String(uses.length)} in song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
+          : `${String(uses.length)} time${uses.length === 1 ? '' : 's'} in the song: ${usageWords(uses)}. Edits here change every instance; exceptions live in Song.`}
       </p>
       <DraftDialog
         section={definition.id}

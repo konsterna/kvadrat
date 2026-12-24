@@ -179,8 +179,10 @@
   color: var(--cream);
 }
 
+/* The use count in words (ADR 0056), wide enough for them, so
+   the names beside it line up down the column. */
 .clipUses {
-  min-width: 1.6rem;
+  min-width: 2.9rem;
   text-align: right;
 }
 

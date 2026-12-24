@@ -100,3 +100,17 @@ rather than `display: contents`, wrap as families on a narrow
 desktop where single buttons folded before - the row reads the
 same where it fits whole, which is every window the design
 measures.
+
+## Addendum, 2026-12-24: the on standing is a filled ground
+
+Dim against lit did not read at a glance. The decision above
+named exactly that failure a defect against this record - an
+icon that proves unreadable dim-versus-lit - and the deployed
+page proved it one: a foreground color changing is a fact a
+reader has to look for, not one that stands out. The icon-tone
+pair now states the on standing as a filled tile: the ground
+fills cream and the pictogram stands ink on it, while off keeps
+a transparent ground and the dim pictogram. The carrier is the
+ground, not the glyph's brightness; the box stays the fixed
+square, the names and `aria-pressed` are unchanged, and no
+other toggle's dress moves.
