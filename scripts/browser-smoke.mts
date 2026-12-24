@@ -1074,21 +1074,25 @@ const run = async (): Promise<void> => {
     );
     // The transport toggles state by their icon's own color, no
     // lamp beside the pictogram and no range text in the box
-    // (ADR 0055): lit cream while the range stands, dim when it
-    // is put down, the button the shell's fixed square either way.
+    // (ADR 0055): a filled cream ground with the pictogram ink
+    // on it while the range stands, a transparent ground and a
+    // dim pictogram when it is put down - dim against lit alone
+    // did not read, so the on standing is a tile (ADR 0055,
+    // addendum) - the button the shell's fixed square either way.
     const loopLit = await read(
       `(() => { const e = document.querySelector('[data-action="loop"]'); ` +
-        `const box = e.getBoundingClientRect(); ` +
-        `return { color: getComputedStyle(e).color, led: e.querySelector('[data-led]') !== null, ` +
+        `const box = e.getBoundingClientRect(); const style = getComputedStyle(e); ` +
+        `return { color: style.color, background: style.backgroundColor, led: e.querySelector('[data-led]') !== null, ` +
         `tone: e.dataset.pressedTone ?? '', width: Math.round(box.width), height: Math.round(box.height) }; })()`,
     );
     check(
-      'the loop states its standing in its icon color, at the fixed square',
-      stringFieldOf(loopLit, 'color') === 'rgb(240, 230, 210)' &&
+      'the loop states its standing as a filled tile, at the fixed square',
+      stringFieldOf(loopLit, 'color') === 'rgb(16, 16, 19)' &&
+        stringFieldOf(loopLit, 'background') === 'rgb(240, 230, 210)' &&
         fieldOf(loopLit, 'led') === false &&
         stringFieldOf(loopLit, 'tone') === 'icon' &&
         numberFieldOf(loopLit, 'width') === numberFieldOf(loopLit, 'height'),
-      `color ${stringFieldOf(loopLit, 'color') ?? ''}, ` +
+      `color ${stringFieldOf(loopLit, 'color') ?? ''} on ${stringFieldOf(loopLit, 'background') ?? ''}, ` +
         `${String(numberFieldOf(loopLit, 'width') ?? -1)} by ${String(numberFieldOf(loopLit, 'height') ?? -1)}`,
     );
     await press('the loop toggle off', '[data-action="loop"]');
@@ -1097,10 +1101,11 @@ const run = async (): Promise<void> => {
       `document.querySelector('[data-action="loop"]').getAttribute('aria-pressed') === 'false'`,
     );
     check(
-      'the loop icon dims with the range down',
+      'the loop stands unfilled and dim with the range down',
       (await read(
-        `getComputedStyle(document.querySelector('[data-action="loop"]')).color`,
-      )) === 'rgb(185, 176, 160)',
+        `(() => { const style = getComputedStyle(document.querySelector('[data-action="loop"]')); ` +
+          `return style.color === 'rgb(185, 176, 160)' && style.backgroundColor === 'rgba(0, 0, 0, 0)'; })()`,
+      )) === true,
     );
 
     // A track's sound, on the track (ADR 0031): the header beside
@@ -1733,8 +1738,8 @@ const run = async (): Promise<void> => {
     await waitFor('the arrangement again', `document.querySelectorAll('[data-track]').length === 8`);
 
     // The shell contract, in Song: four modes at the far left of
-    // their row, no loop mode anywhere, the transport standing, a
-    // selection connected with radios and no LED, a toggle alone
+    // their row, no loop mode anywhere, the transport standing,
+    // snap as one button stating its standing, a toggle alone
     // with its LED, a plain action with neither.
     const shellInSong = await read(
       `(() => { const bar = document.querySelector('[role="toolbar"]'); ` +
@@ -1748,10 +1753,8 @@ const run = async (): Promise<void> => {
         `tabsLeft: Math.round(tabs[0].getBoundingClientRect().left - bar.getBoundingClientRect().left), ` +
         `playAfterTabs: document.querySelector('[data-action="play"]').getBoundingClientRect().left >= tabs[3].getBoundingClientRect().right, ` +
         `transport: ['play', 'stop', 'loop'].every((a) => document.querySelector('[data-action="' + a + '"]') !== null) && document.querySelector('[aria-label="Position"]') !== null, ` +
-        `snapRole: snap?.getAttribute('role') ?? '', ` +
-        `snapRadios: snap === null ? 0 : snap.querySelectorAll('[role="radio"]').length, ` +
-        `snapChecked: snap === null ? 0 : snap.querySelectorAll('[aria-checked="true"]').length, ` +
-        `snapLed: snap !== null && snap.querySelector('[data-led]') !== null, ` +
+        `snapValue: snap?.dataset.value ?? '', ` +
+        `snapText: snap?.textContent.trim() ?? '', ` +
         `muteLed: muteButton?.querySelector('[data-led]')?.dataset.led ?? '', ` +
         `mutePressed: muteButton?.getAttribute('aria-pressed') ?? '', ` +
         `panelLed: document.querySelector('[data-action="song-settings"] [data-led]') !== null, ` +
@@ -1773,11 +1776,10 @@ const run = async (): Promise<void> => {
     );
     check('the song transport stands in Song', fieldOf(shellInSong, 'transport') === true);
     check(
-      'a selection is connected radios, one checked, no LED',
-      stringFieldOf(shellInSong, 'snapRole') === 'radiogroup' &&
-        numberFieldOf(shellInSong, 'snapRadios') === 3 &&
-        numberFieldOf(shellInSong, 'snapChecked') === 1 &&
-        fieldOf(shellInSong, 'snapLed') === false,
+      'snap is one button stating its standing',
+      stringFieldOf(shellInSong, 'snapValue') === 'bar' &&
+        (stringFieldOf(shellInSong, 'snapText') ?? '').includes('Bar'),
+      `snap ${stringFieldOf(shellInSong, 'snapValue') ?? ''}`,
     );
     check(
       'a toggle stands alone with a lit LED, a plain action with neither',
@@ -1785,6 +1787,42 @@ const run = async (): Promise<void> => {
         stringFieldOf(shellInSong, 'mutePressed') === 'true' &&
         fieldOf(shellInSong, 'panelLed') === true &&
         fieldOf(shellInSong, 'undoLed') === false,
+    );
+
+    // The snap dialog (ADR 0056): the button opens every choice
+    // as a row, the standing one pressed; one press states the
+    // mode and closes, and the bar's button says it. The run
+    // restores the bar snap it found, so the arranging below
+    // stands as it always did.
+    await press('Snap, in the bar', '[data-field="snap"]');
+    await waitFor(
+      'the snap dialog',
+      `document.querySelectorAll('[data-snap-option]').length === 3`,
+    );
+    check(
+      'the snap dialog rows state the three choices, the standing one pressed',
+      (await read(
+        `document.querySelector('[data-snap-option="bar"]').getAttribute('aria-pressed') === 'true' && ` +
+          `document.querySelector('[data-snap-option="beat"]').getAttribute('aria-pressed') === 'false' && ` +
+          `document.querySelector('[data-snap-option="off"]').getAttribute('aria-pressed') === 'false'`,
+      )) === true,
+    );
+    await press('Beat, in the snap dialog', '[data-snap-option="beat"]');
+    await waitFor(
+      'snap stated as the beat, the dialog closed',
+      `document.querySelector('[data-field="snap"]').dataset.value === 'beat' && ` +
+        `document.querySelector('[data-snap-option]') === null`,
+    );
+    check('one press in the snap dialog states the mode and closes', true);
+    await press('Snap, in the bar again', '[data-field="snap"]');
+    await waitFor(
+      'the snap dialog again',
+      `document.querySelector('[data-snap-option="bar"]') !== null`,
+    );
+    await press('Bar, in the snap dialog', '[data-snap-option="bar"]');
+    await waitFor(
+      'snap back at the bar',
+      `document.querySelector('[data-field="snap"]').dataset.value === 'bar'`,
     );
 
     // The Song screen owns its settings: one Settings button beside
@@ -1888,6 +1926,49 @@ const run = async (): Promise<void> => {
     // song transport nowhere near it.
     await press('the clips mode once more', '[data-action="mode-clips"]');
     await waitFor('the clip library again', `document.querySelector('[data-clip-button]') !== null`);
+    // The library's sort, a view choice in its bar (ADR 0056):
+    // Category lifts every drum pattern below the note clips,
+    // and Name then states the rows ascending. The orders are
+    // read whole and judged here, never interpolated into the
+    // page; the demo's patterns are the ones named drums-, and
+    // their kind stands on each row's chip.
+    /** The library's rows in standing order: their names, joined. */
+    const clipOrder = async (): Promise<string> => {
+      const joined = await read(
+        `[...document.querySelectorAll('[data-clip-button]')].map((e) => e.dataset.clipButton).join(',')`,
+      );
+      return typeof joined === 'string' ? joined : '';
+    };
+    await press('the Category sort', '[data-field="clip-sort"] [data-value="category"]');
+    await waitFor(
+      'the sort stated as category',
+      `document.querySelector('[data-field="clip-sort"] [data-value="category"]').getAttribute('aria-checked') === 'true'`,
+    );
+    const categoryKinds = await read(
+      `[...document.querySelectorAll('[data-clip-button] [data-kind]')].map((e) => e.dataset.kind).join(',')`,
+    );
+    const kindList = typeof categoryKinds === 'string' ? categoryKinds.split(',') : [];
+    check(
+      'the category sort stands every note clip before every drum pattern',
+      kindList.includes('note') &&
+        kindList.includes('drum') &&
+        kindList.lastIndexOf('note') < kindList.indexOf('drum'),
+      kindList.join(','),
+    );
+    const categoryOrder = await clipOrder();
+    await press('the Name sort', '[data-field="clip-sort"] [data-value="name"]');
+    await waitFor(
+      'the sort stated as name',
+      `document.querySelector('[data-field="clip-sort"] [data-value="name"]').getAttribute('aria-checked') === 'true'`,
+    );
+    const nameOrder = await clipOrder();
+    check(
+      'the name sort states the rows ascending, changed from the category order',
+      nameOrder !== '' &&
+        nameOrder !== categoryOrder &&
+        nameOrder === nameOrder.split(',').toSorted().join(','),
+      nameOrder,
+    );
     // A drum pattern, dense and loud: a sparse bell or a quiet
     // pad would fail the non-silent windows below while sounding
     // exactly as written.
@@ -2679,16 +2760,26 @@ const run = async (): Promise<void> => {
       'the transport to stop, followed',
       `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
     );
+    check(
+      'Follow states by its icon color too, a filled tile while on',
+      (await read(
+        `(() => { const e = document.querySelector('[data-action="follow-playhead"]'); ` +
+          `const style = getComputedStyle(e); ` +
+          `return style.backgroundColor === 'rgb(240, 230, 210)' && style.color === 'rgb(16, 16, 19)' && ` +
+          `e.querySelector('[data-led]') === null && e.dataset.pressedTone === 'icon'; })()`,
+      )) === true,
+    );
     await press('Follow, off', '[data-action="follow-playhead"]');
     await waitFor(
       'Follow off',
       `document.querySelector('[data-action="follow-playhead"]').getAttribute('aria-pressed') === 'false'`,
     );
     check(
-      'Follow states by its icon color too, dim when off, no lamp in its box',
+      'Follow unfilled and dim when off, no lamp in its box',
       (await read(
         `(() => { const e = document.querySelector('[data-action="follow-playhead"]'); ` +
-          `return getComputedStyle(e).color === 'rgb(185, 176, 160)' && ` +
+          `const style = getComputedStyle(e); ` +
+          `return style.color === 'rgb(185, 176, 160)' && style.backgroundColor === 'rgba(0, 0, 0, 0)' && ` +
           `e.querySelector('[data-led]') === null && e.dataset.pressedTone === 'icon'; })()`,
       )) === true,
     );
@@ -3020,7 +3111,7 @@ const run = async (): Promise<void> => {
       'a small window under a mouse keeps its zoom buttons and compacts snap',
       (await read(
         `document.querySelector('[aria-label="Zoom in"]') !== null && ` +
-          `document.querySelector('[data-compact-selection="Snap"]') !== null`,
+          `document.querySelector('[data-field="snap"]') !== null`,
       )) === true,
     );
 
@@ -3044,7 +3135,7 @@ const run = async (): Promise<void> => {
         `return { headerHeight: header.height, timelineHeight: timeline.height, ` +
         `zoom: document.querySelector('[aria-label="Zoom in"]') !== null, ` +
         `bpm: document.querySelector('[data-action="bpm"]') !== null, ` +
-        `snap: document.querySelector('[data-compact-selection="Snap"]')?.dataset.value ?? '', ` +
+        `snap: document.querySelector('[data-field="snap"]')?.dataset.value ?? '', ` +
         `words: bar.innerText }; })()`,
     );
     // The timeline's floor moved with ADR 0045: the song bar's
@@ -3068,39 +3159,25 @@ const run = async (): Promise<void> => {
       JSON.stringify(stringFieldOf(compact, 'words') ?? ''),
     );
 
-    // A tap cycles the one snap button; a long press opens every
-    // choice without also cycling, and the release click it states
-    // is the suppressed one, as a finger leaving would state it.
-    await press('snap, one tap', '[data-compact-selection="Snap"]');
+    // The snap button opens its dialog at this size too (ADR
+    // 0056): no tap cycles it, here or anywhere - one press, the
+    // choices, one press more.
+    await press('the snap button', '[data-field="snap"]');
+    await waitFor('the snap choices', `document.querySelector('[data-snap-option="beat"]') !== null`);
+    await press('snap beat, in the dialog', '[data-snap-option="beat"]');
     await waitFor(
-      'snap cycled to the beat',
-      `document.querySelector('[data-compact-selection="Snap"]').dataset.value === 'beat'`,
+      'snap beat, stated on the button',
+      `document.querySelector('[data-field="snap"]').dataset.value === 'beat'`,
     );
-    check('a tap cycles a compact selection', true);
-    await read(
-      `(() => { const e = document.querySelector('[data-compact-selection="Snap"]'); ` +
-        `const r = e.getBoundingClientRect(); ` +
-        `e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 31, ` +
-        `pointerType: 'touch', clientX: r.left + 10, clientY: r.top + 10 })); return true; })()`,
-    );
-    await waitFor('the snap dialog', `document.querySelector('[data-compact-option="off"]') !== null`);
-    await read(
-      `(() => { const e = document.querySelector('[data-compact-selection="Snap"]'); ` +
-        `e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 31, ` +
-        `pointerType: 'touch' })); e.dispatchEvent(new MouseEvent('click', { bubbles: true })); ` +
-        `return true; })()`,
-    );
-    check(
-      'a long press opens every snap choice and cycles nothing',
-      (await read(`document.querySelector('[data-compact-selection="Snap"]').dataset.value`)) ===
-        'beat',
-    );
-    await press('snap off, in the dialog', '[data-compact-option="off"]');
+    check('the snap dialog states a choice directly', true);
+    await press('the snap button again', '[data-field="snap"]');
+    await waitFor('the snap choices again', `document.querySelector('[data-snap-option="off"]') !== null`);
+    await press('snap off, in the dialog', '[data-snap-option="off"]');
     await waitFor(
-      'snap off, stated directly',
-      `document.querySelector('[data-compact-selection="Snap"]').dataset.value === 'off'`,
+      'snap off, stated on the button',
+      `document.querySelector('[data-field="snap"]').dataset.value === 'off'`,
     );
-    check('the dialog states a choice directly', true);
+    check('snap off stands from the same dialog', true);
 
     // The tempo dialog: a slider draft that commits once on Done,
     // and one undo takes the whole change back.
@@ -3313,13 +3390,13 @@ const run = async (): Promise<void> => {
     await press('the block sheet close', '[data-action="sheet-close"]');
     await waitFor('the block sheet put away', `document.querySelector('[data-bottom-sheet]') === null`);
 
-    // The desktop whole: segments side by side, the tempo one
-    // readout and its dialog there too (ADR 0055), zoom buttons -
-    // and the modes as icons there too (ADR 0051), their words in
-    // the accessible names alone.
+    // The desktop whole: the snap one button (ADR 0056), the
+    // tempo one readout and its dialog there too (ADR 0055),
+    // zoom buttons - and the modes as icons there too
+    // (ADR 0051), their words in the accessible names alone.
     await axesWindow('a desktop, after the phone', 1440, 950, 'pointer');
     const desktop = await read(
-      `(() => ({ segments: document.querySelectorAll('[data-field="snap"] [role="radio"]').length, ` +
+      `(() => ({ snap: document.querySelector('[data-field="snap"]')?.dataset.value ?? '', ` +
         `compact: document.querySelector('[data-compact-selection]') !== null, ` +
         `stepper: document.querySelector('[data-stepper="transport-tempo"]') !== null, ` +
         `bpm: document.querySelector('[data-action="bpm"]') !== null, ` +
@@ -3338,7 +3415,7 @@ const run = async (): Promise<void> => {
     );
     check(
       'a wide pointer window: the desktop layout, the modes as icons',
-      numberFieldOf(desktop, 'segments') === 3 &&
+      stringFieldOf(desktop, 'snap') === 'bar' &&
         fieldOf(desktop, 'compact') === false &&
         fieldOf(desktop, 'stepper') === false &&
         fieldOf(desktop, 'bpm') === true &&

@@ -243,8 +243,9 @@ Controls say what kind of choice they are. A selection - one of many,
 the modes first - is a connected segmented control with the standing
 choice filled. A toggle - an independent on or off, mute and solo
 among them - is a standalone button with an LED, lit when on. The
-transport's loop and follow toggles are the exception: no LED, their
-pictograms dim while off and lit while on. A plain
+transport's loop and follow toggles are the exception: no LED - off,
+their pictograms stand dim; on, the button fills and the pictogram
+stands dark on the filled ground. A plain
 action is neither.
 
 The modes stand in hierarchy order, small material first:
@@ -349,7 +350,10 @@ a per-bar replacement, **cut** where an override cut the part's
 material out of its bar. Blocks do not drag here, on purpose: an
 expanded block is derived, and a drag would have to guess whether you
 meant the part, the appearance, or an exception. The mode you stand
-in answers that instead. **Snap** in Song governs the ruler seek only.
+in answers that instead. **Snap** in Song governs the ruler seek only:
+the magnet button in the song bar states its standing - **Bar**,
+**Beat**, or **Off** - and pressing it opens the dialog where the
+choice is made, each row stating what a drag or a scrub lands on.
 
 ### One instance's exceptions
 
@@ -402,7 +406,8 @@ last bar reharmonizes is its own part.
   handle a bar. Scrubbing past a loop range hears what stands there;
   the loop never drags an explicit seek back.
 - The transport loop button is the repeat pictogram alone: dim
-  while no range stands, lit while one does, its name stating the
+  on no ground while no range stands, and a filled tile - the
+  pictogram dark on cream - while one does, its name stating the
   range (**Loop bars 9-16**) or **Loop off**. Turning it on restores the range you last used, or
   the first bars where there is none. Enabling a range - the button
   or a ruler drag - brings a playhead outside it to its start, so
@@ -435,7 +440,7 @@ the intro while the chorus plays; the next **Play** follows again,
 as does turning **Follow** off and on. Scrolling up and down suspends nothing,
 and no page turns in the middle of a drag. **Follow** is one switch
 in three places, on by default: in **Song** its pictogram in the
-transport, dim while off and lit while on; in a part and the roll,
+transport, wearing the loop button's filled tile while on; in a part and the roll,
 the LED toggle of the same name. Turn it off and no view moves on its own. It is an
 application setting kept in that browser, never part of a song, so a
 song you send somebody does not rearrange their window.
@@ -469,8 +474,9 @@ made in **Sounds**; this is where a track is given one.
 
 ## Sections
 
-The parts, each a row: name, bars, placements, and where it returns
-(`x3: #4 "chorus" at bar 17, #7 "chorus-2" at bar 37, ...`), with
+The parts, each a row: name, bars, placements, and where it returns,
+in words (`3 times in song: #4 "chorus" at bar 17, #7 "chorus-2" at
+bar 37, ...`), with
 **Add to song**, duplicate, and delete beside it, and **New section**
 over the list. An unused part is allowed; deleting a sequenced one is
 refused naming its uses. A duplicate is a real second part, fresh
@@ -560,11 +566,14 @@ end, no looping inside a block, no overlap on a track. **Snap**
 
 ## Clips
 
-The library whole in its mode: every clip, placed or not, by name in
+The library whole in its mode: every clip, placed or not, in
 columns of one-line rows - a chip in the color of the track its first
 block stands on (a square for notes, a disc for drums, dim where
 nothing places it), the name, its bars, and how many placements and
-reserved scenes use it. **Filter** narrows it by a piece of a name, or by `drum`
+reserved scenes use it, stated in words. The bar's **Sort** states the
+rows' order - **Project**, the order the project holds them in;
+**Name**; or **Category**, the note clips before the drum patterns -
+a choice of the screen only, never saved with the song. **Filter** narrows it by a piece of a name, or by `drum`
 and `note`.
 
 - Right-click a clip for its verbs - cut, copy, paste a held clip as

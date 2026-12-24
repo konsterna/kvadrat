@@ -57,6 +57,16 @@ const answers = (clip: Clip, filter: string): boolean => {
   return wanted === '' || clip.id.includes(wanted) || clip.kind.includes(wanted);
 };
 
+/** One clip as its row states it, counted and colored off the project. */
+const rowOf = (project: Project, clip: Clip): ClipPaletteRow => ({
+  clip,
+  use: clipUse(project, clip.id),
+  track: earliestTrack(project, clip),
+});
+
+/** Name order: one name before another by its letters, code point by code point. */
+const byName = (first: Clip, second: Clip): number => (first.id < second.id ? -1 : 1);
+
 /**
  * Every clip the filter leaves, by name. Name order, not the order
  * clips were added in: the dock reads down one column and into the
@@ -70,9 +80,42 @@ export const clipPaletteRows = (
 ): readonly ClipPaletteRow[] =>
   project.clips
     .filter((clip) => answers(clip, filter))
-    .toSorted((first, second) => (first.id < second.id ? -1 : 1))
-    .map((clip) => ({
-      clip,
-      use: clipUse(project, clip.id),
-      track: earliestTrack(project, clip),
-    }));
+    .toSorted(byName)
+    .map((clip) => rowOf(project, clip));
+
+/**
+ * The order the library's rows stand in, a view choice beside the
+ * name order the dock states (ADR 0056): the project's own order,
+ * the name order, or the clips grouped by their kind. Screen state
+ * only; the project holds no order but its own, and no sort writes
+ * one into it.
+ */
+export type ClipSort = 'project' | 'name' | 'category';
+
+/** A clip's rank in the category order: note clips stand before drum patterns. */
+const categoryRank = (clip: Clip): number => (clip.kind === 'note' ? 0 : 1);
+
+/**
+ * Every clip the filter leaves, in the order the library asks for:
+ * the project's order as it stands, the name order
+ * {@link clipPaletteRows} states, or by category - the note clips
+ * first and the drum patterns after, each kind keeping the
+ * project's order inside itself, because the grouping is the only
+ * thing the choice claims. Uses and colors are read per row as
+ * the other readings read them, so a row states the same facts
+ * under every order.
+ */
+export const sortedClipPaletteRows = (
+  project: Project,
+  filter: string,
+  sort: ClipSort,
+): readonly ClipPaletteRow[] => {
+  const clips = project.clips.filter((clip) => answers(clip, filter));
+  const ordered =
+    sort === 'project'
+      ? clips
+      : sort === 'name'
+        ? clips.toSorted(byName)
+        : clips.toSorted((first, second) => categoryRank(first) - categoryRank(second));
+  return ordered.map((clip) => rowOf(project, clip));
+};

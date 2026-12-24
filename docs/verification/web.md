@@ -2375,12 +2375,15 @@ up and down arrows step the standing tempo one beat, committed
 at once: focused at the desktop, ArrowUp raises the stated
 tempo by one and ArrowDown returns it, each read off the
 readout's stated value. The transport's two toggles state by
-their icons' color: the loop button carries no lamp and no
-range text, its computed color the lit cream while a range
-stands and the dim cream-dim with it down, its box square -
-width equal to height - in both standings, and its name stating
-the range; Follow, pressed off in the phone run, reads the
-same dim color, no lamp, the icon tone stated on both. And no
+their grounds (ADR 0055's addendum): the loop button carries
+no lamp and no range text; while a range stands its ground
+computes to the cream and its icon to the ink, and with it
+down the ground computes transparent and the icon the dim
+cream-dim, its box square - width equal to height - in both
+standings, and its name stating the range; Follow states both
+standings the same way in the phone run - the filled ground
+and ink icon while on, the transparent ground and dim icon
+once pressed off - no lamp, the icon tone stated on both. And no
 transport control is sliced: at the desktop window the tempo,
 loop, and follow boxes lie whole inside the bar's box, each
 edge within it.
@@ -2404,11 +2407,11 @@ medium window's folds are the construction - groups wrapping
 whole - not a measured line here. The arrow route is stated
 for the vertical pair; the stepper's coarse tens have no
 equivalent on the readout, by the decision's own terms, and
-their route is the dialog's slider and field. Whether dim and
-lit read apart at a glance, and whether the family's fold on a
-narrow desktop reads as one row moving rather than chrome
-rearranging, are a person's eye on the deployed page, as W40
-already owes.
+their route is the dialog's slider and field. Whether the
+filled tile reads at a glance where dim and lit did not, and
+whether the family's fold on a narrow desktop reads as one
+row moving rather than chrome rearranging, are a person's eye
+on the deployed page, as W40 already owes.
 
 ### W57
 
@@ -2419,3 +2422,56 @@ already owes.
 **Where:** `apps/web/src/app/pwa-registration.tsx`
 
 Limits, plainly: the re-check's effect - a second release actually arriving at a page that never reloaded - is not exercised here; it wants two real deployments in sequence, which no local run stands in for. What is established is the asking, in the one place the page registers, and that the offer path it feeds is the tested one. Safari's worker behavior remains unverified, as W-series PWA entries already owe.
+
+### W58
+
+**Proposition:** Choices and counts state themselves plainly
+(ADR 0056). The Song bar's snap is one button stating its
+standing - the magnet and the word - and its dialog holds the
+three choices as rows, the standing one pressed; one press on
+a row states the mode on the button and closes the dialog,
+and the bar holds no snap segments at any size. The clip
+library's order is the pure reading `sortedClipPaletteRows`:
+the project's order as held, the name order by code point,
+and the category order with every note clip before every drum
+pattern, each kind keeping the project's order inside itself,
+the filter composing with each; over the demo's clips the
+smoke states the category order by the rows' kinds and the
+name order ascending and changed from it. And the use counts
+stand in words: a part's row and its editor state its times
+in the song, Song settings states a part used or unused, and
+a clip row states its uses - no surface states a bare
+multiplier for a count of uses.
+
+**Method:** The committed browser smoke: the shell contract
+restated for the snap button (its standing read off the
+button, no radios under it), the dialog opened, its three
+rows counted with the standing one pressed, Beat chosen and
+the button read again, then Bar restored so the arranging
+runs stand as before; and in the clip library's visit, the
+Category and Name sorts pressed and the row order read whole
+and judged in the harness. The sort reading is unit-tested in
+`apps/web/tests/clip-palette.test.ts` over a fixture whose
+three orders all differ, including the filter's composition.
+The counts' wording is established by reading the four
+renderings against ADR 0056; their data hooks are unchanged,
+and no browser assertion reads the words themselves.
+
+**Where:** `apps/web/src/app/compact-controls.tsx`,
+`apps/web/src/app/studio.tsx`,
+`apps/web/src/arrange/clip-palette.ts`,
+`apps/web/src/app/clips-mode.tsx`,
+`apps/web/src/app/sections-mode.tsx`,
+`apps/web/src/app/song-settings.tsx`,
+`apps/web/tests/clip-palette.test.ts`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: the snap dialog is exercised at the desktop
+window; at the small window the dialog is the whole-window
+sheet of ADR 0052 by construction, its rows the same. The
+sort's category claim is stated over the demo's clips and the
+unit fixture; a project whose drum clips interleave its notes
+in storage is the fixture's case, not a second song's. The
+counts' fit in their columns is the CSS's stated widths, read
+against the longest ordinary wording; a count past two digits
+takes its room and shifts its row, by the columns' own terms.

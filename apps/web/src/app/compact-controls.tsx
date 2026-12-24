@@ -1,9 +1,11 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, Gauge, Minus, Plus, X } from 'lucide-react';
+import { Check, Gauge, Magnet, Minus, Plus, X } from 'lucide-react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
+
+import type { SnapMode } from '../arrange/geometry';
 
 import {
   selectionPresentation,
@@ -20,7 +22,8 @@ import { useCoarsePointer, useSmallWindow } from './use-window-axes';
 
 /**
  * The compact chrome of ADR 0040: a toolbar selection collapsed to
- * the value standing, the tempo as one readout and a slider, and
+ * the value standing, the tempo as one readout and a slider, the
+ * Song bar's snap as one button and a dialog (ADR 0056), and
  * an inspector as a bottom sheet. The judgments of where each
  * shape stands are pure in `state/compact-controls`; this file is
  * the presses, the dialogs, and the sheet. Nothing here knows what
@@ -323,6 +326,95 @@ export const TempoButton = (props: TempoButtonProps) => {
             </button>
           </div>
         </div>
+      </ShellDialog>
+    </>
+  );
+};
+
+/** What the snap button states: the standing mode, and the one route that restates it. */
+type SnapButtonProps = {
+  readonly value: SnapMode;
+  readonly onValue: (value: SnapMode) => void;
+};
+
+/** One snap choice as its dialog row states it: the word, and what the grid does under it. */
+const SNAP_CHOICES: readonly {
+  readonly value: SnapMode;
+  readonly label: string;
+  readonly meta: string;
+}[] = [
+  { value: 'bar', label: 'Bar', meta: 'Land on bar lines' },
+  { value: 'beat', label: 'Beat', meta: 'Land on beats' },
+  { value: 'off', label: 'Off', meta: 'Land anywhere' },
+];
+
+/** The word a snap mode stands under, on the button and in its name. */
+const snapWords = (value: SnapMode): string =>
+  SNAP_CHOICES.find((choice) => choice.value === value)?.label ?? value;
+
+/**
+ * The Song bar's snap, one button and a dialog (ADR 0056): the
+ * magnet and the standing word, and every choice a row in the
+ * dialog, the one standing pressed - the same shape the clip's
+ * temporary sound is chosen in, because a choice among named
+ * values is read whole before it is made, where a segmented
+ * strip in the bar stated the values and nothing of what they
+ * do. One press in the dialog states the mode and closes; the
+ * View menu keeps its own route to the same state. Snapping is
+ * view behavior over the domain's ticks, here as everywhere.
+ *
+ * @returns The snap button and its dialog.
+ */
+export const SnapButton = (props: SnapButtonProps) => {
+  const [dialog, setDialog] = useState<'open' | 'closed'>('closed');
+  /** One choice made: stated through the route, and the dialog put down. */
+  const choose = (value: SnapMode): void => {
+    props.onValue(value);
+    setDialog('closed');
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className={styles['compact']}
+        data-field="snap"
+        data-value={props.value}
+        aria-haspopup="dialog"
+        aria-label={`Snap: ${snapWords(props.value)}. Press for every choice`}
+        onClick={() => {
+          setDialog('open');
+        }}
+      >
+        <Magnet size={15} aria-hidden="true" />
+        <span className={styles['compactValue']}>{snapWords(props.value)}</span>
+      </button>
+      <ShellDialog
+        title="Snap"
+        description="Choose what a drag or a scrub lands on in the song timeline: bar lines, beats, or anywhere. The choice is view state and edits nothing."
+        standing={dialog}
+        onStanding={setDialog}
+      >
+        <ul className={styles['snapList']} data-snap-dialog="true">
+          {SNAP_CHOICES.map((choice) => {
+            const chosen = choice.value === props.value;
+            return (
+              <li key={choice.value}>
+                <button
+                  type="button"
+                  className={chosen ? styles['snapRowChosen'] : styles['snapRow']}
+                  data-snap-option={choice.value}
+                  aria-pressed={chosen}
+                  onClick={() => {
+                    choose(choice.value);
+                  }}
+                >
+                  <span className={styles['snapRowMain']}>{choice.label}</span>
+                  <span className={styles['snapRowMeta']}>{choice.meta}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </ShellDialog>
     </>
   );

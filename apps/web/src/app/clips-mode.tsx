@@ -7,11 +7,12 @@ import type { PresetSlot } from '@kvadrat/domain/primitives';
 import type { Clip, Project, Track } from '@kvadrat/domain/project';
 import * as E from 'fp-ts/lib/Either.js';
 import * as O from 'fp-ts/lib/Option.js';
-import { Drum, FileMusic, LibraryBig, Play, Square, Volume2, X } from 'lucide-react';
+import { ArrowUpDown, Drum, FileMusic, LibraryBig, Play, Square, Volume2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
-import { clipPaletteRows } from '../arrange/clip-palette';
+import type { ClipSort } from '../arrange/clip-palette';
+import { sortedClipPaletteRows } from '../arrange/clip-palette';
 import type { TemporarySound } from '../audio/clip-audition';
 import { temporarySoundStanding } from '../audio/clip-audition';
 import { chipTracks } from '../piano-roll/clips';
@@ -23,6 +24,7 @@ import {
   renderClipboardError,
 } from '../editing/clipboard';
 import { removeClipCommand } from '../settings/settings';
+import { ToolbarSelection } from './compact-controls';
 import styles from './clips-mode.module.css';
 import type { ContextItem } from './editing-shell';
 import { useEditing } from './editing-shell';
@@ -72,7 +74,10 @@ export type ClipLibraryProps = {
  * Every clip as one line: kind and track color, name, bars, uses, and
  * one ellipsis menu. A click picks the row up - for placing in the
  * dock, as the selection in the mode - and a double-click or Enter
- * opens its editor, unplaced clips included.
+ * opens its editor, unplaced clips included. The rows stand in the
+ * order the bar's sort states - the project's own, by name, or by
+ * category - a view choice held here and nowhere else (ADR 0056):
+ * it moves no clip in the project and survives nothing.
  *
  * @param props - Project, standing, filter, and effects.
  * @returns The library.
@@ -80,7 +85,8 @@ export type ClipLibraryProps = {
 export const ClipLibrary = (props: ClipLibraryProps) => {
   const { project } = props;
   const editing = useEditing();
-  const rows = clipPaletteRows(project, props.filter);
+  const [sort, setSort] = useState<ClipSort>('project');
+  const rows = sortedClipPaletteRows(project, props.filter, sort);
   /** One clip copied whole, stated in a snackbar. */
   const copy = (clip: Clip): void => {
     editing.onClipboard(copyClip(clip));
@@ -184,6 +190,18 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
             }}
           />
         </label>
+        <ToolbarSelection
+          label="Sort"
+          field="clip-sort"
+          value={sort}
+          icon={<ArrowUpDown size={15} aria-hidden="true" />}
+          options={[
+            { value: 'project', label: 'Project' },
+            { value: 'name', label: 'Name' },
+            { value: 'category', label: 'Category' },
+          ]}
+          onValue={setSort}
+        />
         {props.children}
       </div>
       <div
@@ -263,7 +281,8 @@ export const ClipLibrary = (props: ClipLibraryProps) => {
                       {String(clip.bars)} bar{clip.bars === 1 ? '' : 's'}
                     </span>
                     <span className={styles['clipUses']}>
-                      x{String(row.use.placements + row.use.scenes)}
+                      {String(row.use.placements + row.use.scenes)} use
+                      {row.use.placements + row.use.scenes === 1 ? '' : 's'}
                     </span>
                   </button>
                   <OverflowMenu label={`Clip menu for ${clip.id}`} mark={clip.id}>

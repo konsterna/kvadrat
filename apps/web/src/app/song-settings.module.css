@@ -144,6 +144,12 @@
   padding-bottom: 0.55rem;
 }
 
+/* A section's use count, stated in words (ADR 0056): the column
+   is as wide as the words run, so the names beside it line up. */
+.barSpanUses {
+  min-width: 7.6rem;
+}
+
 .chords {
   display: flex;
   flex-wrap: wrap;
@@ -343,7 +349,8 @@
     min-width: 0;
   }
 
-  .barSpan {
+  .barSpan,
+  .barSpanUses {
     min-width: 0;
     padding-bottom: 0.35rem;
   }

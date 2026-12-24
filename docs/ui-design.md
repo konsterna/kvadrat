@@ -54,7 +54,7 @@ formats with no interface.
 | Mode | Owns | Does not own |
 | --- | --- | --- |
 | Sounds | The 256 preset slots and the synth panel: oscillator, envelopes, arpeggio, vibrato, duplicate, save-as, a two-octave keyboard and the computer keyboard beside it, held-note audition. Used-by is information. | Assignment to a track, any timeline. |
-| Clips | The clip library whole, and one clip's editor - the piano roll or the drum step sequencer - in a frame stating its temporary sound. The clip looped alone, placed or not. Step input, plain, split, or compressed, and a MIDI keyboard. The pattern library dialog (ADR 0046): the named patterns as a radio list, the clip name as the one text field, a refusal in the dialog, one command and one undo step. | Placement, the project kit, a saved sound. |
+| Clips | The clip library whole - its rows in the order its bar's sort states: the project's own, by name, or by category, a view choice held on the screen and never saved (ADR 0056) - and one clip's editor - the piano roll or the drum step sequencer - in a frame stating its temporary sound. The clip looped alone, placed or not. Step input, plain, split, or compressed, and a MIDI keyboard. The pattern library dialog (ADR 0046): the named patterns as a radio list, the clip name as the one text field, a refusal in the dialog, one command and one undo step. | Placement, the project kit, a saved sound. |
 | Sections | The parts with their usage, and one part open on its relative timeline: chords picked, blocks placed, moved, trimmed, copied, deleted inside the part, the clip dock, the part looped alone, and the draft dialog (ADR 0043): style and mode as segmented selections, parts as LED toggles, a refusal in the dialog, one command and one undo step, the same question whole on a small window. | The sequence, instance exceptions, track sound. |
 | Song | The song bar in two named levels (ADR 0045), the structure level drawn as the screen's subject (ADR 0053): the title row - `Song - <title>` on its own row, and the bar's tools, the add press and Song settings by its icon alone - over the structure map under its own head row, named **Structure** in the dress the timeline's head wears, the song's counts at its right, its instances as connected blocks in order, each as wide as its part is long, so the song's form is the map's shape, a start row over the blocks stating each appearance's first bar and each block stating its length as one unit cell per bar, the blocks sharing one row structure - head, unit grid, meta - so those rows stand at one height across the strip; the instance inspector stands under the map - its title the label's press, the pencil opening the label dialog - its exceptions a grid of tracks by bars over the part, an excepted cell colored behind its mark (red for silence, the track's color for a replacement), a track header dropping the track, a cell opening the exception dialog that states what plays there instead - the part, silence, or one clip that fits the bars left in the part, a clip that would cross the part's end standing greyed and unchoosable, its length in a column of the dialog's aligned hearing, name, and length columns - each clip hearable first through the track's own song sound; and under them the expanded timeline, named **Timeline** in its own head row, display-only (ruler seek and bar loop, mute and solo, provenance badges), each track's sound on its header, Song settings and Mixer docked behind the title row's Settings toggle, and the song transport. The title never stands in the header, whose right hand states the build instead. What to add is a dialog's question: every part named with its bars, one press each, the structure template at its foot. | Block editing - a click selects the instance, a double-click opens the part. |
 
@@ -78,7 +78,10 @@ The song transport - play, stop, position, tempo, loop range, follow,
 the timeline snap and zoom - stands in Song only. Its controls are
 stated fixed boxes, and the bar's families wrap whole inside
 themselves at every size, so no transport control is ever sliced
-by the frame (ADR 0055). Leaving Song stops
+by the frame (ADR 0055). Song's snap is one button and a dialog
+(ADR 0056): the magnet and the standing word in the bar, and the
+three choices as rows in the dialog, each stating what a drag or
+a scrub lands on under it; the editors keep their own snap strips. Leaving Song stops
 song playback: no invisible playback, ever. Each other level
 auditions alone: a preset held in Sounds, a clip looped in Clips, a
 part looped in Sections. Space sounds the subject on the screen, or
@@ -131,8 +134,8 @@ outside its query.
 
 The shape alone says whether a press picks, switches, or does.
 
-- A **selection** is one of many: modes, snap, a tool, a kit, a
-  waveform. Wide, it is a connected segmented control in an inset
+- A **selection** is one of many: modes, an editor's snap, a tool,
+  a kit, a waveform. Wide, it is a connected segmented control in an inset
   track, the standing segment filled, radio semantics, arrows walking
   it. Mode tabs wear the same track with tab roles.
 - A **toggle** is an independent on or off: loop, follow, mute, solo,
@@ -140,9 +143,10 @@ The shape alone says whether a press picks, switches, or does.
   an LED, lit with an accent border while on, `aria-pressed` saying
   the same. A toggle is never connected to its neighbors and never
   cycles. The transport's two toggles are the stated exception
-  (ADR 0055): loop and follow carry no LED and no word in the
-  layout - their pictograms stand dim while off and lit cream
-  while on, in the same fixed square, their names and
+  (ADR 0055 and its addendum): loop and follow carry no LED and no
+  word in the layout - off, their pictograms stand dim on a
+  transparent ground; on, the ground fills cream and the pictogram
+  stands ink on it - in the same fixed square, their names and
   `aria-pressed` saying the same.
 - A **plain action** is neither: no LED, no track.
 - **Content is not a control family**: clip rows, preset slots,
@@ -284,7 +288,7 @@ scrolls its lanes sooner and reads far more of each bar.
 - **Modal dialog**: reading (credits, shortcuts), or one short
   question about one thing already pointed at - a chord bar, a clip, a
   new clip, a track's sound, every choice of a compact selection, the
-  tempo. Radix traps focus, answers Escape, returns focus. A modal
+  tempo, the Song snap. Radix traps focus, answers Escape, returns focus. A modal
   never holds work done while the song plays. In the small window a
   modal is the whole window, a sheet from edge to edge with no
   floating frame (ADR 0052); at medium and large it keeps the panel.

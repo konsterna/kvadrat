@@ -16,7 +16,6 @@ import {
   FilePlus,
   FolderOpen,
   LocateFixed,
-  Magnet,
   Pause,
   Play,
   Redo2,
@@ -170,7 +169,7 @@ import {
   useZoomGestures,
 } from './use-window-axes';
 import { zoomControl } from '../state/compact-controls';
-import { TempoButton, ToolbarSelection } from './compact-controls';
+import { SnapButton, TempoButton, ToolbarSelection } from './compact-controls';
 import { headerPixelsFor, trackChipLabel, trackHeaderPresentation } from '../state/track-strip';
 import { APP_BUILD_STAMP } from '../state/version';
 import { TrackGutter, TrackSheet, TrackStrip } from './track-strip';
@@ -2351,18 +2350,7 @@ export const Studio = () => {
           {songTransportStanding(mode) === 'hidden' ? null : (
             <div className={styles['viewGroup']}>
               <span className={styles['field']}>Snap</span>
-              <ToolbarSelection
-                label="Snap"
-                field="snap"
-                value={snap}
-                icon={<Magnet size={15} aria-hidden="true" />}
-                options={[
-                  { value: 'bar', label: 'Bar' },
-                  { value: 'beat', label: 'Beat', compact: 'Beat' },
-                  { value: 'off', label: 'Off' },
-                ]}
-                onValue={setSnap}
-              />
+              <SnapButton value={snap} onValue={setSnap} />
               {zoomControl(hand) === 'pinch' ? null : (
                 <>
               <IconButton

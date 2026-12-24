@@ -52,15 +52,20 @@
 }
 
 /* A toggle stated by its icon's own color (ADR 0055): no lamp
-   stands in the box, the pictogram is dim while off and lit
-   while on, and the accent border the lamp's dress states is
-   not a second carrier here. The box stays the fixed square. */
+   stands in the box, and the accent border the lamp's dress
+   states is not a second carrier here. The box stays the fixed
+   square. Off, the ground is transparent and the pictogram dim;
+   on, the ground fills cream and the pictogram stands ink on
+   it - a filled tile, not a brighter glyph, because dim against
+   lit alone did not read at a glance (ADR 0055, addendum). */
 .iconButton[data-pressed-tone="icon"] {
+  background: transparent;
   color: var(--cream-dim);
 }
 
 .iconButton[data-pressed-tone="icon"][aria-pressed="true"] {
-  color: var(--cream);
+  background: var(--cream);
+  color: var(--ink);
   border-color: var(--line);
   box-shadow: none;
 }

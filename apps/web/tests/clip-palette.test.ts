@@ -6,7 +6,7 @@ import { createEmptyProject } from '@kvadrat/domain/project';
 import * as O from 'fp-ts/lib/Option.js';
 import { describe, expect, it } from 'vitest';
 
-import { clipPaletteRows } from '../src/arrange/clip-palette';
+import { clipPaletteRows, sortedClipPaletteRows } from '../src/arrange/clip-palette';
 import { durationOf, idOf, tickOf, trackOf, unwrap } from './arrange-fixtures';
 
 /** An empty song: 4/4, one four-bar section, eight tracks. */
@@ -116,5 +116,58 @@ describe('clip palette rows', () => {
 
   it('lists nothing for a song with no clips', () => {
     expect(clipPaletteRows(empty(), '')).toEqual([]);
+  });
+});
+
+describe('sorted clip palette rows', () => {
+  it('stands the rows in the project order under the project sort', () => {
+    expect(sortedClipPaletteRows(song(), '', 'project').map((row) => row.clip.id)).toEqual([
+      'lead-chorus',
+      'beat-a',
+      'bass-verse',
+    ]);
+  });
+
+  it('stands the name order under the name sort, the dock order itself', () => {
+    expect(sortedClipPaletteRows(song(), '', 'name').map((row) => row.clip.id)).toEqual(
+      clipPaletteRows(song(), '').map((row) => row.clip.id),
+    );
+  });
+
+  it('groups note clips before drum patterns under the category sort', () => {
+    expect(sortedClipPaletteRows(song(), '', 'category').map((row) => row.clip.id)).toEqual([
+      'lead-chorus',
+      'bass-verse',
+      'beat-a',
+    ]);
+  });
+
+  it('keeps the project order inside a kind, never the name order', () => {
+    // The filter leaves the two note clips; the category sort
+    // states them as the project holds them - lead before bass -
+    // where the name sort would state bass first.
+    expect(sortedClipPaletteRows(song(), 'note', 'category').map((row) => row.clip.id)).toEqual([
+      'lead-chorus',
+      'bass-verse',
+    ]);
+  });
+
+  it('filters first under every sort', () => {
+    expect(sortedClipPaletteRows(song(), '-', 'project').map((row) => row.clip.id)).toEqual([
+      'lead-chorus',
+      'beat-a',
+      'bass-verse',
+    ]);
+    expect(sortedClipPaletteRows(song(), 'drum', 'category').map((row) => row.clip.id)).toEqual([
+      'beat-a',
+    ]);
+    expect(sortedClipPaletteRows(song(), 'pad', 'name')).toEqual([]);
+  });
+
+  it('reads the same uses and track under every sort', () => {
+    const category = sortedClipPaletteRows(song(), '', 'category');
+    const lead = category.find((row) => row.clip.id === 'lead-chorus');
+    expect(lead?.use).toEqual({ placements: 2, scenes: 0 });
+    expect(lead?.track).toEqual(O.some(trackOf(0)));
   });
 });
