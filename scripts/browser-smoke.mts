@@ -3132,10 +3132,13 @@ const run = async (): Promise<void> => {
         `const timeline = document.querySelector('section[aria-label="Song timeline"]')` +
         `.getBoundingClientRect(); ` +
         `const bar = document.querySelector('[role="toolbar"]'); ` +
+        `const logo = document.querySelector('header').firstElementChild.firstElementChild` +
+        `.getBoundingClientRect(); ` +
         `return { headerHeight: header.height, timelineHeight: timeline.height, ` +
         `zoom: document.querySelector('[aria-label="Zoom in"]') !== null, ` +
         `bpm: document.querySelector('[data-action="bpm"]') !== null, ` +
         `snap: document.querySelector('[data-field="snap"]')?.dataset.value ?? '', ` +
+        `logoLeft: logo.left, barLeft: bar.getBoundingClientRect().left, ` +
         `words: bar.innerText }; })()`,
     );
     // The timeline's floor moved with ADR 0045: the song bar's
@@ -3148,6 +3151,18 @@ const run = async (): Promise<void> => {
         (numberFieldOf(compact, 'timelineHeight') ?? 0) >= 340,
       `header ${String(Math.round(numberFieldOf(compact, 'headerHeight') ?? 0))} of 844, ` +
         `timeline ${String(Math.round(numberFieldOf(compact, 'timelineHeight') ?? 0))} pixels`,
+    );
+    // The header rows stand off the screen's edge at the shell's
+    // inset (2026-12-26): at the quarter rem that stood before,
+    // the square and the file tools read clipped against the
+    // edge on a real phone. The mark and the bar below it share
+    // the one left edge every row in the shell stands on.
+    check(
+      'the logo and the bar stand off the edge at the one shell inset',
+      (numberFieldOf(compact, 'logoLeft') ?? 0) >= 8 &&
+        numberFieldOf(compact, 'logoLeft') === numberFieldOf(compact, 'barLeft'),
+      `logo ${String(Math.round(numberFieldOf(compact, 'logoLeft') ?? 0))} pixels in, ` +
+        `bar ${String(Math.round(numberFieldOf(compact, 'barLeft') ?? 0))}`,
     );
     check(
       'no zoom buttons where pinch stands, tempo one readout, icons and readouts alone',
@@ -3312,33 +3327,72 @@ const run = async (): Promise<void> => {
     await press('Cancel, the sound unchanged', '[data-action="cancel-track-sound"]');
     await waitFor('the sound dialog closed', `document.querySelector('[data-track-sound-dialog]') === null`);
 
-    // The instance exceptions as a half-modal sheet: the timeline
-    // still standing above it, no docked height taken. The
-    // sheet's cap in a small window is 42dvh (ADR 0045's
-    // addendum): at the old 52 its top rose above the timeline's
-    // head - the song bar's rows had moved that head down - and
-    // covered the timeline whole, which is the failure this
-    // check's top clause caught.
+    // The instance exceptions as a full modal in a small window
+    // (ADR 0040, addendum 2026-12-26): the half sheet squeezed
+    // the timeline's head under its red rule on a real phone, so
+    // the inspector takes the whole window here - a dialog, the
+    // page behind it inert - and the grid and its dialogs work
+    // inside it as they did in the sheet. Closing returns to the
+    // map with the instance put down. The track and block sheets
+    // keep the half form, above and below.
     await press('an instance, on a phone', '[data-instance]');
-    await waitFor('the instance sheet', `document.querySelector('[data-bottom-sheet="instance"]') !== null`);
-    const instanceSheet = await read(
-      `(() => { const sheet = document.querySelector('[data-bottom-sheet="instance"]')` +
-        `.getBoundingClientRect(); ` +
-        `const timeline = document.querySelector('section[aria-label="Song timeline"]')` +
-        `.getBoundingClientRect(); ` +
-        `return { sheetHeight: sheet.height, sheetTop: sheet.top, timelineTop: timeline.top, ` +
-        `timelineHeight: timeline.height }; })()`,
+    await waitFor('the instance dialog', `document.querySelector('[data-screen-sheet="instance"]') !== null`);
+    const instanceDialog = await read(
+      `(() => { const sheet = document.querySelector('[data-screen-sheet="instance"]'); ` +
+        `const box = sheet.getBoundingClientRect(); ` +
+        `return { role: sheet.getAttribute('role'), modal: document.querySelector('[data-screen-overlay="instance"]') !== null, ` +
+        `top: box.top, left: box.left, width: box.width, height: box.height, ` +
+        `cells: sheet.querySelectorAll('[data-exception-cell]').length, ` +
+        `halfSheet: document.querySelector('[data-bottom-sheet="instance"]') !== null }; })()`,
     );
     check(
-      'instance settings are a half-modal sheet over a timeline that keeps its height',
-      (numberFieldOf(instanceSheet, 'sheetHeight') ?? 999) <= 844 * 0.54 &&
-        (numberFieldOf(instanceSheet, 'sheetTop') ?? 0) >
-          (numberFieldOf(instanceSheet, 'timelineTop') ?? 999) &&
-        (numberFieldOf(instanceSheet, 'timelineHeight') ?? 0) >= 340,
-      `sheet ${String(Math.round(numberFieldOf(instanceSheet, 'sheetHeight') ?? 0))} of 844 pixels`,
+      'instance settings are the whole small window, a modal dialog with its grid',
+      stringFieldOf(instanceDialog, 'role') === 'dialog' &&
+        fieldOf(instanceDialog, 'modal') === true &&
+        (numberFieldOf(instanceDialog, 'top') ?? 9) === 0 &&
+        (numberFieldOf(instanceDialog, 'left') ?? 9) === 0 &&
+        (numberFieldOf(instanceDialog, 'width') ?? 0) === 390 &&
+        (numberFieldOf(instanceDialog, 'height') ?? 0) === 844 &&
+        (numberFieldOf(instanceDialog, 'cells') ?? 0) > 0 &&
+        fieldOf(instanceDialog, 'halfSheet') === false,
+      `dialog ${String(Math.round(numberFieldOf(instanceDialog, 'width') ?? 0))} by ` +
+        `${String(Math.round(numberFieldOf(instanceDialog, 'height') ?? 0))} of 390 by 844, ` +
+        `${String(numberFieldOf(instanceDialog, 'cells') ?? 0)} cells`,
     );
-    await press('the sheet close', '[data-action="sheet-close"]');
-    await waitFor('the sheet put away', `document.querySelector('[data-bottom-sheet]') === null`);
+    // The grid works inside the modal: a cell opens its exception
+    // dialog over the screen, and the part pick - the standing
+    // state - closes it with the screen still standing.
+    await press('a grid cell, in the dialog', '[data-screen-sheet="instance"] [data-exception-cell]');
+    await waitFor('the exception dialog, over the screen', `document.querySelector('[data-exception-dialog]') !== null`);
+    // The nested modal's layer settles a beat after it stands -
+    // for about a frame's worth of milliseconds its own overlay
+    // is the hit target over the picks (measured at about 55ms),
+    // which no hand can catch but a scripted press can. The
+    // precondition is the pick standing as the hit target, as the
+    // split handle's focus was in its own fix.
+    await waitFor(
+      'the pick pressable',
+      `(() => { const e = document.querySelector('[data-exception-pick="own"]'); ` +
+        `if (e === null) return false; const r = e.getBoundingClientRect(); ` +
+        `const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); ` +
+        `return top !== null && (top === e || e.contains(top)); })()`,
+    );
+    await press('the part itself, in the exception dialog', '[data-exception-pick="own"]');
+    await waitFor(
+      'the exception dialog closed, the screen standing',
+      `document.querySelector('[data-exception-dialog]') === null && ` +
+        `document.querySelector('[data-screen-sheet="instance"]') !== null`,
+    );
+    check('the exception grid and its dialog work inside the modal', true);
+    await press('the dialog close', '[data-action="sheet-close"]');
+    await waitFor('the dialog put away', `document.querySelector('[data-screen-sheet]') === null`);
+    check(
+      'closing the dialog returns to the map, the instance put down',
+      (await read(
+        `document.querySelector('[data-instance-hint]') !== null && ` +
+          `document.querySelector('[data-instance-inspector]') === null`,
+      )) === true,
+    );
 
     // A placed clip in a part, the same sheet.
     await press('the sections mode, compact', '[data-action="mode-sections"]');
@@ -3389,6 +3443,86 @@ const run = async (): Promise<void> => {
     );
     await press('the block sheet close', '[data-action="sheet-close"]');
     await waitFor('the block sheet put away', `document.querySelector('[data-bottom-sheet]') === null`);
+
+    // A phone on its side (ADR 0040, addendum 2026-12-26): 844
+    // wide and 390 tall, a window whose width is a tablet's and
+    // whose height is nothing. The fixed rows alone exceeded
+    // that height, the timeline frame - the column's one
+    // flexible child - was sized to nothing under the shell's
+    // clipped edge, and no scroll could reach it. The work
+    // column scrolls as one column under this height and the
+    // frame states a floor; the header, outside the column,
+    // never scrolls away.
+    await axesWindow('a phone, landscape', 844, 390, 'touch');
+    const landscapePhone = await read(
+      `(() => { const root = document.documentElement; ` +
+        `const play = document.querySelector('[data-action="play"]').getBoundingClientRect(); ` +
+        `const tabs = [...document.querySelectorAll('[role="tab"]')] ` +
+        `.map((e) => e.getBoundingClientRect()); ` +
+        `const inside = (b) => b.top >= 0 && b.left >= 0 && b.bottom <= 390 && b.right <= 844; ` +
+        `const hit = (b) => { const e = document.elementFromPoint(b.left + b.width / 2, ` +
+        `b.top + b.height / 2); return e !== null && e.closest('button') !== null; }; ` +
+        `const timeline = document.querySelector('section[aria-label="Song timeline"]'); ` +
+        `return { docWidth: root.scrollWidth, docHeight: root.scrollHeight, ` +
+        `playInside: inside(play), playHit: hit(play), ` +
+        `tabsInside: tabs.length === 4 && tabs.every(inside), tabHit: hit(tabs[0]), ` +
+        `timelineHeight: timeline.getBoundingClientRect().height }; })()`,
+    );
+    check(
+      'a phone on its side: the page itself never scrolls',
+      (numberFieldOf(landscapePhone, 'docWidth') ?? 9999) <= 844 &&
+        (numberFieldOf(landscapePhone, 'docHeight') ?? 9999) <= 390,
+      `page ${String(numberFieldOf(landscapePhone, 'docWidth') ?? 0)} by ` +
+        `${String(numberFieldOf(landscapePhone, 'docHeight') ?? 0)} in an 844 by 390 window`,
+    );
+    check(
+      'the transport and the modes stand in the short window, under the finger',
+      fieldOf(landscapePhone, 'playInside') === true &&
+        fieldOf(landscapePhone, 'playHit') === true &&
+        fieldOf(landscapePhone, 'tabsInside') === true &&
+        fieldOf(landscapePhone, 'tabHit') === true,
+    );
+    await press('Play, in a short window', '[data-action="play"]');
+    await waitFor(
+      'playing, in a short window',
+      `document.querySelector('[data-action="play"]').textContent.includes('Pause')`,
+    );
+    await press('Stop, in a short window', '[data-action="stop"]');
+    await waitFor(
+      'stopped, in a short window',
+      `document.querySelector('[data-action="play"]').textContent.includes('Play')`,
+    );
+    check('Play answers in a short window and Stop stands it down', true);
+    check(
+      'the timeline keeps a usable height in a short window',
+      (numberFieldOf(landscapePhone, 'timelineHeight') ?? 0) >= 120,
+      `timeline ${String(Math.round(numberFieldOf(landscapePhone, 'timelineHeight') ?? 0))} of 390 pixels`,
+    );
+    // The column's scroll brings the frame into the window; the
+    // frame's own scroll then brings its last lane into itself.
+    await read(
+      `(() => { const timeline = document.querySelector('section[aria-label="Song timeline"]'); ` +
+        `timeline.scrollIntoView({ block: 'end', behavior: 'instant' }); ` +
+        `timeline.scrollTop = timeline.scrollHeight; return true; })()`,
+    );
+    const lastLane = await read(
+      `(() => { const timeline = document.querySelector('section[aria-label="Song timeline"]'); ` +
+        `const frame = timeline.getBoundingClientRect(); ` +
+        `const lane = document.querySelector('[data-track="7"]').getBoundingClientRect(); ` +
+        `return { frameTop: frame.top, frameBottom: frame.bottom, ` +
+        `laneTop: lane.top, laneBottom: lane.bottom }; })()`,
+    );
+    check(
+      'the last lane, drums, scrolls into the timeline frame in a short window',
+      (numberFieldOf(lastLane, 'laneTop') ?? -9) >= (numberFieldOf(lastLane, 'frameTop') ?? 0) - 1 &&
+        (numberFieldOf(lastLane, 'laneBottom') ?? 9999) <=
+          (numberFieldOf(lastLane, 'frameBottom') ?? 0) + 1 &&
+        (numberFieldOf(lastLane, 'frameBottom') ?? 9999) <= 391,
+      `lane ${String(Math.round(numberFieldOf(lastLane, 'laneTop') ?? 0))} to ` +
+        `${String(Math.round(numberFieldOf(lastLane, 'laneBottom') ?? 0))} in a frame ` +
+        `${String(Math.round(numberFieldOf(lastLane, 'frameTop') ?? 0))} to ` +
+        String(Math.round(numberFieldOf(lastLane, 'frameBottom') ?? 0)),
+    );
 
     // The desktop whole: the snap one button (ADR 0056), the
     // tempo one readout and its dialog there too (ADR 0055),

@@ -24,10 +24,11 @@ import { useCoarsePointer, useSmallWindow } from './use-window-axes';
  * The compact chrome of ADR 0040: a toolbar selection collapsed to
  * the value standing, the tempo as one readout and a slider, the
  * Song bar's snap as one button and a dialog (ADR 0056), and
- * an inspector as a bottom sheet. The judgments of where each
- * shape stands are pure in `state/compact-controls`; this file is
- * the presses, the dialogs, and the sheet. Nothing here knows what
- * a song is.
+ * an inspector as a bottom sheet - the instance inspector as a
+ * full modal screen, by that ADR's addendum of 2026-12-26. The
+ * judgments of where each shape stands are pure in
+ * `state/compact-controls`; this file is the presses, the
+ * dialogs, and the sheet. Nothing here knows what a song is.
  */
 
 /** How a pinching surface is zoomed under the hand standing now. */
@@ -425,6 +426,16 @@ type BottomSheetProps = {
   readonly title: string;
   readonly description: string;
   readonly mark: string;
+  /**
+   * The sheet's form in the small window. `sheet` is the
+   * half-modal foot sheet of ADR 0040, the default every caller
+   * keeps. `screen` is the full modal: the whole window, the page
+   * behind it inert, in the form a modal dialog takes at this
+   * size (ADR 0052) - the instance inspector's alone, by the
+   * addendum of 2026-12-26, because its exception grid is the one
+   * sheet whose work the half height starved.
+   */
+  readonly form?: 'sheet' | 'screen';
   readonly onClose: () => void;
   readonly children: ReactNode;
 };
@@ -442,6 +453,15 @@ type BottomSheetProps = {
  * window did not give it. Wide, the same settings stay docked;
  * this shape is the small window's alone.
  *
+ * One caller takes the other form (ADR 0040, addendum
+ * 2026-12-26): the Song instance inspector, whose exception grid
+ * the half sheet squeezed against the timeline's head on a real
+ * phone, stands in the `screen` form - modal, the whole window,
+ * no handle to drag - while its content, its close, and its
+ * putting the selection down are the sheet's own, unchanged.
+ * The track and block sheets keep the half form: their settings
+ * are short, and the timeline above them is the work.
+ *
  * @returns The sheet.
  */
 export const BottomSheet = (props: BottomSheetProps) => {
@@ -449,7 +469,7 @@ export const BottomSheet = (props: BottomSheetProps) => {
   return (
     <Dialog.Root
       open
-      modal={false}
+      modal={props.form === 'screen'}
       onOpenChange={(open) => {
         if (!open) {
           props.onClose();
@@ -457,16 +477,27 @@ export const BottomSheet = (props: BottomSheetProps) => {
       }}
     >
       <Dialog.Portal>
+        {props.form === 'screen' ? (
+          <Dialog.Overlay className={styles['sheetOverlay']} data-screen-overlay={props.mark} />
+        ) : null}
         <Dialog.Content
-          className={styles['sheet']}
-          data-bottom-sheet={props.mark}
+          className={props.form === 'screen' ? styles['sheetScreen'] : styles['sheet']}
+          {...(props.form === 'screen'
+            ? { 'data-screen-sheet': props.mark }
+            : { 'data-bottom-sheet': props.mark })}
           aria-label={props.title}
           onInteractOutside={(event) => {
+            if (props.form === 'screen') {
+              // A modal's outside is its overlay, and a press
+              // there is the dialog's own dismissal, not a pick.
+              return;
+            }
             // Non-modal on purpose: the timeline above is still the
             // surface, and a press there picks the next thing.
             event.preventDefault();
           }}
         >
+          {props.form === 'screen' ? null : (
           <div
             className={styles['sheetHandle']}
             data-sheet-handle="true"
@@ -492,6 +523,7 @@ export const BottomSheet = (props: BottomSheetProps) => {
               setGrab(undefined);
             }}
           />
+          )}
           <div className={styles['sheetHeader']}>
             <Dialog.Title className={styles['sheetTitle']}>{props.title}</Dialog.Title>
             <button

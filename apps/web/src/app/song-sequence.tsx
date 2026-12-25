@@ -1084,16 +1084,20 @@ export const InstanceInspector = (props: SequenceInspectorProps) => {
       </p>
     );
   }
-  // Small, the exceptions are a half-modal sheet over the foot of
-  // the timeline rather than a docked panel taking its height
-  // (ADR 0040); closing the sheet puts the instance down. A cell's
-  // choice is the shell's dialog in either presentation, standing
-  // over sheet and dock alike.
+  // Small, the exceptions stand in the sheet's screen form rather
+  // than a docked panel taking the timeline's height: a full
+  // modal over the whole window (ADR 0040 and its addendum of
+  // 2026-12-26 - the half sheet squeezed the timeline's head on a
+  // real phone, and the grid is the work, not a glance). Closing
+  // it puts the instance down, as the sheet's close always did.
+  // A cell's choice is the shell's dialog in either presentation,
+  // standing over screen and dock alike.
   return inspectorPresentation(size) === 'bottom-sheet' ? (
     <BottomSheet
       title={row.label}
       description="This instance: its label, its place, and its exceptions on a grid of tracks and bars."
       mark="instance"
+      form="screen"
       onClose={() => {
         props.onSelect(undefined);
       }}
