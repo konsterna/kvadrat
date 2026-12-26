@@ -23,7 +23,12 @@ export type PrimaryHand = 'coarse' | 'fine';
 export const selectionPresentation = (size: WindowSize): 'compact' | 'segmented' =>
   size === 'small' ? 'compact' : 'segmented';
 
-/** An inspector's place: docked beside the work, or a sheet over its foot. */
+/**
+ * An inspector's place: docked beside the work, or standing in
+ * the sheet component over it. The sheet's own form is the
+ * caller's: a foot sheet, or - the instance inspector's, by
+ * ADR 0040's addendum of 2026-12-26 - the full modal screen.
+ */
 export const inspectorPresentation = (size: WindowSize): 'bottom-sheet' | 'docked' =>
   size === 'small' ? 'bottom-sheet' : 'docked';
 

@@ -2475,3 +2475,61 @@ in storage is the fixture's case, not a second song's. The
 counts' fit in their columns is the CSS's stated widths, read
 against the longest ordinary wording; a count past two digits
 takes its room and shifts its row, by the columns' own terms.
+
+## The real phone answers (ADR 0040, addendum 2026-12-26)
+
+### W59
+
+**Proposition:** Three standings from a real phone hold. At
+the small window the instance inspector is a full modal: its
+surface is a dialog, modal, covering the window edge to edge
+with the exception grid inside it, no half sheet standing for
+it; a cell inside it opens the exception dialog and a pick
+closes that dialog with the modal still standing; and the
+modal's close returns to the map with the instance put down -
+the hint standing, no inspector in the page. At a wide window
+the same inspector stays docked, as the arranging runs state.
+The header rows stand off the small window's edge at the
+shell's one inset: the logo's left edge measures the stated
+half rem in, and the bar below shares that left edge exactly.
+And a short window - 844 by 390, touch - is usable: the page
+itself never scrolls, the transport's Play and the four mode
+tabs stand inside the window and under the finger, Play sounds
+and Stop stands it down there, the timeline frame's height is
+at least 120 pixels, and the work column's scroll followed by
+the frame's own scroll brings the last lane, drums, whole
+inside the frame, the frame's foot inside the window.
+
+**Method:** The committed browser smoke: in the phone run, the
+instance press and the dialog measured whole (role, modality,
+the window's own width and height, its cells counted), a cell
+pressed and its exception dialog answered with the part pick,
+then the close and the page read for the hint and the
+inspector's absence; the compact read extended with the logo's
+and the bar's left edges, judged equal and at the inset. A new
+axes window states the landscape standings: the document's
+scroll size against the window, the Play and tab boxes against
+the window with a hit test at each center, Play and Stop
+pressed for real, the frame's height read, then
+scrollIntoView and the frame's scrollTop taken to its end and
+the drums lane's box judged inside the frame's. The docked
+inspector at the wide window is the standing arranging runs,
+unchanged.
+
+**Where:** `apps/web/src/app/compact-controls.tsx`,
+`apps/web/src/app/compact-controls.module.css`,
+`apps/web/src/app/song-sequence.tsx`,
+`apps/web/src/app/studio.module.css`,
+`scripts/browser-smoke.mts`
+
+Limits, plainly: every window here is emulated Chromium with
+scripted presses, as W39 already owes - the reports that
+motivated the addendum came from a real phone, and whether
+the modal reads better than the sheet did, whether the inset
+reads as a margin, and whether a short window's column scroll
+is workable under a real finger over real time, are that
+phone's owner's eye again, not this run's. Safari stands
+unverified, as the PWA entries owe. The landscape standings
+are stated at the one measured size, 844 by 390; shorter or
+narrower windows take the same rule by construction - the
+height query and the floor - not by a second measurement.

@@ -116,10 +116,13 @@ change, Cancel keeps the tempo standing. That readout and its dialog
 stand at every size, and the readout's up and down arrows step the
 tempo one beat at a time without opening it. Zoom buttons stand only where no pinch
 does: a finger pinches, a mouse keeps its buttons, the modified
-wheel, and the View menu. A placed clip in a part and an instance in
-Song answer in a sheet over the foot of the window, about half of it
-at most, the timeline still above; close it, press Escape, or drag
-its handle down. Modes and controls are icons at this size, with the
+wheel, and the View menu. A placed clip in a part answers in a sheet
+over the foot of the window, about half of it at most, the timeline
+still above; close it, press Escape, or drag its handle down. An
+instance in Song takes the whole window instead - a modal with its
+exception grid, its close in its header - because the grid is work,
+not a glance, and the half sheet squeezed the timeline it answered
+for. Modes and controls are icons at this size, with the
 position, tempo, and standing values still stated; every icon keeps
 its name. Targets do not shrink - there are fewer controls, in stated
 rows. [ui-design.md](ui-design.md) states the whole interface.

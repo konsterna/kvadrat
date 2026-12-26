@@ -143,3 +143,69 @@ timeline. The song's title is not on a phone's face. And none of it
 has met real hardware: emulated Chromium windows and scripted touches
 establish the wiring and the measurements, not a finger, Safari, a
 notch, or a home bar, as ADR 0036 and 0039 left them.
+
+## Addendum (2026-12-26): the real phone answers - a modal, a margin, a height
+
+The decision above finally met real hardware: a phone in the
+maintainer's hand, portrait and on its side, and three of its
+standings did not survive the meeting. They are corrected here,
+together, because they are one lesson: the small window was
+measured in an emulator at one portrait size, and its edges -
+the screen's edge, the window's height, the sheet's reach - were
+stated by arithmetic the device did not share.
+
+**The instance inspector, small, is a full modal, not a half
+sheet.** On the device, opening an instance stood the sheet over
+the foot and squeezed the timeline's head under the sheet's red
+rule mid-screen: the half-modal's terms - the music above stands
+clear of it - held on the measured window and failed on the real
+one, where the song bar's rows and the sheet's cap met at a
+different place. The exception grid is the Song screen's working
+surface at this size, not a glance, and a working surface that
+fights the timeline for the same half window serves neither.
+So the instance inspector alone takes the sheet component's new
+screen form: modal, the whole window edge to edge in the form
+ADR 0052 states for a modal there, the page behind it inert, its
+own close in its header - the same content, the same grid and
+dialogs inside it, and the same close putting the selection
+down. What the half form bought - pressing another block to
+restate the sheet - is given up for this inspector, plainly:
+the map is behind a modal, and returning to it is the close.
+The track sheet and the placed block's sheet keep the half
+form whole: their settings are short, the timeline above them
+is the work being done, and no report stands against them. The
+docked inspector at medium and large is untouched. This revises
+the decision section's sheet paragraph for the instance
+inspector only; the sheet's other standings stand as written.
+
+**The shell's small side inset is half a rem.** At the quarter
+rem that stood, the menu row's square and the file tools stood
+against the screen's left edge with no margin the eye could
+find - the mark read as clipped, the row as flush. The inset is
+one padding every row in the shell shares, so raising it moves
+the header and the panels below together and their one left
+edge is kept; the wide window's 0.8rem is untouched. A quarter
+rem a side is the whole cost.
+
+**Height is a layout axis too: a short window scrolls its work
+column.** Nothing in the shell read the window's height, so a
+phone on its side - 844 wide, a tablet's width, and 390 tall -
+took the medium layout at full heights: header flex-none at its
+rows, the song bar's rows flex-none at theirs, and the timeline
+frame, the column's one flexible child, sized by what the fixed
+rows left, which at 390 was nothing. The frame stood at zero
+height under the shell's clipped edge, and no scroll could
+reach it, the column's only scroller being the missing timeline
+itself. Under a stated height - 30rem and under - the Song work
+column now scrolls as one column, and the frame states a floor
+of the heading lanes and one track lane whole, so the timeline
+is a place the column's scroll reaches and its lanes are
+reached inside it. The header stands outside the column: the
+modes and the transport are never scrolled away, and the page
+itself still never scrolls. The rule is height alone, in the
+size axis's own terms: it states no target, no touch action, no
+inset. What it costs, plainly: in a short window the structure
+map can be scrolled out of sight to work in the timeline,
+where before - in windows tall enough - both stood at once.
+That trade is the short window's, and it is stated here rather
+than discovered there.

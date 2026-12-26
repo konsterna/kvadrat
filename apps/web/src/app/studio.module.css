@@ -830,10 +830,19 @@ button.sectionSelected {
    inspector text are already gone by 72rem and 56rem above; nothing
    here restates them. Above 48rem the wider layout stands whole, whatever the hand. */
 @media (max-width: 48rem) {
+  /* The side inset is half a rem, not the quarter that stood: at
+     a quarter the menu row's square and the file tools stood
+     against the screen's edge with no margin a hand could see -
+     the mark read clipped on a real phone (2026-12-26 report) -
+     while the panels below carry their own padding inside their
+     frames. Every row stands inside this one padding, so the
+     header and the panels keep the one left edge they share at
+     every size; the cost is a quarter rem a side. The wide
+     window's 0.8rem stands untouched. */
   .shell {
     gap: 0.3rem;
     --shell-top: 0.4rem;
-    --shell-side: 0.25rem;
+    --shell-side: 0.5rem;
     --shell-bottom: 0.15rem;
   }
 
@@ -906,8 +915,8 @@ button.sectionSelected {
      tempo, the loop, history, snap, and zoom wrap under them in the
      order they stand; their size is the hand's, below. */
   .bar {
-    gap: 0.2rem;
-    padding: 0.35rem 0.25rem;
+    gap: 0.12rem;
+    padding: 0.35rem 0.1rem;
     min-width: 0;
   }
 
@@ -1172,4 +1181,36 @@ button.sectionSelected {
 .scroller[data-track-layout="strip"] .ghost {
   top: 2px;
   height: 34px;
+}
+
+/* A short window - a phone on its side first among them, 844 by
+   390 the measured case (ADR 0040, addendum 2026-12-26). Height
+   is layout too, and nothing in the chain read it: the header is
+   flex-none at its stated rows, the work column's title row,
+   structure head, strip, and timeline head are flex-none at
+   theirs, and the timeline frame is the column's one flexible
+   child, sized by what the fixed rows leave. In 390 pixels the
+   fixed rows alone - header about 160, the song bar's rows
+   about 180, the timeline's head and the status line the rest -
+   exceed the window before the frame is sized at all, so the
+   frame stood at nothing under the shell's clipped edge, and no
+   scroll in the column could reach it: the one scroller in the
+   column was the missing timeline itself. The column now
+   scrolls as one work column under this height, and the frame
+   states a floor of its own - the three heading lanes and one
+   track lane whole under a coarse hand, about 163 pixels, at
+   10.5rem - so the timeline is a place the column's scroll
+   reaches, and its lanes are reached inside it, as they always
+   were. The header stands outside the column, so the modes and
+   the transport are never scrolled away; the page itself still
+   never scrolls. Layout alone, like every size rule: no target,
+   touch action, or inset stands in this block. */
+@media (max-height: 30rem) {
+  .work {
+    overflow-y: auto;
+  }
+
+  .scroller {
+    min-height: 10.5rem;
+  }
 }

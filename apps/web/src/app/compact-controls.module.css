@@ -295,6 +295,33 @@
   padding: 0.5rem 0.6rem;
 }
 
+/* The sheet's screen form (ADR 0040, addendum 2026-12-26): the
+   instance inspector as a modal taking the whole small window,
+   in the form ADR 0052 states for a modal there - edge to edge,
+   the red rule on top, no floating frame - over its overlay.
+   The header and the scrolling body are the sheet's own classes;
+   only the frame differs. The z-index keeps the sheet family's
+   standing, under the dialogs that open over it - the label and
+   exception dialogs stand in the shell's layer, above. */
+.sheetOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 54;
+  background: rgb(0 0 0 / 68%);
+}
+
+.sheetScreen {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  border-top: 0.35rem solid var(--red);
+  padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+}
+
 /* A finger gets the same targets here as anywhere (ADR 0039): the
    compact button is fewer controls, not a smaller one. */
 @media (pointer: coarse) {

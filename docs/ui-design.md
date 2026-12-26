@@ -103,7 +103,9 @@ browser may state a desktop agent.
 
 - **Small (S)**, 48rem and under, with 30rem refinements: the stacked
   single column, compact chrome, icon controls, track headers in two
-  rows above the timeline, inspectors as bottom sheets, dense grids
+  rows above the timeline, inspectors as sheets - the instance
+  inspector the whole window, modal (ADR 0040, addendum
+  2026-12-26) - dense grids
   scrolling inside their own frames, editor bars as one sideways
   strip each.
 - **Medium (M)**, to 72rem: the multi-pane panel compressed; a surface
@@ -111,6 +113,16 @@ browser may state a desktop agent.
   header word) states that width, for layout alone, from a tested
   list.
 - **Large (L)**, past 72rem: the panel whole.
+
+**Height is layout too** (ADR 0040, addendum 2026-12-26): a short
+window - 30rem and under, a phone on its side the standing case -
+scrolls the Song work column as one column, and the timeline frame
+states a floor of its heading lanes and one track lane whole, its
+own scroll reaching the rest. The fixed rows once took a 390-pixel
+window whole and left the frame at zero height under the shell's
+clipped edge, unreachable by any scroll. The header stands outside
+the column, so the modes and the transport are never scrolled away,
+and the page itself never scrolls, at any height.
 
 **The hand governs density and operations alone:**
 
@@ -278,7 +290,7 @@ scrolls its lanes sooner and reads far more of each bar.
 | Toolbar selection | One button; tap cycles, long press dialog | One button; click cycles, right-click or down-arrow dialog | Segments, 44px | Segments |
 | Tempo | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog | Readout and slider dialog |
 | Zoom, Song/part/roll | Pinch | Buttons, modified wheel, View menu | Pinch | Buttons, modified wheel, View menu |
-| Inspector | Bottom sheet | Bottom sheet | Docked | Docked |
+| Inspector | Instance: full modal; track and block: bottom sheet | Instance: full modal; track and block: bottom sheet | Docked | Docked |
 | Track headers | Two rows of chips, 44px, a track sheet; 28px gutter, 38px lanes | Two rows of chips, compact; 28px gutter, 38px lanes | The sticky column, taller lanes | The sticky column |
 | Targets and fields | 44px, 16px fields | Compact panel | 44px, 16px fields | Compact panel |
 | Hover, tooltips | None where no hover | Where hover stands | None where no hover | Where hover stands |
@@ -312,8 +324,7 @@ scrolls its lanes sooner and reads far more of each bar.
   strip at the head of the window states only where the hand
   stands: the breadcrumb, or the clip being placed.
 - **Half-modal bottom sheet**: in a small window, the settings of the
-  one thing in hand - a placed clip in a part, an instance or a track
-  in Song -
+  one thing in hand - a placed clip in a part, or a track in Song -
   over the foot of the window at no more than about half its height,
   the timeline standing above and keeping its height. The cap in a
   small window is 42 percent of it (ADR 0045's addendum): at the
@@ -329,6 +340,16 @@ scrolls its lanes sooner and reads far more of each bar.
   Mixer and the chord, clip, and track-sound dialogs are not sheeted -
   a track's sheet hands over to its sound dialog - and the sheet does
   not resize.
+- **Full-modal sheet**: the one exception, the instance inspector in
+  a small window (ADR 0040, addendum 2026-12-26). On a real phone
+  the half sheet squeezed the timeline's head under its rule, and
+  the exception grid is a working surface, not a glance: it takes
+  the whole window as a modal, in the whole-window form ADR 0052
+  states for dialogs there, the page behind it inert, the same
+  grid and the same dialogs inside it, its close in its header
+  putting the instance down and returning to the map. What the
+  half form bought - another block's press restating it - is the
+  price, stated in the addendum. Wide, the inspector stays docked.
 
 ## Gestures
 
