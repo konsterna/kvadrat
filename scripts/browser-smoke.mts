@@ -2687,7 +2687,11 @@ const run = async (): Promise<void> => {
     // arrows, a bar a press and each press waited for in the tick
     // the handle states, because a seek is answered by the audio
     // thread and arrows stated faster than it answers would read
-    // one place eight times. The view is put back at the start
+    // one place eight times. The handle's focus is stated and
+    // waited for again before every press, because a press can set
+    // off a re-render that replaces the handle and drops the
+    // focus, and an arrow with no focused handle goes nowhere.
+    // The view is put back at the start
     // while stopped - a stopped screen is never scrolled by follow,
     // and the scroll is remembered, not read as a hand taking a run
     // that is not sounding - then Play, and the page must turn to
@@ -2723,16 +2727,19 @@ const run = async (): Promise<void> => {
       if (rest === 0) {
         return;
       }
+      await read(`document.querySelector('[data-playhead-handle]').focus(); true`);
+      await waitFor(
+        'the handle holding the keyboard',
+        `document.activeElement === document.querySelector('[data-playhead-handle]')`,
+      );
       const before = await handleTick();
       await keyPress('ArrowRight', 'ArrowRight');
-      await waitUntil('the cue a bar later', async () => (await handleTick()) > before);
+      await waitUntil(
+        `the cue a bar later (press ${String(8 - rest + 1)} of 8, from tick ${String(before)})`,
+        async () => (await handleTick()) > before,
+      );
       return cueBars(rest - 1);
     };
-    await read(`document.querySelector('[data-playhead-handle]').focus(); true`);
-    await waitFor(
-      'the handle holding the keyboard',
-      `document.activeElement === document.querySelector('[data-playhead-handle]')`,
-    );
     await cueBars(8);
     const cuedTick = await handleTick();
     await read(
